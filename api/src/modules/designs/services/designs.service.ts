@@ -161,6 +161,8 @@ export class DesignsService {
         canvasData: canvasDesign.canvasData,
         tags: canvasDesign.tags as string[] | undefined,
         visibility: 'admin_curated' as const,
+        version: canvasDesign.version ?? 1,
+        proven: canvasDesign.proven ?? false,
         description: canvasDesign.description as string | undefined,
         badge: canvasDesign.badge as string | undefined,
         createdAt: inf.createdAt instanceof Date ? inf.createdAt.toISOString() : String(inf.createdAt),
