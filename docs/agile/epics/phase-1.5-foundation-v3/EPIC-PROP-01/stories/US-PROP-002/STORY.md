@@ -7,7 +7,7 @@ updated: 2026-10-30
 
 # Story Card — US-PROP-002 — Structured price: parser, schema and generation
 
-> **Status:** 🔲 Not Started — hardened 2026-10-29 by /new-story · split 2026-10-30 after the Opus review of PR #83
+> **Status:** 🟡 Implementation in progress — scoped code and additive migration implemented; blocked on approval to extend PropertiesService's persistence allowlist. Independent Opus review pending. Not Done.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-01-property-record](../../milestones/M-PROP-01-property-record.md)
 > **Size:** M
@@ -29,11 +29,12 @@ updated: 2026-10-30
 ## Acceptance Criteria
 
 - [ ] **AC1 [happy-path]:** A second migration (after US-PROP-001's), generated with `npx prisma migrate dev --name prop_price_fields`, adds nullable `amount DOUBLE PRECISION`, `currency TEXT` (default `'INR'`), `transaction TEXT` and `rentalPeriod TEXT` to `Property`. **Both** `create-property.dto.ts` and `update-property.dto.ts` accept them as optional: `amount` `@IsNumber() @Min(0)`, `currency` `@IsString() @MaxLength(8)`, `transaction` `@IsIn(['sale','rent'])`, `rentalPeriod` `@IsIn(['month','week','year','day'])` — the API runs `forbidNonWhitelisted: true`, so a field missing from either DTO makes that request 400. `PropertyInfo` in `client/src/hooks/usePropertyStore.ts` gains the same four as optional fields, `undefined` in `DEFAULT_PROPERTY`; `price: string` stays.
-- [ ] **AC2 [currency-edge]:** A new `parseIndianPrice()` export in **`shared/locale.ts`** (next to `formatPriceForLocale`, `extractCurrencyToken`, `groupDigitsIndian`) returns: `"4.2 Cr"` → 42,000,000; `"50 Lakh"` → 5,000,000; `"₹50,000 / month"` → 50,000 with currency `"₹"` and period `"month"`; `"50,000"` → 50,000; `"1231231"` → 1,231,231; and `null` for `"abc"`, `""`, `"xyz123"`. Formatting those amounts with `formatPriceForLocale(amount, 'en-IN', null)` gives `"₹4.2 Cr"`, `"₹50 Lakh"`, `"₹50,000"`, `"₹50,000"`, `"₹12.3 Lakh"`. All asserted in `api/tests/ai-generation/locale-price-parser.spec.ts` (new).
+- [x] **AC2 [currency-edge]:** A new `parseIndianPrice()` export in **`shared/locale.ts`** (next to `formatPriceForLocale`, `extractCurrencyToken`, `groupDigitsIndian`) returns: `"4.2 Cr"` → 42,000,000; `"50 Lakh"` → 5,000,000; `"₹50,000 / month"` → 50,000 with currency `"₹"` and period `"month"`; `"50,000"` → 50,000; `"1231231"` → 1,231,231; and `null` for `"abc"`, `""`, `"xyz123"`. Formatting those amounts with `formatPriceForLocale(amount, 'en-IN', null)` gives `"₹4.2 Cr"`, `"₹50 Lakh"`, `"₹50,000"`, `"₹50,000"`, `"₹12.3 Lakh"`. All asserted in `api/tests/ai-generation/locale-price-parser.spec.ts` (new).
 - [ ] **AC3 [happy-path]:** `GenerateFromChatDto` (`api/src/modules/infographics/dto/generate-from-chat.dto.ts`) accepts optional `transaction` (`@IsIn(['sale','rent'])`) and `rentalPeriod` (`@IsIn(['month','week','year','day'])`). `GenerationsService` (`generations.service.ts`, where `propertyData` is built) copies them into `propertyData` and, when `transaction` is set, sets `listingType` to `'for_sale'` / `'for_rent'` from it instead of the extracted value. A request without them builds exactly the `propertyData` it builds today.
-- [ ] **AC4 [happy-path]:** `buildImagePrompt()` in `infographic-prompt.builder.ts` adds "- Listing type: FOR SALE" or "- Listing type: FOR RENT" when `propertyData.transaction` is set, and the rent price line carries the period ("₹50,000 / month"). `buildPrintedListing()` returns `intent: 'FOR SALE' | 'FOR RENT' | undefined`. `ExpectedText['key']` gains `'listingIntent'` with its `REPAIR_LOCATORS` entry `/\bFOR\s+(SALE|RENT)\b/i`, and `buildExpectedTexts` emits it when `intent` is set. New cases in `infographic-prompt.builder.spec.ts` and `printed-listing.spec.ts`; every existing case stays green.
+- [x] **AC4 [happy-path]:** `buildImagePrompt()` in `infographic-prompt.builder.ts` adds "- Listing type: FOR SALE" or "- Listing type: FOR RENT" when `propertyData.transaction` is set, and the rent price line carries the period ("₹50,000 / month"). `buildPrintedListing()` returns `intent: 'FOR SALE' | 'FOR RENT' | undefined`. `ExpectedText['key']` gains `'listingIntent'` with its `REPAIR_LOCATORS` entry `/\bFOR\s+(SALE|RENT)\b/i`, and `buildExpectedTexts` emits it when `intent` is set. New cases in `infographic-prompt.builder.spec.ts` and `printed-listing.spec.ts`; every existing case stays green.
 - [ ] **AC5 [happy-path]:** Both client generation senders — `RightSidebar.tsx` (the request built near the existing `currencyToken`, ~line 542) and `AIChatBox.tsx` (~line 803) — add `transaction` and `rentalPeriod` from `usePropertyStore` when they are set, and omit them when `undefined`; the request type in `client/src/lib/api.ts` (~line 114) gains both as optional.
 - [ ] **AC6 [rollback]:** With none of the new fields set (every existing design and Property), `npm run test:unit` is green with no expectation changed, and a generation request body is byte-identical to today's.
+- [ ] **AC7 [error-path]:** When either `CreatePropertyDto` or its inherited `UpdatePropertyDto` receives `amount: -1`, a non-number amount, a currency longer than 8 characters, `transaction: 'lease'`, an invalid rental period, or explicit `null` for any of the four new fields, validation rejects that field (HTTP 400 at the Properties endpoint); omitting the four fields is accepted. The new decorators in `create-property.dto.ts` use the existing `@ValidateIf((_, value) => value !== undefined)` pattern, inherited by `update-property.dto.ts`.
 
 ---
 
@@ -49,7 +50,7 @@ updated: 2026-10-30
 
 ## Engineering / PR
 
-- **Branch:** `feat/prop/m-01-property-record`
+- **Branch:** `feat/prop/us-prop-002-structured-price` (base: `feat/prop/m-01-property-record`)
 - **PR:** #_____
 - **Primary files touched:**
   - `shared/locale.ts` — `ParsedPrice` + `parseIndianPrice()` (new exports in the existing file)
@@ -98,6 +99,7 @@ AC4: buildImagePrompt "- Listing type: FOR SALE|FOR RENT"; rent price line with 
      listingIntent expected text + REPAIR_LOCATORS entry. New spec cases; existing ones green.
 AC5: RightSidebar.tsx and AIChatBox.tsx send transaction/rentalPeriod when set; api.ts request type gains both.
 AC6: Without the new fields, every existing test and request body is unchanged.
+AC7: Both Property DTOs reject invalid values and explicit null for each new field; omitted fields are accepted.
 
 Out of Scope: editor UI, slots, validation, back-fill (US-PROP-007) · non-India markets · deposits · SOLD · template tagging.
 
@@ -112,21 +114,36 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PROP-002-01 | Unit | P0 | `parseIndianPrice` cases from AC2, including `null` for "abc" — `locale-price-parser.spec.ts` | 🔲 | |
-| TC-PROP-002-02 | Unit | P0 | `formatPriceForLocale(1_231_231, 'en-IN', null) === '₹12.3 Lakh'` (regression guard — the draft wrongly said "₹12.3 L") | 🔲 | |
-| TC-PROP-002-03 | Unit | P0 | `buildImagePrompt` with `transaction: 'rent'`, `rentalPeriod: 'month'`, amount 50,000 → contains "- Listing type: FOR RENT" and "₹50,000 / month"; `buildPrintedListing().intent === 'FOR RENT'` | 🔲 | |
-| TC-PROP-002-04 | Unit | P1 | `buildImagePrompt` with no `transaction` → output identical to before (snapshot of an existing case) | 🔲 | |
-| TC-PROP-002-05 | Manual | P1 | `PUT /api/v1/properties/:id` with `{ transaction: 'rent', rentalPeriod: 'month', amount: 50000 }` → 200 and the row has all three; with `transaction: 'lease'` → 400 | 🔲 | |
-| TC-PROP-002-06 | Manual | P1 | With `transaction: 'rent'` set in the store, generating from the sidebar sends `transaction` and `rentalPeriod` in `POST /infographics/generations` (devtools) | 🔲 | |
+| TC-PROP-002-01 | Unit | P0 | happy-path: A second migration (after US-PROP-001's), generated with … | 🔲 | |
+| TC-PROP-002-02 | Unit | P1 | currency-edge: A new `parseIndianPrice()` export in **** (next to `forma… | 🔲 | |
+| TC-PROP-002-03 | Unit | P0 | happy-path: `GenerateFromChatDto` () accepts optional `transaction` (… | 🔲 | |
+| TC-PROP-002-04 | Unit | P0 | happy-path: `buildImagePrompt()` in `infographic-prompt.builder.ts` a… | 🔲 | |
+| TC-PROP-002-05 | Unit | P0 | happy-path: Both client generation senders — `RightSidebar.tsx` (the … | 🔲 | |
+| TC-PROP-002-06 | Integration | P1 | rollback: With none of the new fields set (every existing design an… | 🔲 | |
+| TC-PROP-002-07 | Unit | P0 | error-path: When either `CreatePropertyDto` or its inherited `UpdateP… | 🔲 | |
 
 **Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked
+
+### Manual verification and Given/When/Then
+
+The generated TC table maps to AC numbers. Original manual scenarios remain explicitly tracked here instead of relying on the generator's shortened scenario text.
+
+| ID | Given / When / Then | Evidence / status |
+|---|---|---|
+| MANUAL-002-PERSIST | Given a throwaway Property, when PUT sends transaction rent, rentalPeriod month and amount 50000, then the stored row contains all three; transaction lease returns 400 | BLOCKED / observed failure: valid POST/PUT return 201/200, but GET and direct DB check do not retain the structured fields because PropertiesService's persistence allowlist excludes them. HTTP verification exited 1. That service is outside the approved file list; coordinator requested scope approval |
+| MANUAL-002-SENDERS | Given rent/month in usePropertyStore, when generating separately from sidebar and chat, then each request carries transaction/rentalPeriod | PENDING browser/runtime evidence; scoped sender code implemented |
+| MANUAL-002-LEGACY | Given the new store fields are undefined, when each sender serializes a legacy generation request, then its body is byte-identical to baseline and omits both keys | PENDING browser/request evidence; legacy E3 prompt regression remains green |
+| MANUAL-002-VALIDATION | Given each new Property field independently null or invalid, when POST/PUT runs, then HTTP 400 results and stored facts remain unchanged | PASS for validation: actual POST and PUT each rejected nine invalid/null payloads with HTTP 400. Persistence of valid structured fields remains blocked separately |
+| MANUAL-002-MIGRATION | Given the shared dev/staging database after 001, when the second additive migration runs, then only the four nullable Property columns are added without reset | PASS: `20261030135830_prop_price_fields` applied, command exit 0; no drift/reset; Prisma client regenerated |
+
+Targeted parser/locale/prompt/printed-listing checks pass 137/137. API TypeScript check exit 0. Coordinator-confirmed full Gate 1: `npm run check` exit 0; `npm run test:unit` exit 0 (919 backend passes; 375 client passes and one existing skip). These green automated gates do not override the observed persistence failure. HTTP checks used the production ts-node loader. Scoped throwaway account/Property/organization cleanup passed; after migration and 005 cleanup the DB remained at 191 designs, zero Properties and zero linked designs.
 
 ---
 
 ## Definition of Done
 
 - [ ] All ACs checked ✅ · all test cases run and recorded
-- [ ] `npm run check` · `npm run test:unit` pass — new parser spec green; `locale.spec.ts`, `printed-listing.spec.ts`, `infographic-prompt.builder.spec.ts` green
+- [x] `npm run check` · `npm run test:unit` pass — both exit 0, 2026-10-30; targeted parser/locale/printed-listing/prompt specs 137/137 pass. Persistence scope blocker remains open.
 - [ ] Gate 4 — migration applied on staging by the Railway pre-deploy `migrate deploy`; no drift
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
@@ -136,6 +153,20 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 ## Implementation Update (log)
 
 > Appended by code-agent during/after implementation. Newest entries on top.
+
+### 2026-10-30 — Codex implementation; persistence scope blocker
+- Separate test author first recorded targeted RED exit 1: 59 failed / 51 passed. Implemented parser, schema/DTO/store fields, generation path, prompt intent/repair and both senders; targeted GREEN 137/137 and API TypeScript exit 0.
+- Generated and applied additive migration `20261030135830_prop_price_fields` (exit 0), with no drift/reset and no changes to an applied migration. Prisma client regenerated. Before migration: 191 designs, zero Property rows and zero linked designs.
+- Internal review identified a blocker in `api/src/modules/properties/services/properties.service.ts`: its explicit persistence allowlist omits the four new fields. This file is outside the current story scope. No out-of-scope service edit was made; approval to extend scope is pending, so end-to-end Property persistence and final story approval remain blocked.
+- Coordinator added runtime architecture map, ENV.yaml and rule-loading scaffold; no new environment variables. Full Gate 1 confirmed: `npm run check` exit 0; `npm run test:unit` exit 0 (919 backend tests passed across 62 files; 375 client passed / 1 existing skip across 21 files). Logs: `.agent-logs/prop-002-check.log` and `prop-002-unit.log`.
+- Actual local HTTP checks using the production ts-node loader: POST and PUT each rejected nine invalid/null payloads with HTTP 400; valid requests returned 201/200. GET and direct DB persistence checks failed for structured fields because of the known allowlist blocker, so the HTTP verification exited 1 and is BLOCKED rather than passed. Scoped account/Property/organization cleanup passed. After migration and 005 cleanup, counts remained 191 designs, zero Property rows and zero linked designs.
+- Independent Opus review, browser/manual sender checks, successful Property persistence smoke checks after scope approval, production migration/BL-50 verification, staging E2E, PR merge and closeout remain pending. T7 remains unresolved. Do not mark the story Done.
+
+### 2026-10-30 — Codex QA contract preparation; independent review pending
+- User-authorized temporary ADR-004 execution exception: separate Codex QA, unit-test, implementation and internal-review agents; Codex may author this migration. Opus independent review is deferred until quota refresh; no production merge, deployment or story closeout is authorized by this preparation.
+- Added AC7 by making the existing Property DTO validation rules explicit; added Given/When/Then cases without removing the existing manual checks. ORION lock must be written after these contract changes; the older prose "hardened" label is not lock evidence.
+- Read-only source trace: `usePropertyStore` → sidebar/chat generation request → `GenerateFromChatDto` → `GenerationsService` propertyData (currently extracted listingType) → `AiOrchestrator.buildImagePrompt` → prompt/printed listing. Property updates inherit `CreatePropertyDto`, including its undefined-only optionality.
+- QA did not execute baseline gates, inspect the live DB or apply a migration. These remain coordinator preflight/evidence requirements. Internal Codex review is not independent Opus approval.
 
 ### 2026-10-30 — split after the Opus review of PR #83
 - The intent has to travel `GenerateFromChatDto` (whitelisted) → `generations.service.ts` → `buildImagePrompt`, sent by `RightSidebar.tsx` and `AIChatBox.tsx`. None of those were on the card, so AC4 could not have been met inside the scope lock.

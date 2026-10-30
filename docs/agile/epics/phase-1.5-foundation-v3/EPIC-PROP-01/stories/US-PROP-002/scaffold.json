@@ -1,0 +1,24 @@
+{
+  "story_id": "US-PROP-002",
+  "rules_loaded": [
+    ".orion/rules/AGILE.md",
+    ".orion/rules/SECURITY.md",
+    ".orion/rules/OBSERVABILITY.md",
+    ".orion/rules/backend/RULES.md",
+    ".orion/rules/backend/nestjs/RULES.md",
+    ".orion/rules/database/RULES.md",
+    ".orion/rules/database/prisma/RULES.md",
+    ".orion/rules/testing/RULES.md",
+    ".orion/rules/testing/vitest/RULES.md",
+    ".orion/rules/frontend/RULES.md",
+    ".orion/rules/frontend/react/RULES.md"
+  ],
+  "touches": {
+    "layers": [
+      "frontend",
+      "backend",
+      "database",
+      "testing"
+    ]
+  }
+}

@@ -79,4 +79,12 @@ generated poster.
 
 ---
 
+## Implementation Update
+
+### 2026-10-30 — US-PROP-002 scoped implementation; persistence scope blocker
+- Codex QA/test/code roles implemented parser, four nullable schema fields and DTO/store fields, generation intent, prompt/printed intent and both senders. Targeted 137/137 green; API TypeScript exit 0. Full Gate 1 confirmed: `npm run check` exit 0; `npm run test:unit` exit 0 (919 backend passes; 375 client passes / 1 existing skip).
+- Additive shared-dev/staging migration `20261030135830_prop_price_fields` applied (exit 0), without drift/reset; Prisma client regenerated. Pre-migration counts: 191 designs, zero Property rows, zero linked designs.
+- Internal review found that PropertiesService's explicit persistence allowlist excludes the new fields. That service is outside the approved scope: no edit made, scope approval pending. Local HTTP confirmed POST/PUT each reject nine invalid/null payloads with 400 and accept valid bodies with 201/200, but GET/direct DB persistence failed; HTTP verification exit 1 (BLOCKED). Scoped account/Property/org cleanup passed; final counts 191 designs, zero Properties, zero linked designs. Story remains blocked and unclosed; successful persistence and manual generation checks remain pending.
+- Independent Opus review, production/BL-50 checks, staging E2E, PR merge and closeout remain pending. No production operation performed.
+
 *Epic created: 2026-10-29*
