@@ -540,6 +540,8 @@ export function RightSidebar() {
         orientation: deriveOrientationFromCanvas(canvasWidth, canvasHeight),
         locale: resolved.id ?? undefined,
         currencyToken: resolved.currencyToken ?? undefined,
+        ...(property.transaction !== undefined ? { transaction: property.transaction } : {}),
+        ...(property.rentalPeriod !== undefined ? { rentalPeriod: property.rentalPeriod } : {}),
         agent: {
           name: agent.name || undefined,
           brokerage: agent.brokerage || undefined,

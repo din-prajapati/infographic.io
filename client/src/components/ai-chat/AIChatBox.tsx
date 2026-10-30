@@ -779,6 +779,7 @@ export function AIChatBox({
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
 
+      const property = usePropertyStore.getState().property;
       const generationResult = await generationsApi.generate({
         prompt: promptText,
         conversationId: conversationId,
@@ -801,6 +802,8 @@ export function AIChatBox({
         orientation: generationOrientation,
         locale: resolvedLocale.id ?? undefined,
         currencyToken: resolvedLocale.currencyToken ?? undefined,
+        ...(property.transaction !== undefined ? { transaction: property.transaction } : {}),
+        ...(property.rentalPeriod !== undefined ? { rentalPeriod: property.rentalPeriod } : {}),
         // Pass user-written headline if filled in — backend skips LLM call when present
         headline: propertyHeadline.trim() || undefined,
         // Pass uploaded property photo ID as style reference (AC3)

@@ -112,6 +112,8 @@ export interface GenerateFromChatInput {
   locale?: 'en-US' | 'en-IN';
   /** The currency token the user typed, echoed verbatim when `locale` is unresolved. */
   currencyToken?: string;
+  transaction?: 'sale' | 'rent';
+  rentalPeriod?: 'month' | 'week' | 'year' | 'day';
   // US-EDIT-009 removed `renderMode` from this request. Generation is always
   // flat; whether text becomes editable is decided later, on the canvas.
 }
