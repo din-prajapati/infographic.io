@@ -343,13 +343,15 @@ async function main() {
         continue;
       }
 
+      const existingPd = (row.propertyData ?? {}) as Record<string, any>;
+      const previousVersion = existingPd.canvasDesign?.version ?? 1;
+      const nextVersion = previousVersion + 1;
       if (DRY_RUN) {
-        console.log(`  ○  WOULD refresh: "${tpl.name}" (row ${row.id})`);
+        console.log(`  ○  WOULD refresh: "${tpl.name}" (row ${row.id}), version ${previousVersion} → ${nextVersion}, proven ${tpl.proven}`);
         refreshed++;
         continue;
       }
 
-      const existingPd = (row.propertyData ?? {}) as Record<string, any>;
       await prisma.infographic.update({
         where: { id: row.id },
         data: {
@@ -366,18 +368,20 @@ async function main() {
               visibility: 'admin_curated',
               description: tpl.description,
               badge: tpl.badge,
+              version: nextVersion,
+              proven: tpl.proven,
             },
           },
         },
       });
-      console.log(`  ♻  Refreshed: "${tpl.name}" [${tpl.badge}]`);
+      console.log(`  ♻  Refreshed: "${tpl.name}" [${tpl.badge}], version ${previousVersion} → ${nextVersion}, proven ${tpl.proven}`);
       refreshed++;
       continue;
     }
 
     if (DRY_RUN) {
       console.log(
-        `  ○  WOULD create: "${tpl.name}" [${tpl.badge}] tags [${buildTags(tpl.badge, tpl.category).join(', ')}]`,
+        `  ○  WOULD create: "${tpl.name}" [${tpl.badge}] tags [${buildTags(tpl.badge, tpl.category).join(', ')}], version ${tpl.version}, proven ${tpl.proven}`,
       );
       created++;
       continue;
@@ -403,12 +407,14 @@ async function main() {
             visibility: 'admin_curated',
             description: tpl.description,
             badge: tpl.badge,
+            version: tpl.version,
+            proven: tpl.proven,
           },
         },
       },
     });
 
-    console.log(`  ✅ Migrated: "${tpl.name}" [${tpl.badge}]`);
+    console.log(`  ✅ Migrated: "${tpl.name}" [${tpl.badge}], version ${tpl.version}, proven ${tpl.proven}`);
     created++;
   }
 
@@ -477,6 +483,7 @@ async function main() {
   console.log(`   ${DRY_RUN ? 'Would create' : 'Created'}: ${created}`);
   console.log(`   Skipped (already present): ${skipped}`);
   console.log(`   Refreshed (content rewritten): ${refreshed}`);
+  console.log('   Curated metadata: version and proven shown per created/refreshed template above.');
   console.log(`   ${DRY_RUN ? 'Would retag' : 'Tags backfilled'}: ${tagged}`);
 
   if (DRY_RUN) {
