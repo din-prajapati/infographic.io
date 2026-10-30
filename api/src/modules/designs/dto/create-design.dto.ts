@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsObject, IsArray, IsIn } from 'class-validator';
+import { IsString, IsOptional, IsObject, IsArray, IsIn, IsInt, Min, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateDesignDto {
@@ -28,6 +28,17 @@ export class CreateDesignDto {
   @IsArray()
   @IsOptional()
   tags?: string[];
+
+  @ApiProperty({ description: 'Source canvas-template row ID', required: false })
+  @IsString()
+  @ValidateIf((_, value) => value !== undefined)
+  sourceTemplateId?: string;
+
+  @ApiProperty({ description: 'Source canvas-template version', required: false, minimum: 1 })
+  @IsInt()
+  @Min(1)
+  @ValidateIf((_, value) => value !== undefined)
+  sourceTemplateVersion?: number;
 
   /**
    * Template visibility. Reserved-for-future values: 'admin_curated', 'for_sale'.
