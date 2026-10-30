@@ -118,7 +118,7 @@ function realAgentName(name?: string): string {
 /** The exact strings that must appear on the finished infographic. */
 export interface ExpectedText {
   /** Field identity, used in repair logs. */
-  key: 'headline' | 'address' | 'price' | 'stats' | 'agentName' | 'brokerage';
+  key: 'headline' | 'address' | 'price' | 'stats' | 'agentName' | 'brokerage' | 'listingIntent';
   value: string;
 }
 
@@ -131,6 +131,7 @@ interface PromptParts {
   agentName: string;
   brokerage: string;
   colors: string;
+  intent?: 'FOR SALE' | 'FOR RENT';
 }
 
 function derivePromptParts(propertyData: any, headline: string): PromptParts {
@@ -140,6 +141,12 @@ function derivePromptParts(propertyData: any, headline: string): PromptParts {
   const locale: LocaleId | null =
     propertyData.locale && propertyData.locale in LOCALES ? propertyData.locale : null;
   const currencyToken: string | null = propertyData.currencyToken ?? null;
+  const intent = propertyData.transaction === 'sale' ? 'FOR SALE'
+    : propertyData.transaction === 'rent' ? 'FOR RENT' : undefined;
+  let price = formatPriceShort(propertyData.price, locale, currencyToken);
+  if (price && intent === 'FOR RENT' && propertyData.rentalPeriod) {
+    price += ` / ${propertyData.rentalPeriod}`;
+  }
 
   const rooms = formatRoomsForLocale(propertyData.beds, propertyData.baths, locale);
   const statParts: string[] = [];
@@ -149,7 +156,8 @@ function derivePromptParts(propertyData: any, headline: string): PromptParts {
     // Truncate — short headlines render more reliably in image models
     headline: headline.length > 32 ? headline.slice(0, 32).trimEnd() + '…' : headline,
     address: propertyData.address || '',
-    price: formatPriceShort(propertyData.price, locale, currencyToken),
+    price,
+    intent,
     stats: statParts.join(' | '),
     agentName: realAgentName(propertyData.agent?.name),
     brokerage: (propertyData.agent?.brokerage || '').trim(),
@@ -172,6 +180,7 @@ export function buildImagePrompt(propertyData: any, headline: string): string {
   lines.push(`- Headline: "${p.headline}"`);
   if (p.address) lines.push(`- Address: ${p.address}`);
   if (p.price) lines.push(`- Price: ${p.price}`);
+  if (p.intent) lines.push(`- Listing type: ${p.intent}`);
   if (p.stats) lines.push(`- Details: ${p.stats}`);
   if (agentLine) lines.push(`- Agent: ${agentLine}`);
   if (p.colors) lines.push(`- Color scheme: use ${p.colors} as the primary colors throughout the design`);
@@ -189,6 +198,7 @@ export function buildExpectedTexts(propertyData: any, headline: string): Expecte
   const expected: ExpectedText[] = [{ key: 'headline', value: p.headline }];
   if (p.address) expected.push({ key: 'address', value: p.address });
   if (p.price) expected.push({ key: 'price', value: p.price });
+  if (p.intent) expected.push({ key: 'listingIntent', value: p.intent });
   if (p.stats) expected.push({ key: 'stats', value: p.stats });
   if (p.agentName) expected.push({ key: 'agentName', value: p.agentName });
   if (p.brokerage) expected.push({ key: 'brokerage', value: p.brokerage });
@@ -202,6 +212,7 @@ export function buildExpectedTexts(propertyData: any, headline: string): Expecte
  * the printed stats line, so the editor can fill its steppers without parsing.
  */
 export interface PrintedListing {
+  intent?: 'FOR SALE' | 'FOR RENT';
   headline?: string;
   address?: string;
   price?: string;
@@ -216,7 +227,9 @@ export interface PrintedListing {
 export function buildPrintedListing(propertyData: any, headline: string): PrintedListing {
   const printed: PrintedListing = {};
   for (const { key, value } of buildExpectedTexts(propertyData, headline)) {
-    if (value) printed[key] = value;
+    if (key === 'listingIntent') {
+      printed.intent = value as PrintedListing['intent'];
+    } else if (value) printed[key] = value;
   }
   if (Number(propertyData.beds) > 0) printed.beds = Number(propertyData.beds);
   if (Number(propertyData.baths) > 0) printed.baths = Number(propertyData.baths);
@@ -231,6 +244,7 @@ function normalize(s: string): string {
 
 /** Field-specific patterns used to locate a conversion element that *should* hold a value. */
 const REPAIR_LOCATORS: Record<ExpectedText['key'], RegExp> = {
+  listingIntent: /\bFOR\s+(SALE|RENT)\b/i,
   price: /\$/,
   stats: /\b(BED|BATH|SQ ?FT)\b/i,
   address: /\d+\s+\S+/,

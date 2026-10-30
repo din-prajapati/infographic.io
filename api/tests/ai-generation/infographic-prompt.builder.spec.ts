@@ -48,6 +48,51 @@ const e3PropertyData = {
 };
 const e3Headline = 'Sleek Contemporary Oasis';
 
+describe('US-PROP-002 — listing intent in image prompts', () => {
+  // Contract: AC4 places the exact sale/rent label at its own prompt line;
+  // only rental prices receive the requested rental-period suffix.
+  it.each([
+    ['sale', undefined, 42_000_000, '- Listing type: FOR SALE', '- Price: ₹4.2 Cr'],
+    ['rent', 'month', 50_000, '- Listing type: FOR RENT', '- Price: ₹50,000 / month'],
+    ['rent', 'week', 10_000, '- Listing type: FOR RENT', '- Price: ₹10,000 / week'],
+  ])('prints %s / %s', (transaction, rentalPeriod, price, intentLine, priceLine) => {
+    const lines = buildImagePrompt({ locale: 'en-IN', price, transaction, rentalPeriod }, 'Home').split('\n');
+    expect(lines.filter(line => line.startsWith('- Listing type:'))).toEqual([intentLine]);
+    expect(lines.filter(line => line.startsWith('- Price:'))).toEqual([priceLine]);
+  });
+
+  // Contract: AC4 returns listingIntent with the exact display text, together
+  // with the same rent price that the image prompt requests.
+  it('emits the rental intent and monthly price as expected texts', () => {
+    const expected = buildExpectedTexts({ locale: 'en-IN', price: 50_000, transaction: 'rent', rentalPeriod: 'month' }, 'Home');
+    expect(expected.find(field => String(field.key) === 'listingIntent')).toEqual({ key: 'listingIntent', value: 'FOR RENT' });
+    expect(expected.find(field => field.key === 'price')).toEqual({ key: 'price', value: '₹50,000 / month' });
+  });
+
+  // Contract: AC4's listingIntent repair locator replaces a contradictory FOR
+  // SALE text element in place, leaving the layout and unrelated headline intact.
+  it('repairs the existing intent element instead of adding a duplicate', () => {
+    const source = { compositional_deconstruction: { elements: [
+      { type: 'text', text: 'Home', id: 'headline' },
+      { type: 'text', text: 'FOR SALE', id: 'intent' },
+    ] } };
+    const expected = buildExpectedTexts({ transaction: 'rent' }, 'Home');
+    const result = verifyAndRepairV4JsonPrompt(source, expected);
+    expect(result.jsonPrompt.compositional_deconstruction.elements).toEqual([
+      { type: 'text', text: 'Home', id: 'headline' },
+      { type: 'text', text: 'FOR RENT', id: 'intent' },
+    ]);
+    expect(result.repairs).toHaveLength(1);
+  });
+
+  // Contract: AC6 keeps the production E3 prompt byte-identical when optional
+  // structured listing fields are absent, even if a period alone is supplied.
+  it('keeps a legacy prompt unchanged without transaction', () => {
+    expect(buildImagePrompt(e3PropertyData, e3Headline)).toBe(loadE3TextPrompt());
+    expect(buildImagePrompt({ ...e3PropertyData, rentalPeriod: 'month' }, e3Headline)).toBe(loadE3TextPrompt());
+  });
+});
+
 // ---------------------------------------------------------------------------
 // AC1 — buildImagePrompt
 // ---------------------------------------------------------------------------

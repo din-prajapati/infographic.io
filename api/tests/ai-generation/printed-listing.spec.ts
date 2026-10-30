@@ -17,6 +17,22 @@ const listing = {
 };
 
 describe('buildPrintedListing', () => {
+  // Contract: US-PROP-002 AC4 gives printedListing.intent the exact label the
+  // poster prints, and rent prices include the requested period.
+  it.each([
+    ['sale', undefined, 42_000_000, 'FOR SALE', '₹4.2 Cr'],
+    ['rent', 'month', 50_000, 'FOR RENT', '₹50,000 / month'],
+  ])('carries %s intent and its formatted price', (transaction, rentalPeriod, price, intent, formattedPrice) => {
+    expect(buildPrintedListing({ locale: 'en-IN', price, transaction, rentalPeriod }, 'Home')).toEqual({
+      headline: 'Home', intent, price: formattedPrice,
+    });
+  });
+
+  // Contract: US-PROP-002 AC6 adds no intent metadata to a legacy listing.
+  it('keeps the exact legacy shape when transaction is omitted', () => {
+    expect(buildPrintedListing({ locale: 'en-IN', price: 50_000 }, 'Home')).toEqual({ headline: 'Home', price: '₹50,000' });
+  });
+
   it('holds exactly the strings the poster was asked to print, plus the raw stats numbers', () => {
     const printed = buildPrintedListing(listing, 'Sea-View Living');
     expect(printed.headline).toBe('Sea-View Living');
