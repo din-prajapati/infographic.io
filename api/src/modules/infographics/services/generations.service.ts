@@ -147,7 +147,11 @@ export class GenerationsService {
 
     const propertyData = {
       propertyType: extractedData.propertyType || 'residential',
-      listingType: extractedData.listingType || 'for_sale',
+      listingType: dto.transaction
+        ? dto.transaction === 'rent' ? 'for_rent' : 'for_sale'
+        : extractedData.listingType || 'for_sale',
+      ...(dto.transaction !== undefined ? { transaction: dto.transaction } : {}),
+      ...(dto.rentalPeriod !== undefined ? { rentalPeriod: dto.rentalPeriod } : {}),
       address: extractedData.address,
       price: extractedData.price,
       beds: extractedData.beds || 0,

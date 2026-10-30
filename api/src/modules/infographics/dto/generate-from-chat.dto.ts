@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, IsNumber, Min, Max, IsArray, ValidateNested, Matches } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsNumber, IsIn, Min, Max, IsArray, ValidateNested, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class AgentDto {
@@ -142,6 +142,16 @@ export class GenerateFromChatDto {
   @IsString()
   @IsOptional()
   currencyToken?: string;
+
+  @ApiProperty({ required: false, enum: ['sale', 'rent'] })
+  @IsIn(['sale', 'rent'])
+  @IsOptional()
+  transaction?: 'sale' | 'rent';
+
+  @ApiProperty({ required: false, enum: ['month', 'week', 'year', 'day'] })
+  @IsIn(['month', 'week', 'year', 'day'])
+  @IsOptional()
+  rentalPeriod?: 'month' | 'week' | 'year' | 'day';
 
   @ValidateNested()
   @Type(() => AgentDto)
