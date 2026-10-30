@@ -44,6 +44,8 @@ export type StarterTemplateCategory =
 
 export interface StarterCanvasTemplate {
   id: string;
+  version: number;
+  proven: boolean;
   name: string;
   description: string;
   category: StarterTemplateCategory;
@@ -368,6 +370,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
   /* 1 — Story --------------------------------------------------------- */
   {
     id: "premium-ig-story-listing",
+    version: 1,
+    proven: true,
     name: "Premium Listing — Story",
     description: "Vertical 9:16 social story with hero, price chip, key facts, and CTA",
     category: "project-launch",
@@ -404,6 +408,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
   /* 2 — Square -------------------------------------------------------- */
   {
     id: "premium-square-listing",
+    version: 1,
+    proven: true,
     name: "Luxury Home Showcase",
     description: "1:1 social post — hero left, brand + price + features right",
     category: "project-launch",
@@ -438,6 +444,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
   /* 3 — A4 Print Flyer ------------------------------------------------ */
   {
     id: "premium-open-house-flyer",
+    version: 1,
+    proven: true,
     name: "Open House Flyer — Print Ready",
     description: "A4 portrait at 300 DPI — print-ready, with bleed-safe layout",
     category: "project-launch",
@@ -496,6 +504,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
   /* 4 — Market Report Header ----------------------------------------- */
   {
     id: "premium-market-report",
+    version: 1,
+    proven: true,
     name: "Market Report — Email Header",
     description: "3:1 email / LinkedIn header with KPI row and CTA",
     category: "progress-trust",
@@ -526,6 +536,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
   /* 5 — MLS Listing Sheet -------------------------------------------- */
   {
     id: "premium-mls-listing-sheet",
+    version: 1,
+    proven: true,
     name: "MLS Listing Sheet",
     description: "Landscape MLS-ready sheet — 2-up images, specs table, agent footer",
     category: "project-launch",
