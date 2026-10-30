@@ -142,6 +142,10 @@ model Property {
   type           String        @default("residential")
   headline       String        @default("")
   price          String        @default("")
+  amount         Float?
+  currency       String?       @default("INR")
+  transaction    String?
+  rentalPeriod   String?
   beds           Int           @default(0)
   baths          Int           @default(0)
   sqft           String        @default("")

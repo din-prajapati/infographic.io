@@ -8,6 +8,10 @@ export interface PropertyInfo {
    *  When blank the AI generates one automatically. */
   headline: string;
   price: string;
+  amount?: number;
+  currency?: string;
+  transaction?: 'sale' | 'rent';
+  rentalPeriod?: 'month' | 'week' | 'year' | 'day';
   beds: number;
   baths: number;
   sqft: string;
@@ -33,6 +37,10 @@ const DEFAULT_PROPERTY: PropertyInfo = {
   type: 'residential',
   headline: '',
   price: '',
+  amount: undefined,
+  currency: undefined,
+  transaction: undefined,
+  rentalPeriod: undefined,
   beds: 0,
   baths: 0,
   sqft: '',

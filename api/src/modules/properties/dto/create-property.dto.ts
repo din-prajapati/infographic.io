@@ -1,4 +1,4 @@
-import { IsString, IsInt, IsArray, Min, ValidateIf } from 'class-validator';
+import { IsString, IsInt, IsArray, IsNumber, IsIn, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 /**
@@ -23,6 +23,28 @@ export class CreatePropertyDto {
   @IsString()
   @ValidateIf((_, value) => value !== undefined)
   price?: string;
+
+  @ApiProperty({ description: 'Numeric price', required: false, minimum: 0 })
+  @IsNumber()
+  @Min(0)
+  @ValidateIf((_, value) => value !== undefined)
+  amount?: number;
+
+  @ApiProperty({ description: 'Price currency', required: false, maxLength: 8 })
+  @IsString()
+  @MaxLength(8)
+  @ValidateIf((_, value) => value !== undefined)
+  currency?: string;
+
+  @ApiProperty({ required: false, enum: ['sale', 'rent'] })
+  @IsIn(['sale', 'rent'])
+  @ValidateIf((_, value) => value !== undefined)
+  transaction?: 'sale' | 'rent';
+
+  @ApiProperty({ required: false, enum: ['month', 'week', 'year', 'day'] })
+  @IsIn(['month', 'week', 'year', 'day'])
+  @ValidateIf((_, value) => value !== undefined)
+  rentalPeriod?: 'month' | 'week' | 'year' | 'day';
 
   @ApiProperty({ description: 'Bedrooms', required: false, minimum: 0 })
   @IsInt()
