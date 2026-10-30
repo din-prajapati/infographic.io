@@ -116,6 +116,52 @@ export function extractCurrencyToken(raw?: string | null): string | null {
   return null;
 }
 
+export interface ParsedPrice {
+  amount: number;
+  currency: string | null;
+  periodHint: 'month' | 'week' | 'year' | 'day' | null;
+}
+
+/** Parse a complete price, never digits embedded in arbitrary listing prose. */
+export function parseIndianPrice(raw: string): ParsedPrice | null {
+  if (typeof raw !== 'string') return null;
+  let text = raw.trim();
+  if (!text) return null;
+
+  let periodHint: ParsedPrice['periodHint'] = null;
+  const period = text.match(/\s*(?:(?:\/|\bper|\ba)\s*)?(monthly|months?|weekly|weeks?|annually|annual|yearly|years?|daily|days?)\s*$/i);
+  if (period) {
+    const word = period[1].toLowerCase();
+    periodHint = word.startsWith('month') ? 'month'
+      : word.startsWith('week') ? 'week'
+      : word.startsWith('ann') || word.startsWith('year') ? 'year' : 'day';
+    text = text.slice(0, period.index).trim();
+  }
+
+  let multiplier = 1;
+  const magnitude = text.match(/\s*(crore|cr|lakh|lac|l|k)$/i);
+  if (magnitude) {
+    const suffix = magnitude[1].toLowerCase();
+    multiplier = suffix === 'cr' || suffix === 'crore'
+      ? LOCALES['en-IN'].abbreviations[0].threshold
+      : suffix === 'k' ? LOCALES['en-US'].abbreviations[1].threshold
+      : LOCALES['en-IN'].abbreviations[1].threshold;
+    text = text.slice(0, magnitude.index).trim();
+  }
+
+  // Alphabetic currency tokens require separation from the amount. This keeps
+  // "xyz123" invalid while accepting "INR 50,000" and "50,000 INR".
+  const match = text.match(/^(?:([₹$£€¥])\s*|([A-Za-z]{2,4}\.?)\s+)?(\d[\d,]*(?:\.\d+)?|\.\d+)(?:\s*([₹$£€¥])|\s+([A-Za-z]{2,4}\.?))?$/);
+  if (!match || ((match[1] || match[2]) && (match[4] || match[5]))) return null;
+  // Commas must describe western or Indian grouping, never change malformed
+  // input such as "1,,2" into a plausible but different amount.
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?$|^\.\d+$/.test(match[3])) return null;
+  const amount = Number(match[3].replace(/,/g, '')) * multiplier;
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const token = match[1] || match[2] || match[4] || match[5];
+  return { amount, currency: token ? extractCurrencyToken(token) : null, periodHint };
+}
+
 /** Map a typed currency token to a known locale, or null if we have no table entry. */
 export function localeFromCurrencyToken(token?: string | null): LocaleId | null {
   if (!token) return null;
