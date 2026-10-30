@@ -1,0 +1,14 @@
+%% Day-2 runtime map, derived from existing modules; no topology change.
+flowchart LR
+  Store[Property Zustand store] --> Senders[Sidebar and AI chat]
+  Senders --> DTO[GenerateFromChatDto]
+  DTO --> Generation[GenerationsService]
+  Generation --> Prompt[Prompt builder and printed listing]
+  PropertyAPI[Authenticated Properties controller] --> PropertyDTO[Property DTO validation]
+  PropertyDTO --> PropertyService[Organization scoped PropertiesService]
+  PropertyService --> Prisma[Prisma Property model]
+  Seed[Curated template seed] --> JSON[Infographic propertyData.canvasDesign]
+  DesignAPI[Authenticated design and template endpoints] --> DesignDTO[CreateDesignDto whitelist]
+  DesignDTO --> Save[DesignsService save]
+  Save --> JSON
+  JSON --> Gallery[Curated gallery and design reads]
