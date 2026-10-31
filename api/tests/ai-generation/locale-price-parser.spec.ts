@@ -1,11 +1,12 @@
 import 'reflect-metadata';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { formatPriceForLocale, parseIndianPrice } from '@shared/locale';
 import { CreatePropertyDto } from '../../src/modules/properties/dto/create-property.dto';
 import { UpdatePropertyDto } from '../../src/modules/properties/dto/update-property.dto';
 import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
+import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
 
 describe('US-PROP-002 — parseIndianPrice', () => {
   // Contract: AC2 amounts, original currency token and canonical periodHint are
@@ -92,5 +93,80 @@ describe('US-PROP-002 — generation DTO listing fields', () => {
   it.each([['transaction', 'lease'], ['rentalPeriod', 'fortnight']])('rejects %s = %s', async (field, value) => {
     const errors = await validate(plainToInstance(GenerateFromChatDto, { prompt: 'A listing', [field]: value }));
     expect(errors.map(error => error.property)).toEqual([field]);
+  });
+});
+
+describe('US-PROP-002 — GenerationsService stored listing intent (AC3/AC6)', () => {
+  const extracted = {
+    address: 'Bandra West, Mumbai', price: 50000, beds: 3, baths: 2, sqft: 1850,
+    features: ['Balcony'], propertyType: 'residential', listingType: 'for_sale',
+    agent: { name: 'Priya Shah', brokerage: 'Skyline Realty', phone: '1234567890', email: 'agent@example.test' },
+  };
+  // Contract: before structured intent, this exact propertyData is stored for the
+  // extracted listing. In particular the legacy object has no transaction or rentalPeriod keys.
+  const baselinePropertyData = {
+    propertyType: 'residential', listingType: 'for_sale',
+    address: 'Bandra West, Mumbai', price: 50000, beds: 3, baths: 2, sqft: 1850,
+    features: ['Balcony'],
+    agent: {
+      name: 'Priya Shah', brokerage: 'Skyline Realty', phone: '1234567890',
+      email: 'agent@example.test', brandColors: ['#1F448B', '#FFFFFF'],
+    },
+    aiModel: 'ideogram-turbo', orientation: 'landscape', headline: undefined,
+    locale: undefined, currencyToken: undefined, composition: 'poster',
+  };
+
+  function harness(listingType = 'for_sale') {
+    const extractor = { extractPropertyData: vi.fn().mockResolvedValue({ extractedData: { ...extracted, listingType } }) };
+    const prisma = { infographic: { create: vi.fn().mockResolvedValue({ id: 'generation_1' }) } };
+    const orchestrator = { generateInfographic: vi.fn().mockResolvedValue(undefined) };
+    const templates = { selectBestTemplate: vi.fn().mockResolvedValue('template_1') };
+    const alerts = { checkAndAlert: vi.fn().mockResolvedValue(undefined) };
+    const usage = { assertCanGenerateForUser: vi.fn().mockResolvedValue('org_A') };
+    const progress = { emitProgress: vi.fn() };
+    const service = new GenerationsService(
+      extractor as never, {} as never, orchestrator as never, templates as never,
+      alerts as never, usage as never, progress as never, prisma as never,
+    );
+    return { service, prisma, alerts };
+  }
+
+  // Contract: with both new DTO fields absent, Prisma create.propertyData equals
+  // the complete legacy object above, with no new keys/defaults (AC3 and AC6).
+  it('stores the exact legacy propertyData when transaction and period are omitted', async () => {
+    const { service, prisma, alerts } = harness();
+    await service.generateFromChat(plainToInstance(GenerateFromChatDto, { prompt: 'A listing' }), 'user_1', 'org_A');
+
+    expect(prisma.infographic.create.mock.calls[0][0].data.propertyData).toStrictEqual(baselinePropertyData);
+    expect(JSON.stringify(prisma.infographic.create.mock.calls[0][0].data.propertyData)).toBe(JSON.stringify(baselinePropertyData));
+    await vi.waitFor(() => expect(alerts.checkAndAlert).toHaveBeenCalledWith('org_A'));
+  });
+
+  // Contract: explicit rent/month overrides a sale extraction and both fields
+  // reach the persisted propertyData without changing any other listing fact (AC3).
+  it('stores rent/month and overrides an extracted sale listing', async () => {
+    const { service, prisma, alerts } = harness('for_sale');
+    await service.generateFromChat(plainToInstance(GenerateFromChatDto, {
+      prompt: 'A rental', transaction: 'rent', rentalPeriod: 'month',
+    }), 'user_1', 'org_A');
+
+    expect(prisma.infographic.create.mock.calls[0][0].data.propertyData).toStrictEqual({
+      ...baselinePropertyData, listingType: 'for_rent', transaction: 'rent', rentalPeriod: 'month',
+    });
+    await vi.waitFor(() => expect(alerts.checkAndAlert).toHaveBeenCalledWith('org_A'));
+  });
+
+  // Contract: explicit sale overrides a rental extraction; omitted rentalPeriod
+  // remains absent in the exact persisted object (AC3).
+  it('stores sale and overrides an extracted rental listing', async () => {
+    const { service, prisma, alerts } = harness('for_rent');
+    await service.generateFromChat(plainToInstance(GenerateFromChatDto, {
+      prompt: 'A sale', transaction: 'sale',
+    }), 'user_1', 'org_A');
+
+    expect(prisma.infographic.create.mock.calls[0][0].data.propertyData).toStrictEqual({
+      ...baselinePropertyData, listingType: 'for_sale', transaction: 'sale',
+    });
+    await vi.waitFor(() => expect(alerts.checkAndAlert).toHaveBeenCalledWith('org_A'));
   });
 });

@@ -28,6 +28,82 @@ import { PropertiesService } from '../../src/modules/properties/services/propert
 import { CreatePropertyDto } from '../../src/modules/properties/dto/create-property.dto';
 import { PropertiesController } from '../../src/modules/properties/controllers/properties.controller';
 
+describe('PropertiesService — structured price persistence (US-PROP-002 T8)', () => {
+  const values = { amount: 50000, currency: 'INR', transaction: 'rent' as const, rentalPeriod: 'month' as const };
+  let service: PropertiesService;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    service = new PropertiesService();
+    mockPrisma.property.findFirst.mockResolvedValue({ id: 'p1', organizationId: 'org_A', ...values });
+    mockPrisma.property.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'p1', ...data }));
+    mockPrisma.property.update.mockImplementation(({ data }: any) =>
+      Promise.resolve({ id: 'p1', organizationId: 'org_A', ...values, ...data }),
+    );
+  });
+
+  // Contract: create writes all four structured values at Prisma data, using the caller's organization,
+  // when the valid DTO also carries forged ownership/id and unrelated fields from an internal caller.
+  it('creates with the structured values and only allowed fields plus the caller organization', async () => {
+    await service.create('org_A', {
+      headline: 'Rental', ...values, id: 'forged', organizationId: 'org_EVIL', proven: true,
+    } as any);
+
+    expect(mockPrisma.property.create).toHaveBeenCalledWith({
+      data: { headline: 'Rental', ...values, organizationId: 'org_A' },
+    });
+  });
+
+  // Contract: an owned property's update writes the four new values exactly and uses the route id,
+  // even if an internal caller includes forged ownership/id or unrelated metadata in the DTO.
+  it('updates all structured values without accepting forged ownership or unrelated fields', async () => {
+    await service.update('p1', 'org_A', {
+      ...values, id: 'forged', organizationId: 'org_EVIL', proven: true,
+    } as any);
+
+    expect(mockPrisma.property.findFirst).toHaveBeenCalledWith({ where: { id: 'p1', organizationId: 'org_A' } });
+    expect(mockPrisma.property.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: values });
+  });
+
+  // Contract: zero is a valid amount; create and update must each include data.amount = 0.
+  it('persists a zero amount on create and update', async () => {
+    await service.create('org_A', { amount: 0 });
+    await service.update('p1', 'org_A', { amount: 0 });
+
+    expect(mockPrisma.property.create).toHaveBeenCalledWith({ data: { amount: 0, organizationId: 'org_A' } });
+    expect(mockPrisma.property.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { amount: 0 } });
+  });
+
+  // Contract: changing amount alone writes exactly that field; omitted structured values retain
+  // their stored values in the returned row rather than being overwritten with defaults/undefined.
+  it('updates one structured field while preserving omitted stored fields', async () => {
+    const result = await service.update('p1', 'org_A', { amount: 60000, currency: undefined, transaction: undefined, rentalPeriod: undefined });
+
+    expect(mockPrisma.property.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { amount: 60000 } });
+    expect(result).toEqual({ id: 'p1', organizationId: 'org_A', ...values, amount: 60000 });
+  });
+
+  // Contract: legacy create data remains exactly the submitted legacy field plus caller org;
+  // a legacy headline update contains only headline and leaves stored structured values intact.
+  it('keeps legacy creates and updates unchanged when structured fields are omitted', async () => {
+    await service.create('org_A', { headline: 'Legacy' });
+    const result = await service.update('p1', 'org_A', { headline: 'Updated legacy' });
+
+    expect(mockPrisma.property.create).toHaveBeenCalledWith({ data: { headline: 'Legacy', organizationId: 'org_A' } });
+    expect(mockPrisma.property.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { headline: 'Updated legacy' } });
+    expect(result).toEqual({ id: 'p1', organizationId: 'org_A', ...values, headline: 'Updated legacy' });
+  });
+
+  // Contract: a structured update for a missing/other-org property yields 404 and zero writes.
+  it('rejects a structured-price update when the property is outside the caller organization', async () => {
+    mockPrisma.property.findFirst.mockResolvedValue(null);
+
+    await expect(service.update('p1', 'org_B', values)).rejects.toThrow(NotFoundException);
+    expect(mockPrisma.property.findFirst).toHaveBeenCalledWith({ where: { id: 'p1', organizationId: 'org_B' } });
+    expect(mockPrisma.property.update).not.toHaveBeenCalled();
+  });
+});
+
 describe('PropertiesService', () => {
   let service: PropertiesService;
 

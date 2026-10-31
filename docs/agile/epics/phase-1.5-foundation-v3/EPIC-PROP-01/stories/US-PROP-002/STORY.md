@@ -7,7 +7,7 @@ updated: 2026-10-30
 
 # Story Card — US-PROP-002 — Structured price: parser, schema and generation
 
-> **Status:** 🟡 Implementation in progress — scoped code and additive migration implemented; blocked on approval to extend PropertiesService's persistence allowlist. Independent Opus review pending. Not Done.
+> **Status:** Implemented with persistence verified; independent Opus APPROVE and security PASS. Browser sender checks, CI, staging verification and merge remain pending. Not Done.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-01-property-record](../../milestones/M-PROP-01-property-record.md)
 > **Size:** M
@@ -28,13 +28,13 @@ updated: 2026-10-30
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** A second migration (after US-PROP-001's), generated with `npx prisma migrate dev --name prop_price_fields`, adds nullable `amount DOUBLE PRECISION`, `currency TEXT` (default `'INR'`), `transaction TEXT` and `rentalPeriod TEXT` to `Property`. **Both** `create-property.dto.ts` and `update-property.dto.ts` accept them as optional: `amount` `@IsNumber() @Min(0)`, `currency` `@IsString() @MaxLength(8)`, `transaction` `@IsIn(['sale','rent'])`, `rentalPeriod` `@IsIn(['month','week','year','day'])` — the API runs `forbidNonWhitelisted: true`, so a field missing from either DTO makes that request 400. `PropertyInfo` in `client/src/hooks/usePropertyStore.ts` gains the same four as optional fields, `undefined` in `DEFAULT_PROPERTY`; `price: string` stays.
+- [x] **AC1 [happy-path]:** A second migration (after US-PROP-001's), generated with `npx prisma migrate dev --name prop_price_fields`, adds nullable `amount DOUBLE PRECISION`, `currency TEXT` (default `'INR'`), `transaction TEXT` and `rentalPeriod TEXT` to `Property`. **Both** `create-property.dto.ts` and `update-property.dto.ts` accept them as optional: `amount` `@IsNumber() @Min(0)`, `currency` `@IsString() @MaxLength(8)`, `transaction` `@IsIn(['sale','rent'])`, `rentalPeriod` `@IsIn(['month','week','year','day'])` — the API runs `forbidNonWhitelisted: true`, so a field missing from either DTO makes that request 400. `PropertyInfo` in `client/src/hooks/usePropertyStore.ts` gains the same four as optional fields, `undefined` in `DEFAULT_PROPERTY`; `price: string` stays.
 - [x] **AC2 [currency-edge]:** A new `parseIndianPrice()` export in **`shared/locale.ts`** (next to `formatPriceForLocale`, `extractCurrencyToken`, `groupDigitsIndian`) returns: `"4.2 Cr"` → 42,000,000; `"50 Lakh"` → 5,000,000; `"₹50,000 / month"` → 50,000 with currency `"₹"` and period `"month"`; `"50,000"` → 50,000; `"1231231"` → 1,231,231; and `null` for `"abc"`, `""`, `"xyz123"`. Formatting those amounts with `formatPriceForLocale(amount, 'en-IN', null)` gives `"₹4.2 Cr"`, `"₹50 Lakh"`, `"₹50,000"`, `"₹50,000"`, `"₹12.3 Lakh"`. All asserted in `api/tests/ai-generation/locale-price-parser.spec.ts` (new).
-- [ ] **AC3 [happy-path]:** `GenerateFromChatDto` (`api/src/modules/infographics/dto/generate-from-chat.dto.ts`) accepts optional `transaction` (`@IsIn(['sale','rent'])`) and `rentalPeriod` (`@IsIn(['month','week','year','day'])`). `GenerationsService` (`generations.service.ts`, where `propertyData` is built) copies them into `propertyData` and, when `transaction` is set, sets `listingType` to `'for_sale'` / `'for_rent'` from it instead of the extracted value. A request without them builds exactly the `propertyData` it builds today.
+- [x] **AC3 [happy-path]:** `GenerateFromChatDto` (`api/src/modules/infographics/dto/generate-from-chat.dto.ts`) accepts optional `transaction` (`@IsIn(['sale','rent'])`) and `rentalPeriod` (`@IsIn(['month','week','year','day'])`). `GenerationsService` (`generations.service.ts`, where `propertyData` is built) copies them into `propertyData` and, when `transaction` is set, sets `listingType` to `'for_sale'` / `'for_rent'` from it instead of the extracted value. A request without them builds exactly the `propertyData` it builds today.
 - [x] **AC4 [happy-path]:** `buildImagePrompt()` in `infographic-prompt.builder.ts` adds "- Listing type: FOR SALE" or "- Listing type: FOR RENT" when `propertyData.transaction` is set, and the rent price line carries the period ("₹50,000 / month"). `buildPrintedListing()` returns `intent: 'FOR SALE' | 'FOR RENT' | undefined`. `ExpectedText['key']` gains `'listingIntent'` with its `REPAIR_LOCATORS` entry `/\bFOR\s+(SALE|RENT)\b/i`, and `buildExpectedTexts` emits it when `intent` is set. New cases in `infographic-prompt.builder.spec.ts` and `printed-listing.spec.ts`; every existing case stays green.
 - [ ] **AC5 [happy-path]:** Both client generation senders — `RightSidebar.tsx` (the request built near the existing `currencyToken`, ~line 542) and `AIChatBox.tsx` (~line 803) — add `transaction` and `rentalPeriod` from `usePropertyStore` when they are set, and omit them when `undefined`; the request type in `client/src/lib/api.ts` (~line 114) gains both as optional.
 - [ ] **AC6 [rollback]:** With none of the new fields set (every existing design and Property), `npm run test:unit` is green with no expectation changed, and a generation request body is byte-identical to today's.
-- [ ] **AC7 [error-path]:** When either `CreatePropertyDto` or its inherited `UpdatePropertyDto` receives `amount: -1`, a non-number amount, a currency longer than 8 characters, `transaction: 'lease'`, an invalid rental period, or explicit `null` for any of the four new fields, validation rejects that field (HTTP 400 at the Properties endpoint); omitting the four fields is accepted. The new decorators in `create-property.dto.ts` use the existing `@ValidateIf((_, value) => value !== undefined)` pattern, inherited by `update-property.dto.ts`.
+- [x] **AC7 [error-path]:** When either `CreatePropertyDto` or its inherited `UpdatePropertyDto` receives `amount: -1`, a non-number amount, a currency longer than 8 characters, `transaction: 'lease'`, an invalid rental period, or explicit `null` for any of the four new fields, validation rejects that field (HTTP 400 at the Properties endpoint); omitting the four fields is accepted. The new decorators in `create-property.dto.ts` use the existing `@ValidateIf((_, value) => value !== undefined)` pattern, inherited by `update-property.dto.ts`.
 
 ---
 
@@ -53,6 +53,8 @@ updated: 2026-10-30
 - **Branch:** `feat/prop/us-prop-002-structured-price` (base: `feat/prop/m-01-property-record`)
 - **PR:** #_____
 - **Primary files touched:**
+  - `api/src/modules/properties/services/properties.service.ts` - approved persistence allowlist extension (T8)
+  - `api/tests/properties/properties.service.spec.ts` - approved create/update, omission and ownership regression coverage (T8)
   - `shared/locale.ts` — `ParsedPrice` + `parseIndianPrice()` (new exports in the existing file)
   - `api/tests/ai-generation/locale-price-parser.spec.ts` — new
   - `api/prisma/schema.prisma` + `api/prisma/migrations/<ts>_prop_price_fields/` — four columns (generated)
@@ -130,20 +132,20 @@ The generated TC table maps to AC numbers. Original manual scenarios remain expl
 
 | ID | Given / When / Then | Evidence / status |
 |---|---|---|
-| MANUAL-002-PERSIST | Given a throwaway Property, when PUT sends transaction rent, rentalPeriod month and amount 50000, then the stored row contains all three; transaction lease returns 400 | BLOCKED / observed failure: valid POST/PUT return 201/200, but GET and direct DB check do not retain the structured fields because PropertiesService's persistence allowlist excludes them. HTTP verification exited 1. That service is outside the approved file list; coordinator requested scope approval |
+| MANUAL-002-PERSIST | Given a throwaway Property, when POST and PUT set structured price fields, then GET and the stored row retain all four fields | PASS: actual authenticated POST 201, changed PUT 200, GET 200 and direct DB checks; omission preserves values, zero amount persists; invalid/null POST and PUT return 400; scoped cleanup passed |
 | MANUAL-002-SENDERS | Given rent/month in usePropertyStore, when generating separately from sidebar and chat, then each request carries transaction/rentalPeriod | PENDING browser/runtime evidence; scoped sender code implemented |
 | MANUAL-002-LEGACY | Given the new store fields are undefined, when each sender serializes a legacy generation request, then its body is byte-identical to baseline and omits both keys | PENDING browser/request evidence; legacy E3 prompt regression remains green |
-| MANUAL-002-VALIDATION | Given each new Property field independently null or invalid, when POST/PUT runs, then HTTP 400 results and stored facts remain unchanged | PASS for validation: actual POST and PUT each rejected nine invalid/null payloads with HTTP 400. Persistence of valid structured fields remains blocked separately |
+| MANUAL-002-VALIDATION | Given each new Property field independently null or invalid, when POST/PUT runs, then HTTP 400 results and stored facts remain unchanged | PASS for validation: actual POST and PUT each rejected nine invalid/null payloads with HTTP 400. Valid structured-field persistence now passes; see MANUAL-002-PERSIST and T8 evidence |
 | MANUAL-002-MIGRATION | Given the shared dev/staging database after 001, when the second additive migration runs, then only the four nullable Property columns are added without reset | PASS: `20261030135830_prop_price_fields` applied, command exit 0; no drift/reset; Prisma client regenerated |
 
-Targeted parser/locale/prompt/printed-listing checks pass 137/137. API TypeScript check exit 0. Coordinator-confirmed full Gate 1: `npm run check` exit 0; `npm run test:unit` exit 0 (919 backend passes; 375 client passes and one existing skip). These green automated gates do not override the observed persistence failure. HTTP checks used the production ts-node loader. Scoped throwaway account/Property/organization cleanup passed; after migration and 005 cleanup the DB remained at 191 designs, zero Properties and zero linked designs.
+Final Gate 1: `npm run check` exit 0; `npm run test:unit` exit 0 (928 backend and 375 client tests passed; one existing client skip). Targeted service spec 38/38 and parser/DTO/generation spec 58/58 passed. Authenticated HTTP and direct DB persistence passed with scoped cleanup; post-check retained 191 designs, zero Properties and zero linked designs. Independent Opus APPROVE/security PASS is recorded in [OPUS-REVIEW-T8.md](./OPUS-REVIEW-T8.md). Browser sender checks remain pending.
 
 ---
 
 ## Definition of Done
 
 - [ ] All ACs checked ✅ · all test cases run and recorded
-- [x] `npm run check` · `npm run test:unit` pass — both exit 0, 2026-10-30; targeted parser/locale/printed-listing/prompt specs 137/137 pass. Persistence scope blocker remains open.
+- [x] `npm run check` and `npm run test:unit` both exit 0, 2026-10-30 (928 backend, 375 client passed; one existing skip). Persistence blocker resolved and HTTP/DB verification passed.
 - [ ] Gate 4 — migration applied on staging by the Railway pre-deploy `migrate deploy`; no drift
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
@@ -181,3 +183,31 @@ Targeted parser/locale/prompt/printed-listing checks pass 137/137. API TypeScrip
 ---
 
 *Story drafted: 2026-10-29 · hardened: 2026-10-29 · split: 2026-10-30*
+
+### 2026-10-30 - Resume: independent Opus review
+
+- Requested Codex implementation / Opus review assignment retained. Independent claude-opus-5-5 static review is saved in [OPUS-REVIEW.md](./OPUS-REVIEW.md); source was supplied with reviewer tools disabled. Review success is not runtime or deployment verification.
+- See the review for blocking findings. Existing service persistence blocker still requires the explicit two-file scope approval requested by the saved handoff and runbook. No service or test edits made while that decision is pending.
+- No push, PR, merge, live seed refresh, production deploy or story closeout performed.
+
+### 2026-10-30 - T8 approved PropertiesService persistence follow-up
+
+- Product owner explicitly approved the previously requested two-file extension: PropertiesService and its existing unit spec. STORY primary files and TASKS map updated; ORION audit passed and lock refreshed before implementation. Historical blocked entries above describe the earlier state.
+- Independent test author first ran the original service spec: 32/32 passed. Six regression tests added: RED exit 1 (4 failed / 34 passed), then GREEN exit 0 (38/38) after four allowlist keys were added. Tests cover create/update data, zero amount, partial/omitted fields, forged ownership and cross-organization denial. No existing expectation weakened.
+- Production fix adds only amount, currency, transaction and rentalPeriod to PROPERTY_FIELDS. Explicit field picking, omission behavior and organization guards are retained. Applied migration untouched.
+- First Opus re-review confirmed the persistence fix and security, but requested AC3/AC6 generation service test coverage and current status documentation. Adding exact legacy/rent/sale service assertions in the already-scoped locale-price-parser spec; no new file scope.
+- Full Gate 1, successful local HTTP/DB smoke and final Opus verdict will be recorded below when observed. Browser sender checks, staging migration/BL-50, PR/merge and closeout remain pending.
+
+### 2026-10-30 - T8 live verification evidence
+
+- Gate 1 before the final generation-test follow-up: npm run check exit 0; npm run test:unit exit 0 (925 backend passes, 375 client passes, one existing client skip). Final rerun after added generation tests is recorded separately.
+- Gate 4 local: authenticated real NestJS/ts-node API health passed; POST and changed PUT persist amount/currency/transaction/rentalPeriod, GET and direct Prisma reads agree, an omitted-fields PUT preserves values, and amount zero persists. Nine invalid/null payloads each on POST and PUT return 400. Probe exit 0. Initial cold-start timeout was retried successfully after the unit workload finished.
+- Scoped throwaway user/organization/Property cleanup passed. Read-only post-check: 191 designs, zero Properties, zero linked designs, five curated templates with metadata still unchanged. No migration or seed operation performed. Verification API stopped.
+- This backend follow-up changes no UI: Gates 2/3 are not triggered by the T8 fix. The original story browser sender/legacy body checks remain pending, as do staging migration deployment, BL-50, CI, PR/merge and closeout. T7 remains unchecked.
+
+### 2026-10-30 - T8 final verification and independent approval
+
+- Final Gate 1 after all test additions: npm run check exit 0; npm run test:unit exit 0 (928 backend tests / 62 files; 375 client tests / 21 files, one existing client skip). Logs: root .agent-logs/prop-002-final-check.log and prop-002-final-unit.log. Independent generation-service cases pass for exact legacy payload, rent override and sale override.
+- Final Opus re-review: APPROVE, no blocking findings, security PASS. Earlier review is retained as history; latest verdict is [OPUS-REVIEW-T8.md](./OPUS-REVIEW-T8.md). Current-state persistence blockers in the manual table/DoD and T8 task boxes are corrected. Remaining non-blocking suggestions are in the review for later scoped work.
+- Local Gate 4 health, authenticated POST/PUT/GET and direct DB persistence passed; throwaway cleanup passed and verification API stopped. Applied migration unchanged; no seed refresh performed.
+- Original story T7, AC5 and AC6 stay unchecked for browser sender/legacy request evidence. CI, staging migrate-deploy/BL-50, PR/merge and closeout remain pending. No push, merge, production deployment or story closeout.

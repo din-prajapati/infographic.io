@@ -88,3 +88,8 @@ generated poster.
 - Independent Opus review, production/BL-50 checks, staging E2E, PR merge and closeout remain pending. No production operation performed.
 
 *Epic created: 2026-10-29*
+
+### 2026-10-30 - US-PROP-002 T8 persistence follow-up approved and verified
+- Product owner approved PropertiesService and its existing spec. Four explicit allowlist keys now persist structured price on create/update; six independent persistence tests and three generation-service contract tests added within approved scope.
+- Final Gate 1 exits 0: type checks, 928 backend and 375 client tests passed (one existing client skip). Live local HTTP/DB create/update/get/omission/zero verification and scoped cleanup passed; 191 designs, zero Properties, zero linked designs remain. Applied migration and curated seeds untouched.
+- Independent Opus APPROVE and security PASS; see US-PROP-002/OPUS-REVIEW-T8.md. Historical blocker above is resolved. Browser sender/legacy request checks, CI, staging verification/BL-50 and merge/closeout remain pending; story is not Done.

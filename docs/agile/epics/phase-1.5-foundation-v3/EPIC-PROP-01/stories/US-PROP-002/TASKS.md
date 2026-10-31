@@ -80,10 +80,12 @@ Execution exception authorized by the user: separate Codex QA/test/implementatio
 | File | Task(s) | Change type |
 |---|:--:|---|
 | `shared/locale.ts` | T1 | new exports |
-| `api/tests/ai-generation/locale-price-parser.spec.ts` | T2 | new |
+| `api/tests/ai-generation/locale-price-parser.spec.ts` | T2, T8 | parser/DTO and generation service contract tests |
 | `api/prisma/schema.prisma` | T3 | 4 columns (+ generated migration) |
 | `api/src/modules/properties/dto/create-property.dto.ts` | T3 | DTO fields |
 | `api/src/modules/properties/dto/update-property.dto.ts` | T3 | DTO fields |
+| `api/src/modules/properties/services/properties.service.ts` | T8 | persist four structured fields via explicit allowlist |
+| `api/tests/properties/properties.service.spec.ts` | T8 | persistence, omission and ownership regression tests |
 | `client/src/hooks/usePropertyStore.ts` | T3 | type fields |
 | `api/src/modules/infographics/dto/generate-from-chat.dto.ts` | T4 | 2 fields |
 | `api/src/modules/infographics/services/generations.service.ts` | T4 | copy + listingType |
@@ -97,6 +99,17 @@ Execution exception authorized by the user: separate Codex QA/test/implementatio
 ---
 
 ## Test Commands
+
+### T8 - Approved persistence follow-up (2026-10-30)
+
+User explicitly approved PropertiesService changes after the two-file scope question.
+- [x] Independent test author: failing create/update persistence tests in the existing service spec; exact Prisma data assertions for amount, currency, transaction and rentalPeriod, omission/carry-forward and ownership protection.
+- [x] Extend only the explicit PROPERTY_FIELDS allowlist with those four keys.
+- [x] Rerun targeted and full Gate 1, local authenticated HTTP/DB persistence check, file-scope check and independent Opus review. Keep T7 pending for outstanding browser sender checks.
+
+No migration changes, live seed refresh, production deploy or closeout.
+
+Opus follow-up: add AC3/AC6 exact generation service propertyData assertions to the already-scoped locale-price-parser spec (which also houses generation DTO coverage): legacy shape with absent new fields, rent overriding extracted sale, and sale overriding extracted rent. No additional file or production scope.
 
 ```bash
 npm run check
@@ -115,3 +128,5 @@ cd api && npx vitest run tests/ai-generation/locale-price-parser.spec.ts tests/a
 ---
 
 *Tasks created: 2026-10-29 · rewritten for the split: 2026-10-30*
+
+T8 final evidence (2026-10-30): independent RED 4 failed / 34 passed; service GREEN 38/38; parser/DTO/generation GREEN 58/58; final check exit 0; final unit exit 0 (928 backend, 375 client, one existing client skip); live authenticated HTTP/DB persistence and cleanup exit 0; independent Opus APPROVE/security PASS. Full file-scope validation is run on the saved T8 commit. T7 remains open for browser sender checks. No migration edits or production operations.
