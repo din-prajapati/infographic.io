@@ -69,7 +69,7 @@ Execution exception authorized by the user: separate Codex QA/test/implementatio
 **ACs:** AC5, AC6 · **Effort:** XS
 
 ### T7 — Verify
-- [ ] `npm run check`, `npm run test:unit`; TC-PROP-002-05 and -06 by hand; record in STORY.md.
+- [x] `npm run check`, `npm run test:unit`; TC-PROP-002-05 and -06 by hand; record in STORY.md.
 
 2026-10-30 coordinator evidence: full `npm run check` exit 0; full `npm run test:unit` exit 0 (919 backend passes; 375 client passes / 1 existing skip). Actual local HTTP POST/PUT validation rejected nine invalid/null payloads each with 400; valid POST/PUT returned 201/200 but GET/direct DB checks failed to persist structured fields. HTTP verification exit 1: BLOCKED by the out-of-scope PropertiesService persistence allowlist. Cleanup passed; DB counts returned to 191 designs, zero Properties and zero linked designs. Keep T7 unchecked until persistence scope is approved/fixed and browser/manual sender evidence is complete.
 
@@ -130,3 +130,7 @@ cd api && npx vitest run tests/ai-generation/locale-price-parser.spec.ts tests/a
 *Tasks created: 2026-10-29 · rewritten for the split: 2026-10-30*
 
 T8 final evidence (2026-10-30): independent RED 4 failed / 34 passed; service GREEN 38/38; parser/DTO/generation GREEN 58/58; final check exit 0; final unit exit 0 (928 backend, 375 client, one existing client skip); live authenticated HTTP/DB persistence and cleanup exit 0; independent Opus APPROVE/security PASS. Full file-scope validation is run on the saved T8 commit. T7 remains open for browser sender checks. No migration edits or production operations.
+
+### 2026-10-31 - T7 browser evidence complete; full visual coverage pending
+
+Actual Opus/Claude in Chrome sender set/unset and pre-002 byte-identical comparisons passed for both real handlers (227 sidebar / 250 chat bytes), with synthetic in-memory store/conversation fixtures and generation calls intercepted. Gate 1 rerun exits 0 (928 backend, 375 client passing, one existing skip). BROWSER-VERIFICATION.md records screenshots, method, exact requests and limits. T7/AC5/AC6 are complete; full mobile/visual coverage, repository-wide E2E, CI, staging/BL-50, PR/merge and closeout remain open. Applied migration and source code unchanged. Earlier pending T7 notes above are historical.

@@ -7,7 +7,7 @@ updated: 2026-10-30
 
 # Story Card — US-PROP-002 — Structured price: parser, schema and generation
 
-> **Status:** Implemented with persistence verified; independent Opus APPROVE and security PASS. Browser sender checks, CI, staging verification and merge remain pending. Not Done.
+> **Status:** Implemented; all seven ACs verified locally, Opus APPROVE/security PASS, and browser sender/baseline checks passed. Full mobile/visual coverage, CI, staging verification and merge remain pending. Not Done.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-01-property-record](../../milestones/M-PROP-01-property-record.md)
 > **Size:** M
@@ -32,8 +32,8 @@ updated: 2026-10-30
 - [x] **AC2 [currency-edge]:** A new `parseIndianPrice()` export in **`shared/locale.ts`** (next to `formatPriceForLocale`, `extractCurrencyToken`, `groupDigitsIndian`) returns: `"4.2 Cr"` → 42,000,000; `"50 Lakh"` → 5,000,000; `"₹50,000 / month"` → 50,000 with currency `"₹"` and period `"month"`; `"50,000"` → 50,000; `"1231231"` → 1,231,231; and `null` for `"abc"`, `""`, `"xyz123"`. Formatting those amounts with `formatPriceForLocale(amount, 'en-IN', null)` gives `"₹4.2 Cr"`, `"₹50 Lakh"`, `"₹50,000"`, `"₹50,000"`, `"₹12.3 Lakh"`. All asserted in `api/tests/ai-generation/locale-price-parser.spec.ts` (new).
 - [x] **AC3 [happy-path]:** `GenerateFromChatDto` (`api/src/modules/infographics/dto/generate-from-chat.dto.ts`) accepts optional `transaction` (`@IsIn(['sale','rent'])`) and `rentalPeriod` (`@IsIn(['month','week','year','day'])`). `GenerationsService` (`generations.service.ts`, where `propertyData` is built) copies them into `propertyData` and, when `transaction` is set, sets `listingType` to `'for_sale'` / `'for_rent'` from it instead of the extracted value. A request without them builds exactly the `propertyData` it builds today.
 - [x] **AC4 [happy-path]:** `buildImagePrompt()` in `infographic-prompt.builder.ts` adds "- Listing type: FOR SALE" or "- Listing type: FOR RENT" when `propertyData.transaction` is set, and the rent price line carries the period ("₹50,000 / month"). `buildPrintedListing()` returns `intent: 'FOR SALE' | 'FOR RENT' | undefined`. `ExpectedText['key']` gains `'listingIntent'` with its `REPAIR_LOCATORS` entry `/\bFOR\s+(SALE|RENT)\b/i`, and `buildExpectedTexts` emits it when `intent` is set. New cases in `infographic-prompt.builder.spec.ts` and `printed-listing.spec.ts`; every existing case stays green.
-- [ ] **AC5 [happy-path]:** Both client generation senders — `RightSidebar.tsx` (the request built near the existing `currencyToken`, ~line 542) and `AIChatBox.tsx` (~line 803) — add `transaction` and `rentalPeriod` from `usePropertyStore` when they are set, and omit them when `undefined`; the request type in `client/src/lib/api.ts` (~line 114) gains both as optional.
-- [ ] **AC6 [rollback]:** With none of the new fields set (every existing design and Property), `npm run test:unit` is green with no expectation changed, and a generation request body is byte-identical to today's.
+- [x] **AC5 [happy-path]:** Both client generation senders — `RightSidebar.tsx` (the request built near the existing `currencyToken`, ~line 542) and `AIChatBox.tsx` (~line 803) — add `transaction` and `rentalPeriod` from `usePropertyStore` when they are set, and omit them when `undefined`; the request type in `client/src/lib/api.ts` (~line 114) gains both as optional.
+- [x] **AC6 [rollback]:** With none of the new fields set (every existing design and Property), `npm run test:unit` is green with no expectation changed, and a generation request body is byte-identical to today's.
 - [x] **AC7 [error-path]:** When either `CreatePropertyDto` or its inherited `UpdatePropertyDto` receives `amount: -1`, a non-number amount, a currency longer than 8 characters, `transaction: 'lease'`, an invalid rental period, or explicit `null` for any of the four new fields, validation rejects that field (HTTP 400 at the Properties endpoint); omitting the four fields is accepted. The new decorators in `create-property.dto.ts` use the existing `@ValidateIf((_, value) => value !== undefined)` pattern, inherited by `update-property.dto.ts`.
 
 ---
@@ -116,13 +116,13 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PROP-002-01 | Unit | P0 | happy-path: A second migration (after US-PROP-001's), generated with … | 🔲 | |
-| TC-PROP-002-02 | Unit | P1 | currency-edge: A new `parseIndianPrice()` export in **** (next to `forma… | 🔲 | |
-| TC-PROP-002-03 | Unit | P0 | happy-path: `GenerateFromChatDto` () accepts optional `transaction` (… | 🔲 | |
-| TC-PROP-002-04 | Unit | P0 | happy-path: `buildImagePrompt()` in `infographic-prompt.builder.ts` a… | 🔲 | |
-| TC-PROP-002-05 | Unit | P0 | happy-path: Both client generation senders — `RightSidebar.tsx` (the … | 🔲 | |
-| TC-PROP-002-06 | Integration | P1 | rollback: With none of the new fields set (every existing design an… | 🔲 | |
-| TC-PROP-002-07 | Unit | P0 | error-path: When either `CreatePropertyDto` or its inherited `UpdateP… | 🔲 | |
+| TC-PROP-002-01 | Unit | P0 | happy-path: A second migration (after US-PROP-001's), generated with … | PASS | See unit/API evidence and BROWSER-VERIFICATION.md; delivery gates remain separate |
+| TC-PROP-002-02 | Unit | P1 | currency-edge: A new `parseIndianPrice()` export in **** (next to `forma… | PASS | See unit/API evidence and BROWSER-VERIFICATION.md; delivery gates remain separate |
+| TC-PROP-002-03 | Unit | P0 | happy-path: `GenerateFromChatDto` () accepts optional `transaction` (… | PASS | See unit/API evidence and BROWSER-VERIFICATION.md; delivery gates remain separate |
+| TC-PROP-002-04 | Unit | P0 | happy-path: `buildImagePrompt()` in `infographic-prompt.builder.ts` a… | PASS | See unit/API evidence and BROWSER-VERIFICATION.md; delivery gates remain separate |
+| TC-PROP-002-05 | Unit | P0 | happy-path: Both client generation senders — `RightSidebar.tsx` (the … | PASS | See unit/API evidence and BROWSER-VERIFICATION.md; delivery gates remain separate |
+| TC-PROP-002-06 | Integration | P1 | rollback: With none of the new fields set (every existing design an… | PASS | See unit/API evidence and BROWSER-VERIFICATION.md; delivery gates remain separate |
+| TC-PROP-002-07 | Unit | P0 | error-path: When either `CreatePropertyDto` or its inherited `UpdateP… | PASS | See unit/API evidence and BROWSER-VERIFICATION.md; delivery gates remain separate |
 
 **Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked
 
@@ -133,19 +133,20 @@ The generated TC table maps to AC numbers. Original manual scenarios remain expl
 | ID | Given / When / Then | Evidence / status |
 |---|---|---|
 | MANUAL-002-PERSIST | Given a throwaway Property, when POST and PUT set structured price fields, then GET and the stored row retain all four fields | PASS: actual authenticated POST 201, changed PUT 200, GET 200 and direct DB checks; omission preserves values, zero amount persists; invalid/null POST and PUT return 400; scoped cleanup passed |
-| MANUAL-002-SENDERS | Given rent/month in usePropertyStore, when generating separately from sidebar and chat, then each request carries transaction/rentalPeriod | PENDING browser/runtime evidence; scoped sender code implemented |
-| MANUAL-002-LEGACY | Given the new store fields are undefined, when each sender serializes a legacy generation request, then its body is byte-identical to baseline and omits both keys | PENDING browser/request evidence; legacy E3 prompt regression remains green |
+| MANUAL-002-SENDERS | Given rent/month in usePropertyStore, when generating separately from sidebar and chat, then each request carries transaction/rentalPeriod | PASS: Opus/Claude in Chrome clicked both real handlers with the disclosed in-memory store fixture and captured both raw bodies; generation intercepted before provider calls. See BROWSER-VERIFICATION.md |
+| MANUAL-002-LEGACY | Given the new store fields are undefined, when each sender serializes a legacy generation request, then its body is byte-identical to baseline and omits both keys | PASS: both actual sender bodies omit the keys and match the pre-002 build exactly, sidebar 227 bytes / chat 250 bytes; fixed synthetic conversation fixture; root independently verified raw string equality. See BROWSER-VERIFICATION.md |
 | MANUAL-002-VALIDATION | Given each new Property field independently null or invalid, when POST/PUT runs, then HTTP 400 results and stored facts remain unchanged | PASS for validation: actual POST and PUT each rejected nine invalid/null payloads with HTTP 400. Valid structured-field persistence now passes; see MANUAL-002-PERSIST and T8 evidence |
 | MANUAL-002-MIGRATION | Given the shared dev/staging database after 001, when the second additive migration runs, then only the four nullable Property columns are added without reset | PASS: `20261030135830_prop_price_fields` applied, command exit 0; no drift/reset; Prisma client regenerated |
 
-Final Gate 1: `npm run check` exit 0; `npm run test:unit` exit 0 (928 backend and 375 client tests passed; one existing client skip). Targeted service spec 38/38 and parser/DTO/generation spec 58/58 passed. Authenticated HTTP and direct DB persistence passed with scoped cleanup; post-check retained 191 designs, zero Properties and zero linked designs. Independent Opus APPROVE/security PASS is recorded in [OPUS-REVIEW-T8.md](./OPUS-REVIEW-T8.md). Browser sender checks remain pending.
+Final Gate 1: `npm run check` exit 0; `npm run test:unit` exit 0 (928 backend and 375 client tests passed; one existing client skip). Targeted service spec 38/38 and parser/DTO/generation spec 58/58 passed. Authenticated HTTP and direct DB persistence passed with scoped cleanup; post-check retained 191 designs, zero Properties and zero linked designs. Independent Opus APPROVE/security PASS is recorded in [OPUS-REVIEW-T8.md](./OPUS-REVIEW-T8.md). Browser sender checks now pass; mobile/full visual coverage remains pending.
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅ · all test cases run and recorded
+- [x] All ACs checked ✅ · all test cases run and recorded
 - [x] `npm run check` and `npm run test:unit` both exit 0, 2026-10-30 (928 backend, 375 client passed; one existing skip). Persistence blocker resolved and HTTP/DB verification passed.
+- [ ] Gate 2/3: full mobile/visual coverage and repository-wide E2E remain pending; targeted browser sender checks passed, desktop light/dark inspected with contrast findings (see BROWSER-VERIFICATION.md).
 - [ ] Gate 4 — migration applied on staging by the Railway pre-deploy `migrate deploy`; no drift
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
@@ -211,3 +212,11 @@ Final Gate 1: `npm run check` exit 0; `npm run test:unit` exit 0 (928 backend an
 - Final Opus re-review: APPROVE, no blocking findings, security PASS. Earlier review is retained as history; latest verdict is [OPUS-REVIEW-T8.md](./OPUS-REVIEW-T8.md). Current-state persistence blockers in the manual table/DoD and T8 task boxes are corrected. Remaining non-blocking suggestions are in the review for later scoped work.
 - Local Gate 4 health, authenticated POST/PUT/GET and direct DB persistence passed; throwaway cleanup passed and verification API stopped. Applied migration unchanged; no seed refresh performed.
 - Original story T7, AC5 and AC6 stay unchecked for browser sender/legacy request evidence. CI, staging migrate-deploy/BL-50, PR/merge and closeout remain pending. No push, merge, production deployment or story closeout.
+
+### 2026-10-31 - T7 browser sender and baseline verification
+
+- Opus used Claude in Chrome in the user-confirmed signed-in session. Actual RightSidebar Quick Generate and AIChatBox Send passed set-field and undefined-omission checks; two actual pre-002 sender captures matched the current unset bodies byte-for-byte (227 / 250 bytes). Root independently checked the report strings, exact field values and omissions with exit 0. Method and raw requests are in [BROWSER-VERIFICATION.md](./BROWSER-VERIFICATION.md).
+- New transaction/period values used a disclosed in-memory store fixture; visible controls belong to 007. Generation and synthetic-conversation writes were intercepted, no paid calls or saved designs. Browser test state/wrappers restored. Current branch restored after the baseline pass.
+- Gate 1 rerun before this evidence commit: check exit 0; unit exit 0 (928 backend, 375 client passes, one existing client skip). T7 and AC5/AC6 now pass. Original story delivery gates remain open.
+- Desktop dark visible controls passed. Light CSS was inspected through a per-tab DOM fixture, with Premium-label and button contrast findings. Actual 375px viewport remained blocked by Chrome resizing limitations, so full Gate 2 is not passed. No repository-wide Playwright run or full Gate 3 pass claimed.
+- Chat currencyToken QA reproduced on baseline and current builds; separately scoped follow-up. No source, CSS, migration, seed, PR, push, merge or deployment changes in this verification. Story is not Done.

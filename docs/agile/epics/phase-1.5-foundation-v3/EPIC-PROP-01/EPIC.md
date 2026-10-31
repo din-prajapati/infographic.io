@@ -93,3 +93,7 @@ generated poster.
 - Product owner approved PropertiesService and its existing spec. Four explicit allowlist keys now persist structured price on create/update; six independent persistence tests and three generation-service contract tests added within approved scope.
 - Final Gate 1 exits 0: type checks, 928 backend and 375 client tests passed (one existing client skip). Live local HTTP/DB create/update/get/omission/zero verification and scoped cleanup passed; 191 designs, zero Properties, zero linked designs remain. Applied migration and curated seeds untouched.
 - Independent Opus APPROVE and security PASS; see US-PROP-002/OPUS-REVIEW-T8.md. Historical blocker above is resolved. Browser sender/legacy request checks, CI, staging verification/BL-50 and merge/closeout remain pending; story is not Done.
+
+### 2026-10-31 - US-PROP-002 T7 browser sender evidence
+- Opus/Claude in Chrome confirmed both actual senders include rent/month when set and omit undefined fields. Real pre-002 captures match legacy bodies exactly, 227 / 250 bytes; root independently verified equality. All seven story ACs now checked locally; Opus/security approval retained.
+- Gate 1 rerun passed (928 backend, 375 client, one existing skip). Dark desktop checked; light inspected with contrast findings; genuine 375px viewport remains blocked. Full Gate 2/3, CI, staging/BL-50 and merge/closeout remain pending. Current build restored, no paid calls/writes/saves or source changes. See US-PROP-002/BROWSER-VERIFICATION.md.
