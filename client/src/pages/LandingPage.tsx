@@ -44,7 +44,7 @@ const showcaseTemplates = [
   { id: 3, title: "Commercial Property", format: "LinkedIn Banner & Web", image: carouselImage3, badge: "16:9" },
   { id: 4, title: "Open House Flyer", format: "Print Ready PDF", image: carouselImage1, badge: "A4" },
   { id: 5, title: "Quarterly Market Report", format: "Email Newsletter Header", image: carouselImage2, badge: "3:1" },
-  { id: 6, title: "Agent Branding Showcase", format: "MLS Compliant Format", image: carouselImage3, badge: "MLS" },
+  { id: 6, title: "Agent Branding Showcase", format: "Branded Listing Flyer", image: carouselImage3, badge: "Brand" },
 ];
 
 // Item 1 (PRD, Approved) — the mockup's trust marquee named real competitor brokerages
@@ -149,7 +149,7 @@ const faqs = [
   {
     question: "What is Buildographic and how does it work?",
     answer:
-      "Buildographic transforms your property listings into stunning AI marketing designs. Enter your property details, choose a template, and our system creates professional marketing materials ready for social media, MLS, and print.",
+      "Buildographic transforms your property listings into stunning AI marketing designs. Enter your property details, choose a template, and our system creates professional marketing materials ready for social media, property portals, and print.",
   },
   {
     question: "What can I create with Buildographic?",
@@ -169,7 +169,7 @@ const faqs = [
   {
     question: "What formats can I download?",
     answer:
-      "All plans include high-resolution PNG and JPG downloads. Images are optimized for social media, MLS, and print-ready sizing. PDF export is coming soon.",
+      "All plans include high-resolution PNG and JPG downloads. Images are optimized for social media, property portals, and print-ready sizing. PDF export is coming soon.",
   },
 ];
 
