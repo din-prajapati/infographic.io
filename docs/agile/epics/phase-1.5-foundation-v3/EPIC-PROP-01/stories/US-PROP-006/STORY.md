@@ -50,16 +50,18 @@ Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seed
 | # | Browser result | What was seen |
 |---|---|---|
 | V1 | ✅ | Listings → listing → **Create design** → Choose a format → editor URL carries `propertyId`; banner "Property loaded in the Listing panel. Review it, then Apply to design…"; "22 pending updates · Apply first"; canvas "no listing applied yet". |
-| V2 | ✅ (reopen) | Reopening the linked design restored its snapshot ("Canvas: Shela House · For rent", headline, ₹60,000 / month); the listing page shows the design as "Property linked". A first save of a brand-new design was not run. |
-| V3 | ⏸ Not run | Save-back with an expected version and the 409 conflict path were not exercised, to avoid writing to the shared listing. Covered by `e2e/listings/listings.spec.ts`. |
-| V4 | ◐ Partial | Listing unchanged since save → reopen staged nothing (Apply disabled, 0 pending) ✅. The changed-listing path (stage latest as pending with a notice) was not exercised — it needs an edit to the shared listing. |
+| V2 | ✅ | Reopening the linked design restored its snapshot ("Canvas: Shela House · For rent", headline, ₹60,000 / month). Re-run 2026-11-30 with a brand-new design: Apply + Save → `PUT` 200; `GET /properties/:id/designs` lists it (`Infographic.propertyId` link) and `v3Listing.appliedListingId` matches. |
+| V3 | ✅ data / ⚠️ feedback | Re-run 2026-11-30 on a throwaway listing ("QA throwaway - delete me"): editor **Save property** → `PUT` 200, version 1 → 2. Listing changed elsewhere (version 3), then a stale save from the editor → **409**, server kept version 3 — nothing overwritten. But see F3: the editor's conflict feedback is off-screen and has no Reload latest / Keep editing. |
+| V4 | ✅ | Re-run 2026-11-30 on the throwaway listing. Unapplied edits saved with the design → reopen keeps them, notice "…Your unapplied listing edits are kept…". No unapplied edits → reopen stages the latest listing (headline "Headline v4 (other tab)") as 1 pending update with the notice "…The latest details are in the Listing panel…"; artwork unchanged; status stays Saved; no design write. Listing unchanged → nothing staged. |
 | V5 | ✅ | `/listings`: 4 cards with prices; search "Shela" → 1 result, query kept in the URL (`?q=Shela`); card → listing page with its designs and **Create design**. |
 
 **Findings**
 - **F1** — on a new blank design, picking **Luxury Home Showcase** in the Templates panel did not apply it (canvas stayed at 0 elements). Template application belongs to US-EDIT-022, but it blocks the "Create design from a listing" journey when no template is chosen at format time. Cause: the property handoff staged the listing as an edit, so picking a template raised a native unsaved-changes prompt; dismissed, the pick was dropped silently. ✅ **Fixed 2026-11-30** (`4e31511`): staging is a clean starting point, as on reopen; new E2E test in `e2e/editor/v3-property-handoff.spec.ts`; re-checked in the browser — 0 prompts, separate Design created with 14 elements.
 - **F2** — a new design showed "A local recovery draft is available" immediately (left untouched). Likely the same cause as F1 (the handoff counted as an edit, so a draft was kept); after the fix a new listing design is pristine (Save disabled). Drafts already in browser storage stay until discarded.
 
-**Pending:** V3 and V4 changed-listing path in a browser, using a disposable listing; staging Gate 2 after merge; PR #91 merge.
+- **F3** — editor conflict feedback: after a 409 the message "Property changed. Reload the saved property before saving again." is drawn at the top of the property form, ~800 px above **Save property** and off-screen, so the user sees nothing happen; there is no Reload latest / Keep editing in the editor (they exist only on the listing page, `ListingDetailPage.tsx:161`). The V3 evidence `e2e/listings/listings.spec.ts` covers the listing page, not the editor. **Open.**
+
+**Pending:** F3; staging Gate 2 after merge; PR #91 merge.
 
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 

@@ -51,18 +51,18 @@ Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seed
 |---|---|---|
 | V1 | ✅ | Listing → Paste text → **Extract & review** listed 8 facts, each with its source snippet ("3 bathrooms", "for sale", "1.85 Cr"). Network log: no extraction or AI request. |
 | V2 | ✅ | Selected 2 of 8 facts → "2 pending changes"; unselected bathrooms (2) and area (1,500 sq ft) unchanged; canvas unchanged until Apply. |
-| V3 | ⚠️ | Labelled lines (`Agent:` / `Phone:` / `Email:`) → 3 unselected "Contact suggestion" items ✅. A free-form "Contact Ravi Shah 9876543210" was **not** detected (F2). |
+| V3 | ✅ (scope decided) | Labelled lines (`Agent:` / `Phone:` / `Email:`) → 3 unselected "Contact suggestion" items ✅. A free-form "Contact Ravi Shah 9876543210" was **not** detected (F2). |
 | V4 | ✅ | **Apply to design** → canvas "For sale", ₹1.85 Cr in one step; **Undo last apply** restored rent ₹60,000 / month in one step. |
 | V5 | ✅ | "Price 1.85 Cr" → ₹1.85 Cr + intent sale; "Rent ₹60,000 per month" → price, intent rent, rental period month. |
 
 **Findings**
-- **F1** — the address in "3 BHK flat for sale in Prahlad Nagar, Ahmedabad" was not detected.
-- **F2** — contact details are only detected on labelled lines, not in free text.
+- **F1** — the address in "3 BHK flat for sale in Prahlad Nagar, Ahmedabad" was not detected. **Deferred 2026-11-30 (product owner)** to the deferred AI-backed extraction: free-text addresses have no reliable local pattern.
+- **F2** — contact details were only detected on labelled lines. **Decided 2026-11-30 (product owner):** a phone number or email anywhere in the text is offered as an unselected suggestion; names in free text are not guessed. ✅ Implemented (`b481d46`), tests in `api/tests/listing/listing-workflow.spec.ts` (incl. no false positives on prices and areas).
 - **F3** — "Listing intent: rent" appeared twice in one review list (duplicate fact). ✅ **Fixed 2026-11-30** (`b3d7763`): one fact per field and value; regression test in `api/tests/listing/listing-workflow.spec.ts`.
 - **F4** — console error on every autosave of this design: `Error exporting canvas: Export failed: could not load image` (`client/src/lib/canvasExport.ts:527`). The design save itself returned 200; the thumbnail failed. Cause: the template's empty photo frame (`src` ""). ✅ **Fixed 2026-11-30** (`8de0756`): export skips empty frames, failed loads still reject (BL-41); re-checked in the browser — save with an empty frame, no console errors.
-- **F5** — AC11 375 px layout still not verified: the browser window could not be resized below desktop width.
+- **F5** — AC11 375 px layout. ✅ **Verified 2026-11-30** with a phone viewport: new E2E `listing text review fits a 320px / 375px phone` in `e2e/editor/v3-responsive.spec.ts` (`81a36ae`) — no sideways overflow, every fact card and checkbox on screen, Confirm reachable; screenshots inspected. Note: fact cards are tall (~140 px each), so a long review needs scrolling.
 
-**Pending:** V3 for free-form contacts (decide: accept labelled-only, or extend the parser); F1; 375 px check; PR #91 merge.
+**Pending:** PR #91 merge. (F1 deferred to AI extraction.)
 
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 

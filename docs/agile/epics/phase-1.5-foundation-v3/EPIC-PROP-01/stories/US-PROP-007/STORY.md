@@ -53,9 +53,10 @@ Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seed
 
 **Findings**
 - **F1** — the validation message exposed the field key: "property.amount: …". ✅ **Fixed 2026-11-30** (`a5fa958`): the editor shows "Enter a non-negative decimal amount" (Listing panel and Template Fields); unit tests in `listingFormat.spec.ts`.
-- **F2** — FOR SALE / FOR RENT only reaches the artwork in templates that have a `property.intent` element; verify with one that does.
+- **F2** — FOR SALE / FOR RENT only reaches the artwork through an element bound to **Sale / rent** (`property.intent`). **Checked 2026-11-30: none of the 5 curated templates has one** (`api/scripts/data/premium-templates.data.ts`), so no shipped template prints it today. The mechanism works: new E2E `a Sale / rent element shows FOR RENT and the rent with its period after Apply` (`17858f8`) — FOR SALE → FOR RENT with "US$3,500 / month", and Undo restores FOR SALE. **Open:** add a Sale / rent element to the curated templates (content decision).
+- **F3** — the Listing intent dropdown's accessible name was "Transaction" while its visible label is "Listing intent" (WCAG 2.5.3). ✅ **Fixed 2026-11-30** (`17858f8`).
 
-**Pending:** V2 intent text on a template with `property.intent`; V4 real rental poster (paid); staging Gate 2 after merge; PR #91 merge.
+**Pending:** F2 (Sale / rent element in curated templates); V4 real rental poster (paid); staging Gate 2 after merge; PR #91 merge.
 
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 
