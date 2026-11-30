@@ -14,7 +14,7 @@ updated: 2026-10-31
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 21/25 implementation candidates including 1 formally Done; 4 deferred; release review/merge and UI acceptance pending
+> **Status:** 🟡 21/25 stories Done — V3 editor merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30), on staging; production promotion pending (BL-57). Remaining: M-EDIT-08 AI Assistant (3) and M-EDIT-10 extraction review (1), not started.
 
 > **Owner:** Dinesh
 
@@ -49,12 +49,12 @@ facts, generate a background without touching the text, and is stopped at Export
 | Milestone | Scope | Status |
 |-----------|-------|:------:|
 | [M-EDIT-03-single-editable-path](milestones/M-EDIT-03-single-editable-path.md) | One way to get editable text, on the canvas — *moved from EPIC-EDIT-03* | ✅ 2026-10-29 |
-| [M-EDIT-06-linked-editing](milestones/M-EDIT-06-linked-editing.md) | Linked-element inspector + Manage links · export review dialog + out-of-date image guard | 🔲 |
-| [M-EDIT-07-design-tab](milestones/M-EDIT-07-design-tab.md) | Design tab: Look · Accent · Property photo · Format & logo; Design/Property/Contact tabs | 🔲 |
+| [M-EDIT-06-linked-editing](milestones/M-EDIT-06-linked-editing.md) | Linked-element inspector + Manage links · export review dialog + out-of-date image guard | ✅ Done (PR #91) |
+| [M-EDIT-07-design-tab](milestones/M-EDIT-07-design-tab.md) | Design tab: Look · Accent · Property photo · Format & logo; Design/Property/Contact tabs | ✅ Done (PR #91) |
 | [M-EDIT-08-ai-assistant](milestones/M-EDIT-08-ai-assistant.md) | AI Assistant (Create design / Generate Background) · refine chips · quota badge | 🔲 |
-| [M-EDIT-09-v3-shell](milestones/M-EDIT-09-v3-shell.md) | Approved V3 shell, floating Tools, footer Layers, Property and Agent panels, autosave — light and dark | 🟡 locally implemented |
+| [M-EDIT-09-v3-shell](milestones/M-EDIT-09-v3-shell.md) | Approved V3 shell, floating Tools, footer Layers, Property and Agent panels, autosave — light and dark | ✅ Done (PR #91) |
 | [M-EDIT-10-extraction-review](milestones/M-EDIT-10-extraction-review.md) | Edit Elements review — confirm links before a poster becomes editable | 🔲 |
-| [M-EDIT-11-v3-editor-slice](milestones/M-EDIT-11-v3-editor-slice.md) | Opt-in fresh V3 shell: open → edit → save → reload → PNG export | 🟡 locally verified |
+| [M-EDIT-11-v3-editor-slice](milestones/M-EDIT-11-v3-editor-slice.md) | Opt-in fresh V3 shell: open → edit → save → reload → PNG export | ✅ Done (PR #91) |
 
 ---
 
@@ -63,30 +63,30 @@ facts, generate a background without touching the text, and is stopped at Export
 | # | Story | Title | Milestone | Size | Status |
 |:-:|-------|-------|-----------|:----:|:------:|
 | 1 | [US-EDIT-009](stories/US-EDIT-009/STORY.md) | Remove the pre-placement Flat/Editable toggle — *moved from EPIC-EDIT-03* | M-EDIT-03 | M | ✅ |
-| 2 | [US-EDIT-020](stories/US-EDIT-020/STORY.md) | Linked-element inspector and Manage links | M-EDIT-06 | M | 🟡 Implemented locally; review/merge pending |
-| 3 | [US-EDIT-021](stories/US-EDIT-021/STORY.md) | Export review dialog and out-of-date image guard | M-EDIT-06 | M | 🟡 Implemented locally; review/merge pending |
-| 4 | [US-EDIT-022](stories/US-EDIT-022/STORY.md) | Design tab simplification | M-EDIT-07 | M | 🟡 Implemented locally; review/merge pending |
+| 2 | [US-EDIT-020](stories/US-EDIT-020/STORY.md) | Linked-element inspector and Manage links | M-EDIT-06 | M | ✅ Done (PR #91) |
+| 3 | [US-EDIT-021](stories/US-EDIT-021/STORY.md) | Export review dialog and out-of-date image guard | M-EDIT-06 | M | ✅ Done (PR #91) |
+| 4 | [US-EDIT-022](stories/US-EDIT-022/STORY.md) | Design tab simplification | M-EDIT-07 | M | ✅ Done (PR #91) |
 | 5 | [US-EDIT-023](stories/US-EDIT-023/STORY.md) | AI Assistant — Create design or Generate Background | M-EDIT-08 | L | 🔲 |
 | 6 | [US-AI-015](stories/US-AI-015/STORY.md) | Quick Refine chips — *moved from EPIC-AI-03, re-scope before implementing* | M-EDIT-08 | M | 🔲 |
 | 7 | [US-EDIT-008](stories/US-EDIT-008/STORY.md) | Editable quota badge + charge confirmation — *moved from EPIC-EDIT-03* | M-EDIT-08 | M | 🔲 |
-| 8 | [US-EDIT-024](stories/US-EDIT-024/STORY.md) | Approved editor shell and existing capability adapters | M-EDIT-09 | L | 🟡 Implemented locally; review/merge pending |
-| 9 | [US-EDIT-027](stories/US-EDIT-027/STORY.md) | Autosave and save status | M-EDIT-09 | M | 🟡 Implemented locally; review/merge pending |
-| 10 | [US-EDIT-025](stories/US-EDIT-025/STORY.md) | Property and Contact tabs in the V3 layout | M-EDIT-09 | M | 🟡 Implemented locally; review/merge pending |
+| 8 | [US-EDIT-024](stories/US-EDIT-024/STORY.md) | Approved editor shell and existing capability adapters | M-EDIT-09 | L | ✅ Done (PR #91) |
+| 9 | [US-EDIT-027](stories/US-EDIT-027/STORY.md) | Autosave and save status | M-EDIT-09 | M | ✅ Done (PR #91) |
+| 10 | [US-EDIT-025](stories/US-EDIT-025/STORY.md) | Property and Contact tabs in the V3 layout | M-EDIT-09 | M | ✅ Done (PR #91) |
 | 11 | [US-EDIT-026](stories/US-EDIT-026/STORY.md) | Edit Elements review — confirm links before a poster becomes editable | M-EDIT-10 | L | 🔲 |
-| 12 | [US-EDIT-031](stories/US-EDIT-031/STORY.md) | Opt-in V3 editor vertical slice | M-EDIT-11 | L | 🟡 Locally verified; UI/review/merge pending |
-| 13 | [US-EDIT-032](stories/US-EDIT-032/STORY.md) | Standalone straight, curved and elbow drawing | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 14 | [US-EDIT-033](stories/US-EDIT-033/STORY.md) | Modern element toolbars and image Edit sidebar | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 15 | [US-EDIT-034](stories/US-EDIT-034/STORY.md) | Rotation handles, borders and local shape shadows | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 16 | [US-EDIT-035](stories/US-EDIT-035/STORY.md) | Shared paint model, rendering and document persistence | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 17 | [US-EDIT-036](stories/US-EDIT-036/STORY.md) | Shared color sidebar, picker and transient paint editing | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 18 | [US-EDIT-037](stories/US-EDIT-037/STORY.md) | Compact stroke styling and line-type menus | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 19 | [US-EDIT-038](stories/US-EDIT-038/STORY.md) | Annotated Effects, opacity, text-anchor and image-Fit refinements | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 20 | [US-EDIT-039](stories/US-EDIT-039/STORY.md) | Common element actions and V3 keyboard parity | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 21 | [US-EDIT-040](stories/US-EDIT-040/STORY.md) | Compact shape editing and existing-shape library | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 22 | [US-EDIT-041](stories/US-EDIT-041/STORY.md) | Property SVG icon and emoji library | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 23 | [US-EDIT-042](stories/US-EDIT-042/STORY.md) | Stable layer ordering, overlap geometry and row actions | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 24 | [US-EDIT-043](stories/US-EDIT-043/STORY.md) | Layers sidebar with actual previews, row menus and drag ordering | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
-| 25 | [US-EDIT-044](stories/US-EDIT-044/STORY.md) | Responsive V3 editor shell | M-EDIT-11 | M | 🟡 Locally verified; UI/review/merge pending |
+| 12 | [US-EDIT-031](stories/US-EDIT-031/STORY.md) | Opt-in V3 editor vertical slice | M-EDIT-11 | L | ✅ Done (PR #91) |
+| 13 | [US-EDIT-032](stories/US-EDIT-032/STORY.md) | Standalone straight, curved and elbow drawing | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 14 | [US-EDIT-033](stories/US-EDIT-033/STORY.md) | Modern element toolbars and image Edit sidebar | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 15 | [US-EDIT-034](stories/US-EDIT-034/STORY.md) | Rotation handles, borders and local shape shadows | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 16 | [US-EDIT-035](stories/US-EDIT-035/STORY.md) | Shared paint model, rendering and document persistence | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 17 | [US-EDIT-036](stories/US-EDIT-036/STORY.md) | Shared color sidebar, picker and transient paint editing | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 18 | [US-EDIT-037](stories/US-EDIT-037/STORY.md) | Compact stroke styling and line-type menus | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 19 | [US-EDIT-038](stories/US-EDIT-038/STORY.md) | Annotated Effects, opacity, text-anchor and image-Fit refinements | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 20 | [US-EDIT-039](stories/US-EDIT-039/STORY.md) | Common element actions and V3 keyboard parity | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 21 | [US-EDIT-040](stories/US-EDIT-040/STORY.md) | Compact shape editing and existing-shape library | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 22 | [US-EDIT-041](stories/US-EDIT-041/STORY.md) | Property SVG icon and emoji library | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 23 | [US-EDIT-042](stories/US-EDIT-042/STORY.md) | Stable layer ordering, overlap geometry and row actions | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 24 | [US-EDIT-043](stories/US-EDIT-043/STORY.md) | Layers sidebar with actual previews, row menus and drag ordering | M-EDIT-11 | M | ✅ Done (PR #91) |
+| 25 | [US-EDIT-044](stories/US-EDIT-044/STORY.md) | Responsive V3 editor shell | M-EDIT-11 | M | ✅ Done (PR #91) |
 
 ---
 

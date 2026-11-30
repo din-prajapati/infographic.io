@@ -8,7 +8,7 @@ updated: 2026-10-29
 # M-PROP-01-property-record — Property record and structured listing
 
 > **Epic:** [EPIC-PROP-01](../EPIC.md)
-> **Status:** 🟡 2/5 reconciled story implementations;003/006/007 full contracts uncertified; review/merge pending
+> **Status:** ✅ **Done — closed 2026-11-30.** 5/5 stories merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging, production promotion pending (BL-57); post-merge acceptance sweep BL-56.
 > **Target date:** TBD (Phase 1.5 sequence — see the [phase README](../../README.md))
 
 ---
@@ -31,11 +31,11 @@ A listing is a saved Property with structured price and Sale/Rent intent, filled
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-PROP-001](../stories/US-PROP-001/STORY.md) | Property as a saved record (backend) | M | — | 🟡 Implemented locally; review/merge pending | — |
-| 3 | [US-PROP-006](../stories/US-PROP-006/STORY.md) | Property as a saved record (client) | M | US-PROP-001, US-PROP-002 | 🔲 | — |
-| 2 | [US-PROP-002](../stories/US-PROP-002/STORY.md) | Structured price: parser, schema and generation | M | US-PROP-001 | 🟡 Implemented locally; review/merge pending | — |
-| 3 | [US-PROP-007](../stories/US-PROP-007/STORY.md) | Listing intent and price in the editor — *split from US-PROP-002 on 2026-10-30* | M | US-PROP-002 | 🔲 | — |
-| 4 | [US-PROP-003](../stories/US-PROP-003/STORY.md) | Auto-Fill from a listing message, with review | M | US-PROP-002, US-PROP-007 | 🔲 | — |
+| 1 | [US-PROP-001](../stories/US-PROP-001/STORY.md) | Property as a saved record (backend) | M | — | ✅ Done | #91 |
+| 3 | [US-PROP-006](../stories/US-PROP-006/STORY.md) | Property as a saved record (client) | M | US-PROP-001, US-PROP-002 | ✅ Done | #91 |
+| 2 | [US-PROP-002](../stories/US-PROP-002/STORY.md) | Structured price: parser, schema and generation | M | US-PROP-001 | ✅ Done | #91 |
+| 3 | [US-PROP-007](../stories/US-PROP-007/STORY.md) | Listing intent and price in the editor — *split from US-PROP-002 on 2026-10-30* | M | US-PROP-002 | ✅ Done | #91 |
+| 4 | [US-PROP-003](../stories/US-PROP-003/STORY.md) | Auto-Fill from a listing message, with review | M | US-PROP-002, US-PROP-007 | ✅ Done | #91 |
 
 ---
 

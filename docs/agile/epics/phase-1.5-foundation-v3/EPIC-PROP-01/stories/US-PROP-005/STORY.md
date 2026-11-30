@@ -7,7 +7,7 @@ updated: 2026-10-30
 
 # Story Card — US-PROP-005 — Template version and proven flag
 
-> **Status:** Implemented - independent Opus APPROVE and security PASS; awaiting CI, milestone merge and post-merge seed verification. Not Done.
+> **Status:** 🟡 Merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30) — Not Done: AC2/AC3 need the seed `--refresh` on staging (operator, runbook D3), then production as part of BL-57.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-03-template-contract](../../milestones/M-PROP-03-template-contract.md)
 > **Size:** S
@@ -146,7 +146,7 @@ Read-only `seed-premium-templates.ts --refresh --dry-run` exited 0. Throwaway HT
 - [x] `npm run check` · `npm run test:unit` pass — both exit 0, 2026-10-30; independent review remains pending
 - [x] Independent Opus review and AC4 security review approved - 2026-10-30; see [OPUS-REVIEW.md](./OPUS-REVIEW.md)
 - [ ] Seed `--refresh` run on dev/staging, then production after merge (one operator command at a time, verified at the data layer)
-- [ ] PR merged (PR #_____)
+- [x] PR merged (PR #91)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
 
 ---

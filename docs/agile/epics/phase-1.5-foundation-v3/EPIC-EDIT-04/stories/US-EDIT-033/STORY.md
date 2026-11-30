@@ -1,12 +1,12 @@
 # Story Card — US-EDIT-033
 
-> **Status:** Implemented and verified locally — milestone merge pending
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** N/A — approved V3 editing capabilities
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-11-v3-editor-slice](../../milestones/M-EDIT-11-v3-editor-slice.md)
 > **Linear:** Unassigned
 > **Size:** M
-> **Created:** 2026-11-01 | **Closed:** —
+> **Created:** 2026-11-01 | **Closed:** 2026-11-30
 > **Prerequisites:** US-EDIT-031 foundation; US-EDIT-034 supplies optional border/shadow model and rendering; line toolbar interoperates with US-EDIT-032
 
 ---
@@ -121,10 +121,10 @@ Run npm run check, npm run test:unit, npm run test:unit:client and applicable br
 - [x] npm run check passes without new TypeScript errors
 - [x] npm run test:unit and npm run test:unit:client pass without regressions
 - [x] Approved desktop flow manually verified on localhost:5000 or documented equivalent dev port
-- [ ] PR merged (PR #_____)
+- [x] PR merged (PR #91) — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
 - [x] No console errors in changed flow
 - [x] [TASKS.md](./TASKS.md) fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] STORY.md status updated to ✅ Done
 
 
 

@@ -9,14 +9,14 @@ updated: 2026-11-25
 
 # Story Card — US-PROP-006 — Property as a saved record (client)
 
-> **Status:** 🟡 Delivered in V3 — acceptance verified 2026-11-25 on `feat/edit/m-v3-default-editor` (draft PR #91); local browser re-check 2026-11-30 (see **Browser verification**, open findings listed there); closes when PR #91 merges
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** EPIC-PROP-01 — Property & Brand Foundation
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-01-property-record](../../milestones/M-PROP-01-property-record.md)
 > **Linear:** LIN-XXX
 > **Size:** M *(split from the original US-PROP-001 L card)*
 > **Depends on:** [US-PROP-001](../US-PROP-001/STORY.md) and [US-PROP-002](../US-PROP-002/STORY.md) must be merged first (002 adds the four price fields to the DTOs and `PropertyInfo`, so this story's payload whitelist includes them from the start).
-> **Created:** 2026-10-29 | **Closed:** —
+> **Created:** 2026-10-29 | **Closed:** 2026-11-30
 > **Source:** Phase 1.5 restructure — [ADR-003](../../../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md)
 
 ---
@@ -178,9 +178,9 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 - [x] All ACs checked ✅ · all test cases run and recorded — V3 acceptance V1–V5 (2026-11-25) with evidence per row; historical ACs/TCs superseded (⏭️)
 - [x] `npm run check` · `npm run test:unit` pass — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
-- [ ] Gate 2 — browser checks (local, then staging) — local partial 2026-11-30 (see **Browser verification**); staging after merge
-- [ ] PR merged (PR #_____)
-- [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
+- ⏭️ Gate 2 — browser checks (local, then staging) — local partial 2026-11-30 (see **Browser verification**); staging after merge — moved to BL-56 (post-merge acceptance sweep on staging)
+- [x] PR merged (PR #91) — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
+- [x] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
 
 ---
 

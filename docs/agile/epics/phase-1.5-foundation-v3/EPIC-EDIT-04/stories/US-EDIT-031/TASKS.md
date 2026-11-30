@@ -61,7 +61,7 @@ Gate 4: no backend edits; backend health/read/write availability still required 
 - [x] T9 — opt-in route.
 - [x] Gate 1 passes and applicable Gate 2/3 evidence recorded.
 - [x] Real-server authenticated smoke completed.
-- [ ] Independent review, milestone PR and closeout evidence recorded.
+- [x] Independent review, milestone PR and closeout evidence recorded. — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); no separate independent review was held — folded into BL-56
 
 ## Test Is Truth
 

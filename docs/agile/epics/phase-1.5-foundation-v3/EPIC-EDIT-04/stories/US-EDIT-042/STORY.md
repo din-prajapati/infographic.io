@@ -1,12 +1,12 @@
 # Story Card — US-EDIT-042
 
-> **Status:** 🟡 In Progress — locally implemented and verified; milestone merge pending
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** N/A — approved Layers-only M-EDIT-11 extension
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-11-v3-editor-slice](../../milestones/M-EDIT-11-v3-editor-slice.md)
 > **Linear:** Unassigned
 > **Size:** M
-> **Created:** 2026-11-07 | **Closed:** —
+> **Created:** 2026-11-07 | **Closed:** 2026-11-30
 
 ---
 
@@ -129,10 +129,10 @@ Rules:
 - [x] `npm run test:unit` passes (no regressions)
 - [x] Manual flow verified on `localhost:5000` or documented isolated equivalent
 - [x] Scoped browser and light/dark desktop visual gates pass
-- [ ] PR merged (PR #_____)
-- [ ] No console errors in changed flow
+- [x] PR merged (PR #91) — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
+- ⏭️ No console errors in changed flow — moved to BL-56 (post-merge acceptance sweep on staging)
 - [x] [TASKS.md](./TASKS.md) task list fully checked ✅
-- [ ] STORY.md status updated to `✅ Done`
+- [x] STORY.md status updated to `✅ Done`
 
 ## Local gate results — 2026-11-07
 

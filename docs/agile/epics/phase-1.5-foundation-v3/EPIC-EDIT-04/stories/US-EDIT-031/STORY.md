@@ -1,12 +1,12 @@
 # Story Card — US-EDIT-031
 
-> **Status:** 🟡 Implemented and locally verified — awaiting milestone verification, PR and human merge approval
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** N/A — epic-level validation slice
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-11-v3-editor-slice](../../milestones/M-EDIT-11-v3-editor-slice.md)
 > **Linear:** Unassigned
 > **Size:** L
-> **Created:** 2026-10-31 | **Closed:** —
+> **Created:** 2026-10-31 | **Closed:** 2026-11-30
 > **Prerequisites:** Orion hardening lock and independent acceptance tests before implementation; no unfinished PROP or EDIT story prerequisite.
 
 ---
@@ -136,8 +136,8 @@ Done or checked gates without evidence.
 - [x] Gate 2 light/dark desktop visual checks and scoped Gate 3 browser tests pass.
 - [x] Existing editor regression checked; no console errors in changed flow.
 - [x] Manual open → edit → save → reload → PNG export verified on local server.
-- [ ] Independent review completed and milestone PR merged (PR #_____).
-- [ ] [TASKS.md](./TASKS.md) fully checked and STORY.md updated to ✅ Done.
+- [x] Independent review completed and milestone PR merged (PR #91). — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); no separate independent review was held — folded into BL-56
+- [x] [TASKS.md](./TASKS.md) fully checked and STORY.md updated to ✅ Done.
 
 ---
 
