@@ -159,3 +159,39 @@ test('phone listing apply stays in More and undo remains in Listing footer',asyn
   await page.getByRole('complementary',{name:'Listing panel',exact:true}).getByRole('button',{name:'Undo last apply',exact:true}).click();
   await expect(page.getByTestId('design-canvas').getByText('US$400,000',{exact:true})).toHaveCount(2);
 });
+
+// US-PROP-003 AC11: the paste → review list stays usable on a phone — no sideways overflow, every fact card and its
+// checkbox inside the screen, and Confirm selected facts reachable.
+for (const width of [320,375]) {
+  test(`listing text review fits a ${width}px phone`,async({page})=>{
+    await page.setViewportSize({width,height:812});
+    await setup(page);
+    await page.getByRole('button',{name:'Listing',exact:true}).click();
+    const panel=page.getByRole('complementary',{name:'Listing panel',exact:true});
+    await panel.getByRole('button',{name:'Back to Listing search',exact:true}).click();
+    await panel.getByRole('tab',{name:'Paste text',exact:true}).click();
+    await panel.getByRole('textbox',{name:'Property text'}).fill('3 BHK flat for sale in Prahlad Nagar, Ahmedabad. 1650 sq ft, 3 bathrooms. Price ₹1.85 Cr.\nAgent: Ravi Shah\nPhone: +91 98765 43210\nEmail: ravi@example.com');
+    await panel.getByRole('button',{name:'Extract & review',exact:true}).click();
+    const facts=panel.getByRole('region',{name:'Detected listing facts'});
+    await expect(facts).toBeVisible();
+    await page.getByRole('button',{name:'Expand panel',exact:true}).click();
+    await page.screenshot({path:`.e2e-artifacts/listing-review-${width}.png`});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const boxes=facts.getByRole('checkbox');
+    expect(await boxes.count()).toBeGreaterThanOrEqual(6);
+    for (const box of await boxes.all()) {
+      await box.scrollIntoViewIfNeeded();
+      const b=(await box.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(width);
+    }
+    const cards=await facts.locator('label').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,scroll:node.scrollWidth-node.clientWidth};}));
+    for (const card of cards) { expect(card.left).toBeGreaterThanOrEqual(0); expect(card.right).toBeLessThanOrEqual(width+1); expect(card.scroll).toBeLessThanOrEqual(1); }
+    await facts.getByRole('checkbox').first().check();
+    const confirm=panel.getByRole('button',{name:'Confirm selected facts',exact:true});
+    await confirm.scrollIntoViewIfNeeded();
+    await expect(confirm).toBeVisible();await expect(confirm).toBeEnabled();
+    const c=(await confirm.boundingBox())!;
+    expect(c.x).toBeGreaterThanOrEqual(0);expect(c.x+c.width).toBeLessThanOrEqual(width);
+    await page.screenshot({path:`.e2e-artifacts/listing-review-${width}-confirm.png`});
+  });
+}
