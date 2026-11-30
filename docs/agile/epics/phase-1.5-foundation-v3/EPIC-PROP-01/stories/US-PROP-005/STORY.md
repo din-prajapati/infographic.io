@@ -7,7 +7,7 @@ updated: 2026-10-30
 
 # Story Card — US-PROP-005 — Template version and proven flag
 
-> **Status:** 🟡 Implemented — Codex internal APPROVE; awaiting independent Opus/security review and post-merge seed verification. Not Done.
+> **Status:** Implemented - independent Opus APPROVE and security PASS; awaiting CI, milestone merge and post-merge seed verification. Not Done.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-03-template-contract](../../milestones/M-PROP-03-template-contract.md)
 > **Size:** S
@@ -144,7 +144,7 @@ Read-only `seed-premium-templates.ts --refresh --dry-run` exited 0. Throwaway HT
 
 - [ ] All ACs checked ✅ · all test cases run and recorded
 - [x] `npm run check` · `npm run test:unit` pass — both exit 0, 2026-10-30; independent review remains pending
-- [ ] Independent Opus review and AC4 security review approved
+- [x] Independent Opus review and AC4 security review approved - 2026-10-30; see [OPUS-REVIEW.md](./OPUS-REVIEW.md)
 - [ ] Seed `--refresh` run on dev/staging, then production after merge (one operator command at a time, verified at the data layer)
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
@@ -179,3 +179,9 @@ Read-only `seed-premium-templates.ts --refresh --dry-run` exited 0. Throwaway HT
 ---
 
 *Story drafted: 2026-10-29 · hardened: 2026-10-29*
+
+### 2026-10-30 - Resume: independent Opus review
+
+- Requested Codex implementation / Opus review assignment retained. Independent claude-opus-5-5 static review is saved in [OPUS-REVIEW.md](./OPUS-REVIEW.md); source was supplied with reviewer tools disabled. Review success is not runtime or deployment verification.
+- Verdict APPROVE; security PASS; no blocking findings. Non-blocking suggestions are recorded without expanding implementation scope. Post-merge seed checks remain unchecked. Gate 1 rerun evidence is recorded in the task handoff.
+- No push, PR, merge, live seed refresh, production deploy or story closeout performed.
