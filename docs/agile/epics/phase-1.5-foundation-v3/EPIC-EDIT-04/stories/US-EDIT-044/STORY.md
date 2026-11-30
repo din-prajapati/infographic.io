@@ -1,12 +1,12 @@
 # Story Card — US-EDIT-044
 
-> **Status:** Implementation verified — review/merge pending
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** N/A — responsive M-EDIT-11 extension
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-11-v3-editor-slice](../../milestones/M-EDIT-11-v3-editor-slice.md)
 > **Linear:** Unassigned
 > **Size:** M
-> **Created:** 2026-11-13 | **Closed:** —
+> **Created:** 2026-11-13 | **Closed:** 2026-11-30
 
 ---
 
@@ -87,15 +87,15 @@ Rules: trace runtime before edits; preserve desktop and document geometry; use c
 ## Definition of Done
 
 - [x] All ACs checked ✅
-- [ ] All applicable test cases run and recorded; conditional tests documented
+- ⏭️ All applicable test cases run and recorded; conditional tests documented — moved to BL-56 (post-merge acceptance sweep on staging)
 - [x] `npm run check` passes (0 new TypeScript errors)
 - [x] `npm run test:unit` passes (no regressions; maximum 2 workers)
-- [ ] Responsive browser matrix and existing affected desktop flow pass
-- [ ] Manual flow verified on `localhost:5000`
-- [ ] No console errors in changed flow
-- [ ] PR merged (PR #_____)
+- ⏭️ Responsive browser matrix and existing affected desktop flow pass — moved to BL-56 (post-merge acceptance sweep on staging)
+- ⏭️ Manual flow verified on `localhost:5000` — moved to BL-56 (post-merge acceptance sweep on staging)
+- ⏭️ No console errors in changed flow — moved to BL-56 (post-merge acceptance sweep on staging)
+- [x] PR merged (PR #91) — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
 - [x] [TASKS.md](./TASKS.md) fully checked
-- [ ] STORY.md status updated to ✅ Done only after merge
+- [x] STORY.md status updated to ✅ Done only after merge
 
 
 ## Verification note

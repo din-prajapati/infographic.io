@@ -8,7 +8,7 @@ updated: 2026-10-29
 # EPIC-PROP-01 — Property & Brand Foundation
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
-> **Status:** 🟡 3/12 reconciled implementation candidates;0 formally Done; remaining contracts require separate audit
+> **Status:** 🟡 6/12 stories Done (PR #91, 2026-11-30); US-PROP-005 merged, open for its staging seed check; M-PROP-02 Brand profile (5) not started.
 > **Owner:** Dinesh
 > **Decision:** [ADR-003](../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md)
 
@@ -46,9 +46,9 @@ generated poster.
 
 | Milestone | Scope | Status |
 |-----------|-------|:------:|
-| [M-PROP-01-property-record](milestones/M-PROP-01-property-record.md) | Property as a saved record · structured price + listing intent · Auto-Fill from a message | 🔲 |
+| [M-PROP-01-property-record](milestones/M-PROP-01-property-record.md) | Property as a saved record · structured price + listing intent · Auto-Fill from a message | ✅ Done (PR #91) |
 | [M-PROP-02-brand-profile](milestones/M-PROP-02-brand-profile.md) | Brand/agent profile saved once · onboarding screens · brand layers on the canvas | 🔲 |
-| [M-PROP-03-template-contract](milestones/M-PROP-03-template-contract.md) | Element binding types (field / compound / independent) · template version + proven flag | 🔲 |
+| [M-PROP-03-template-contract](milestones/M-PROP-03-template-contract.md) | Element binding types (field / compound / independent) · template version + proven flag | 🟡 1/2 — US-PROP-005 awaits staging seed check |
 
 ---
 
@@ -56,18 +56,18 @@ generated poster.
 
 | # | Story | Title | Milestone | Size | Status |
 |:-:|-------|-------|-----------|:----:|:------:|
-| 1 | [US-PROP-001](stories/US-PROP-001/STORY.md) | Property as a saved record (backend) | M-PROP-01 | M | 🟡 Implemented locally; review/merge pending |
-| 1b | [US-PROP-006](stories/US-PROP-006/STORY.md) | Property as a saved record (client) — *split from US-PROP-001 on 2026-10-29* | M-PROP-01 | M | 🔲 |
-| 2 | [US-PROP-002](stories/US-PROP-002/STORY.md) | Structured price: parser, schema and generation | M-PROP-01 | M | 🟡 Implemented locally; review/merge pending |
-| 2b | [US-PROP-007](stories/US-PROP-007/STORY.md) | Listing intent and price in the editor — *split from US-PROP-002 on 2026-10-30* | M-PROP-01 | M | 🔲 |
-| 3 | [US-PROP-003](stories/US-PROP-003/STORY.md) | Auto-Fill from a listing message, with review | M-PROP-01 | M | 🔲 |
+| 1 | [US-PROP-001](stories/US-PROP-001/STORY.md) | Property as a saved record (backend) | M-PROP-01 | M | ✅ Done (PR #91) |
+| 1b | [US-PROP-006](stories/US-PROP-006/STORY.md) | Property as a saved record (client) — *split from US-PROP-001 on 2026-10-29* | M-PROP-01 | M | ✅ Done (PR #91) |
+| 2 | [US-PROP-002](stories/US-PROP-002/STORY.md) | Structured price: parser, schema and generation | M-PROP-01 | M | ✅ Done (PR #91) |
+| 2b | [US-PROP-007](stories/US-PROP-007/STORY.md) | Listing intent and price in the editor — *split from US-PROP-002 on 2026-10-30* | M-PROP-01 | M | ✅ Done (PR #91) |
+| 3 | [US-PROP-003](stories/US-PROP-003/STORY.md) | Auto-Fill from a listing message, with review | M-PROP-01 | M | ✅ Done (PR #91) |
 | 4 | [US-AI-028](stories/US-AI-028/STORY.md) | Saved agent profile — the one profile endpoint — *moved from EPIC-AI-05* | M-PROP-02 | S | 🔲 |
 | 5 | [US-LAUNCH-016](stories/US-LAUNCH-016/STORY.md) | Post-signup onboarding — Screen 1 required profile — *moved from EPIC-LAUNCH-01* | M-PROP-02 | M | 🔲 |
 | 6 | [US-LAUNCH-017](stories/US-LAUNCH-017/STORY.md) | Onboarding brand kit — Screen 2 — *moved from EPIC-LAUNCH-01* | M-PROP-02 | M | 🔲 |
 | 7 | [US-EDIT-006](stories/US-EDIT-006/STORY.md) | Brand layers from existing data — logo + licence — *moved from EPIC-EDIT-03* | M-PROP-02 | M | 🔲 |
 | 8 | [US-EDIT-007](stories/US-EDIT-007/STORY.md) | Agent headshot + QR code — *moved from EPIC-EDIT-03* | M-PROP-02 | M | 🔲 |
-| 9 | [US-PROP-004](stories/US-PROP-004/STORY.md) | Element binding types on the template contract | M-PROP-03 | M | 🟡 Implemented locally; review/merge pending |
-| 10 | [US-PROP-005](stories/US-PROP-005/STORY.md) | Template version and proven flag | M-PROP-03 | S | 🔲 |
+| 9 | [US-PROP-004](stories/US-PROP-004/STORY.md) | Element binding types on the template contract | M-PROP-03 | M | ✅ Done (PR #91) |
+| 10 | [US-PROP-005](stories/US-PROP-005/STORY.md) | Template version and proven flag | M-PROP-03 | S | 🟡 Merged (PR #91); AC2/AC3 await staging seed refresh |
 
 ---
 

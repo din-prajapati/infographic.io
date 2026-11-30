@@ -8,7 +8,7 @@ updated: 2026-10-29
 # M-EDIT-06-linked-editing — Linked editing and export review
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🟡 2/2 stories implemented locally; release review/UI acceptance/merge pending
+> **Status:** ✅ **Done — closed 2026-11-30.** 2/2 stories merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging, production promotion pending (BL-57); post-merge acceptance sweep BL-56.
 > **Target date:** TBD (Phase 1.5 sequence — see the [phase README](../../README.md))
 
 ---
@@ -31,8 +31,8 @@ The agent can see and change what every text element is linked to, and Export re
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-EDIT-020](../stories/US-EDIT-020/STORY.md) | Linked-element inspector and Manage links | M | US-PROP-004, US-PROP-002 | 🟡 Implemented locally; review/merge pending | — |
-| 2 | [US-EDIT-021](../stories/US-EDIT-021/STORY.md) | Export review dialog and out-of-date image guard | M | US-EDIT-020 | 🟡 Implemented locally; review/merge pending | — |
+| 1 | [US-EDIT-020](../stories/US-EDIT-020/STORY.md) | Linked-element inspector and Manage links | M | US-PROP-004, US-PROP-002 | ✅ Done | #91 |
+| 2 | [US-EDIT-021](../stories/US-EDIT-021/STORY.md) | Export review dialog and out-of-date image guard | M | US-EDIT-020 | ✅ Done | #91 |
 
 ---
 

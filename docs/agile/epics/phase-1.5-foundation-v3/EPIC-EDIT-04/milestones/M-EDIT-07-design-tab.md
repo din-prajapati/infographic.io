@@ -8,7 +8,7 @@ updated: 2026-10-29
 # M-EDIT-07-design-tab — Design tab simplification
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🟡 1/1 reconciled story implemented locally; dependency audit and release review/merge pending
+> **Status:** ✅ **Done — closed 2026-11-30.** 1/1 story merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging, production promotion pending (BL-57); post-merge acceptance sweep BL-56.
 > **Target date:** TBD (Phase 1.5 sequence — see the [phase README](../../README.md))
 
 ---
@@ -31,7 +31,7 @@ The Design tab offers Look, Accent colour, Property photo and Format & logo, and
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-EDIT-022](../stories/US-EDIT-022/STORY.md) | Design tab simplification | M | US-PROP-005, M-PROP-02 | 🟡 Implemented locally; review/merge pending | — |
+| 1 | [US-EDIT-022](../stories/US-EDIT-022/STORY.md) | Design tab simplification | M | US-PROP-005, M-PROP-02 | ✅ Done | #91 |
 
 ---
 

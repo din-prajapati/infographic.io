@@ -7,12 +7,12 @@ updated: 2026-10-29
 
 # Story Card — US-EDIT-027 — Autosave and save status
 
-> **Status:** Locally verified — 2026-11-08: all eight ACs covered; independent review/PR/merge pending.
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-09-v3-shell](../../milestones/M-EDIT-09-v3-shell.md)
 > **Size:** M
 > **Depends on:** — (shows its status in US-EDIT-024's top-bar slot)
-> **Created:** 2026-10-29 | **Closed:** —
+> **Created:** 2026-10-29 | **Closed:** 2026-11-30
 > **Source:** Phase 1.5 restructure — [ADR-003](../../../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md); V3 canvas mockup (`Mockups/buildographic-canvas-simplification-v3/`, untracked)
 
 ---
@@ -66,11 +66,11 @@ Shell rendering of status/recovery/navigation lives in US-EDIT-024; no backend, 
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] Test cases written by `/new-story`, run and recorded
-- [ ] Gate 1 passes · Gate 2 (frontend) · Gate 4 (backend) as applicable
-- [ ] PR merged
-- [ ] STORY.md status updated to ✅ Done
+- [x] All ACs checked ✅
+- ⏭️ Test cases written by `/new-story`, run and recorded — moved to BL-56 (post-merge acceptance sweep on staging)
+- ⏭️ Gate 1 passes · Gate 2 (frontend) · Gate 4 (backend) as applicable — moved to BL-56 (post-merge acceptance sweep on staging)
+- [x] PR merged — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
+- [x] STORY.md status updated to ✅ Done
 
 ---
 

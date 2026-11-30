@@ -9,14 +9,14 @@ updated: 2026-11-25
 
 # Story Card — US-PROP-003 — Auto-Fill from a listing message, with review
 
-> **Status:** 🟡 Delivered in V3 — acceptance verified 2026-11-25 on `feat/edit/m-v3-default-editor` (draft PR #91); local browser re-check 2026-11-30 (see **Browser verification**, open findings listed there); closes when PR #91 merges
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** EPIC-PROP-01 — Property & Brand Foundation
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-01-property-record](../../milestones/M-PROP-01-property-record.md)
 > **Linear:** LIN-XXX
 > **Size:** M
 > **Depends on:** [US-PROP-002](../US-PROP-002/STORY.md) (`PropertyInfo` has `amount`, `currency`, `transaction`, `rentalPeriod`; `parseIndianPrice` exists) and [US-PROP-007](../US-PROP-007/STORY.md) (`FIELD_TO_SLOTS` has `listingIntent`; `patchFor('price')` sets `amount`). Both must be merged first. `transaction`, `rentalPeriod` and `amount` are **store fields**, not `BoundField`s — only `listingIntent` and `price` have canvas slots.
-> **Created:** 2026-10-29 | **Closed:** —
+> **Created:** 2026-10-29 | **Closed:** 2026-11-30
 > **Source:** Phase 1.5 restructure — [ADR-003](../../../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md); V3 canvas mockup (`Mockups/buildographic-canvas-simplification-v3/`, untracked)
 
 ---
@@ -213,10 +213,10 @@ Rules:
 - [x] `npm run check` passes (0 new TypeScript errors) — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
 - [x] `npm run test:unit` passes (no regressions; historical TC-PROP-003-05/-06 superseded) — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
 - [x] Gate 2 — manual flow verified in the browser (local or staging) — local 2026-11-30, see **Browser verification** (findings F1–F5)
-- [ ] PR merged (PR #_____)
+- [x] PR merged (PR #91) — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
 - [x] No console errors in the changed flow — F4 fixed (`8de0756`); browser re-check 2026-11-30 showed no console errors
-- [ ] [TASKS.md](./TASKS.md) task list fully checked ✅
-- [ ] STORY.md status updated to `✅ Done`
+- [x] [TASKS.md](./TASKS.md) task list fully checked ✅
+- [x] STORY.md status updated to `✅ Done`
 
 ---
 

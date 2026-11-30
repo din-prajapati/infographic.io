@@ -23,4 +23,4 @@ updated: 2026-10-29
 | [US-DEPLOY-006](stories/US-DEPLOY-006/STORY.md) | Approval governance — RACI, required checks, runbook (solo → team) | S | 🔲 |
 
 The cards are unchanged from EPIC-DEPLOY-01 (written 2026-07-13); re-check them against today's pipeline before implementing —
-both environments deploy from `main` (BL-35) and migrations already run as a `preDeployCommand` (US-DEPLOY-004).
+staging deploys from `main`; since 2026-11-30 production deploys from `release/production` (BL-57, [promotion runbook](../../../runbooks/production-promotion.md)); migrations run as a `preDeployCommand` (US-DEPLOY-004).

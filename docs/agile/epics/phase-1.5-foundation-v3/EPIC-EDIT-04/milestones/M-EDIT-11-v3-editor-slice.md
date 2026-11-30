@@ -2,7 +2,7 @@
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
 > **Feature:** N/A — validation slice
-> **Status:** 🟡 14/14 stories implemented locally; final verification/review, UI/font acceptance and merge pending
+> **Status:** ✅ **Done — closed 2026-11-30.** 14/14 stories merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging, production promotion pending (BL-57); post-merge acceptance sweep BL-56.
 > **Target date:** Not committed; validate effort after first working slice.
 > **Branch:** `codex/v3-listing-responsive-handoff`; protected historical checkpoints retained
 
@@ -18,20 +18,20 @@ Approved extension (2026-11-01): draw and edit standalone straight/curved/elbow 
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-EDIT-031](../stories/US-EDIT-031/STORY.md) | V3 shell: open → edit → save → reload → export | L | harden lock + independent tests | 🟡 Locally verified; UI/review/merge pending | — |
-| 2 | [US-EDIT-032](../stories/US-EDIT-032/STORY.md) | Standalone straight, curved and elbow drawing | M | US-EDIT-031 | 🟡 Locally verified; UI/review/merge pending | — |
-| 3 | [US-EDIT-033](../stories/US-EDIT-033/STORY.md) | Modern element toolbars and image Edit sidebar | M | shared 032/034 interfaces | 🟡 Locally verified; UI/review/merge pending | — |
-| 4 | [US-EDIT-034](../stories/US-EDIT-034/STORY.md) | Rotation handles, borders and local shape shadows | M | shared 032/034 interfaces | 🟡 Locally verified; UI/review/merge pending | — |
-| 5 | [US-EDIT-035](../stories/US-EDIT-035/STORY.md) | Shared paint model, rendering and document persistence | M | existing 031–034 runtime | 🟡 Locally verified; UI/review/merge pending | — |
-| 6 | [US-EDIT-036](../stories/US-EDIT-036/STORY.md) | Shared color sidebar, picker and transient paint editing | M | US-EDIT-035 | 🟡 Locally verified; UI/review/merge pending | — |
-| 7 | [US-EDIT-037](../stories/US-EDIT-037/STORY.md) | Compact stroke styling and line-type menus | M | US-EDIT-035/036 | 🟡 Locally verified; UI/review/merge pending | — |
-| 8 | [US-EDIT-038](../stories/US-EDIT-038/STORY.md) | Annotated Effects, opacity, text-anchor and image-Fit refinements | M | existing US-EDIT-031–037 runtime | 🟡 Locally verified; UI/review/merge pending | — |
-| 9 | [US-EDIT-039](../stories/US-EDIT-039/STORY.md) | Common element actions and V3 keyboard parity | M | existing checkpoint and coordinated shared seams | 🟡 Locally verified; UI/review/merge pending | — |
-| 10 | [US-EDIT-040](../stories/US-EDIT-040/STORY.md) | Compact shape editing and existing-shape library | M | existing checkpoint and coordinated shared seams | 🟡 Locally verified; UI/review/merge pending | — |
-| 11 | [US-EDIT-041](../stories/US-EDIT-041/STORY.md) | Property SVG icon and emoji library | M | existing checkpoint and coordinated shared seams | 🟡 Locally verified; UI/review/merge pending | — |
-| 12 | [US-EDIT-042](../stories/US-EDIT-042/STORY.md) | Stable layer ordering, overlap geometry and row actions | M | existing checkpoint; 043 consumes042 helpers | 🟡 Locally verified; UI/review/merge pending | — |
-| 13 | [US-EDIT-043](../stories/US-EDIT-043/STORY.md) | Layers sidebar with actual previews, row menus and drag ordering | M | existing checkpoint; 043 consumes042 helpers | 🟡 Locally verified; UI/review/merge pending | — |
-| 14 | [US-EDIT-044](../stories/US-EDIT-044/STORY.md) | Responsive V3 editor shell | M | existing V3 listing/Arrange runtime; harden | 🟡 Locally verified; UI/review/merge pending | — |
+| 1 | [US-EDIT-031](../stories/US-EDIT-031/STORY.md) | V3 shell: open → edit → save → reload → export | L | harden lock + independent tests | ✅ Done | #91 |
+| 2 | [US-EDIT-032](../stories/US-EDIT-032/STORY.md) | Standalone straight, curved and elbow drawing | M | US-EDIT-031 | ✅ Done | #91 |
+| 3 | [US-EDIT-033](../stories/US-EDIT-033/STORY.md) | Modern element toolbars and image Edit sidebar | M | shared 032/034 interfaces | ✅ Done | #91 |
+| 4 | [US-EDIT-034](../stories/US-EDIT-034/STORY.md) | Rotation handles, borders and local shape shadows | M | shared 032/034 interfaces | ✅ Done | #91 |
+| 5 | [US-EDIT-035](../stories/US-EDIT-035/STORY.md) | Shared paint model, rendering and document persistence | M | existing 031–034 runtime | ✅ Done | #91 |
+| 6 | [US-EDIT-036](../stories/US-EDIT-036/STORY.md) | Shared color sidebar, picker and transient paint editing | M | US-EDIT-035 | ✅ Done | #91 |
+| 7 | [US-EDIT-037](../stories/US-EDIT-037/STORY.md) | Compact stroke styling and line-type menus | M | US-EDIT-035/036 | ✅ Done | #91 |
+| 8 | [US-EDIT-038](../stories/US-EDIT-038/STORY.md) | Annotated Effects, opacity, text-anchor and image-Fit refinements | M | existing US-EDIT-031–037 runtime | ✅ Done | #91 |
+| 9 | [US-EDIT-039](../stories/US-EDIT-039/STORY.md) | Common element actions and V3 keyboard parity | M | existing checkpoint and coordinated shared seams | ✅ Done | #91 |
+| 10 | [US-EDIT-040](../stories/US-EDIT-040/STORY.md) | Compact shape editing and existing-shape library | M | existing checkpoint and coordinated shared seams | ✅ Done | #91 |
+| 11 | [US-EDIT-041](../stories/US-EDIT-041/STORY.md) | Property SVG icon and emoji library | M | existing checkpoint and coordinated shared seams | ✅ Done | #91 |
+| 12 | [US-EDIT-042](../stories/US-EDIT-042/STORY.md) | Stable layer ordering, overlap geometry and row actions | M | existing checkpoint; 043 consumes042 helpers | ✅ Done | #91 |
+| 13 | [US-EDIT-043](../stories/US-EDIT-043/STORY.md) | Layers sidebar with actual previews, row menus and drag ordering | M | existing checkpoint; 043 consumes042 helpers | ✅ Done | #91 |
+| 14 | [US-EDIT-044](../stories/US-EDIT-044/STORY.md) | Responsive V3 editor shell | M | existing V3 listing/Arrange runtime; harden | ✅ Done | #91 |
 
 ## Acceptance (Milestone Done When…)
 

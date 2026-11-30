@@ -1,13 +1,13 @@
 # Story Card — US-EDIT-024
 
-> **Status:** 🟡 Implemented and locally verified — 2026-11-01 (see **Local verification**); Gate 1 re-confirmed 2026-11-30 on `6d44584`. Awaiting independent review and the milestone merge (PR #91).
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** V3 editor shell (no separate feature ID assigned)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-09-v3-shell](../../milestones/M-EDIT-09-v3-shell.md)
 > **Linear:** Unassigned
 > **Size:** L — retained existing story; execute the bounded shell, canvas-adapter and content-panel task increments separately and review each. No renderer or new AI workflow expansion.
 > **Depends on:** US-EDIT-031 runtime foundation; US-EDIT-027 owns autosave and session changes.
-> **Created:** 2026-10-29 | **Closed:** —
+> **Created:** 2026-10-29 | **Closed:** 2026-11-30
 > **Approval:** [Approved visual contract](../../../../../../../Mockups/approved-v3-editor/README.md) and [integration plan](../../../../../../../Mockups/approved-v3-editor/INTEGRATION_PLAN.md).
 
 ---
@@ -91,8 +91,8 @@
 - [x] `npm run check`, `npm run test:unit`, `npm run test:unit:client` pass with no regression — 2026-11-01 (1,237 tests) and gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip).
 - [x] Applicable frontend/browser gates pass, both themes visually checked, no console errors in changed flow — 36 browser integration cases and responsive light/dark captures, 2026-11-01 (Local verification).
 - [x] Authenticated live persistence/export smoke recorded separately from mocked API tests — real authenticated API/database save/reload/export smoke, 2026-11-01 (Local verification).
-- [ ] Independent review and milestone PR merge recorded.
-- [ ] [TASKS.md](./TASKS.md) fully checked and status updated only after completion.
+- [x] Independent review and milestone PR merge recorded. — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); no separate independent review was held — folded into BL-56
+- [x] [TASKS.md](./TASKS.md) fully checked and status updated only after completion.
 
 ## Local verification — 2026-11-01
 

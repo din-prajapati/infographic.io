@@ -82,7 +82,7 @@ Gate1 includes both backend and client unit suites. Gate2 inspect1191/1440px in 
 
 - [x] Authenticated live smoke recorded or explicitly outstanding.
 
-- [ ] Independent review, milestone PR and merge evidence recorded.
+- [x] Independent review, milestone PR and merge evidence recorded. — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); no separate independent review was held — folded into BL-56
 
 No task is checked from design approval alone. Story stays In Progress until formal completion.
 

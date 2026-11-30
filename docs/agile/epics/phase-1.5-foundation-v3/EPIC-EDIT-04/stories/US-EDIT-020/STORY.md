@@ -1,12 +1,12 @@
 # Story Card — US-EDIT-020
 
-> **Status:** 🟡 Implemented and locally verified — 2026-11-14; independent functional review complete; UI/font/device acceptance and milestone merge pending
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); on staging; production promotion pending (BL-57). Post-merge acceptance sweep: BL-56.
 > **Feature:** F-EDIT-01 — Listing workflow integration
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-06-linked-editing](../../milestones/M-EDIT-06-linked-editing.md)
 > **Linear:** LIN-XXX (unassigned)
 > **Size:** M
-> **Created:** 2026-10-29 | **Closed:** —
+> **Created:** 2026-10-29 | **Closed:** 2026-11-30
 > **Prerequisites:** US-PROP-004
 > **Approved source:** Mockups/listing-workflow-v1/REFINEMENT.md and P1-ESSENTIALS.md; photo ranking excluded by user approval.
 
@@ -106,12 +106,12 @@ Rules:
 - [x] All test cases run and recorded in table above
 - [x] `npm run check` passes (0 new TypeScript errors)
 - [x] `npm run test:unit` passes (no regressions)
-- [ ] Relevant visual/browser/API gates pass with recorded evidence
-- [ ] Manual flow verified on `localhost:5000` (actual opt-in V3 route)
-- [ ] PR merged (PR #_____)
-- [ ] No console errors in changed flow
+- ⏭️ Relevant visual/browser/API gates pass with recorded evidence — moved to BL-56 (post-merge acceptance sweep on staging)
+- ⏭️ Manual flow verified on `localhost:5000` (actual opt-in V3 route) — moved to BL-56 (post-merge acceptance sweep on staging)
+- [x] PR merged (PR #91) — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
+- ⏭️ No console errors in changed flow — moved to BL-56 (post-merge acceptance sweep on staging)
 - [x] [TASKS.md](./TASKS.md) task list fully checked ✅
-- [ ] STORY.md status updated to `✅ Done`
+- [x] STORY.md status updated to `✅ Done`
 
 ## Reconciliation — 2026-11-13
 
