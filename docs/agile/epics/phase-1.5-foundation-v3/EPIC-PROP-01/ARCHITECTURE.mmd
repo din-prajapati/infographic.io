@@ -11,6 +11,8 @@ flowchart LR
   Applied --> Review[Human export review]
   Review --> PNG[Existing actual V3 PNG renderer]
   Pending -. isolated on reload .-> Save
+  Seed[Curated template seed: version + proven flag, US-PROP-005] --> TemplateMeta[Trusted template metadata and design provenance]
+  TemplateMeta --> Save
 
 %% Existing DB compatibility: legacy Property scalar columns and Infographic.propertyId remain. Canonical nullable record JSON is added; null records serialize read-only from legacy columns. Historical migrations restored before additive migration.
 

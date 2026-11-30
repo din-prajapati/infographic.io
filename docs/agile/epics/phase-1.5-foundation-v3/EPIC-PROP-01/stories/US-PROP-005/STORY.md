@@ -2,16 +2,16 @@
 title: Story Card — US-PROP-005
 type: story
 tags: [orion, story, phase-1.5]
-updated: 2026-10-29
+updated: 2026-10-30
 ---
 
 # Story Card — US-PROP-005 — Template version and proven flag
 
-> **Status:** 🔲 Not Started — hardened 2026-10-29 by /new-story
+> **Status:** 🟡 Implemented — Codex internal APPROVE; awaiting independent Opus/security review and post-merge seed verification. Not Done.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-03-template-contract](../../milestones/M-PROP-03-template-contract.md)
 > **Size:** S
-> **Depends on:** [US-PROP-001](../US-PROP-001/STORY.md) merged — both change `DesignsService.save()` and `create-design.dto.ts`. Parallel with US-PROP-004.
+> **Depends on:** [US-PROP-004](../US-PROP-004/STORY.md) merged into M-PROP-03; then 005 starts from that milestone branch. Independent of US-PROP-001 per runbook D1: M-PROP-03 reaches main first; M-PROP-01 later rebases and preserves both sides of the shared service/DTO edits.
 > **Created:** 2026-10-29 | **Closed:** —
 > **Source:** Phase 1.5 restructure — [ADR-003](../../../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md)
 
@@ -39,12 +39,13 @@ so a design's source canvas template is recorded as `canvasDesign.sourceTemplate
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** `StarterCanvasTemplate` in `api/scripts/data/premium-templates.data.ts` gains `version: number` and `proven: boolean`; all curated premium templates have `version: 1` and `proven: true`. `npm run check` and `npm run test:unit` pass.
+- [x] **AC1 [happy-path]:** `StarterCanvasTemplate` in `api/scripts/data/premium-templates.data.ts` gains `version: number` and `proven: boolean`; all curated premium templates have `version: 1` and `proven: true`. `npm run check` and `npm run test:unit` pass.
 - [ ] **AC2 [happy-path]:** `seed-premium-templates.ts` writes `version` and `proven` on create, and on `--refresh` writes `version + 1` to each refreshed canvas-template row (only `aiModel: 'canvas-template'` rows); a user design created earlier with `sourceTemplateVersion: 1` still has `1` afterwards.
 - [ ] **AC3 [happy-path]:** `GET /api/v1/canvas-templates?visibility=admin_curated` returns numeric `version` and boolean `proven` on every item; the curated items show `proven: true` and `version ≥ 1`. A row seeded before this story (no `version` in its JSON) is returned as `version: 1` (`version ?? 1`), so the AC holds before the first `--refresh`.
-- [ ] **AC4 [security]:** `POST` / `PUT /api/v1/canvas-templates` with `proven: true` in the body still respond 200/201, but the stored `canvasDesign` has `proven` absent or `false` — only the seed script can set it. (The global `forbidNonWhitelisted` pipe may instead reject the unknown key with 400 — either outcome passes, as long as nothing is stored.)
-- [ ] **AC5 [happy-path]:** `POST /api/v1/designs` with `sourceTemplateId` and `sourceTemplateVersion: 1` stores both in `canvasDesign`, and `GET /api/v1/designs/:id` returns them.
-- [ ] **AC6 [rollback]:** `DesignsService.save()` rebuilds `canvasDesign` on every `PUT` — it must carry `version`, `proven`, `sourceTemplateId` and `sourceTemplateVersion` forward from the existing row (the same way it carries `visibility`). A design created with `sourceTemplateVersion: 1`, then `PUT` without those fields, still returns them; a curated template re-saved through `PUT /api/v1/canvas-templates/:id` keeps its `version` and `proven`. Covered in `template-version-proven.spec.ts` with a mocked prisma update.
+- [x] **AC4 [security]:** `POST` / `PUT /api/v1/canvas-templates` with `proven: true` in the body still respond 200/201, but the stored `canvasDesign` has `proven` absent or `false` — only the seed script can set it. (The global `forbidNonWhitelisted` pipe may instead reject the unknown key with 400 — either outcome passes, as long as nothing is stored.)
+- [x] **AC5 [happy-path]:** `POST /api/v1/designs` with `sourceTemplateId` and `sourceTemplateVersion: 1` stores both in `canvasDesign`, and `GET /api/v1/designs/:id` returns them.
+- [x] **AC6 [rollback]:** `DesignsService.save()` rebuilds `canvasDesign` on every `PUT` — it must carry `version`, `proven`, `sourceTemplateId` and `sourceTemplateVersion` forward from the existing row (the same way it carries `visibility`). A design created with `sourceTemplateVersion: 1`, then `PUT` without those fields, still returns them; a curated template re-saved through `PUT /api/v1/canvas-templates/:id` keeps its `version` and `proven`. Covered in `template-version-proven.spec.ts` with a mocked prisma update.
+- [x] **AC7 [error-path]:** When a design POST or PUT supplies `sourceTemplateVersion: 0`, `-1`, `1.5` or `'1'`, the `@IsInt()` / `@Min(1)` decorators in `create-design.dto.ts` reject it (HTTP 400 at the API boundary); integer `1` and an omitted sourceTemplateVersion are accepted. Covered by DTO validation cases in `template-version-proven.spec.ts`.
 
 ---
 
@@ -60,7 +61,7 @@ so a design's source canvas template is recorded as `canvasDesign.sourceTemplate
 
 ## Engineering / PR
 
-- **Branch:** `feat/prop/m-03-template-contract`
+- **Branch:** `feat/prop/us-prop-005-template-version` (base: `feat/prop/m-03-template-contract`)
 - **PR:** #_____
 - **Primary files touched:**
   - `api/scripts/data/premium-templates.data.ts` — `version`, `proven` on the interface and curated templates
@@ -89,6 +90,7 @@ AC4: POST/PUT /api/v1/canvas-templates never persists proven from the request bo
 AC5: POST /api/v1/designs stores sourceTemplateId + sourceTemplateVersion in canvasDesign; GET returns them.
 AC6: save() rebuilds canvasDesign on PUT — carry version, proven, sourceTemplateId, sourceTemplateVersion forward from the
      existing row (like visibility). AC3: return version ?? 1 for rows seeded before this story.
+AC7: DTO validation accepts integer sourceTemplateVersion >= 1 or omission and rejects zero, negatives, fractions and strings.
 
 Constraints:
 - NO Prisma migration — version/proven live in canvasDesign JSON. Do not touch the Template Prisma model (it is AI template
@@ -111,11 +113,28 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PROP-005-01 | Manual | P0 | After the seed, `GET /api/v1/canvas-templates?visibility=admin_curated` returns every curated item with `proven: true` and `version ≥ 1` | 🔲 | |
-| TC-PROP-005-02 | Manual | P0 | `POST /api/v1/canvas-templates` with `proven: true` → response and stored row have `proven` absent or `false` | 🔲 | |
-| TC-PROP-005-03 | Manual | P1 | A design created with `sourceTemplateVersion: 1`, then `seed --refresh`, then `GET` → still `1` | 🔲 | |
-| TC-PROP-005-04 | Unit | P1 | Every curated entry has `proven === true` and an integer `version ≥ 1` — `template-version-proven.spec.ts` | 🔲 | |
-| TC-PROP-005-05 | Unit | P0 | `save()` update path: existing `canvasDesign` has `sourceTemplateVersion: 1`, `version: 2`, `proven: true`; a DTO without them → the prisma update data keeps all three (AC6) | 🔲 | |
+| TC-PROP-005-01 | Unit | P0 | happy-path: `StarterCanvasTemplate` in gains `version: number` and `p… | 🔲 | |
+| TC-PROP-005-02 | Unit | P0 | happy-path: `seed-premium-templates.ts` writes `version` and `proven`… | 🔲 | |
+| TC-PROP-005-03 | Unit | P0 | happy-path: returns numeric `version` and boolean `proven` on every i… | 🔲 | |
+| TC-PROP-005-04 | Unit | P1 | security: `POST` / with `proven: true` in the body still respond 20… | 🔲 | |
+| TC-PROP-005-05 | Unit | P0 | happy-path: with `sourceTemplateId` and `sourceTemplateVersion: 1` st… | 🔲 | |
+| TC-PROP-005-06 | Integration | P1 | rollback: `DesignsService.save()` rebuilds `canvasDesign` on every … | 🔲 | |
+| TC-PROP-005-07 | Unit | P0 | error-path: When a design POST or PUT supplies `sourceTemplateVersion… | 🔲 | |
+
+### Manual verification and Given/When/Then
+
+The generated TC table above maps to AC numbers. The original manual scenarios are retained below with stable descriptive IDs to avoid confusing their former numbers with the generated rows.
+
+| ID | Given / When / Then | Evidence / status |
+|---|---|---|
+| MANUAL-005-GALLERY | Given existing curated rows, when GET canvas-templates with admin_curated visibility runs before refresh, then every result has numeric version and boolean proven | PASS against the implemented Nest API; the all-proven-true check is deferred until refresh |
+| MANUAL-005-PROVEN | Given an authenticated test user, when POST/PUT attempts top-level or nested proven/version injection, then it cannot grant canonical trusted metadata | PASS; top-level unknown metadata rejected, nested input cannot grant canonical proven/version |
+| MANUAL-005-PROVENANCE | Given sourceTemplateId and sourceTemplateVersion 1 on a new design, when POST then PUT omits provenance, then GET and list retain its original provenance | PASS against the API |
+| MANUAL-005-INVALID | Given an otherwise valid request, when sourceTemplateVersion is 0, -1, 1.5 or string 1, then HTTP validation returns 400 | PASS against the API |
+| MANUAL-005-REFRESH | Given a design with sourceTemplateVersion 1, when the post-merge operator refresh increments curated versions, then the user's design still returns version 1 | DEFERRED: milestone must merge first; do not run live refresh during the story |
+| MANUAL-005-SEEDED | Given dev/staging then production after milestone merge, when dry-run and live refresh finish one command at a time, then curated rows have proven true and version >= 1 | DEFERRED: no live refresh or production operation performed |
+
+Read-only `seed-premium-templates.ts --refresh --dry-run` exited 0. Throwaway HTTP account cleanup passed. Mocked seed tests cover create/refresh version behavior without mutating gallery rows.
 
 **Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked
 
@@ -124,7 +143,8 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 ## Definition of Done
 
 - [ ] All ACs checked ✅ · all test cases run and recorded
-- [ ] `npm run check` · `npm run test:unit` pass
+- [x] `npm run check` · `npm run test:unit` pass — both exit 0, 2026-10-30; independent review remains pending
+- [ ] Independent Opus review and AC4 security review approved
 - [ ] Seed `--refresh` run on dev/staging, then production after merge (one operator command at a time, verified at the data layer)
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
@@ -134,6 +154,19 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 ## Implementation Update (log)
 
 > Appended by code-agent during/after implementation. Newest entries on top.
+
+### 2026-10-30 — Codex implementation and internal verification
+- Implementation complete in the five scoped production/test files. Separate Codex internal review verdict: APPROVE. This is not independent Opus/security approval and does not authorize merge or Done.
+- Red-to-green: initial targeted tests 20 failed / 3 passed (exit 1); final targeted suite 23/23 passed. Full `npm run check` exit 0. Full `npm run test:unit` exit 0: backend 838 passed across 62 files; client 407 passed / 1 skipped across 22 files (existing skip retained).
+- Actual HTTP checks passed: pre-refresh gallery metadata types; provenance POST/PUT/GET/list; invalid versions HTTP 400; top-level and nested malicious bodies cannot grant canonical proven/version. Test account cleanup passed. Read-only seed dry-run exit 0; no live refresh was run.
+- Coordinator added runtime architecture map, ENV.yaml and rule-loading scaffold; no new environment variables. Gate 4 local endpoint smoke evidence above is complete for the implemented paths. Post-merge staging/production seed checks, staging browser/E2E, PR merge, independent Opus/security review and closeout remain pending.
+- Evidence logs live under root `.agent-logs/prop-005-check.log`, `prop-005-unit.log` and the coordinator's HTTP/dry-run report. Logs are gitignored; this entry records the durable result.
+
+### 2026-10-30 — Codex QA contract preparation; independent review pending
+- Reconciled dependency/refresh timing with the newer handoff and M-PROP-03 runbook: 004 precedes 005; no dependency on 001; live seed refresh follows milestone merge, dev/staging before production, dry-run and row checks required.
+- User-authorized temporary ADR-004 execution exception: separate Codex QA, test, implementation and internal-review agents; Opus independent review and AC4 security review wait for quota refresh. No main merge, production deployment or closeout in this preparation.
+- Added AC7 for the existing integer/minimum DTO requirement and concrete Given/When/Then cases; no new production file scope. Refresh the ORION lock after contract edits.
+- Source trace: global whitelist ValidationPipe → CreateDesignDto → DesignsService.save → propertyData.canvasDesign; save reconstructs that JSON on PUT and currently carries only visibility. Gallery reads filter canvas-template rows; the seed's refresh query is scoped to its system user and aiModel canvas-template. No live DB or runtime verification was performed by QA; baseline gates, smoke checks and dry-run evidence remain pending.
 
 ### 2026-10-30 — Opus review of PR #83
 - AC6 added: `save()` rebuilds `canvasDesign` on every PUT, so provenance — and a curated template's `version`/`proven` — would be lost on the first re-save.

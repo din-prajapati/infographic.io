@@ -79,6 +79,14 @@ generated poster.
 
 ---
 
+## Implementation Update
+
+### 2026-10-30 — US-PROP-005 implemented; independent review pending
+- Codex QA/test/implementation/internal-review roles completed under the user-authorized ADR-004 exception. Internal review APPROVE; Opus independent and security reviews remain pending.
+- Full Gate 1: `npm run check` exit 0; `npm run test:unit` exit 0 (838 backend tests passed; 407 client tests passed, 1 existing skip). Targeted template suite: 23/23 green after 20 red / 3 green baseline.
+- Local HTTP checks passed for gallery metadata types, provenance POST/PUT/GET/list, invalid-version 400s, trusted-metadata injection protection; test account cleanup passed. Read-only seed dry-run exit 0; no refresh or production operation.
+- Seed refresh/data-layer verification after milestone merge, independent review, staging E2E, PR merge and tracker closeout are pending. Epic/story tables intentionally remain unclosed.
+
 *Epic created: 2026-10-29*
 
 ## Approved listing integration reconciliation — 2026-11-13
