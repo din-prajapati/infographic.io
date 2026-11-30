@@ -221,6 +221,13 @@ export function reviewListingText(source: string, baseline: ListingRecord): List
       });
       matches(/\bfor\s+(sale|rent)\b/gi, m => add('property.transaction', m[1].toLowerCase(), m[0]));
       matches(/\b(apartment|flat|villa|commercial property|plot|land)\b/gi, m => add('property.type', m[1], m[0]));
+      // Contact details in free text are offered as unselected suggestions. Phones and emails have a reliable shape;
+      // names in free text do not, so they are never guessed. A phone needs 10–15 digits and must not be an amount or area.
+      matches(/(?<![\w₹$£.,])\+?\d[\d\s().-]{8,}\d(?![\d.,]*\s*(?:crores?|cr|lakhs?|lacs?|k|million|m|sq|square|acres?)\b)/gi, m => {
+        const digits = m[0].replace(/\D/g, '');
+        if (digits.length >= 10 && digits.length <= 15) add('agent.phone', m[0].trim(), m[0].trim());
+      });
+      matches(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, m => add('agent.email', m[0], m[0]));
     }
   }
   const distinct = (path: ReviewedFactPath) => new Set(review.facts.filter(f => f.path === path).map(f => JSON.stringify(f.value))).size;

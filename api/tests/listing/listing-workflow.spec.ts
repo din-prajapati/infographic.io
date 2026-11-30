@@ -122,3 +122,20 @@ describe('reviewed text import — one fact per value', () => {
     expect(review.facts.filter(fact => fact.path === 'property.amount').map(fact => fact.value)).toEqual(['10000000', '20000000']);
   });
 });
+
+describe('reviewed text import — contact details in free text', () => {
+  const baseline = () => { const record = createEmptyListing(); record.property.country = 'IN'; return record; };
+  const contacts = (source: string) => reviewListingText(source, baseline()).facts.filter(fact => fact.path.startsWith('agent.')).map(fact => ({ path: fact.path, value: fact.value, selected: fact.selected }));
+  // Contract: a phone number or email anywhere in the message becomes an unselected suggestion; names in free text are not guessed.
+  it('offers a phone number in free text as an unselected suggestion, without guessing a name', () => {
+    expect(contacts('3 BHK flat for sale in Prahlad Nagar, Ahmedabad. Price 1.85 Cr. Contact Ravi Shah 9876543210'))
+      .toEqual([{ path: 'agent.phone', value: '9876543210', selected: false }]);
+  });
+  it('offers a formatted phone and an email from the same sentence', () => {
+    expect(contacts('Lovely villa for rent. Call +91 98765 43210 or mail ravi@example.com today.'))
+      .toEqual([{ path: 'agent.phone', value: '+91 98765 43210', selected: false }, { path: 'agent.email', value: 'ravi@example.com', selected: false }]);
+  });
+  it('does not mistake prices or areas for phone numbers', () => {
+    expect(contacts('Flat for sale, price 18500000, 1650 sq ft, ₹60,000 maintenance, 2.5 Cr negotiable')).toEqual([]);
+  });
+});
