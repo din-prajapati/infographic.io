@@ -671,6 +671,9 @@ export function toLoadableImageSrc(src: string): string {
 }
 
 async function renderImageElement(ctx: CanvasRenderingContext2D, element: ImageElement): Promise<void> {
+  // An empty frame (a template photo placeholder) has nothing to draw. Export review warns about it before a real
+  // export; a thumbnail must not fail for it. A src that fails to load still rejects below (BL-41).
+  if (!element.src?.trim()) return;
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';

@@ -438,3 +438,29 @@ describe('US-EDIT-038 independent effect PNG output',()=>{
     expect(useCanvasStore.getState().elements[0]).toMatchObject({fill:shape.fill});
   });
 });
+
+// An empty image frame (template photo placeholder, src '') has nothing to draw: export skips it. A real image that
+// fails to load still fails the export (BL-41) — only the empty frame is exempt.
+describe('empty image frames in export',()=>{
+  afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
+  function context(failingSrc?:string){
+    const ctx={save:vi.fn(),restore:vi.fn(),scale:vi.fn(),fillRect:vi.fn(),translate:vi.fn(),rotate:vi.fn(),drawImage:vi.fn()};
+    vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype,'toDataURL').mockReturnValue('data:image/png;base64,test');
+    vi.spyOn(console,'error').mockImplementation(()=>{});
+    Object.defineProperty(document,'fonts',{configurable:true,value:{ready:Promise.resolve()}});
+    vi.stubGlobal('Image',class {naturalWidth=800;naturalHeight=400;onload=()=>{};onerror=()=>{};set src(value:string){if(!value||value.includes(failingSrc??'\u0000'))this.onerror();else this.onload();}});
+    return ctx;
+  }
+  it('skips an image element with an empty src and still exports',async()=>{
+    const ctx=context();
+    useCanvasStore.setState({elements:[createImageElement('',10,20,300,200)],canvasWidth:500,canvasHeight:500});
+    expect(await exportCanvasToImage()).toBe('data:image/png;base64,test');
+    expect(ctx.drawImage).not.toHaveBeenCalled();
+  });
+  it('still fails the export when an image with a src cannot load',async()=>{
+    context('/missing.png');
+    useCanvasStore.setState({elements:[createImageElement('/missing.png',10,20,300,200)],canvasWidth:500,canvasHeight:500});
+    expect(await exportCanvasToImage()).toBeNull();
+  });
+});
