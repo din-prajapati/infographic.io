@@ -43,6 +43,27 @@ updated: 2026-11-25
 
 **Not carried over:** AC2 / AC6 / AC10 API extraction and its 15 s timeout (out of scope by the decision above; the extractor now returns `rentalPeriod` for poster generation, US-PROP-007 V4); AC8 `fieldOrigins` (replaced by the review's per-fact source evidence); AC9 holds trivially (no API call). **Not verified separately:** AC11 375 px layout of the review list.
 
+## Browser verification — 2026-11-30 (local)
+
+Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seeded QA account (`unlimited@test…`), listing **Shela House** and its linked design **Luxury Home Showcase — Shela House**. Front-end served live from the branch; the running API process dated from 2026-11-25 16:21 (predates `2e21da3` and US-PROP-005). The shared listing was never written (no `/properties` request); the test design was autosaved and left back at its original state (0 pending, rent ₹60,000 / month).
+
+| # | Browser result | What was seen |
+|---|---|---|
+| V1 | ✅ | Listing → Paste text → **Extract & review** listed 8 facts, each with its source snippet ("3 bathrooms", "for sale", "1.85 Cr"). Network log: no extraction or AI request. |
+| V2 | ✅ | Selected 2 of 8 facts → "2 pending changes"; unselected bathrooms (2) and area (1,500 sq ft) unchanged; canvas unchanged until Apply. |
+| V3 | ⚠️ | Labelled lines (`Agent:` / `Phone:` / `Email:`) → 3 unselected "Contact suggestion" items ✅. A free-form "Contact Ravi Shah 9876543210" was **not** detected (F2). |
+| V4 | ✅ | **Apply to design** → canvas "For sale", ₹1.85 Cr in one step; **Undo last apply** restored rent ₹60,000 / month in one step. |
+| V5 | ✅ | "Price 1.85 Cr" → ₹1.85 Cr + intent sale; "Rent ₹60,000 per month" → price, intent rent, rental period month. |
+
+**Findings**
+- **F1** — the address in "3 BHK flat for sale in Prahlad Nagar, Ahmedabad" was not detected.
+- **F2** — contact details are only detected on labelled lines, not in free text.
+- **F3** — "Listing intent: rent" appeared twice in one review list (duplicate fact).
+- **F4** — console error on every autosave of this design: `Error exporting canvas: Export failed: could not load image` (`client/src/lib/canvasExport.ts:527`). The design save itself returned 200; the thumbnail failed. Not caused by this story, but it fails the "no console errors" DoD item.
+- **F5** — AC11 375 px layout still not verified: the browser window could not be resized below desktop width.
+
+**Pending:** V3 for free-form contacts (decide: accept labelled-only, or extend the parser); F1, F3, F4; 375 px check; PR #91 merge.
+
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 
 > **2026-11-30:** checkboxes below changed to ⏭️ (superseded, not implemented as written). Acceptance for this story is the **V3 acceptance** table above (V1–V5, all ✅).
@@ -191,9 +212,9 @@ Rules:
 - [x] All test cases run and recorded — historical TCs superseded (⏭️); V3 evidence per row in the V3 acceptance table
 - [x] `npm run check` passes (0 new TypeScript errors) — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
 - [x] `npm run test:unit` passes (no regressions; historical TC-PROP-003-05/-06 superseded) — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
-- [ ] Gate 2 — manual flow verified in the browser (local or staging)
+- [x] Gate 2 — manual flow verified in the browser (local or staging) — local 2026-11-30, see **Browser verification** (findings F1–F5)
 - [ ] PR merged (PR #_____)
-- [ ] No console errors in the changed flow
+- [ ] No console errors in the changed flow — ❌ 2026-11-30: thumbnail export error on autosave (F4)
 - [ ] [TASKS.md](./TASKS.md) task list fully checked ✅
 - [ ] STORY.md status updated to `✅ Done`
 

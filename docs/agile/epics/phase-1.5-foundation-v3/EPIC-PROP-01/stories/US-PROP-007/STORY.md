@@ -40,6 +40,23 @@ updated: 2026-11-25
 
 **Not carried over:** AC4 "Review price format" legacy back-fill warning (legacy editor only); `listingBindings.price.spec.ts` (coverage lives in the listing-workflow and listing-format specs). **Not verified yet:** a real generated rental poster (paid AI call) — check it visually before release.
 
+## Browser verification — 2026-11-30 (local)
+
+Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seeded QA account (`unlimited@test…`), listing **Shela House** and its linked design **Luxury Home Showcase — Shela House**. Front-end served live from the branch; the running API process dated from 2026-11-25 16:21 (predates `2e21da3` and US-PROP-005). The shared listing was never written (no `/properties` request); the test design was autosaved and left back at its original state (0 pending, rent ₹60,000 / month).
+
+| # | Browser result | What was seen |
+|---|---|---|
+| V1 | ✅ | Edit property → **Listing intent** For sale / For rent; For rent shows **Rent amount** and **Rental period** (Per month / week / year / day); the amount clears on switching, as the hint says. |
+| V2 | ✅ | Canvas price tag shows "₹60,000 / month" on the rent design and "₹1.85 Cr" after applying a sale fact. This template has no `property.intent` element, so FOR SALE / FOR RENT text was not visible on the artwork (F2). |
+| V3 | ✅ | Letters are blocked by the number field; "-5" shows the alert "property.amount: enter a non-negative decimal amount"; no request sent and nothing saved. |
+| V4 | ⏸ Not run | Generated rental poster needs a paid AI call (and the running API predated `2e21da3`). Still to check visually before release. |
+
+**Findings**
+- **F1** — the validation message exposes the field key: "property.amount: …". Should read e.g. "Enter a valid amount (0 or more)".
+- **F2** — FOR SALE / FOR RENT only reaches the artwork in templates that have a `property.intent` element; verify with one that does.
+
+**Pending:** V2 intent text on a template with `property.intent`; V4 real rental poster (paid); F1 wording; staging Gate 2 after merge; PR #91 merge.
+
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 
 > **2026-11-30:** checkboxes below changed to ⏭️ (superseded, not implemented as written). Acceptance for this story is the **V3 acceptance** table above (V1–V4, all ✅).
@@ -132,7 +149,7 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 - [x] All ACs checked ✅ · all test cases run and recorded — V3 acceptance V1–V4 (2026-11-25) with evidence per row; historical ACs/TCs superseded (⏭️)
 - [x] `npm run check` · `npm run test:unit` pass — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
-- [ ] Gate 2 — browser checks (local, then staging)
+- [ ] Gate 2 — browser checks (local, then staging) — local partial 2026-11-30 (see **Browser verification**); staging after merge
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
 

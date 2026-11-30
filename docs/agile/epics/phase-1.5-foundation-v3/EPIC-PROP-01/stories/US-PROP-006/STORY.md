@@ -43,6 +43,24 @@ updated: 2026-11-25
 
 **Not carried over:** AC2 / AC10 / AC11 debounced auto-`PUT` (replaced by explicit save with an expected version, V3); AC4 lazy Property creation on a legacy design's first save (the legacy editor is being retired); AC9 toast (replaced by the inline notice in V4).
 
+## Browser verification — 2026-11-30 (local)
+
+Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seeded QA account (`unlimited@test…`), listing **Shela House** and its linked design **Luxury Home Showcase — Shela House**. Front-end served live from the branch; the running API process dated from 2026-11-25 16:21 (predates `2e21da3` and US-PROP-005). The shared listing was never written (no `/properties` request); the test design was autosaved and left back at its original state (0 pending, rent ₹60,000 / month).
+
+| # | Browser result | What was seen |
+|---|---|---|
+| V1 | ✅ | Listings → listing → **Create design** → Choose a format → editor URL carries `propertyId`; banner "Property loaded in the Listing panel. Review it, then Apply to design…"; "22 pending updates · Apply first"; canvas "no listing applied yet". |
+| V2 | ✅ (reopen) | Reopening the linked design restored its snapshot ("Canvas: Shela House · For rent", headline, ₹60,000 / month); the listing page shows the design as "Property linked". A first save of a brand-new design was not run. |
+| V3 | ⏸ Not run | Save-back with an expected version and the 409 conflict path were not exercised, to avoid writing to the shared listing. Covered by `e2e/listings/listings.spec.ts`. |
+| V4 | ◐ Partial | Listing unchanged since save → reopen staged nothing (Apply disabled, 0 pending) ✅. The changed-listing path (stage latest as pending with a notice) was not exercised — it needs an edit to the shared listing. |
+| V5 | ✅ | `/listings`: 4 cards with prices; search "Shela" → 1 result, query kept in the URL (`?q=Shela`); card → listing page with its designs and **Create design**. |
+
+**Findings**
+- **F1** — on a new blank design, picking **Luxury Home Showcase** in the Templates panel did not apply it (canvas stayed at 0 elements). Template application belongs to US-EDIT-022, but it blocks the "Create design from a listing" journey when no template is chosen at format time.
+- **F2** — a new design showed "A local recovery draft is available" immediately (left untouched).
+
+**Pending:** V3 and V4 changed-listing path in a browser, using a disposable listing; F1; staging Gate 2 after merge; PR #91 merge.
+
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 
 > **2026-11-30:** checkboxes below changed to ⏭️ (superseded, not implemented as written). Acceptance for this story is the **V3 acceptance** table above (V1–V5, all ✅).
@@ -158,7 +176,7 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 - [x] All ACs checked ✅ · all test cases run and recorded — V3 acceptance V1–V5 (2026-11-25) with evidence per row; historical ACs/TCs superseded (⏭️)
 - [x] `npm run check` · `npm run test:unit` pass — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
-- [ ] Gate 2 — browser checks (local, then staging)
+- [ ] Gate 2 — browser checks (local, then staging) — local partial 2026-11-30 (see **Browser verification**); staging after merge
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
 
