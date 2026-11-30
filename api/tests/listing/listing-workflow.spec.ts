@@ -107,3 +107,18 @@ Agent: Seller suggested contact, +91 90000 00000`;
     expect(result.record.agent.name).toBe('');
   });
 });
+
+describe('reviewed text import — one fact per value', () => {
+  // Contract: the same value found in two places is offered once; different values for one field are all offered.
+  it('lists rent intent once when both the headline and the price line say rent', () => {
+    const baseline = createEmptyListing();
+    baseline.property.country = 'IN';
+    const review = reviewListingText('House for rent. Rent ₹60,000 per month.\nAgent: Ravi Shah', baseline);
+    expect(review.facts.filter(fact => fact.path === 'property.transaction').map(fact => fact.value)).toEqual(['rent']);
+    expect(review.facts.filter(fact => fact.path === 'property.rentalPeriod').map(fact => fact.value)).toEqual(['month']);
+  });
+  it('still offers both values when one message names two prices', () => {
+    const review = reviewListingText('Price: ₹1 Cr\nPrice: ₹2 Cr', createEmptyListing());
+    expect(review.facts.filter(fact => fact.path === 'property.amount').map(fact => fact.value)).toEqual(['10000000', '20000000']);
+  });
+});

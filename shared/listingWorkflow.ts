@@ -157,7 +157,8 @@ export function reviewListingText(source: string, baseline: ListingRecord): List
   const review: ListingTextReview = { id: 'review', source, baseline: structuredClone(baseline), facts: [], rejected: false };
   if (!source.trim() || source.length > 50000) return { ...review, rejected: true, error: 'Paste one property description, up to 50,000 characters.' };
   const add = (path: ReviewedFactPath, value: string | string[] | null, evidence: string) => {
-    if (!review.facts.some(fact => fact.path === path && JSON.stringify(fact.value) === JSON.stringify(value) && fact.evidence === evidence)) review.facts.push({ id: `fact-${review.facts.length}`, path, label: FACT_LABELS[path] ?? path.split('.')[1], value, evidence, selected: !path.startsWith('agent.'), ambiguous: false });
+    // One fact per path and value: the same value found twice ("House for rent", "Rent ₹60,000 per month") keeps its first source.
+    if (!review.facts.some(fact => fact.path === path && JSON.stringify(fact.value) === JSON.stringify(value))) review.facts.push({ id: `fact-${review.facts.length}`, path, label: FACT_LABELS[path] ?? path.split('.')[1], value, evidence, selected: !path.startsWith('agent.'), ambiguous: false });
   };
   const labels: Record<string, ReviewedFactPath> = { name: 'property.name', headline: 'property.headline', address: 'property.address', location: 'property.address', description: 'property.description', type: 'property.type', beds: 'property.beds', bedrooms: 'property.beds', baths: 'property.baths', bathrooms: 'property.baths', area: 'property.area', status: 'property.status', features: 'property.features', agent: 'agent.name', phone: 'agent.phone', email: 'agent.email', agency: 'agent.agency', license: 'agent.license' };
   let identities = 0;
