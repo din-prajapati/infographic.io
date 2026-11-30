@@ -3,9 +3,9 @@ import { test, expect, type Page } from '@playwright/test';
 const id='c'+'1'.repeat(24);
 const record={property:{name:'Oak listing',headline:'Your next home',address:'10 Oak Road',description:'A bright home',type:'residential',country:'US',currency:'USD',amount:'400000',transaction:'sale',rentalPeriod:'month',beds:'3',baths:'2',area:'1400',areaUnit:'sq ft',status:'Active',features:[]},agent:{name:'Alex Agent',phone:'+1 212 555 0100',email:'alex@example.test',agency:'Oak Realty',license:'',photo:''},brand:{name:'Oak Realty',logo:'',tagline:'Find your home',accent:''},photos:[]};
 const text=(key:string,content:string,slot:string,y:number)=>({id:key,type:'text',name:key,content,slot,x:60,y,width:500,height:60,rotation:0,opacity:1,locked:false,visible:true,zIndex:y,fontFamily:'Arial',fontSize:24,fontWeight:400,bold:false,italic:false,underline:false,strikethrough:false,color:'#111111',align:'left',lineHeight:1.2,textTransform:'none',listStyle:'none'});
-async function setup(page:Page,theme='light'){
+async function setup(page:Page,theme='light',extra:ReturnType<typeof text>[]=[]){
   await page.addInitScript(theme=>{localStorage.setItem('auth_token','listing-fixture');localStorage.setItem('auth_user',JSON.stringify({id:'listing-user',name:'Alex',email:'alex@example.test',plan:'SOLO'}));localStorage.setItem('theme',theme);},theme);
-  const elements=[text('headline',record.property.headline,'property.headline',45),text('address',record.property.address,'property.location',125),text('price','US$400,000','property.price',205),text('price-copy','US$400,000','property.price',285)];
+  const elements=[text('headline',record.property.headline,'property.headline',45),text('address',record.property.address,'property.location',125),text('price','US$400,000','property.price',205),text('price-copy','US$400,000','property.price',285),...extra];
   const bindings=Object.fromEntries(elements.map(e=>[e.id,{slot:e.slot}]));
   const doc={id,name:'Oak design',type:'design',thumbnail:'',tags:[],canvasData:{elements,canvasWidth:800,canvasHeight:600,backgroundColor:'#ffffff',v3Listing:{version:1,pending:structuredClone(record),applied:structuredClone(record),bindings,appliedBindings:structuredClone(bindings),overrides:{},detached:[],skipped:[]}}};
   const state={document:doc as any,properties:[] as any[],templates:[] as any[],writes:[] as any[]};
@@ -231,4 +231,23 @@ for(const theme of ['light','dark'])for(const width of [375,1242])test(`dedicate
   await expect(page.getByTestId('design-canvas').getByText('25 Review Road',{exact:true})).toHaveCount(1);
   await expect(panel.locator('.v3-lp-specs > span').filter({has:page.getByText('Bedrooms',{exact:true})}).locator('strong')).toHaveText('3');
   await expect(panel.getByRole('button',{name:/Alex Agent/})).toHaveCount(1);
+});
+
+// US-PROP-007 V2: an element bound to Sale / rent (property.intent) prints FOR SALE / FOR RENT, and the price its period.
+test('a Sale / rent element shows FOR RENT and the rent with its period after Apply',async({page})=>{
+  await setup(page,'light',[text('intent','FOR SALE','property.intent',365)]);
+  const canvas=page.getByTestId('design-canvas');
+  await expect(canvas.getByText('FOR SALE',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Listing',exact:true}).click();
+  await page.getByRole('button',{name:/Property information/}).click();
+  await page.getByRole('combobox',{name:'Listing intent',exact:true}).selectOption('rent');
+  await page.getByRole('spinbutton',{name:'Rent amount',exact:true}).fill('3500');
+  await page.getByRole('button',{name:'Save property',exact:true}).click();
+  await page.getByRole('button',{name:'Listing',exact:true}).click();
+  await page.getByRole('button',{name:'Apply to design',exact:true}).click();
+  await expect(canvas.getByText('FOR RENT',{exact:true})).toBeVisible();
+  await expect(canvas.getByText('US$3,500 / month',{exact:true})).toHaveCount(2);
+  await page.getByRole('button',{name:'Undo last apply',exact:true}).click();
+  await expect(canvas.getByText('FOR SALE',{exact:true})).toBeVisible();
+  await expect(canvas.getByText('US$400,000',{exact:true})).toHaveCount(2);
 });

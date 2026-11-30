@@ -848,7 +848,7 @@ export function V3ListingPanel({
               <TextField id="property-headline" label="Marketing headline" textarea rows={2} value={draft.property.headline} recommended={RECOMMENDED_LENGTH.headline} onChange={(value) => setPropertyText("headline", value)} />
               <h3 className="v3-lp-form-section">Pricing</h3>
               <div className="v3-listing-grid">
-                {select("Listing intent", draft.property.transaction, [["sale", "For sale"], ["rent", "For rent"]], (value) => changeProperty("transaction", value), "Transaction")}
+                {select("Listing intent", draft.property.transaction, [["sale", "For sale"], ["rent", "For rent"]], (value) => changeProperty("transaction", value))}
                 {select("Currency", draft.property.currency, LISTING_CURRENCIES, (value) => changeProperty("currency", value))}
               </div>
               <div className={draft.property.transaction === "rent" ? "v3-listing-grid" : undefined}>
