@@ -1,6 +1,6 @@
 # Story Card — US-EDIT-024
 
-> **Status:** 🟡 In Progress — approved contract reconciled 2026-10-31; implementation, verification and merge pending.
+> **Status:** 🟡 Implemented and locally verified — 2026-11-01 (see **Local verification**); Gate 1 re-confirmed 2026-11-30 on `6d44584`. Awaiting independent review and the milestone merge (PR #91).
 > **Feature:** V3 editor shell (no separate feature ID assigned)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-09-v3-shell](../../milestones/M-EDIT-09-v3-shell.md)
@@ -87,10 +87,10 @@
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅ and test cases run/recorded.
-- [ ] `npm run check`, `npm run test:unit`, `npm run test:unit:client` pass with no regression.
-- [ ] Applicable frontend/browser gates pass, both themes visually checked, no console errors in changed flow.
-- [ ] Authenticated live persistence/export smoke recorded separately from mocked API tests.
+- [x] All ACs checked ✅ and test cases run/recorded — 13/13 ACs, TC-EDIT-024-01..13 ✅.
+- [x] `npm run check`, `npm run test:unit`, `npm run test:unit:client` pass with no regression — 2026-11-01 (1,237 tests) and gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip).
+- [x] Applicable frontend/browser gates pass, both themes visually checked, no console errors in changed flow — 36 browser integration cases and responsive light/dark captures, 2026-11-01 (Local verification).
+- [x] Authenticated live persistence/export smoke recorded separately from mocked API tests — real authenticated API/database save/reload/export smoke, 2026-11-01 (Local verification).
 - [ ] Independent review and milestone PR merge recorded.
 - [ ] [TASKS.md](./TASKS.md) fully checked and status updated only after completion.
 
