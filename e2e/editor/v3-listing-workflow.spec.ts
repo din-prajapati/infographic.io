@@ -8,7 +8,7 @@ async function setup(page:Page,theme='light',extra:ReturnType<typeof text>[]=[])
   const elements=[text('headline',record.property.headline,'property.headline',45),text('address',record.property.address,'property.location',125),text('price','US$400,000','property.price',205),text('price-copy','US$400,000','property.price',285),...extra];
   const bindings=Object.fromEntries(elements.map(e=>[e.id,{slot:e.slot}]));
   const doc={id,name:'Oak design',type:'design',thumbnail:'',tags:[],canvasData:{elements,canvasWidth:800,canvasHeight:600,backgroundColor:'#ffffff',v3Listing:{version:1,pending:structuredClone(record),applied:structuredClone(record),bindings,appliedBindings:structuredClone(bindings),overrides:{},detached:[],skipped:[]}}};
-  const state={document:doc as any,properties:[] as any[],templates:[] as any[],writes:[] as any[]};
+  const state={document:doc as any,properties:[] as any[],templates:[] as any[],writes:[] as any[],conflict:false};
   const documents:Record<string,any>={[id]:doc};
   await page.route('**/api/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
@@ -23,6 +23,7 @@ async function setup(page:Page,theme='light',extra:ReturnType<typeof text>[]=[])
     }
     // GET: reopening a design checks its linked listing for changes (US-PROP-006 AC5).
     if(path.includes('/properties/')&&req.method()==='GET')return route.fulfill({json:state.properties[0]});
+    if(path.includes('/properties/')&&state.conflict)return route.fulfill({status:409,json:{message:'Property changed. Reload the saved property before saving again.'}});
     if(path.includes('/properties/')){const value={...state.properties[0],record:req.postDataJSON().record,version:2};state.properties[0]=value;return route.fulfill({json:value});}
     if(path.endsWith('/listing-profiles'))return route.fulfill({json:{version:0,record:{agent:record.agent,brand:record.brand}}});
     if(/\/designs(?:\/[^/]+)?$/.test(path)){
@@ -250,4 +251,37 @@ test('a Sale / rent element shows FOR RENT and the rent with its period after Ap
   await page.getByRole('button',{name:'Undo last apply',exact:true}).click();
   await expect(canvas.getByText('FOR SALE',{exact:true})).toBeVisible();
   await expect(canvas.getByText('US$400,000',{exact:true})).toHaveCount(2);
+});
+
+// US-PROP-006 V3: a stale save from the editor is refused (409) and the editor says so next to Save property,
+// with Reload latest (load the current listing) and Keep editing (keep the typed edits).
+test('a listing conflict is shown next to Save property with Reload latest and Keep editing',async({page})=>{
+  const state=await setup(page);
+  const headline=page.getByRole('textbox',{name:'Marketing headline',exact:true});
+  await page.getByRole('button',{name:'Listing',exact:true}).click();
+  await page.getByRole('button',{name:/Property information/}).click();
+  await page.getByRole('button',{name:'Save property',exact:true}).click();
+  await expect.poll(()=>state.properties.length).toBe(1);
+  // Someone else saves the listing; this editor still holds version 1.
+  state.properties[0]={...state.properties[0],version:5,record:{...state.properties[0].record,property:{...state.properties[0].record.property,headline:'Saved elsewhere'}}};
+  state.conflict=true;
+  await page.getByRole('button',{name:'Listing',exact:true}).click();
+  await page.getByRole('button',{name:/Property information/}).click();
+  await headline.fill('My stale edit');
+  await page.getByRole('button',{name:'Save property',exact:true}).click();
+  const alert=page.getByRole('alert').filter({hasText:'Someone saved this listing after you opened it'});
+  await expect(alert).toBeInViewport();
+  await expect(alert).toContainText('nothing was overwritten');
+  await alert.getByRole('button',{name:'Keep editing',exact:true}).click();
+  await expect(alert).toHaveCount(0);
+  await expect(headline).toHaveValue('My stale edit');
+  await page.getByRole('button',{name:'Save property',exact:true}).click();
+  await expect(alert).toBeInViewport();
+  state.conflict=false;
+  await alert.getByRole('button',{name:'Reload latest',exact:true}).click();
+  await expect(alert).toHaveCount(0);
+  await expect(headline).toHaveValue('Saved elsewhere');
+  await headline.fill('Edit on the latest version');
+  await page.getByRole('button',{name:'Save property',exact:true}).click();
+  await expect.poll(()=>state.properties[0].record.property.headline).toBe('Edit on the latest version');
 });

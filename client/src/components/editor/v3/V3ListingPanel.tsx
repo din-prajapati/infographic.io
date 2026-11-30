@@ -24,6 +24,7 @@ import { useCanvasStore } from "../../../hooks/useCanvasStore";
 import { createImageElement } from "../../../lib/canvasUtils";
 import { uploadV3Image } from "../../../lib/v3MediaUpload";
 import { listingErrorMessage } from "../../../features/listings/listingFormat";
+import { isConflict } from "../../../features/listings/listingsApi";
 import "./v3-listing-panel.css";
 
 export interface V3ListingPanelProps {
@@ -183,6 +184,9 @@ export function V3ListingPanel({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // A stale save (409) is shown next to Save property — not at the top of a long form — with Reload latest / Keep editing.
+  const [conflict, setConflict] = useState(false);
+  const saveFeedback = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (section !== 'Listing') return;
@@ -280,10 +284,12 @@ export function V3ListingPanel({
     const errors = validateListingRecord(record);
     if (errors.length) {
       setError(errors.join("; "));
+      showSaveFeedback();
       return;
     }
     setSaving(true);
     setError(null);
+    setConflict(false);
     const requestUser = userId;
     try {
       const result = workflow.selectedListingId
@@ -299,12 +305,39 @@ export function V3ListingPanel({
       if (section === 'Property' && !stayInDetails) navigate('Listing');
       await saved.refetch();
     } catch (e) {
-      if (alive.current && identity.current === requestUser)
-        setError(message(e));
+      if (alive.current && identity.current === requestUser) {
+        if (isConflict(e)) setConflict(true);
+        else setError(message(e));
+        showSaveFeedback();
+      }
     } finally {
       if (alive.current && identity.current === requestUser) setSaving(false);
     }
   };
+  // Loads the listing as it is now saved (new version) into the form and the pending details; typed edits are discarded.
+  const reloadLatest = async () => {
+    const id = workflow.selectedListingId;
+    if (!id) return;
+    const requestUser = userId;
+    setSaving(true);
+    try {
+      const latest = await propertiesApi.get(id);
+      if (!alive.current || identity.current !== requestUser) return;
+      const record = section === "Property" ? { ...latestPending.current, property: latest.record.property } : latest.record;
+      workflow.setPending(record);
+      workflow.setSelectedListingIdentity(latest.id, latest.version);
+      setDraft(structuredClone(record));
+      setFeaturesText(record.property.features.join(", "));
+      setConflict(false);
+      setError(null);
+    } catch (e) {
+      if (alive.current && identity.current === requestUser) setError(message(e));
+    } finally {
+      if (alive.current && identity.current === requestUser) setSaving(false);
+    }
+  };
+  // Save results appear next to the button; bring them into view (field-edit errors do not scroll).
+  const showSaveFeedback = () => requestAnimationFrame(() => saveFeedback.current?.scrollIntoView({ block: "nearest" }));
   const saveProfile = async () => {
     if (!profile.data) return;
     const profileRecord = {
@@ -648,7 +681,7 @@ export function V3ListingPanel({
         }}
       >
         <fieldset disabled={saving} aria-busy={saving}>
-          {error && (
+          {error && !(section === "Property" || screen === "property") && (
             <div role="alert" className="v3-lp-warning">
               {error}
             </div>
@@ -900,6 +933,16 @@ export function V3ListingPanel({
                 {select("Area unit", draft.property.areaUnit, LISTING_AREA_UNITS, (value) => changeProperty("areaUnit", value))}
                 <TextField id="property-status" label="Listing status" optional placeholder="Active, sold, rented…" value={draft.property.status} onChange={(value) => setPropertyText("status", value)} />
               </details>
+              <div ref={saveFeedback}>
+                {conflict && (
+                  <div role="alert" className="v3-lp-warning">
+                    <p><strong>Someone saved this listing after you opened it.</strong> Your changes were not saved and nothing was overwritten.</p>
+                    <button type="button" onClick={() => void reloadLatest()}>Reload latest</button>{" "}
+                    <button type="button" onClick={() => setConflict(false)}>Keep editing</button>
+                  </div>
+                )}
+                {error && <div role="alert" className="v3-lp-warning">{error}</div>}
+              </div>
               <div className="v3-lp-actions">
                 <button type="button" className="v3-lp-primary" disabled={saving} onClick={() => void saveProperty()}>
                   {saving ? "Saving…" : "Save property"}
@@ -912,6 +955,7 @@ export function V3ListingPanel({
                     setDraft(structuredClone(pending));
                     setScreen(pending.property.address ? "overview" : "welcome");
                     setError(null);
+                    setConflict(false);
                     if (section === 'Property' && !stayInDetails) navigate('Listing');
                   }}
                 >
