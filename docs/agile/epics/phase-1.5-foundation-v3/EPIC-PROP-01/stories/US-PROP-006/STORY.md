@@ -56,10 +56,10 @@ Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seed
 | V5 | ✅ | `/listings`: 4 cards with prices; search "Shela" → 1 result, query kept in the URL (`?q=Shela`); card → listing page with its designs and **Create design**. |
 
 **Findings**
-- **F1** — on a new blank design, picking **Luxury Home Showcase** in the Templates panel did not apply it (canvas stayed at 0 elements). Template application belongs to US-EDIT-022, but it blocks the "Create design from a listing" journey when no template is chosen at format time.
-- **F2** — a new design showed "A local recovery draft is available" immediately (left untouched).
+- **F1** — on a new blank design, picking **Luxury Home Showcase** in the Templates panel did not apply it (canvas stayed at 0 elements). Template application belongs to US-EDIT-022, but it blocks the "Create design from a listing" journey when no template is chosen at format time. Cause: the property handoff staged the listing as an edit, so picking a template raised a native unsaved-changes prompt; dismissed, the pick was dropped silently. ✅ **Fixed 2026-11-30** (`4e31511`): staging is a clean starting point, as on reopen; new E2E test in `e2e/editor/v3-property-handoff.spec.ts`; re-checked in the browser — 0 prompts, separate Design created with 14 elements.
+- **F2** — a new design showed "A local recovery draft is available" immediately (left untouched). Likely the same cause as F1 (the handoff counted as an edit, so a draft was kept); after the fix a new listing design is pristine (Save disabled). Drafts already in browser storage stay until discarded.
 
-**Pending:** V3 and V4 changed-listing path in a browser, using a disposable listing; F1; staging Gate 2 after merge; PR #91 merge.
+**Pending:** V3 and V4 changed-listing path in a browser, using a disposable listing; staging Gate 2 after merge; PR #91 merge.
 
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 

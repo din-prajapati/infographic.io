@@ -58,11 +58,11 @@ Local `npm run dev` on `feat/edit/m-v3-default-editor` @ `fe3025e`, Chrome, seed
 **Findings**
 - **F1** — the address in "3 BHK flat for sale in Prahlad Nagar, Ahmedabad" was not detected.
 - **F2** — contact details are only detected on labelled lines, not in free text.
-- **F3** — "Listing intent: rent" appeared twice in one review list (duplicate fact).
-- **F4** — console error on every autosave of this design: `Error exporting canvas: Export failed: could not load image` (`client/src/lib/canvasExport.ts:527`). The design save itself returned 200; the thumbnail failed. Not caused by this story, but it fails the "no console errors" DoD item.
+- **F3** — "Listing intent: rent" appeared twice in one review list (duplicate fact). ✅ **Fixed 2026-11-30** (`b3d7763`): one fact per field and value; regression test in `api/tests/listing/listing-workflow.spec.ts`.
+- **F4** — console error on every autosave of this design: `Error exporting canvas: Export failed: could not load image` (`client/src/lib/canvasExport.ts:527`). The design save itself returned 200; the thumbnail failed. Cause: the template's empty photo frame (`src` ""). ✅ **Fixed 2026-11-30** (`8de0756`): export skips empty frames, failed loads still reject (BL-41); re-checked in the browser — save with an empty frame, no console errors.
 - **F5** — AC11 375 px layout still not verified: the browser window could not be resized below desktop width.
 
-**Pending:** V3 for free-form contacts (decide: accept labelled-only, or extend the parser); F1, F3, F4; 375 px check; PR #91 merge.
+**Pending:** V3 for free-form contacts (decide: accept labelled-only, or extend the parser); F1; 375 px check; PR #91 merge.
 
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 
@@ -214,7 +214,7 @@ Rules:
 - [x] `npm run test:unit` passes (no regressions; historical TC-PROP-003-05/-06 superseded) — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
 - [x] Gate 2 — manual flow verified in the browser (local or staging) — local 2026-11-30, see **Browser verification** (findings F1–F5)
 - [ ] PR merged (PR #_____)
-- [ ] No console errors in the changed flow — ❌ 2026-11-30: thumbnail export error on autosave (F4)
+- [x] No console errors in the changed flow — F4 fixed (`8de0756`); browser re-check 2026-11-30 showed no console errors
 - [ ] [TASKS.md](./TASKS.md) task list fully checked ✅
 - [ ] STORY.md status updated to `✅ Done`
 
