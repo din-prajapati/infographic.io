@@ -16,14 +16,16 @@ updated: 2026-11-25
 
 ---
 
+> **2026-11-30:** every checkbox in this file changed to ⏭️ — the historical task list was superseded on 2026-11-13 and not implemented as written (see the note above). V3 delivery evidence is in STORY.md **V3 acceptance**.
+
 ## Four-Pillars Pre-flight
 
 Fill before writing code. A story without this is not ready to implement.
 
-- [ ] **Brain** — Re-read `listingBindings.ts` around `writeFieldToCanvas` and `lastWrite`. Be able to explain (1) why applying five fields one by one with `writeFieldToCanvas` would create five undo entries, and (2) why `applyExtractedFacts` must call `pushToHistory` once, collect all element changes, then `setState` once before resetting `lastWrite`. Confirm `transaction`, `rentalPeriod` and `amount` exist in `PropertyInfo` (US-PROP-002) and `listingIntent` in `FIELD_TO_SLOTS` (US-PROP-007) before writing any mapping code.
-- [ ] **Muscle** — `npm run dev`; open the editor's Property tab with no console errors. From the browser console call `extractionsApi.extract({ prompt: '3BHK in Bandra West for ₹2.5 Cr' })` and confirm the response shape `{ id, extractedData: { listingType, price, beds }, confidence, missingFields, suggestions }`.
-- [ ] **Map** — In `prompt-extractor.service.ts` confirm (a) `ExtractedPropertyData` has no `rentalPeriod` yet, (b) the system-prompt JSON schema does not list it; in `extractions.controller.ts` confirm there is no `assertCanGenerate` call; in `client/src/lib/api.ts` confirm `ExtractionResult.extractedData` has no `rentalPeriod`.
-- [ ] **Env** — Baseline `npm run check` and `npm run test:unit` both pass; US-PROP-002 and US-PROP-007 are ✅ Done.
+- ⏭️ **Brain** — Re-read `listingBindings.ts` around `writeFieldToCanvas` and `lastWrite`. Be able to explain (1) why applying five fields one by one with `writeFieldToCanvas` would create five undo entries, and (2) why `applyExtractedFacts` must call `pushToHistory` once, collect all element changes, then `setState` once before resetting `lastWrite`. Confirm `transaction`, `rentalPeriod` and `amount` exist in `PropertyInfo` (US-PROP-002) and `listingIntent` in `FIELD_TO_SLOTS` (US-PROP-007) before writing any mapping code.
+- ⏭️ **Muscle** — `npm run dev`; open the editor's Property tab with no console errors. From the browser console call `extractionsApi.extract({ prompt: '3BHK in Bandra West for ₹2.5 Cr' })` and confirm the response shape `{ id, extractedData: { listingType, price, beds }, confidence, missingFields, suggestions }`.
+- ⏭️ **Map** — In `prompt-extractor.service.ts` confirm (a) `ExtractedPropertyData` has no `rentalPeriod` yet, (b) the system-prompt JSON schema does not list it; in `extractions.controller.ts` confirm there is no `assertCanGenerate` call; in `client/src/lib/api.ts` confirm `ExtractionResult.extractedData` has no `rentalPeriod`.
+- ⏭️ **Env** — Baseline `npm run check` and `npm run test:unit` both pass; US-PROP-002 and US-PROP-007 are ✅ Done.
 
 ---
 
@@ -31,47 +33,47 @@ Fill before writing code. A story without this is not ready to implement.
 
 ### T1 — Extend the extractor with `rentalPeriod`
 
-- [ ] `prompt-extractor.service.ts`: add `rentalPeriod?: 'month' | 'week' | 'year' | 'day'` to `ExtractedPropertyData`.
-- [ ] Add `"rentalPeriod": "month" | "week" | "year" | "day" | null` to the system-prompt JSON schema.
-- [ ] Map it in `extractPropertyData` and set it in the DEMO_MODE `generateDemoExtraction` literal.
-- [ ] `client/src/lib/api.ts`: add `rentalPeriod?` to `ExtractionResult.extractedData`.
-- [ ] `npm run check` — 0 new errors.
+- ⏭️ `prompt-extractor.service.ts`: add `rentalPeriod?: 'month' | 'week' | 'year' | 'day'` to `ExtractedPropertyData`.
+- ⏭️ Add `"rentalPeriod": "month" | "week" | "year" | "day" | null` to the system-prompt JSON schema.
+- ⏭️ Map it in `extractPropertyData` and set it in the DEMO_MODE `generateDemoExtraction` literal.
+- ⏭️ `client/src/lib/api.ts`: add `rentalPeriod?` to `ExtractionResult.extractedData`.
+- ⏭️ `npm run check` — 0 new errors.
 
 **Covers:** AC6 (server side), AC2 (response type) · **Effort:** XS
 
 ### T2 — `fieldOrigins` on `usePropertyStore`
 
-- [ ] Add a top-level `fieldOrigins: Partial<Record<string, string>>` (default `{}`) and `setFieldOrigins` to the store — beside `property`, **not** inside `PropertyInfo`.
-- [ ] `resetProperty()` also sets `fieldOrigins: {}`.
-- [ ] `npm run check` — 0 new errors.
+- ⏭️ Add a top-level `fieldOrigins: Partial<Record<string, string>>` (default `{}`) and `setFieldOrigins` to the store — beside `property`, **not** inside `PropertyInfo`.
+- ⏭️ `resetProperty()` also sets `fieldOrigins: {}`.
+- ⏭️ `npm run check` — 0 new errors.
 
 **Covers:** AC8 · **Effort:** XS
 
 ### T3 — `applyExtractedFacts()` in `listingBindings.ts`
 
-- [ ] Export an `ExtractedFact` type (`field`, `value`).
-- [ ] Export `applyExtractedFacts(accepted, origins?) → boolean`: empty input → `false`, no store/canvas calls; otherwise `pushToHistory` once, collect every slot change (stats recomputed once, not per field), `setState({ elements })` once, one `setProperty` patch, merge `origins` into `fieldOrigins`, reset `lastWrite`, return `true`.
-- [ ] Unit test `client/src/lib/__tests__/listingBindings.applyExtractedFacts.spec.ts`: `pushToHistory` ×1 and `setState` ×1 for a two-fact input; empty input calls neither; `fieldOrigins` merged when `origins` is passed.
-- [ ] `npm run check` + `npm run test:unit` — no regressions.
+- ⏭️ Export an `ExtractedFact` type (`field`, `value`).
+- ⏭️ Export `applyExtractedFacts(accepted, origins?) → boolean`: empty input → `false`, no store/canvas calls; otherwise `pushToHistory` once, collect every slot change (stats recomputed once, not per field), `setState({ elements })` once, one `setProperty` patch, merge `origins` into `fieldOrigins`, reset `lastWrite`, return `true`.
+- ⏭️ Unit test `client/src/lib/__tests__/listingBindings.applyExtractedFacts.spec.ts`: `pushToHistory` ×1 and `setState` ×1 for a two-fact input; empty input calls neither; `fieldOrigins` merged when `origins` is passed.
+- ⏭️ `npm run check` + `npm run test:unit` — no regressions.
 
 **Covers:** AC4, AC5, AC8 (part), TC-PROP-003-05 · **Effort:** S
 
 ### T4 — "Auto-fill from listing" in `PropertyDetailsForm.tsx`
 
-- [ ] Collapsible section above Property Type: textarea (`autofill-paste-input`), Extract & review button (`autofill-extract-btn`, "Extracting…" + disabled while in flight).
-- [ ] Call `extractionsApi.extract({ prompt })` with a 15 s timeout; on error or timeout show "Could not extract…".
-- [ ] Build review rows from `extractedData` (listingType → "Listing intent"; `sold` → suggestions); pre-check empty fields only.
-- [ ] Apply selected → `applyExtractedFacts(checked, origins)` with `'accepted-source-text'` origins; close the panel; no-op when nothing is checked.
-- [ ] `autofill-suggestions` block for suggestions and agent data — text only, no checkboxes, hidden when empty.
-- [ ] `w-full` / `flex-col` layout; check 375 px for overflow; no console errors.
+- ⏭️ Collapsible section above Property Type: textarea (`autofill-paste-input`), Extract & review button (`autofill-extract-btn`, "Extracting…" + disabled while in flight).
+- ⏭️ Call `extractionsApi.extract({ prompt })` with a 15 s timeout; on error or timeout show "Could not extract…".
+- ⏭️ Build review rows from `extractedData` (listingType → "Listing intent"; `sold` → suggestions); pre-check empty fields only.
+- ⏭️ Apply selected → `applyExtractedFacts(checked, origins)` with `'accepted-source-text'` origins; close the panel; no-op when nothing is checked.
+- ⏭️ `autofill-suggestions` block for suggestions and agent data — text only, no checkboxes, hidden when empty.
+- ⏭️ `w-full` / `flex-col` layout; check 375 px for overflow; no console errors.
 
 **Covers:** AC1–AC7, AC9 (nothing added), AC10, AC11 · **Effort:** M
 
 ### T5 — Verify and record
 
-- [ ] Manual TC-PROP-003-01 to -04 in the browser; TC-PROP-003-07 with a FREE account at 3/3 (check no new UsageRecord).
-- [ ] Unit TC-PROP-003-05 and -06 green.
-- [ ] Record results in STORY.md's Test Cases table.
+- ⏭️ Manual TC-PROP-003-01 to -04 in the browser; TC-PROP-003-07 with a FREE account at 3/3 (check no new UsageRecord).
+- ⏭️ Unit TC-PROP-003-05 and -06 green.
+- ⏭️ Record results in STORY.md's Test Cases table.
 
 **Effort:** S
 

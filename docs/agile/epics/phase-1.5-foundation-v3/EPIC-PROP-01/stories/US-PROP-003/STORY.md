@@ -45,27 +45,29 @@ updated: 2026-11-25
 
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 
-- [ ] **AC1 [happy-path]:** When the Property tab is open, a collapsible "Auto-fill from listing" section is visible at the top of the form; it contains a `<textarea>` with `data-testid="autofill-paste-input"` (placeholder: "Paste a listing or seller message…") and a button with `data-testid="autofill-extract-btn"` and label "Extract & review".
+> **2026-11-30:** checkboxes below changed to ⏭️ (superseded, not implemented as written). Acceptance for this story is the **V3 acceptance** table above (V1–V5, all ✅).
 
-- [ ] **AC2 [happy-path]:** When the user clicks "Extract & review" with non-empty text in the paste input, the frontend calls `POST /api/v1/infographics/generations/extractions` with body `{ "prompt": "<pasted text>" }`; while the request is in flight the button shows "Extracting…" and is `disabled`; when the response arrives the review list replaces the loading state.
+- ⏭️ **AC1 [happy-path]:** When the Property tab is open, a collapsible "Auto-fill from listing" section is visible at the top of the form; it contains a `<textarea>` with `data-testid="autofill-paste-input"` (placeholder: "Paste a listing or seller message…") and a button with `data-testid="autofill-extract-btn"` and label "Extract & review".
 
-- [ ] **AC3 [happy-path]:** The review list shows one checkable row for each mappable detected fact present in `extractedData`: address, price (displayed as a formatted string), beds, baths, sqft, propertyType, transaction (derived from `listingType`), rentalPeriod and features. Each row shows the fact label, the detected value, the current store value (or the literal string "Empty"), and a checkbox. Fields whose current store value is empty-string / 0 / empty-array are pre-checked; fields with a non-empty current value are pre-unchecked. `listingType: 'sold'` does NOT produce a checkable row (it appears in suggestions only, per AC6).
+- ⏭️ **AC2 [happy-path]:** When the user clicks "Extract & review" with non-empty text in the paste input, the frontend calls `POST /api/v1/infographics/generations/extractions` with body `{ "prompt": "<pasted text>" }`; while the request is in flight the button shows "Extracting…" and is `disabled`; when the response arrives the review list replaces the loading state.
 
-- [ ] **AC4 [happy-path]:** When the user clicks "Apply selected", all currently checked facts are written to the property store AND to canvas slots via a new `applyExtractedFacts()` function in `listingBindings.ts`; that function calls `useCanvasStore.pushToHistory` exactly once before all element mutations, then issues a single `useCanvasStore.setState({ elements })` for the canvas batch; a single Ctrl+Z from the state after Apply reverts all applied field values together; after Apply the review panel closes. A ticked **price** writes `amount` (the extracted number), `currency`, and `price` = `formatListingPrice(property)` (US-PROP-007's one formatter, which adds "/ month" etc. for a rent) — the same string the `property.price` slot shows. A ticked **Listing intent** writes `transaction` and the `property.intent` slot; a ticked **rentalPeriod** writes the store field only (it changes the price slot's "/ month" suffix, no slot of its own).
+- ⏭️ **AC3 [happy-path]:** The review list shows one checkable row for each mappable detected fact present in `extractedData`: address, price (displayed as a formatted string), beds, baths, sqft, propertyType, transaction (derived from `listingType`), rentalPeriod and features. Each row shows the fact label, the detected value, the current store value (or the literal string "Empty"), and a checkbox. Fields whose current store value is empty-string / 0 / empty-array are pre-checked; fields with a non-empty current value are pre-unchecked. `listingType: 'sold'` does NOT produce a checkable row (it appears in suggestions only, per AC6).
 
-- [ ] **AC5 [edge-case]:** A field whose checkbox is not ticked when Apply is clicked is never written to the property store or the canvas. When Apply is clicked with zero checkboxes ticked, the store and canvas are unchanged and the review panel stays open.
+- ⏭️ **AC4 [happy-path]:** When the user clicks "Apply selected", all currently checked facts are written to the property store AND to canvas slots via a new `applyExtractedFacts()` function in `listingBindings.ts`; that function calls `useCanvasStore.pushToHistory` exactly once before all element mutations, then issues a single `useCanvasStore.setState({ elements })` for the canvas batch; a single Ctrl+Z from the state after Apply reverts all applied field values together; after Apply the review panel closes. A ticked **price** writes `amount` (the extracted number), `currency`, and `price` = `formatListingPrice(property)` (US-PROP-007's one formatter, which adds "/ month" etc. for a rent) — the same string the `property.price` slot shows. A ticked **Listing intent** writes `transaction` and the `property.intent` slot; a ticked **rentalPeriod** writes the store field only (it changes the price slot's "/ month" suffix, no slot of its own).
 
-- [ ] **AC6 [happy-path]:** `PromptExtractorService.extractPropertyData` in `api/src/modules/infographics/services/prompt-extractor.service.ts` returns a `rentalPeriod` field of type `'month' | 'week' | 'year' | 'day' | null` (added to the `ExtractedPropertyData` interface and to the LLM system-prompt JSON schema); the review panel maps `listingType: 'for_sale'` to a checkable row labelled "Listing intent" with value "sale", maps `listingType: 'for_rent'` to "Listing intent" with value "rent", and shows `listingType: 'sold'` as a non-checkable suggestion only.
+- ⏭️ **AC5 [edge-case]:** A field whose checkbox is not ticked when Apply is clicked is never written to the property store or the canvas. When Apply is clicked with zero checkboxes ticked, the store and canvas are unchanged and the review panel stays open.
 
-- [ ] **AC7 [security]:** The `agent` sub-object from the extraction response (`name`, `brokerage`, `brandColors`, `logoUrl`) is never written to `useAgentStore` or `usePropertyStore` by any Apply code path; those detected values appear below the checkable fact rows as non-interactive text inside an element with `data-testid="autofill-suggestions"`; that element is not rendered when there are no suggestions and no agent data.
+- ⏭️ **AC6 [happy-path]:** `PromptExtractorService.extractPropertyData` in `api/src/modules/infographics/services/prompt-extractor.service.ts` returns a `rentalPeriod` field of type `'month' | 'week' | 'year' | 'day' | null` (added to the `ExtractedPropertyData` interface and to the LLM system-prompt JSON schema); the review panel maps `listingType: 'for_sale'` to a checkable row labelled "Listing intent" with value "sale", maps `listingType: 'for_rent'` to "Listing intent" with value "rent", and shows `listingType: 'sold'` as a non-checkable suggestion only.
 
-- [ ] **AC8 [happy-path]:** Each field accepted through Apply sets `fieldOrigins[fieldName] = 'accepted-source-text'` in a new **top-level** store key `fieldOrigins: Partial<Record<string, string>>` on `usePropertyStore` — a sibling of `property`, **not** a field of `PropertyInfo` — with a `setFieldOrigins` action; `resetProperty()` also resets it to `{}`. Because it is outside `PropertyInfo`, `captureListing()` (which spreads `property` into the saved design) does not save it, and US-PROP-006's `toPropertyPayload()` never sends it.
+- ⏭️ **AC7 [security]:** The `agent` sub-object from the extraction response (`name`, `brokerage`, `brandColors`, `logoUrl`) is never written to `useAgentStore` or `usePropertyStore` by any Apply code path; those detected values appear below the checkable fact rows as non-interactive text inside an element with `data-testid="autofill-suggestions"`; that element is not rendered when there are no suggestions and no agent data.
 
-- [ ] **AC9 [rate-limit]:** `POST /api/v1/infographics/generations/extractions` does not consume a monthly generation credit: `ExtractionsController` has no call to `assertCanGenerate`, `assertCanGenerateForUser` or any `UsageRecord` increment, and a FREE-tier user with 3/3 credits used can run Extract & review and receive a 200 response with extracted data.
+- ⏭️ **AC8 [happy-path]:** Each field accepted through Apply sets `fieldOrigins[fieldName] = 'accepted-source-text'` in a new **top-level** store key `fieldOrigins: Partial<Record<string, string>>` on `usePropertyStore` — a sibling of `property`, **not** a field of `PropertyInfo` — with a `setFieldOrigins` action; `resetProperty()` also resets it to `{}`. Because it is outside `PropertyInfo`, `captureListing()` (which spreads `property` into the saved design) does not save it, and US-PROP-006's `toPropertyPayload()` never sends it.
 
-- [ ] **AC10 [error-path]:** If `POST /api/v1/infographics/generations/extractions` returns a non-2xx status, or no response has arrived after 15 seconds, the review area shows a message whose text begins with "Could not extract"; the Property form fields are unchanged; the "Extract & review" button is enabled again.
+- ⏭️ **AC9 [rate-limit]:** `POST /api/v1/infographics/generations/extractions` does not consume a monthly generation credit: `ExtractionsController` has no call to `assertCanGenerate`, `assertCanGenerateForUser` or any `UsageRecord` increment, and a FREE-tier user with 3/3 credits used can run Extract & review and receive a 200 response with extracted data.
 
-- [ ] **AC11 [mobile]:** The Auto-fill section renders without horizontal overflow at 375 px and 1440 px viewport widths; the textarea, "Extract & review" button, review rows and "Apply selected" button are fully visible and usable (not clipped, not overflowing the sidebar) at 375 px.
+- ⏭️ **AC10 [error-path]:** If `POST /api/v1/infographics/generations/extractions` returns a non-2xx status, or no response has arrived after 15 seconds, the review area shows a message whose text begins with "Could not extract"; the Property form fields are unchanged; the "Extract & review" button is enabled again.
+
+- ⏭️ **AC11 [mobile]:** The Auto-fill section renders without horizontal overflow at 375 px and 1440 px viewport widths; the textarea, "Extract & review" button, review rows and "Apply selected" button are fully visible and usable (not clipped, not overflowing the sidebar) at 375 px.
 
 ---
 
@@ -167,26 +169,28 @@ Rules:
 
 ## Test Cases
 
+> **2026-11-30:** the test cases below belong to the superseded legacy-editor ACs and are marked ⏭️. V3 evidence is listed per row in the **V3 acceptance** table.
+
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PROP-003-01 | Manual | P0 | Given a pasted WhatsApp listing with address, price and beds, when Extract & review is clicked, then the review list appears within 10 s showing at least those three facts as checkable rows | 🔲 | |
-| TC-PROP-003-02 | Manual | P0 | Given the review list has address checked and price unchecked, when Apply selected is clicked, then the address field changes to the detected value, price does not change, and a single Ctrl+Z reverts the address | 🔲 | |
-| TC-PROP-003-03 | Manual | P1 | Given a pasted message with the seller's phone number and name, when Apply is clicked with all rows selected, then useAgentStore name and phone are unchanged and those values appear only inside `autofill-suggestions` | 🔲 | |
-| TC-PROP-003-04 | Manual | P1 | Given the network is offline (or the server returns 500) when Extract & review is clicked, then a message starting "Could not extract" appears and no Property field changes | 🔲 | |
-| TC-PROP-003-05 | Unit | P1 | `applyExtractedFacts([{field:'address',value:'123 Test St'},{field:'price',value:'50000'}])` calls `pushToHistory` exactly once, `setState` exactly once, and returns `true` | 🔲 | |
-| TC-PROP-003-06 | Unit | P1 | When `extractedData.listingType` is `'for_rent'` and `rentalPeriod` is `'month'`, the review rows include "Listing intent" = "rent" and "Rental period" = "month" | 🔲 | |
-| TC-PROP-003-07 | Manual | P1 | Given a FREE-tier user whose 3 monthly credits are used, when Extract & review is clicked, then the response is 200 with extractedData and no new UsageRecord row is created | 🔲 | |
+| TC-PROP-003-01 | Manual | P0 | Given a pasted WhatsApp listing with address, price and beds, when Extract & review is clicked, then the review list appears within 10 s showing at least those three facts as checkable rows | ⏭️ | |
+| TC-PROP-003-02 | Manual | P0 | Given the review list has address checked and price unchecked, when Apply selected is clicked, then the address field changes to the detected value, price does not change, and a single Ctrl+Z reverts the address | ⏭️ | |
+| TC-PROP-003-03 | Manual | P1 | Given a pasted message with the seller's phone number and name, when Apply is clicked with all rows selected, then useAgentStore name and phone are unchanged and those values appear only inside `autofill-suggestions` | ⏭️ | |
+| TC-PROP-003-04 | Manual | P1 | Given the network is offline (or the server returns 500) when Extract & review is clicked, then a message starting "Could not extract" appears and no Property field changes | ⏭️ | |
+| TC-PROP-003-05 | Unit | P1 | `applyExtractedFacts([{field:'address',value:'123 Test St'},{field:'price',value:'50000'}])` calls `pushToHistory` exactly once, `setState` exactly once, and returns `true` | ⏭️ | |
+| TC-PROP-003-06 | Unit | P1 | When `extractedData.listingType` is `'for_rent'` and `rentalPeriod` is `'month'`, the review rows include "Listing intent" = "rent" and "Rental period" = "month" | ⏭️ | |
+| TC-PROP-003-07 | Manual | P1 | Given a FREE-tier user whose 3 monthly credits are used, when Extract & review is clicked, then the response is 200 with extractedData and no new UsageRecord row is created | ⏭️ | |
 
-**Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked
+**Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked · ⏭️ Superseded
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded in the table above
-- [ ] `npm run check` passes (0 new TypeScript errors)
-- [ ] `npm run test:unit` passes (no regressions; TC-PROP-003-05 and TC-PROP-003-06 green)
+- [x] All ACs checked ✅ — V3 acceptance V1–V5 (2026-11-25); historical ACs superseded (⏭️)
+- [x] All test cases run and recorded — historical TCs superseded (⏭️); V3 evidence per row in the V3 acceptance table
+- [x] `npm run check` passes (0 new TypeScript errors) — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
+- [x] `npm run test:unit` passes (no regressions; historical TC-PROP-003-05/-06 superseded) — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
 - [ ] Gate 2 — manual flow verified in the browser (local or staging)
 - [ ] PR merged (PR #_____)
 - [ ] No console errors in the changed flow

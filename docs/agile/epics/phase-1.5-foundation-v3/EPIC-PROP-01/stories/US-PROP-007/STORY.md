@@ -42,12 +42,14 @@ updated: 2026-11-25
 
 ## Acceptance Criteria (historical — legacy-editor design, superseded 2026-11-13)
 
-- [ ] **AC1 [happy-path]:** `PropertyDetailsForm.tsx` has a **Listing intent** select (For Sale / For Rent) above the price. The price label reads "Sale price" for sale (or unset) and "Rent per {period}" for rent, when a rental-period select (month / week / year / day) appears. Changing intent clears `amount`, `currency` and `price` and clears the canvas `property.price` slot as **one** undo step (`writeFieldToCanvas('price', '')` is the single history entry); one Undo restores the previous price on the canvas and `amount` in the store. Changing only the rental period keeps `amount` and adds no history entry.
-- [ ] **AC6 [happy-path]:** Typing a valid price in the Property tab (e.g. "4.2 Cr", "₹50,000 / month") sets `amount` and `currency` from `parseIndianPrice` (and `rentalPeriod` from its period hint when the intent is rent) and writes the `property.price` slot with `formatListingPrice(property)` — one function, exported from `listingBindings.ts`, that returns `formatPriceForLocale(amount, locale, currencyToken)` for a sale and the same plus `" / " + rentalPeriod` for a rent. Every writer of the price slot (this form, the canvas binding, US-PROP-003's Auto-Fill) uses it; the input keeps the typed text as the buffer.
-- [ ] **AC2 [happy-path]:** `'property.intent'` is added to `SLOT_IDS` (`client/src/lib/slotIds.ts`) and `listingIntent` to `BoundField` / `FIELD_TO_SLOTS` in `listingBindings.ts`, with `patchFor('listingIntent', 'FOR RENT')` → `{ transaction: 'rent' }` (and `'FOR SALE'` → `'sale'`). An element tagged `property.intent` shows "FOR SALE" or "FOR RENT". For a rental of 50,000 per month the `property.price` slot shows "₹50,000 / month". `PrintedListing` gains `intent`.
-- [ ] **AC3 [error-path]:** Typing an unparseable price (e.g. `"abc"`) and leaving the field shows "Enter a valid price (e.g. ₹50 Lakh or 4.2 Cr)" under the input; `amount` and the canvas slot are unchanged. A canvas edit with an invalid price (`writeCanvasToField('property.price', 'abc')`) leaves `amount` unchanged too (`patchFor('price', …)` sets `amount` only when `parseIndianPrice` succeeds).
-- [ ] **AC4 [rollback]:** A design saved earlier with only a `price` string opens without errors: `applySavedListing` parses it, and if `parseIndianPrice` succeeds, `amount` and `currency` are filled and no warning shows; if it fails, `amount` stays undefined, the raw text stays in the input, and a `data-testid="price-legacy-warning"` note "Review price format" shows under the field. No saved data is modified or discarded.
-- [ ] **AC5 [happy-path]:** Unit tests in `client/src/lib/__tests__/listingBindings.price.spec.ts` (new) cover: `patchFor('listingIntent', …)` both ways; a valid canvas price sets `amount`; an invalid one leaves it; `applySavedListing` back-fill for "₹85,00,000" (→ 8,500,000) and "abc xyz" (→ `amount` undefined). The existing `listingBindings.spec.ts` stays green.
+> **2026-11-30:** checkboxes below changed to ⏭️ (superseded, not implemented as written). Acceptance for this story is the **V3 acceptance** table above (V1–V4, all ✅).
+
+- ⏭️ **AC1 [happy-path]:** `PropertyDetailsForm.tsx` has a **Listing intent** select (For Sale / For Rent) above the price. The price label reads "Sale price" for sale (or unset) and "Rent per {period}" for rent, when a rental-period select (month / week / year / day) appears. Changing intent clears `amount`, `currency` and `price` and clears the canvas `property.price` slot as **one** undo step (`writeFieldToCanvas('price', '')` is the single history entry); one Undo restores the previous price on the canvas and `amount` in the store. Changing only the rental period keeps `amount` and adds no history entry.
+- ⏭️ **AC6 [happy-path]:** Typing a valid price in the Property tab (e.g. "4.2 Cr", "₹50,000 / month") sets `amount` and `currency` from `parseIndianPrice` (and `rentalPeriod` from its period hint when the intent is rent) and writes the `property.price` slot with `formatListingPrice(property)` — one function, exported from `listingBindings.ts`, that returns `formatPriceForLocale(amount, locale, currencyToken)` for a sale and the same plus `" / " + rentalPeriod` for a rent. Every writer of the price slot (this form, the canvas binding, US-PROP-003's Auto-Fill) uses it; the input keeps the typed text as the buffer.
+- ⏭️ **AC2 [happy-path]:** `'property.intent'` is added to `SLOT_IDS` (`client/src/lib/slotIds.ts`) and `listingIntent` to `BoundField` / `FIELD_TO_SLOTS` in `listingBindings.ts`, with `patchFor('listingIntent', 'FOR RENT')` → `{ transaction: 'rent' }` (and `'FOR SALE'` → `'sale'`). An element tagged `property.intent` shows "FOR SALE" or "FOR RENT". For a rental of 50,000 per month the `property.price` slot shows "₹50,000 / month". `PrintedListing` gains `intent`.
+- ⏭️ **AC3 [error-path]:** Typing an unparseable price (e.g. `"abc"`) and leaving the field shows "Enter a valid price (e.g. ₹50 Lakh or 4.2 Cr)" under the input; `amount` and the canvas slot are unchanged. A canvas edit with an invalid price (`writeCanvasToField('property.price', 'abc')`) leaves `amount` unchanged too (`patchFor('price', …)` sets `amount` only when `parseIndianPrice` succeeds).
+- ⏭️ **AC4 [rollback]:** A design saved earlier with only a `price` string opens without errors: `applySavedListing` parses it, and if `parseIndianPrice` succeeds, `amount` and `currency` are filled and no warning shows; if it fails, `amount` stays undefined, the raw text stays in the input, and a `data-testid="price-legacy-warning"` note "Review price format" shows under the field. No saved data is modified or discarded.
+- ⏭️ **AC5 [happy-path]:** Unit tests in `client/src/lib/__tests__/listingBindings.price.spec.ts` (new) cover: `patchFor('listingIntent', …)` both ways; a valid canvas price sets `amount`; an invalid one leaves it; `applySavedListing` back-fill for "₹85,00,000" (→ 8,500,000) and "abc xyz" (→ `amount` undefined). The existing `listingBindings.spec.ts` stays green.
 
 ---
 
@@ -111,23 +113,25 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 ## Test Cases
 
+> **2026-11-30:** the test cases below belong to the superseded legacy-editor ACs and are marked ⏭️. V3 evidence is listed per row in the **V3 acceptance** table.
+
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PROP-007-01 | Manual | P0 | Given a sale at 42,000,000, when the Property tab is open, then the canvas `property.price` slot shows "₹4.2 Cr", never "42000000" | 🔲 | |
-| TC-PROP-007-02 | Manual | P0 | Given the canvas shows "₹4.2 Cr", when intent changes to For Rent, then the slot clears; one Ctrl+Z restores "₹4.2 Cr" and `amount` = 42,000,000 | 🔲 | |
-| TC-PROP-007-03 | Manual | P0 | Given rent, month, 50,000, then a `property.intent` element shows "FOR RENT" and the price slot "₹50,000 / month" | 🔲 | |
-| TC-PROP-007-04 | Manual | P1 | Typing "abc" in price and tabbing out shows the AC3 error; the canvas price is unchanged | 🔲 | |
-| TC-PROP-007-05 | Manual | P1 | A design saved with price "₹85,00,000" opens with `amount` 8,500,000 and no warning; one saved with "abc xyz" shows `price-legacy-warning` | 🔲 | |
-| TC-PROP-007-06 | Unit | P1 | The AC5 cases — `listingBindings.price.spec.ts` | 🔲 | |
+| TC-PROP-007-01 | Manual | P0 | Given a sale at 42,000,000, when the Property tab is open, then the canvas `property.price` slot shows "₹4.2 Cr", never "42000000" | ⏭️ | |
+| TC-PROP-007-02 | Manual | P0 | Given the canvas shows "₹4.2 Cr", when intent changes to For Rent, then the slot clears; one Ctrl+Z restores "₹4.2 Cr" and `amount` = 42,000,000 | ⏭️ | |
+| TC-PROP-007-03 | Manual | P0 | Given rent, month, 50,000, then a `property.intent` element shows "FOR RENT" and the price slot "₹50,000 / month" | ⏭️ | |
+| TC-PROP-007-04 | Manual | P1 | Typing "abc" in price and tabbing out shows the AC3 error; the canvas price is unchanged | ⏭️ | |
+| TC-PROP-007-05 | Manual | P1 | A design saved with price "₹85,00,000" opens with `amount` 8,500,000 and no warning; one saved with "abc xyz" shows `price-legacy-warning` | ⏭️ | |
+| TC-PROP-007-06 | Unit | P1 | The AC5 cases — `listingBindings.price.spec.ts` | ⏭️ | |
 
-**Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked
+**Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked · ⏭️ Superseded
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅ · all test cases run and recorded
-- [ ] `npm run check` · `npm run test:unit` pass
+- [x] All ACs checked ✅ · all test cases run and recorded — V3 acceptance V1–V4 (2026-11-25) with evidence per row; historical ACs/TCs superseded (⏭️)
+- [x] `npm run check` · `npm run test:unit` pass — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
 - [ ] Gate 2 — browser checks (local, then staging)
 - [ ] PR merged (PR #_____)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
