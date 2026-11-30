@@ -933,7 +933,7 @@ export function V3ListingPanel({
                 {select("Area unit", draft.property.areaUnit, LISTING_AREA_UNITS, (value) => changeProperty("areaUnit", value))}
                 <TextField id="property-status" label="Listing status" optional placeholder="Active, sold, rented…" value={draft.property.status} onChange={(value) => setPropertyText("status", value)} />
               </details>
-              <div ref={saveFeedback}>
+              <div ref={saveFeedback} className="v3-lp-save-block">
                 {conflict && (
                   <div role="alert" className="v3-lp-warning">
                     <p><strong>Someone saved this listing after you opened it.</strong> Your changes were not saved and nothing was overwritten.</p>
@@ -942,25 +942,25 @@ export function V3ListingPanel({
                   </div>
                 )}
                 {error && <div role="alert" className="v3-lp-warning">{error}</div>}
-              </div>
-              <div className="v3-lp-actions">
-                <button type="button" className="v3-lp-primary" disabled={saving} onClick={() => void saveProperty()}>
-                  {saving ? "Saving…" : "Save property"}
-                </button>
-                <button
-                  type="button"
-                  className="v3-lp-secondary"
-                  disabled={saving}
-                  onClick={() => {
-                    setDraft(structuredClone(pending));
-                    setScreen(pending.property.address ? "overview" : "welcome");
-                    setError(null);
-                    setConflict(false);
-                    if (section === 'Property' && !stayInDetails) navigate('Listing');
-                  }}
-                >
-                  Cancel
-                </button>
+                <div className="v3-lp-actions">
+                  <button type="button" className="v3-lp-primary" disabled={saving} onClick={() => void saveProperty()}>
+                    {saving ? "Saving…" : "Save property"}
+                  </button>
+                  <button
+                    type="button"
+                    className="v3-lp-secondary"
+                    disabled={saving}
+                    onClick={() => {
+                      setDraft(structuredClone(pending));
+                      setScreen(pending.property.address ? "overview" : "welcome");
+                      setError(null);
+                      setConflict(false);
+                      if (section === 'Property' && !stayInDetails) navigate('Listing');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
             </section>
           ) : screen === "review" && review ? (

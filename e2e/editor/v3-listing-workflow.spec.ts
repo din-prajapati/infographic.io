@@ -272,6 +272,7 @@ test('a listing conflict is shown next to Save property with Reload latest and K
   const alert=page.getByRole('alert').filter({hasText:'Someone saved this listing after you opened it'});
   await expect(alert).toBeInViewport();
   await expect(alert).toContainText('nothing was overwritten');
+  await expect(page.getByRole('button',{name:'Save property',exact:true})).toBeInViewport();
   await alert.getByRole('button',{name:'Keep editing',exact:true}).click();
   await expect(alert).toHaveCount(0);
   await expect(headline).toHaveValue('My stale edit');
