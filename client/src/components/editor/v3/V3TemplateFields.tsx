@@ -11,6 +11,7 @@ import { useCanvasStore } from "../../../hooks/useCanvasStore";
 import { useV3ListingWorkflow } from "../../../hooks/useV3ListingWorkflow";
 import { V3_SLOT_CATALOG, resolveSlot } from "../../../lib/v3ListingWorkflow";
 import { uploadV3Image } from "../../../lib/v3MediaUpload";
+import { listingErrorMessage } from "../../../features/listings/listingFormat";
 import "./v3-template-fields.css";
 export function V3TemplateFields({ onClose }: { onClose: () => void }) {
   const state = useCanvasStore();
@@ -65,7 +66,7 @@ export function V3TemplateFields({ onClose }: { onClose: () => void }) {
       });
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Invalid field value.");
+      setError(listingErrorMessage(e));
     }
   };
   const canonicalKey: Record<string, string> = {

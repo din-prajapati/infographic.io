@@ -18,6 +18,17 @@ export function summarySpecs(summary: Pick<SavedPropertySummary, 'beds' | 'baths
   return [summary.beds && `${summary.beds} bed`, summary.baths && `${summary.baths} bath`, summary.area && `${summary.area} ${summary.areaUnit}`].filter(Boolean).join(' · ');
 }
 
+/**
+ * Listing validation messages carry a field path for code ("property.amount: enter …"). People see the message only,
+ * sentence-cased: "Enter …". Messages without a path are returned unchanged.
+ */
+export function listingErrorMessage(error: unknown, fallback = 'Invalid field value.'): string {
+  const text = error instanceof Error ? error.message : fallback;
+  const match = /^(?:listing|property|agent|brand)(?:\.[A-Za-z]+)*: (.+)$/s.exec(text);
+  if (!match) return text;
+  return match[1].charAt(0).toUpperCase() + match[1].slice(1);
+}
+
 /** validateListingRecord messages are "path: message"; map them to field paths for inline errors. */
 export function fieldErrors(record: ListingRecord): Record<string, string> {
   const errors: Record<string, string> = {};

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyListing, reviewListingText } from '@shared/listingWorkflow';
-import { SAMPLE_SELLER_MESSAGE, fieldErrors, movePhoto, newListingFromProfile, normalizeForSave, summaryPrice, summarySpecs, withSavedAgent, withSavedBrand } from '../listingFormat';
+import { SAMPLE_SELLER_MESSAGE, fieldErrors, listingErrorMessage, movePhoto, newListingFromProfile, normalizeForSave, summaryPrice, summarySpecs, withSavedAgent, withSavedBrand } from '../listingFormat';
 
 const makeProfile = () => ({ version: 2, record: { agent: { ...createEmptyListing().agent, name: 'Priya Shah' }, brand: { ...createEmptyListing().brand, name: 'Harbour', accent: '#087E78' } } });
 
@@ -80,5 +80,17 @@ describe('Use example sample message', () => {
     expect(fact('property.beds')?.value).toBe('3');
     expect(fact('agent.name')).toMatchObject({ value: 'Priya Shah', selected: false });
     expect(fact('agent.agency')).toMatchObject({ value: 'Harbour Realty', selected: false });
+  });
+});
+
+describe('listingErrorMessage', () => {
+  // Contract: people never see the code field path; the message is sentence-cased.
+  it('strips the field path from listing validation messages', () => {
+    expect(listingErrorMessage(new Error('property.amount: enter a non-negative decimal amount'))).toBe('Enter a non-negative decimal amount');
+    expect(listingErrorMessage(new Error('agent.photo: use HTTPS or a raster image upload up to 2 MB'))).toBe('Use HTTPS or a raster image upload up to 2 MB');
+  });
+  it('leaves other messages unchanged and falls back for non-errors', () => {
+    expect(listingErrorMessage(new Error('The request failed. Please retry.'))).toBe('The request failed. Please retry.');
+    expect(listingErrorMessage('oops')).toBe('Invalid field value.');
   });
 });

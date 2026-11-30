@@ -23,6 +23,7 @@ import { propertiesApi, listingProfilesApi } from "../../../lib/listingApi";
 import { useCanvasStore } from "../../../hooks/useCanvasStore";
 import { createImageElement } from "../../../lib/canvasUtils";
 import { uploadV3Image } from "../../../lib/v3MediaUpload";
+import { listingErrorMessage } from "../../../features/listings/listingFormat";
 import "./v3-listing-panel.css";
 
 export interface V3ListingPanelProps {
@@ -403,7 +404,7 @@ export function V3ListingPanel({
             changeProperty(key, e.target.value);
             setError(null);
           } catch (e) {
-            setError(message(e));
+            setError(listingErrorMessage(e));
           }
         }}
       />
