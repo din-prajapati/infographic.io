@@ -237,7 +237,8 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
     const pending=handoff.current;if(!pending||pending.done||!handoffProperty||!ready)return;
     if(pending.waitForDesign?!(designId&&session.id===designId):(!!designId||!!session.id))return;
     pending.done=true;
-    try{listing.selectListing(handoffProperty.record,handoffProperty.id,handoffProperty.version);setPanel('Listing');setWorkflowNotice('Property loaded in the Listing panel. Review it, then Apply to design to update the artwork.');}
+    // Staging is not an edit (as on reopen): the new design stays pristine — no unsaved prompt, recovery draft or autosave.
+    try{session.applyAsStartingPoint(()=>listing.selectListing(handoffProperty.record,handoffProperty.id,handoffProperty.version));setPanel('Listing');setWorkflowNotice('Property loaded in the Listing panel. Review it, then Apply to design to update the artwork.');}
     catch{setWorkflowError('This property could not be loaded into the design.');}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[handoffProperty,ready,designId,session.id]);

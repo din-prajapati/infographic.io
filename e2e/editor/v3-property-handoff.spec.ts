@@ -48,6 +48,23 @@ test('template + propertyId opens a new Design first, then stages the property a
   await expect(listingPanel(page).getByRole('button', { name: 'Apply to design', exact: true })).toBeEnabled();
 });
 
+// Staging the handed-off property is not an edit: the new design stays pristine, so a template picked next opens
+// a separate Design straight away — no unsaved-changes prompt, which (when dismissed) used to drop the pick silently.
+test('after a property handoff, picking a template opens a new Design with no prompt', async ({ page }) => {
+  const state = await mockWorkspace(page, { properties: [saved] });
+  const documents = await withDesigns(page, state);
+  await page.route(/\/api\/v1\/canvas-templates(?:\?.*)?$/, route => route.fulfill({ json: [{ id: 'template-city', name: 'City listing', type: 'template', category: 'real-estate', tags: [], thumbnail: '' }] }));
+  let prompts = 0;
+  page.on('dialog', async dialog => { prompts++; await dialog.dismiss(); });
+  await page.goto(`/editor?editor=v3&width=1080&height=1080&propertyId=${saved.id}`);
+  await expect(page.getByRole('status').filter({ hasText: 'Property loaded in the Listing panel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: /City listing/ }).click();
+  await expect(page).toHaveURL(new RegExp(`designId=${cuid(801)}$`));
+  expect(prompts).toBe(0);
+  expect(documents[cuid(801)].canvasData.elements.some((element: { content?: string }) => element.content === 'City template content')).toBe(true);
+});
+
 test('designId wins: a saved design keeps its own listing and propertyId is never fetched', async ({ page }) => {
   const state = await mockWorkspace(page, { properties: [saved] });
   const documents = await withDesigns(page, state);
