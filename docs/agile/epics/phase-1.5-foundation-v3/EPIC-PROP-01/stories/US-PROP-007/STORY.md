@@ -9,7 +9,7 @@ updated: 2026-11-25
 
 # Story Card — US-PROP-007 — Listing intent and price in the editor
 
-> **Status:** 🟡 Delivered in V3 — acceptance verified 2026-11-25 on `feat/edit/m-v3-default-editor` (draft PR #91); closes when PR #91 merges
+> **Status:** 🟡 Delivered in V3 — acceptance verified 2026-11-25 on `feat/edit/m-v3-default-editor` (draft PR #91); local browser re-check 2026-11-30 (see **Browser verification**, open findings listed there); closes when PR #91 merges
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-01-property-record](../../milestones/M-PROP-01-property-record.md)
 > **Size:** M
