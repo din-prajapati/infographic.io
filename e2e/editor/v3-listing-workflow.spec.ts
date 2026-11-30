@@ -21,6 +21,8 @@ async function setup(page:Page,theme='light'){
       if(req.method()==='POST'){const value={id:'c3234567890123456789012345',version:1,record:req.postDataJSON().record,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};state.properties.push(value);return route.fulfill({status:201,json:value});}
       return route.fulfill({json:state.properties});
     }
+    // GET: reopening a design checks its linked listing for changes (US-PROP-006 AC5).
+    if(path.includes('/properties/')&&req.method()==='GET')return route.fulfill({json:state.properties[0]});
     if(path.includes('/properties/')){const value={...state.properties[0],record:req.postDataJSON().record,version:2};state.properties[0]=value;return route.fulfill({json:value});}
     if(path.endsWith('/listing-profiles'))return route.fulfill({json:{version:0,record:{agent:record.agent,brand:record.brand}}});
     if(/\/designs(?:\/[^/]+)?$/.test(path)){
