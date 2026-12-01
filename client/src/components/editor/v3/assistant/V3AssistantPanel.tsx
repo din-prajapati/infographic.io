@@ -291,7 +291,8 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   const pill = (starter: Starter, icon: React.ReactNode) => <button type="button" className="v3-assistant-pill" onClick={() => runStarter(starter)}>
     {icon}<span>{starter.label}</span><span className="v3-assistant-cost" data-free={ASSISTANT_CREDITS[starter.actionId] === 0}>{creditLabel(ASSISTANT_CREDITS[starter.actionId])}</span>
   </button>;
-  const sendCost = pending ? creditLabel(ASSISTANT_CREDITS[pending.actionId]) : null;
+  // Static cost: routing a typed message is free; a paid step carries its own cost and explicit press later.
+  const sendCost = pending ? creditLabel(ASSISTANT_CREDITS[pending.actionId]) : creditLabel(0);
 
   return <aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
