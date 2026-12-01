@@ -7,12 +7,12 @@ updated: 2026-10-30
 
 # Story Card — US-PROP-005 — Template version and proven flag
 
-> **Status:** 🟡 Merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); staging seed refresh run 2026-12-01 — AC2 ✅ verified at the data layer; **AC3 open**: the authenticated `GET /api/v1/canvas-templates?visibility=admin_curated` check on staging still has to be made (needs a logged-in staging session). Production refresh is part of BL-57.
+> **Status:** ✅ Done — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); staging seed refresh 2026-12-01; AC2 and AC3 verified on staging 2026-12-01. Production refresh is part of BL-57.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-03-template-contract](../../milestones/M-PROP-03-template-contract.md)
 > **Size:** S
 > **Depends on:** [US-PROP-004](../US-PROP-004/STORY.md) merged into M-PROP-03; then 005 starts from that milestone branch. Independent of US-PROP-001 per runbook D1: M-PROP-03 reaches main first; M-PROP-01 later rebases and preserves both sides of the shared service/DTO edits.
-> **Created:** 2026-10-29 | **Closed:** —
+> **Created:** 2026-10-29 | **Closed:** 2026-12-01
 > **Source:** Phase 1.5 restructure — [ADR-003](../../../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md)
 
 ---
@@ -41,7 +41,7 @@ so a design's source canvas template is recorded as `canvasDesign.sourceTemplate
 
 - [x] **AC1 [happy-path]:** `StarterCanvasTemplate` in `api/scripts/data/premium-templates.data.ts` gains `version: number` and `proven: boolean`; all curated premium templates have `version: 1` and `proven: true`. `npm run check` and `npm run test:unit` pass.
 - [x] **AC2 [happy-path]:** `seed-premium-templates.ts` writes `version` and `proven` on create, and on `--refresh` writes `version + 1` to each refreshed canvas-template row (only `aiModel: 'canvas-template'` rows); a user design created earlier with `sourceTemplateVersion: 1` still has `1` afterwards. — ✅ 2026-12-01 on staging (`ep-billowing-cell`): `--refresh --dry-run` planned 5 refreshes (version 1 → 2, proven true), the real `--refresh` refreshed 5, created 0; database read-back: all 5 curated rows `version: 2`, `proven: true`.
-- [ ] **AC3 [happy-path]:** `GET /api/v1/canvas-templates?visibility=admin_curated` returns numeric `version` and boolean `proven` on every item; the curated items show `proven: true` and `version ≥ 1`. A row seeded before this story (no `version` in its JSON) is returned as `version: 1` (`version ?? 1`), so the AC holds before the first `--refresh`.
+- [x] **AC3 [happy-path]:** `GET /api/v1/canvas-templates?visibility=admin_curated` returns numeric `version` and boolean `proven` on every item; the curated items show `proven: true` and `version ≥ 1`. A row seeded before this story (no `version` in its JSON) is returned as `version: 1` (`version ?? 1`), so the AC holds before the first `--refresh`. — ✅ 2026-12-01 on staging (`ae6d9ed`), signed-in QA session: HTTP 200, 5 curated templates, each `version: 2` (number) and `proven: true` (boolean).
 - [x] **AC4 [security]:** `POST` / `PUT /api/v1/canvas-templates` with `proven: true` in the body still respond 200/201, but the stored `canvasDesign` has `proven` absent or `false` — only the seed script can set it. (The global `forbidNonWhitelisted` pipe may instead reject the unknown key with 400 — either outcome passes, as long as nothing is stored.)
 - [x] **AC5 [happy-path]:** `POST /api/v1/designs` with `sourceTemplateId` and `sourceTemplateVersion: 1` stores both in `canvasDesign`, and `GET /api/v1/designs/:id` returns them.
 - [x] **AC6 [rollback]:** `DesignsService.save()` rebuilds `canvasDesign` on every `PUT` — it must carry `version`, `proven`, `sourceTemplateId` and `sourceTemplateVersion` forward from the existing row (the same way it carries `visibility`). A design created with `sourceTemplateVersion: 1`, then `PUT` without those fields, still returns them; a curated template re-saved through `PUT /api/v1/canvas-templates/:id` keeps its `version` and `proven`. Covered in `template-version-proven.spec.ts` with a mocked prisma update.
@@ -142,12 +142,12 @@ Read-only `seed-premium-templates.ts --refresh --dry-run` exited 0. Throwaway HT
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅ · all test cases run and recorded
+- [x] All ACs checked ✅ · all test cases run and recorded — 7/7 ACs; TC-01–05/07 ✅, TC-06 ⚠️ (unit only)
 - [x] `npm run check` · `npm run test:unit` pass — both exit 0, 2026-10-30; independent review remains pending
 - [x] Independent Opus review and AC4 security review approved - 2026-10-30; see [OPUS-REVIEW.md](./OPUS-REVIEW.md)
-- [ ] Seed `--refresh` run on dev/staging, then production after merge (one operator command at a time, verified at the data layer) — staging ✅ 2026-12-01 (refresh, then `update-template-images.ts` to restore real images: 13 image slots, 4 thumbnails); production pending in BL-57
+- ⏭️ Seed `--refresh` run on dev/staging, then production after merge (one operator command at a time, verified at the data layer) — staging ✅ 2026-12-01 (refresh, then `update-template-images.ts` to restore real images: 13 image slots, 4 thumbnails); production pending in BL-57 → staging ✅; production moved to BL-57
 - [x] PR merged (PR #91)
-- [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
+- [x] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
 
 ---
 

@@ -8,7 +8,7 @@ updated: 2026-10-29
 # M-PROP-03-template-contract — Template contract
 
 > **Epic:** [EPIC-PROP-01](../EPIC.md)
-> **Status:** 🟡 1/2 Done — US-PROP-004 merged and closed (PR #91, 2026-11-30); US-PROP-005 merged but open until the seed `--refresh` proves AC2/AC3 on staging.
+> **Status:** ✅ **Done — closed 2026-12-01.** US-PROP-004 (PR #91) and US-PROP-005 (PR #91; staging seed refresh, AC2/AC3 verified 2026-12-01). Production refresh is part of BL-57.
 > **Target date:** TBD (Phase 1.5 sequence — see the [phase README](../../README.md))
 
 ---
@@ -32,7 +32,7 @@ Every text element carries an explicit link type, and templates carry a version 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
 | 1 | [US-PROP-004](../stories/US-PROP-004/STORY.md) | Element binding types on the template contract | M | — | ✅ Done | #91 |
-| 1 | [US-PROP-005](../stories/US-PROP-005/STORY.md) | Template version and proven flag | S | — | 🟡 Merged; AC2/AC3 await staging seed refresh | #91 |
+| 1 | [US-PROP-005](../stories/US-PROP-005/STORY.md) | Template version and proven flag | S | — | ✅ Done | #91 |
 
 ---
 

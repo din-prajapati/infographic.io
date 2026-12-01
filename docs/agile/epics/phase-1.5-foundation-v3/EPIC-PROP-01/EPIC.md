@@ -8,7 +8,7 @@ updated: 2026-10-29
 # EPIC-PROP-01 — Property & Brand Foundation
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
-> **Status:** 🟡 6/12 stories Done (PR #91, 2026-11-30); US-PROP-005 merged, open for its staging seed check; M-PROP-02 Brand profile (5) not started.
+> **Status:** 🟡 7/12 stories Done — M-PROP-01 and M-PROP-03 closed (PR #91; US-PROP-005 verified on staging 2026-12-01); M-PROP-02 Brand profile (5) not started.
 > **Owner:** Dinesh
 > **Decision:** [ADR-003](../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md)
 
@@ -48,7 +48,7 @@ generated poster.
 |-----------|-------|:------:|
 | [M-PROP-01-property-record](milestones/M-PROP-01-property-record.md) | Property as a saved record · structured price + listing intent · Auto-Fill from a message | ✅ Done (PR #91) |
 | [M-PROP-02-brand-profile](milestones/M-PROP-02-brand-profile.md) | Brand/agent profile saved once · onboarding screens · brand layers on the canvas | 🔲 |
-| [M-PROP-03-template-contract](milestones/M-PROP-03-template-contract.md) | Element binding types (field / compound / independent) · template version + proven flag | 🟡 1/2 — US-PROP-005 awaits staging seed check |
+| [M-PROP-03-template-contract](milestones/M-PROP-03-template-contract.md) | Element binding types (field / compound / independent) · template version + proven flag | ✅ Done (PR #91) |
 
 ---
 
@@ -67,7 +67,7 @@ generated poster.
 | 7 | [US-EDIT-006](stories/US-EDIT-006/STORY.md) | Brand layers from existing data — logo + licence — *moved from EPIC-EDIT-03* | M-PROP-02 | M | 🔲 |
 | 8 | [US-EDIT-007](stories/US-EDIT-007/STORY.md) | Agent headshot + QR code — *moved from EPIC-EDIT-03* | M-PROP-02 | M | 🔲 |
 | 9 | [US-PROP-004](stories/US-PROP-004/STORY.md) | Element binding types on the template contract | M-PROP-03 | M | ✅ Done (PR #91) |
-| 10 | [US-PROP-005](stories/US-PROP-005/STORY.md) | Template version and proven flag | M-PROP-03 | S | 🟡 Merged (PR #91); AC2/AC3 await staging seed refresh |
+| 10 | [US-PROP-005](stories/US-PROP-005/STORY.md) | Template version and proven flag | M-PROP-03 | S | ✅ Done (PR #91) |
 
 ---
 
