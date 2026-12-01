@@ -1,0 +1,264 @@
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useLocalRuntime,
+  type AssistantRuntime, type DataMessagePartProps, type ToolCallMessagePartProps,
+} from '@assistant-ui/react';
+import { ArrowUp, ChevronDown, ChevronUp, History, House, PanelRightClose, Plus, Sparkles, Square } from 'lucide-react';
+import { ASSISTANT_CREDITS, type AssistantActionId } from '@shared/assistant';
+import { createAssistantAdapter, toChatModelAdapter, type AssistantPart } from './assistantAdapter';
+import { getAssistantContext } from './assistantContext';
+import { AssistantText } from './AssistantText';
+import { ResultCard } from './ResultCard';
+import { resolveResult } from './resolvers';
+import { closeAssistant, newConversation, selectConversation, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import {
+  clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
+} from '../../../../hooks/useV3DesignPreview';
+import { keepCandidate } from '../../../../lib/v3AssistantApply';
+import './v3-assistant.css';
+
+export interface V3AssistantPanelProps {
+  designId?: string | null;
+  propertyId?: string | null;
+  listingName?: string;
+  photoCount: number;
+  emptyCanvas: boolean;
+  onPickTemplate: () => void;
+}
+
+export const creditLabel = (credits: number) => credits ? `${credits} credit${credits > 1 ? 's' : ''}` : 'Free';
+const VERSIONS = ['Open house', 'Sold', 'Price improved'] as const;
+// Errors after which the user's request text goes back into the composer (AC6: request kept, draft kept on network loss).
+const KEEP_REQUEST = new Set(['unavailable', 'network', 'ended_early', 'http', 'model_unavailable', 'internal']);
+
+type Starter = { label: string; actionId: AssistantActionId; args?: Record<string, unknown> };
+
+const userText = (message: { content: readonly { type: string; text?: string }[] } | undefined) =>
+  (message?.content ?? []).filter(part => part.type === 'text').map(part => part.text ?? '').join('\n').trim();
+
+function useThreadState(runtime: AssistantRuntime) {
+  return useSyncExternalStore(callback => runtime.thread.subscribe(callback), () => runtime.thread.getState());
+}
+
+function StepsPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'steps' }>>) {
+  return <ol className="v3-assistant-steps" aria-label="Steps">{(data.steps as string[]).map((step: string, index: number) => <li key={index}><AssistantText text={step} /></li>)}</ol>;
+}
+function TextNotice({ data }: DataMessagePartProps<{ text: string }>) {
+  return <p className="v3-assistant-reply"><AssistantText text={data.text} /></p>;
+}
+function ErrorPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'error' }>>) {
+  return <p className="v3-assistant-error" data-code={data.code}><AssistantText text={data.message} /></p>;
+}
+
+function QuestionPart({ data }: DataMessagePartProps<{ text: string }>) {
+  const runtime = useRuntime();
+  const thread = useThreadState(runtime);
+  const last = thread.messages[thread.messages.length - 1];
+  const open = last?.role === 'assistant' && last.content.some(part => part.type === 'data' && part.name === 'question' && (part.data as { text?: string })?.text === data.text);
+  return <div className="v3-assistant-question">
+    <p><AssistantText text={data.text} /></p>
+    {open && !thread.isRunning && <div className="v3-assistant-chips">
+      <button type="button" onClick={() => runtime.thread.append({ role: 'user', content: [{ type: 'text', text: 'Skip this question' }] })}>Skip</button>
+    </div>}
+  </div>;
+}
+
+function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
+  const resolved = useMemo(() => resolveResult(toolName, result), [toolName, result]);
+  const preview = useV3DesignPreview();
+  const runtime = useRuntime();
+  const started = useRef(false);
+  useEffect(() => {
+    if (resolved.status !== 'ready' || started.current) return;
+    started.current = true;
+    startPreview(resolved.candidates);
+  }, [resolved]);
+  if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
+  return <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
+    changed={resolved.changed} notTouched={resolved.notTouched} assumed={resolved.assumed} costLabel={resolved.costLabel}
+    steps={[]} stale={preview.stale} error={preview.error} skipped={preview.skipped}
+    onPick={pickVariant} onKeep={keepCandidate} onDiscard={discardPreview}
+    onRetry={() => { discardPreview(); const thread = runtime.thread.getState(); const lastUser = [...thread.messages].reverse().find(message => message.role === 'user'); if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] }); }} />;
+}
+
+const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
+function useRuntime() {
+  const runtime = React.useContext(RuntimeContext);
+  if (!runtime) throw new Error('V3AssistantPanel runtime missing');
+  return runtime;
+}
+
+const textComponent = ({ text }: { text: string }) => <AssistantText text={text} />;
+function UserMessage() {
+  return <MessagePrimitive.Root className="v3-assistant-user"><MessagePrimitive.Parts components={{ Text: textComponent }} /></MessagePrimitive.Root>;
+}
+function AssistantMessage() {
+  return <MessagePrimitive.Root className="v3-assistant-message">
+    <MessagePrimitive.Parts components={{
+      Text: ({ text }) => <p className="v3-assistant-reply"><AssistantText text={text} /></p>,
+      data: { by_name: { steps: StepsPart, question: QuestionPart, handover: TextNotice, error: ErrorPart } },
+      tools: { Fallback: ResultPart },
+    }} />
+  </MessagePrimitive.Root>;
+}
+
+export function V3AssistantPanel(props: V3AssistantPanelProps) {
+  const latest = useRef(props);
+  latest.current = props;
+  const runtimeRef = useRef<AssistantRuntime | null>(null);
+  const [adapter] = useState(() => toChatModelAdapter(
+    createAssistantAdapter({ getContext: () => getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId }) }),
+    (parts, options, aborted) => {
+      const error = parts.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
+      const composer = runtimeRef.current?.thread.composer;
+      if (!aborted && (!error || !KEEP_REQUEST.has(error.code)) || !composer || composer.getState().text) return;
+      const lastUser = [...options.messages].reverse().find(message => message.role === 'user');
+      const text = userText(lastUser);
+      if (text) composer.setText(text);
+    },
+  ));
+  const runtime = useLocalRuntime(adapter);
+  runtimeRef.current = runtime;
+  useEffect(() => { syncPreviewDesignId(props.designId ?? null); }, [props.designId]);
+  useEffect(() => () => clearDesignPreviewOnUnmount(), []);
+  return <AssistantRuntimeProvider runtime={runtime}>
+    <RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} /></RuntimeContext.Provider>
+  </AssistantRuntimeProvider>;
+}
+
+function PanelBody({ runtime, listingName, photoCount, emptyCanvas, onPickTemplate }: V3AssistantPanelProps & { runtime: AssistantRuntime }) {
+  const { open, draft, conversations, activeId } = useV3Assistant();
+  const thread = useThreadState(runtime);
+  const [view, setView] = useState<'chat' | 'history'>('chat');
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [pending, setPending] = useState<Starter | null>(null);
+  const threadIds = useRef(new Map<string, string>());
+  const panelRef = useRef<HTMLElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const versionsToggle = useRef<HTMLButtonElement>(null);
+  const home = view === 'chat' && thread.messages.length === 0;
+
+  // The first message of a thread starts a History entry for it.
+  useEffect(() => {
+    if (activeId !== null || thread.messages.length === 0) return;
+    const id = startConversation(userText(thread.messages.find(message => message.role === 'user')) || 'New conversation');
+    threadIds.current.set(id, runtime.threads.getState().mainThreadId);
+  }, [activeId, thread.messages, runtime]);
+
+  // Composer text <-> store draft (openAssistant({draft}) hand-over; closing never discards it).
+  useEffect(() => {
+    const composer = runtime.thread.composer;
+    if (draft && composer.getState().text !== draft) composer.setText(draft);
+    return composer.subscribe(() => setAssistantDraft(composer.getState().text));
+  }, [draft, runtime]);
+
+  // A paid starter stays pending only while its label is still what the composer will send.
+  useEffect(() => {
+    if (!pending) return;
+    const composer = runtime.thread.composer;
+    return composer.subscribe(() => {
+      if (composer.getState().text !== pending.label) { composer.setRunConfig({}); setPending(null); }
+    });
+  }, [pending, runtime]);
+
+  useEffect(() => { if (open) inputRef.current?.focus({ preventScroll: true }); }, [open]);
+
+  const lastAssistant = [...thread.messages].reverse().find(message => message.role === 'assistant');
+  const latestParts = lastAssistant?.content ?? [];
+  const latestSteps = latestParts.find(part => part.type === 'data' && part.name === 'steps') as { data?: { steps?: string[] } } | undefined;
+  const latestError = latestParts.find(part => part.type === 'data' && part.name === 'error') as { data?: { message?: string } } | undefined;
+  const announcementText = latestError?.data?.message ?? latestSteps?.data?.steps?.at(-1) ?? '';
+  // Mounted empty; text arrives after mount so the polite region announces it.
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => { setAnnouncement(announcementText); }, [announcementText]);
+
+  const collapse = () => {
+    closeAssistant();
+    setVersionsOpen(false);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.v3-assistant')?.focus());
+  };
+  const runStarter = (starter: Starter) => {
+    setVersionsOpen(false);
+    if (ASSISTANT_CREDITS[starter.actionId] > 0) {
+      // Paid starters fill the composer and wait for an explicit Send that shows the cost.
+      const composer = runtime.thread.composer;
+      composer.setText(starter.label);
+      composer.setRunConfig({ custom: { actionId: starter.actionId, args: starter.args ?? {} } });
+      setPending(starter);
+      inputRef.current?.focus();
+      return;
+    }
+    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: starter.label }], runConfig: { custom: { actionId: starter.actionId, args: starter.args ?? {} } } });
+  };
+  const startNew = async () => {
+    setView('chat');
+    setPending(null);
+    // Switch first: until the new thread is main, the old messages would be read as a fresh conversation.
+    await runtime.threads.switchToNewThread();
+    newConversation();
+  };
+  const choose = (id: string) => {
+    const threadId = threadIds.current.get(id);
+    setView('chat');
+    if (!threadId) return;
+    void runtime.threads.switchToThread(threadId).then(() => selectConversation(id));
+  };
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.stopPropagation();
+    if (versionsOpen) { setVersionsOpen(false); versionsToggle.current?.focus(); return; }
+    if (view === 'history') { setView('chat'); return; }
+    collapse();
+  };
+  const pill = (starter: Starter, icon: React.ReactNode) => <button type="button" className="v3-assistant-pill" onClick={() => runStarter(starter)}>
+    {icon}<span>{starter.label}</span><span className="v3-assistant-cost" data-free={ASSISTANT_CREDITS[starter.actionId] === 0}>{creditLabel(ASSISTANT_CREDITS[starter.actionId])}</span>
+  </button>;
+  const sendCost = pending ? creditLabel(ASSISTANT_CREDITS[pending.actionId]) : null;
+
+  return <aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
+    <header className="v3-assistant-header">
+      <h2><Sparkles aria-hidden="true" />AI Assistant</h2>
+      <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
+      <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
+    </header>
+    <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
+    {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
+      <button type="button" className="v3-assistant-new" onClick={() => void startNew()}><Plus aria-hidden="true" />New conversation</button>
+      {conversations.length === 0 ? <p>No conversations yet.</p> : <ul>{conversations.map(conversation => <li key={conversation.id}>
+        <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}><AssistantText text={conversation.title} /></button>
+      </li>)}</ul>}
+    </nav> : home ? <section className="v3-assistant-home" aria-label="Start">
+      <h3>What do you want to make?</h3>
+      <p className="v3-assistant-listing"><House aria-hidden="true" /><span>{listingName || 'No listing applied'} · {photoCount} {photoCount === 1 ? 'photo' : 'photos'}</span></p>
+      <div className="v3-assistant-pills">
+        {emptyCanvas ? <>
+          {pill({ label: 'Design from my listing', actionId: 'design-ideas' }, null)}
+          {pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
+          <button type="button" className="v3-assistant-pill" onClick={onPickTemplate}><span>Pick a template</span></button>
+        </> : <>
+          {pill({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, null)}
+          {pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
+          <button ref={versionsToggle} type="button" className="v3-assistant-pill" aria-expanded={versionsOpen} onClick={() => setVersionsOpen(!versionsOpen)}>
+            <span>Make a version…</span><span className="v3-assistant-cost" data-free="true">{creditLabel(ASSISTANT_CREDITS['make-version'])}</span>{versionsOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          </button>
+          {versionsOpen && <div className="v3-assistant-versions" role="group" aria-label="Make a version">
+            {VERSIONS.map(version => <button type="button" key={version} onClick={() => runStarter({ label: version, actionId: 'make-version', args: { instruction: version } })}>{version}</button>)}
+          </div>}
+        </>}
+      </div>
+    </section> : <ThreadPrimitive.Root className="v3-assistant-thread">
+      <ThreadPrimitive.Viewport className="v3-assistant-viewport">
+        <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+      </ThreadPrimitive.Viewport>
+    </ThreadPrimitive.Root>}
+    <ComposerPrimitive.Root className="v3-assistant-composer">
+      <ComposerPrimitive.Input ref={inputRef} aria-label="Ask the Assistant" placeholder="Ask for an Open house version, new ideas…" rows={1} maxRows={6}
+        cancelOnEscape={false} unstable_focusOnRunStart={false} unstable_focusOnScrollToBottom={false} unstable_focusOnThreadSwitched={false} submitMode="enter" />
+      {thread.isRunning
+        ? <ComposerPrimitive.Cancel className="v3-assistant-stop" aria-label="Stop"><Square aria-hidden="true" /><span>Stop</span></ComposerPrimitive.Cancel>
+        : <ComposerPrimitive.Send className="v3-assistant-send" aria-label={sendCost ? `Send · ${sendCost}` : 'Send'}>
+          {sendCost && <span className="v3-assistant-send-cost">{sendCost}</span>}<ArrowUp aria-hidden="true" />
+        </ComposerPrimitive.Send>}
+    </ComposerPrimitive.Root>
+  </aside>;
+}
