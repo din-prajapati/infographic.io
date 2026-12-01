@@ -113,6 +113,12 @@ describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
     type('hello there'); send(); await flush();
     expect(bodyOf(0).request).toMatchObject({ kind: 'message', text: 'hello there' });
   });
+  // AC4 (orchestrator-added 2026-12-01, Codex round-3 review of #100): a typed message's Send shows its static
+  // cost. Routing a message is free; any paid step later carries its own cost and an explicit press (US-EDIT-051).
+  it('a plain typed message shows "Free" on Send before submission', async () => {
+    type('three design ideas please');
+    expect((node.querySelector('.v3-assistant-send') as HTMLElement).textContent).toContain('Free');
+  });
 });
 
 // AC7 Contract:
