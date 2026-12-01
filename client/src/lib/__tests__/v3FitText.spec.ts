@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TextElement } from '@/lib/canvasTypes';
 import { fitTextToBox, FIT_TEXT_MIN_SIZE } from '@/lib/v3FitText';
 
@@ -121,4 +121,74 @@ describe('fitTextToBox', () => {
     expect(r.status).toBe('fitted');
     expect(Object.keys(r).sort()).toEqual(['fontSize', 'status']);
   });
+});
+
+describe('fitTextToBox renderer measurement', () => {
+  const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalFonts) Object.defineProperty(document, 'fonts', originalFonts);
+    else Reflect.deleteProperty(document, 'fonts');
+  });
+
+  function mockCanvas() {
+    const check = vi.fn(() => true);
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { check } });
+    const ctx = {
+      font: '', letterSpacing: '0px',
+      measureText: vi.fn(function(this: CanvasRenderingContext2D, text: string) {
+        const size = Number(this.font.match(/([\d.]+)px/)?.[1]);
+        return { width: Array.from(text).length * size / 2 };
+      }),
+    } as unknown as CanvasRenderingContext2D;
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
+    return { ctx, check, context };
+  }
+
+  // Contract: three explicit lines at 25px occupy 98px including py-1; 26px needs 101.6px.
+  it('uses renderer line height and vertical padding in the default path', () => {
+    mockCanvas();
+    expect(fitTextToBox(el({ content: 'One\nTwo\nThree', fontSize: 32 })))
+      .toEqual({ status: 'fitted', fontSize: 25 });
+  });
+
+  // Contract: padding leaves 20px; 800 tracking breaks four letters into two lines.
+  it('includes renderer tracking and inset width when wrapping', () => {
+    mockCanvas();
+    const element = el({ content: 'abcd', width: 36, height: 28, fontSize: 10, lineHeight: 1, letterSpacing: 800 });
+    expect(fitTextToBox(element)).toEqual({ status: 'already-fits', fontSize: 10 });
+    expect(fitTextToBox({ ...element, height: 27 })).toEqual({ status: 'fitted', fontSize: 9 });
+  });
+
+  // Contract: font readiness and measurement receive the renderer's font and formatted list text.
+  it('measures formatted listing text with the rendered font', () => {
+    const { ctx, check } = mockCanvas();
+    const element = el({ content: 'price', fontSize: 10, bold: true, italic: true, textTransform: 'uppercase', listStyle: 'numbered' });
+    expect(fitTextToBox(element)).toEqual({ status: 'already-fits', fontSize: 10 });
+    expect(check).toHaveBeenCalledWith('italic bold 10px Inter', '1. PRICE');
+    expect(ctx.measureText).toHaveBeenCalledWith('1. PRICE');
+    expect(element.content).toBe('price');
+  });
+
+  // Contract: font unavailable or no 2D context produces error with no preview size.
+  it('returns error when the rendered font is not loaded', () => {
+    const { check } = mockCanvas();
+    check.mockReturnValue(false);
+    expect(fitTextToBox(el())).toEqual({ status: 'error' });
+  });
+  it('returns error when the canvas context is unavailable', () => {
+    const { context } = mockCanvas();
+    context.mockReturnValue(null);
+    expect(fitTextToBox(el())).toEqual({ status: 'error' });
+  });
+});
+
+// Contract: fractional input may shrink to an integer; text smaller than 8px must never grow.
+it('finds an integer fit below a fractional current size', () => {
+  expect(fitTextToBox(el({ fontSize: 33.5, height: 100 }), linear(3)))
+    .toEqual({ status: 'fitted', fontSize: 33 });
+});
+it('does not grow overflowing text below the minimum size', () => {
+  expect(fitTextToBox(el({ fontSize: 7, height: 1 }), linear(3)))
+    .toEqual({ status: 'error' });
 });
