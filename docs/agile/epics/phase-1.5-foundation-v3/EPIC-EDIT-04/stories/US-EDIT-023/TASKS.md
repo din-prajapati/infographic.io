@@ -74,6 +74,7 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/__tests__/assistantAdapter.spec.ts` | T4 | new |
 | `client/src/components/editor/v3/assistant/AssistantText.tsx` | T2 | new — plain-text renderer (AC9) |
 | `client/src/components/editor/v3/assistant/__tests__/AssistantText.spec.tsx` | T4 | new |
+| `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T4 | new (review: paid starter, question options) |
 | `client/src/hooks/__tests__/useV3Assistant.spec.ts` | T4 | new |
 | `e2e/editor/v3-assistant-panel.spec.ts` | T4 | new |
 

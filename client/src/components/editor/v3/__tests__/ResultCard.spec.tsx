@@ -10,7 +10,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultCard } from '../assistant/ResultCard';
 import { V3Canvas } from '../V3Canvas';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
-import { startPreview, pickVariant, discardPreview } from '../../../../hooks/useV3DesignPreview';
+import { startPreview, pickVariant, discardPreview, useV3DesignPreview } from '../../../../hooks/useV3DesignPreview';
 import { createShapeElement } from '../../../../lib/canvasUtils';
 
 vi.mock('../../../../lib/theme-provider', () => ({ useTheme: () => ({ resolvedTheme: 'light', setTheme: vi.fn() }) }));
@@ -266,5 +266,63 @@ describe('US-EDIT-023 ResultCard live region + Keep reset', () => {
     expect(keepBtn().disabled).toBe(true);
     act(() => root.render(<ResultCard {...(baseProps() as any)} title="Bolder palette" variants={[{ name: 'Bold' }]} onKeep={onKeep} />));
     expect(keepBtn().disabled).toBe(false);
+  });
+});
+
+// ---- PR 100 review: AC12 re-announce, AC10/AC11 at component level ----
+describe('US-EDIT-023 replacement result announcement', () => {
+  // Contract: a ready card receiving a replacement result changes its live-region text (cleared then set, or per-result token).
+  it('re-announces when a new result replaces a ready one', async () => {
+    const props = { variants: [{ name: 'Warm' }], activeIndex: 0, changed: ['Colours'], notTouched: [], steps: [], stale: false,
+      onPick: vi.fn(), onKeep: vi.fn(), onDiscard: vi.fn(), onRetry: vi.fn() };
+    const texts: string[] = [];
+    const live = () => node.querySelector('[aria-live]') as HTMLElement;
+    act(() => root.render(<ResultCard {...(props as any)} title="First" />));
+    await act(async () => { await Promise.resolve(); });
+    const before = live().textContent;
+    expect(before).not.toBe('');
+    const obs = new MutationObserver(() => texts.push(live()?.textContent ?? ''));
+    obs.observe(live(), { childList: true, characterData: true, subtree: true });
+    act(() => root.render(<ResultCard {...(props as any)} title="Second" variants={[{ name: 'Bold' }]} />));
+    await act(async () => { await Promise.resolve(); await new Promise(r => setTimeout(r, 0)); });
+    await new Promise(r => setTimeout(r, 0));
+    obs.disconnect();
+    // Either the final text differs (per-result token) or it was emptied and refilled.
+    expect(live().textContent !== before || texts.includes('')).toBe(true);
+  });
+});
+
+describe('US-EDIT-023 AC10/AC11 V3Canvas component behaviour', () => {
+  const setup = () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+    const committed = { ...createShapeElement('rectangle'), id: 'original', fill: '#abcdef' };
+    const proposal = { ...committed, id: 'proposed', fill: '#ff8800' };
+    useCanvasStore.setState({ elements: [committed], selectedElementIds: [], backgroundColor: '#ffffff', backgroundPaint: undefined,
+      canvasWidth: 1200, canvasHeight: 800, activeTool: 'select', history: { past: [], future: [] } });
+    return { committed, proposal };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  // AC10 Contract: unmounting V3Canvas with a live preview leaves the preview store empty.
+  it('unmounting the canvas clears an open preview', () => {
+    const { proposal } = setup();
+    act(() => { startPreview([{ kind: 'design', elements: [proposal] }]); root.render(<V3Canvas showLinks />); });
+    expect(node.querySelector('[data-element="proposed"]')).not.toBeNull();
+    expect(useV3DesignPreview.getState().variants.length).toBe(1);
+    act(() => root.unmount());
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+    expect(useV3DesignPreview.getState().document).toBeNull();
+    root = createRoot(node);
+  });
+
+  // AC11 Contract: once stale, the canvas renders the COMMITTED elements, not the proposal.
+  it('a stale preview renders the committed elements on the canvas', () => {
+    const { committed, proposal } = setup();
+    act(() => { startPreview([{ kind: 'design', elements: [proposal] }]); root.render(<V3Canvas showLinks />); });
+    expect(node.querySelector('[data-element="proposed"]')).not.toBeNull();
+    act(() => useCanvasStore.setState({ elements: [{ ...committed, fill: '#000001' }] }));
+    expect(useV3DesignPreview.getState().stale).toBe(true);
+    expect(node.querySelector('[data-element="proposed"]')).toBeNull();
+    expect(node.querySelector('[data-element="original"]')?.getAttribute('data-fill')).toBe('#000001');
   });
 });
