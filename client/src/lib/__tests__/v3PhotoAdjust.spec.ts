@@ -18,6 +18,11 @@ const el = (over: Partial<ImageElement> = {}): ImageElement => ({
 } as unknown as ImageElement);
 
 describe('brightenPatch', () => {
+  it('skips curated SVG icons for both light corrections', () => {
+    const icon = el({ icon: { id: 'house', color: '#000000', strokeWidth: 1, version: 1 } });
+    expect(brightenPatch(icon)).toEqual({});
+    expect(warmerPatch(icon)).toEqual({});
+  });
   // AC1 Contract: brightness +18, saturation +8, contrast untouched; patch passes isValidElementPatch.
   it('adds 18 to brightness and 8 to saturation, leaving contrast', () => {
     const p = brightenPatch(el());

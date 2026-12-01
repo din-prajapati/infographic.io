@@ -16,6 +16,7 @@ vi.mock('../../src/database/prisma.client', () => ({ prisma: {} }));
 
 import { assistantEventSchema, ASSISTANT_CREDITS, type AssistantEvent } from '@shared/assistant';
 import { photoAdjustAction } from '../../src/modules/assistant/actions/photo-adjust.action';
+import { AssistantLlmService, PROMPT_BUDGET_CHARS } from '../../src/modules/assistant/assistant-llm.service';
 
 // Contract assumptions (see report):
 //   args = { elementId, subject: 'home' | 'face', imageUrl: string (https), adjustment?: string }
@@ -172,5 +173,63 @@ describe('photo-adjust action - guards', () => {
 
   it('is free (0 credits)', () => {
     expect(ASSISTANT_CREDITS['photo-adjust']).toBe(0);
+  });
+});
+
+describe('photo vision provider contract', () => {
+  it('sends the HTTPS URL to Gemini with capped JSON output and the caller cancellation signal', async () => {
+    modelSays('{"x":0.7,"y":0.4}');
+    const signal = new AbortController().signal;
+    expect(await new AssistantLlmService().vision(URL_OK, 'p'.repeat(9000), signal, 'free'))
+      .toEqual({ x: 0.7, y: 0.4 });
+    const [parts, options] = gen.generateContent.mock.calls[0];
+    expect(parts[0].text.length).toBe(PROMPT_BUDGET_CHARS);
+    expect(parts[1].fileData.fileUri).toBe(URL_OK);
+    expect(options.signal.aborted).toBe(false);
+    expect(gen.getGenerativeModel.mock.calls[0][0].generationConfig)
+      .toEqual({ responseMimeType: 'application/json', maxOutputTokens: 300 });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses GPT-4o for brokerage with the URL, capped output and no download', async () => {
+    modelSays('{"x":0.5,"y":0.5}');
+    await new AssistantLlmService().vision(URL_OK, 'find the face', new AbortController().signal, 'brokerage');
+    const [request, options] = openaiCreate.mock.calls[0];
+    expect(request.model).toBe('gpt-4o');
+    expect(request.messages[0].content[1]).toEqual({ type: 'image_url', image_url: { url: URL_OK } });
+    expect(request.max_completion_tokens).toBe(300);
+    expect(options.signal.aborted).toBe(false);
+    expect(gen.generateContent).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('falls back to OpenAI when Gemini is not configured', async () => {
+    delete process.env.GEMINI_API_KEY;
+    modelSays('{"x":0.5,"y":0.5}');
+    await new AssistantLlmService().vision(URL_OK, 'find the home', new AbortController().signal, 'free');
+    expect(openaiCreate).toHaveBeenCalledTimes(1);
+    expect(gen.generateContent).not.toHaveBeenCalled();
+  });
+
+  it('aborts a stalled provider after 30 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      gen.generateContent.mockReturnValue(new Promise(() => {}));
+      const pending = new AssistantLlmService().vision(URL_OK, 'find the home', new AbortController().signal, 'free');
+      const rejected = expect(pending).rejects.toThrow('Vision model timed out');
+      await vi.advanceTimersByTimeAsync(30_000);
+      await rejected;
+      expect(gen.generateContent.mock.calls[0][1].signal.aborted).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('propagates caller cancellation to the provider and stops waiting', async () => {
+    gen.generateContent.mockReturnValue(new Promise(() => {}));
+    const controller = new AbortController();
+    const pending = new AssistantLlmService().vision(URL_OK, 'find the home', controller.signal, 'free');
+    const rejected = expect(pending).rejects.toThrow('cancelled');
+    controller.abort(new Error('cancelled'));
+    await rejected;
+    expect(gen.generateContent.mock.calls[0][1].signal.aborted).toBe(true);
   });
 });
