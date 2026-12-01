@@ -38,6 +38,7 @@ updated: 2026-12-01
 - [ ] **AC6 [error-path]:** `error{code:'unavailable'}` shows "This isn't available yet" with the request kept; HTTP 401 shows the sign-in message without replaying; 429 shows "Too many requests — try again in a minute"; network loss keeps the draft text.
 - [ ] **AC7 [happy-path]:** **History** lists this editor session's conversations (newest first) with **New conversation** at the top; choosing one restores its thread. (Session memory only — see Out of Scope.)
 - [ ] **AC8 [a11y + theme]:** Panel has an accessible name; Escape closes the innermost popover first and never accepts or cancels a paid run implicitly; new messages don't steal focus; a polite live region announces steps; all colours are `--v3-*` tokens; light and dark verified; at ≤ 768 px the panel becomes a bottom sheet using the existing `--v3-sheet-*` tokens.
+- [ ] **AC9 [security]:** Model-written text (`text`, `question`, refusal, step labels) is rendered as plain text only — never as HTML or markdown links — so content injected via selection text cannot become markup or a clickable link. *(US-EDIT-045 security review finding 6, 2026-12-01.)*
 
 ---
 
@@ -95,6 +96,7 @@ Rules: touch only mapped files; tests first; gates; report ≤10 lines.
 | TC-EDIT-023-06 | E2E | P1 | History: two conversations, switch back restores the first thread | 🔲 | |
 | TC-EDIT-023-07 | E2E | P1 | Empty canvas shows the empty-canvas pills | 🔲 | |
 | TC-EDIT-023-08 | E2E | P1 | Dark theme + 390 px width: bottom sheet, no hard-coded colours | 🔲 | |
+| TC-EDIT-023-10 | Unit | P0 | Stream a `text` event containing `<img src=x onerror=…>` and `[link](https://x)` → rendered literally, no element/anchor created | 🔲 | |
 | TC-EDIT-023-09 | E2E | P2 | Keyboard: Tab through header, pills, composer; Escape closes popover before panel | 🔲 | |
 
 ---
