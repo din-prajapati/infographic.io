@@ -91,6 +91,19 @@ describe('premium templates property.intent / property.status (US-EDIT-052)', ()
     }
   });
 
+  // TC-05 / AC5 (orchestrator-added 2026-12-01): before any listing is applied the new elements
+  // print no placeholder — status is empty, intent is FOR SALE, no [bracketed] text.
+  it('default contents: status empty, intent FOR SALE, no bracket placeholders', () => {
+    for (const t of listingTemplates) {
+      const els = t.canvasData.elements as unknown as { slot?: string; content?: string }[];
+      expect(els.find((e) => e.slot === 'property.status')?.content, t.id).toBe('');
+      expect(els.find((e) => e.slot === 'property.intent')?.content, t.id).toBe('FOR SALE');
+      for (const e of els.filter((x) => x.slot === 'property.status' || x.slot === 'property.intent')) {
+        expect(e.content ?? '', t.id).not.toMatch(/\[.*\]/);
+      }
+    }
+  });
+
   it('sanity: template set matches the baseline ids (no template added/removed)', () => {
     expect(PREMIUM_CANVAS_TEMPLATES.map((t) => t.id).sort()).toEqual(Object.keys(BASELINE).sort());
     expect(listingTemplates.length).toBeGreaterThan(0);
