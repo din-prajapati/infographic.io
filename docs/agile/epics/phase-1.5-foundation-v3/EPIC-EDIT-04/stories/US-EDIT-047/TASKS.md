@@ -21,7 +21,7 @@ updated: 2026-12-01
 ## Tasks
 
 ### T1 — Server action
-- [ ] `design-ideas.action.ts`: proven templates for the caller, size match, `assumed` line, `result{kind:'design-ideas'}`.
+- [x] `design-ideas.action.ts`: proven templates for the caller, size match, `assumed` line, `result{kind:'design-ideas'}`.
 **Effort:** S
 ### T2 — Client resolver
 - [ ] `resolvers/designIdeas.ts`: load, build candidates, ResultCard, Keep → apply + `setCanvasOrigin`.
@@ -43,6 +43,13 @@ updated: 2026-12-01
 | `api/src/modules/assistant/actions/registry.ts` | T1 | context type: design canvas size |
 
 ## Test Commands
+
+### Wave B implementation (2026-12-01)
+
+- [x] T1 context: load canvas dimensions from the caller-owned saved design and extend the registry context type.
+- [x] TC-EDIT-047-01 server coverage: proven-only selection, size priority/fallback, three-template limit, free execution, empty/error results, cancellation, and service context.
+- T2 and TC-EDIT-047-02 through 05 remain deferred per the Wave B scope above. No client or E2E files changed.
+
 
 ```bash
 npm run check && npm run test:unit

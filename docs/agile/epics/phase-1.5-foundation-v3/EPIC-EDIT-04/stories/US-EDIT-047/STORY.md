@@ -72,13 +72,19 @@ Rules: replace only your two stub files + tests; gates; report ≤10 lines.
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-047-01 | Unit | P0 | Action returns ≤3 proven templates; size match preferred; never a non-proven one | 🔲 | |
+| TC-EDIT-047-01 | Unit | P0 | Action returns ≤3 proven templates; size match preferred; never a non-proven one | ✅ | Server unit gate passed |
 | TC-EDIT-047-02 | Unit | P0 | Resolver builds candidates from the applied record; price text equals the listing price | 🔲 | |
 | TC-EDIT-047-03 | E2E | P0 | Pill → 3 options → pick #2 → Keep → canvas = option 2; Undo → previous design | 🔲 | |
 | TC-EDIT-047-04 | E2E | P1 | No listing applied → "Which listing?" + Open Listing; no candidates | 🔲 | |
 | TC-EDIT-047-05 | Unit | P1 | One template load fails → two options shown | 🔲 | |
 
 ---
+
+## Implementation Update (log)
+
+- 2026-12-01: Implemented Wave B T1 only as directed by TASKS.md. The server returns up to three strictly proven curated template ids/names, ranks exact canvas dimensions first, falls back to other proven templates, and supplies an assumed line without a paid generation call. AssistantService loads dimensions only from the caller-owned design; invalid or absent dimensions use fallback selection. Empty results, database failures, malformed metadata, and cancellation have server coverage. AC1 server behavior is implemented; AC2-AC4 and AC5 client behavior await T2 after US-EDIT-023 merges. Story remains open.
+- Verification: `npm run check` exited 0 (TypeScript: no errors). `npm run test:unit` reported backend 77 files / 1169 tests passed; client 82 files passed / 1010 tests passed / 1 skipped (existing skip). No tests were weakened or skipped by this change. Visual/E2E gates are deferred with T2; live API/database smoke is not run because this worktree has no environment setup and this wave uses mocked server tests. No schema, DI, or provider registration changes.
+
 
 ## Definition of Done
 
