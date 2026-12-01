@@ -11,6 +11,11 @@ vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 import {
   ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS, assistantEventSchema, assistantRunRequestSchema, type AssistantEvent,
 } from '@shared/assistant';
+const { registryProbe } = vi.hoisted(() => ({ registryProbe: { calls: [] as string[] } }));
+vi.mock('../../src/modules/assistant/actions/registry', async importOriginal => {
+  const actual: any = await importOriginal();
+  return { ...actual, getActionHandler: (id: any) => { registryProbe.calls.push(String(id)); return actual.getActionHandler(id); } };
+});
 import { AssistantService } from '../../src/modules/assistant/assistant.service';
 import { getActionHandler } from '../../src/modules/assistant/actions/registry';
 
@@ -33,6 +38,7 @@ let llm: { route: ReturnType<typeof vi.fn>; streamText: ReturnType<typeof vi.fn>
 let service: AssistantService;
 beforeEach(() => {
   vi.resetAllMocks();
+  registryProbe.calls.length = 0;
   llm = { route: vi.fn(), streamText: vi.fn() };
   db.property.findFirst.mockResolvedValue(propertyRow);
   db.infographic.findFirst.mockResolvedValue({ id: 'd1' });
@@ -309,5 +315,51 @@ describe('AssistantService context + routing contract (review gaps)', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+// ---- PR #95 Codex re-review gaps ----
+describe('AssistantService re-review gaps', () => {
+  // AC4 Contract: Expected: text event matching /listing/i, no handler lookup/invocation, no error/result;
+  // Location: emitted events + registry probe; Condition: fact-change phrasing + model proposes rewrite-text.
+  it.each([
+    'rewrite the price as 1.2 Cr',
+    'make the price 95 lakh',
+    'price should say ₹1.45 Cr',
+    'change phone to 98765 43210',
+    'make it 4 BHK',
+  ])('refuses fact change "%s" without dispatching an action', async text => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: {} });
+    const events = await collect(await run(msg(text, { propertyId: 'p1' })));
+    const t = events.find((e: any) => e.type === 'text') as any;
+    expect(t?.text).toMatch(/listing/i);
+    expect(types(events)).not.toContain('result');
+    expect(types(events)).not.toContain('error');
+    expect(registryProbe.calls).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+  it('negative control: "make the headline shorter" does dispatch the action', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: {} });
+    const events = await collect(await run(msg('make the headline shorter', { propertyId: 'p1' })));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+  });
+
+  // AC3 Contract: Expected: explicit null amount in record.property is preserved; Location: llm.route arg 2 property.amount;
+  // Condition: record.property.amount === null while scalar column amount = 4500000.
+  it('preserves an explicit null record amount instead of falling back to the scalar column', async () => {
+    db.property.findFirst.mockResolvedValue({
+      id: 'p1', name: 'Col', address: 'Col', amount: 4500000, currency: 'INR',
+      record: { property: { name: 'Sea View Villa', amount: null, currency: 'INR' } },
+    });
+    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
+    await collect(await run(msg('hi', { propertyId: 'p1' })));
+    expect(llm.route.mock.calls[0][1].property.amount).toBeNull();
+  });
+  it('still falls back to the scalar amount (as string) when record is null', async () => {
+    db.property.findFirst.mockResolvedValue({ id: 'p1', record: null, name: 'L', address: 'A', amount: 4500000, currency: 'INR' });
+    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
+    await collect(await run(msg('hi', { propertyId: 'p1' })));
+    expect(llm.route.mock.calls[0][1].property.amount).toBe('4500000');
   });
 });

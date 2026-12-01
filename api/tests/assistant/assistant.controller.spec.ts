@@ -152,3 +152,30 @@ describe('AssistantController.run streaming', () => {
     expect(signal.aborted).toBe(false);
   });
 });
+
+describe('AssistantController disconnect detection (re-review gap)', () => {
+  // AC7 Contract: Expected: req 'close' with a live socket (body fully read) does NOT abort or stop writes;
+  // socket destroyed / res 'close' aborts the signal and no res.write follows.
+  it('ignores req close while the socket is alive, aborts on socket destroy / res close', async () => {
+    const socket: any = new EventEmitter(); socket.destroyed = false;
+    const req = makeReq(); req.socket = socket;
+    const res = makeRes(); Object.assign(res, new EventEmitter()); res.on = EventEmitter.prototype.on.bind(res);
+    res.once = EventEmitter.prototype.once.bind(res); res.emit = EventEmitter.prototype.emit.bind(res);
+    res.removeListener = EventEmitter.prototype.removeListener.bind(res); res.socket = socket; res.writableEnded = false;
+    let signal!: AbortSignal; let abortedMid: boolean | undefined;
+    async function* stream() {
+      yield { type: 'step', label: 's' } as any;
+      req.emit('close');
+      abortedMid = signal.aborted;
+      yield { type: 'text', text: 'still-alive' } as any;
+      socket.destroyed = true; socket.emit('close'); res.emit('close');
+      yield { type: 'text', text: 'late' } as any;
+      yield { type: 'done' } as any;
+    }
+    const service = { run: vi.fn(async (arg: any) => { signal = arg.signal; return stream(); }) };
+    await new AssistantController(service as any).run(req, res, validBody as any);
+    expect(abortedMid).toBe(false);
+    expect(parseSse(res.writes).map(e => e.type)).toEqual(['step', 'text']);
+    expect(signal.aborted).toBe(true);
+  });
+});
