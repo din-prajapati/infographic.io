@@ -49,6 +49,24 @@ const isFactValueChange = (text: string) =>
   CHANGE_VERB.test(text) &&
   ([PRICE_AMOUNT, PHONE_VALUE, EMAIL_VALUE, SPEC_VALUE].some(re => re.test(text)) || (FACT_WORD.test(text) && /\d/.test(text)));
 
+const VALUE_START = String.raw`(?:[₹$£€+]\s?\d|\d|[^\s@]+@[^\s@]+\.[^\s@]+)`;
+const UNIT_VALUE = String.raw`(?:[₹$£€]\s?\d|\d[\d,]*(?:\.\d+)?\s?(?:cr|crores?|lakhs?|lacs?|k|bhk|bed(?:room)?s?|bath(?:room)?s?|sq\.?\s?ft|sqft|sqm)\b)`;
+/**
+ * AC4 rule 1: an EXPLICIT fact change — the verb's object is a fact and a value follows
+ * ("change the price to 500000", "update the phone to 9876543210"), or "make/set it <value-with-unit>".
+ * Refused whatever the routed action and on both surfaces.
+ */
+const EXPLICIT_FACT_CHANGE = [
+  new RegExp(
+    String.raw`\b(?:change|update|set|edit|correct|rewrite|make|say|write|replace|put|lower|raise|increase|reduce)\s+(?:the\s+|my\s+|our\s+)?` +
+      String.raw`(?:price|rent|area|sq\.?\s?ft|sqft|bhk|beds?|bedrooms?|baths?|bathrooms?|phone(?:\s+number)?|mobile|e-?mail|address|contact)\s*` +
+      String.raw`(?:to|as|=|at|into|:)?\s*` + VALUE_START,
+    'i',
+  ),
+  new RegExp(String.raw`\b(?:make|set)\s+it\s+(?:to\s+)?` + UNIT_VALUE, 'i'),
+];
+const isExplicitFactChange = (text: string) => EXPLICIT_FACT_CHANGE.some(re => re.test(text));
+
 /** Elements bound to a listing fact; their text is owned by Listing. */
 const isListingSlot = (slot: string | undefined) => !!slot && (/^(property|agent)\./.test(slot) || slot === 'brand.name' || slot === 'brand.tagline');
 
@@ -209,6 +227,7 @@ export class AssistantService {
   ): AsyncGenerator<AssistantEvent> {
     yield { type: 'step', label: 'Reading your request' };
 
+    const message = body.request.kind === 'message' ? body.request.text : null;
     let requested: { actionId: unknown; args: unknown };
     if (body.request.kind === 'action') {
       requested = { actionId: body.request.actionId, args: body.request.args };
@@ -216,47 +235,54 @@ export class AssistantService {
       const text = body.request.text;
       const routed = routeResultSchema.safeParse(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal));
       if (signal.aborted) return;
-      const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
-      // The wording check only guards outcomes that write text: rewrite-text, refusal, question or unsupported.
-      // Whole-design and photo actions never write listing facts, so a fact merely mentioned does not block them.
-      const routedAction = routed.success && routed.data.type === 'action'
-        ? assistantActionIdSchema.safeParse((routed.data as { actionId: string }).actionId)
-        : null;
-      const writesText = !(routedAction?.success && routedAction.data !== 'rewrite-text');
-      if (writesText && isFactValueChange(text)) {
-        // A fact change always ends with the Listing pointer; a model refusal is kept only if it already gives it.
-        state.outcome = 'refused';
-        yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };
-        return;
-      }
-      if (modelRefusal !== null) {
-        state.outcome = 'refused';
-        yield { type: 'text', text: modelRefusal };
-        return;
-      }
-      if (!routed.success) {
+      if (!routed.success || routed.data.type !== 'action') {
+        // Text-writing outcomes (refusal, question, unsupported): the broad wording check applies.
+        const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
+        if (isFactValueChange(text)) {
+          // A model refusal is kept only if it already points to Listing.
+          state.outcome = 'refused';
+          yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };
+          return;
+        }
+        if (modelRefusal !== null) {
+          state.outcome = 'refused';
+          yield { type: 'text', text: modelRefusal };
+          return;
+        }
+        if (routed.success && routed.data.type === 'question') {
+          state.outcome = 'question';
+          yield { type: 'question', text: routed.data.text };
+          return;
+        }
         state.outcome = 'unsupported';
         yield UNSUPPORTED;
-        return;
-      }
-      if (routed.data.type === 'question') {
-        state.outcome = 'question';
-        yield { type: 'question', text: routed.data.text };
         return;
       }
       const action = routed.data as { actionId: string; args: unknown };
       requested = { actionId: action.actionId, args: action.args };
     }
 
+    // Rule 0: only an allowlisted id with schema-valid args goes any further.
     const id = assistantActionIdSchema.safeParse(requested.actionId);
     const args = id.success ? assistantActionArgsSchemas[id.data].safeParse(requested.args) : null;
-    if (id.success && rewritesLinkedFact(id.data, requested.args, body.selection)) {
+    if (!id.success || !args?.success) {
+      state.outcome = 'unsupported';
+      yield UNSUPPORTED;
+      return;
+    }
+    // Rule 1: explicit fact change, any action, any surface. Rule 2: rewrite-text on a listing-linked element.
+    // Rule 3: broader wording check, only when the action writes text.
+    const refuse =
+      (message !== null && isExplicitFactChange(message)) ||
+      rewritesLinkedFact(id.data, requested.args, body.selection) ||
+      (id.data === 'rewrite-text' && message !== null && isFactValueChange(message));
+    if (refuse) {
       state.outcome = 'refused';
       yield { type: 'text', text: LISTING_REFUSAL };
       return;
     }
-    const handler = id.success && args?.success ? getActionHandler(id.data) : undefined;
-    if (!id.success || !args?.success || !handler) {
+    const handler = getActionHandler(id.data);
+    if (!handler) {
       state.outcome = 'unsupported';
       yield UNSUPPORTED;
       return;
@@ -265,7 +291,7 @@ export class AssistantService {
 
     if (body.surface === 'quick-edit' && ASSISTANT_WHOLE_DESIGN_ACTIONS.has(id.data)) {
       state.outcome = 'handover';
-      yield { type: 'handover', text: body.request.kind === 'message' ? body.request.text : '', actionId: id.data };
+      yield { type: 'handover', text: message ?? '', actionId: id.data };
       return;
     }
 
