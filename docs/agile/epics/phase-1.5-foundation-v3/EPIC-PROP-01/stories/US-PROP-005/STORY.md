@@ -7,7 +7,7 @@ updated: 2026-10-30
 
 # Story Card — US-PROP-005 — Template version and proven flag
 
-> **Status:** 🟡 Merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30) — Not Done: AC2/AC3 need the seed `--refresh` on staging (operator, runbook D3), then production as part of BL-57.
+> **Status:** 🟡 Merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30); staging seed refresh run 2026-12-01 — AC2 ✅ verified at the data layer; **AC3 open**: the authenticated `GET /api/v1/canvas-templates?visibility=admin_curated` check on staging still has to be made (needs a logged-in staging session). Production refresh is part of BL-57.
 > **Epic:** [EPIC-PROP-01](../../EPIC.md)
 > **Milestone:** [M-PROP-03-template-contract](../../milestones/M-PROP-03-template-contract.md)
 > **Size:** S
@@ -40,7 +40,7 @@ so a design's source canvas template is recorded as `canvasDesign.sourceTemplate
 ## Acceptance Criteria
 
 - [x] **AC1 [happy-path]:** `StarterCanvasTemplate` in `api/scripts/data/premium-templates.data.ts` gains `version: number` and `proven: boolean`; all curated premium templates have `version: 1` and `proven: true`. `npm run check` and `npm run test:unit` pass.
-- [ ] **AC2 [happy-path]:** `seed-premium-templates.ts` writes `version` and `proven` on create, and on `--refresh` writes `version + 1` to each refreshed canvas-template row (only `aiModel: 'canvas-template'` rows); a user design created earlier with `sourceTemplateVersion: 1` still has `1` afterwards.
+- [x] **AC2 [happy-path]:** `seed-premium-templates.ts` writes `version` and `proven` on create, and on `--refresh` writes `version + 1` to each refreshed canvas-template row (only `aiModel: 'canvas-template'` rows); a user design created earlier with `sourceTemplateVersion: 1` still has `1` afterwards. — ✅ 2026-12-01 on staging (`ep-billowing-cell`): `--refresh --dry-run` planned 5 refreshes (version 1 → 2, proven true), the real `--refresh` refreshed 5, created 0; database read-back: all 5 curated rows `version: 2`, `proven: true`.
 - [ ] **AC3 [happy-path]:** `GET /api/v1/canvas-templates?visibility=admin_curated` returns numeric `version` and boolean `proven` on every item; the curated items show `proven: true` and `version ≥ 1`. A row seeded before this story (no `version` in its JSON) is returned as `version: 1` (`version ?? 1`), so the AC holds before the first `--refresh`.
 - [x] **AC4 [security]:** `POST` / `PUT /api/v1/canvas-templates` with `proven: true` in the body still respond 200/201, but the stored `canvasDesign` has `proven` absent or `false` — only the seed script can set it. (The global `forbidNonWhitelisted` pipe may instead reject the unknown key with 400 — either outcome passes, as long as nothing is stored.)
 - [x] **AC5 [happy-path]:** `POST /api/v1/designs` with `sourceTemplateId` and `sourceTemplateVersion: 1` stores both in `canvasDesign`, and `GET /api/v1/designs/:id` returns them.
@@ -145,7 +145,7 @@ Read-only `seed-premium-templates.ts --refresh --dry-run` exited 0. Throwaway HT
 - [ ] All ACs checked ✅ · all test cases run and recorded
 - [x] `npm run check` · `npm run test:unit` pass — both exit 0, 2026-10-30; independent review remains pending
 - [x] Independent Opus review and AC4 security review approved - 2026-10-30; see [OPUS-REVIEW.md](./OPUS-REVIEW.md)
-- [ ] Seed `--refresh` run on dev/staging, then production after merge (one operator command at a time, verified at the data layer)
+- [ ] Seed `--refresh` run on dev/staging, then production after merge (one operator command at a time, verified at the data layer) — staging ✅ 2026-12-01 (refresh, then `update-template-images.ts` to restore real images: 13 image slots, 4 thumbnails); production pending in BL-57
 - [x] PR merged (PR #91)
 - [ ] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
 

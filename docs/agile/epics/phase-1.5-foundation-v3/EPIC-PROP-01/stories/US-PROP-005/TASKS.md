@@ -58,7 +58,7 @@ Execution exception authorized by the user: separate Codex QA/test/implementatio
 
 ### T6 — Manual check and post-merge operator evidence
 - [x] Before review: read-only `--refresh --dry-run` exit 0 and request-body/provenance HTTP checks passed; throwaway account cleanup passed. No live refresh performed.
-- [ ] After milestone merge only (runbook D3): operator runs `--refresh --dry-run`, reads the planned version increments, then `--refresh` on shared dev/staging and verifies rows; repeat in production. Complete refresh-dependent TC-PROP-005-01 and -03 then. Keep this task pending until actual evidence exists.
+- [ ] After milestone merge only (runbook D3): operator runs `--refresh --dry-run`, reads the planned version increments, then `--refresh` on shared dev/staging and verifies rows; repeat in production. Complete refresh-dependent TC-PROP-005-01 and -03 then. Keep this task pending until actual evidence exists. — **staging done 2026-12-01**: dry run (5 planned) → `--refresh` (5 refreshed, 0 created; the tag backfill re-derived the 5 format badges the refresh had reset — net unchanged) → rows verified (`version: 2`, `proven: true`) → `update-template-images.ts` (images were reset to SVG stubs by the refresh; 13 slots + 4 thumbnails restored to `/template-assets/`). Production: BL-57.
 
 **ACs:** AC2–AC5 · **Effort:** XS
 
