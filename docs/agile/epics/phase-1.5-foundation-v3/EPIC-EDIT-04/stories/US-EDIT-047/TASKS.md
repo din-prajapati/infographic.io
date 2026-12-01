@@ -10,7 +10,8 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-047](./STORY.md) · **Branch:** `feat/edit/us-edit-047-design-ideas` · **PR:** #_____
 > **PR scope:** Fill the `design-ideas` action and resolver stubs.
 
-## Four-Pillars Pre-flight
+> **Wave B scope (2026-12-01): implement T1 ONLY** — `design-ideas.action.ts` + its server test. Do NOT create or edit `resolvers/designIdeas.ts`: that stub is created by US-EDIT-023; T2 resumes after 023 merges.
+
 
 - [ ] **Brain** — spec §4 call 12; runbook D4 (proven templates in v1).
 - [ ] **Muscle** — local DB has ≥3 proven curated templates (`seed-premium-templates.ts` ran).
