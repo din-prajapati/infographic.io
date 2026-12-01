@@ -36,7 +36,7 @@ Stories that share a file never run at the same time. The order inside a lane is
 | Lane | Stories (in order) | Waits for | Worktree |
 |---|---|---|---|
 | A — Claude (orchestrator / code-agent) | US-EDIT-045 → US-EDIT-023 → US-EDIT-048 → US-EDIT-008 → US-EDIT-051 | 023 needs 045 + 046 merged | `../IE-wt/m08-lane-a` |
-| B — Codex | US-EDIT-052 → US-EDIT-046 → US-EDIT-047 → US-EDIT-050 | 047 needs 023; 050 needs 015 | created by `run-engine.sh` |
+| B — Codex | US-EDIT-052 → US-EDIT-046 → US-EDIT-053 → US-EDIT-047 → US-EDIT-050 | 047 needs 023; 050 needs 015 | created by `run-engine.sh` |
 | C — Claude code-agent (second worktree) | US-AI-015 → US-EDIT-049 | 015 needs 023 + 046 | `../IE-wt/m08-lane-c` |
 
 **Day plan (estimate):**

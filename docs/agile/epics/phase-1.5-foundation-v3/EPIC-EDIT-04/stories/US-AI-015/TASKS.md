@@ -44,6 +44,8 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/quick-edit/menus/photo.ts` | T2 | new stub |
 | `client/src/components/editor/v3/V3ElementToolbar.tsx` | T2 | add button group |
 | `api/tests/assistant/rewrite-text.action.spec.ts` | T3 | new |
+| `api/src/modules/assistant/assistant.service.ts` | T1 | narrow the listing-fact guard: styling-word exception (AC9) |
+| `api/tests/assistant/assistant.service.spec.ts` | T3 | AC9 cases |
 | `client/src/components/editor/v3/assistant/__tests__/QuickEdit.spec.tsx` | T3 | new |
 | `e2e/editor/v3-quick-edit-text.spec.ts` | T3 | new |
 
