@@ -40,6 +40,7 @@ updated: 2026-12-01
 | `api/tests/assistant/photo-adjust.action.spec.ts` | T3 | new |
 | `client/src/lib/__tests__/v3PhotoAdjust.spec.ts` | T3 | new |
 | `e2e/editor/v3-quick-edit-photo.spec.ts` | T3 | new |
+| `shared/assistant.ts` | T1 | photo-adjust args: subject, imageUrl (approved 2026-12-01) |
 
 ## Test Commands
 
