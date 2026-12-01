@@ -128,7 +128,7 @@ describe('US-EDIT-023 assistant adapter', () => {
     const adapter = createAssistantAdapter({ fetch: f as any, getContext: () => ({}) });
     const msgs = [{ role: 'user', content: [{ type: 'text', text: 'x' }] }];
     const out = await collect(adapter.run({ messages: msgs, abortSignal: new AbortController().signal } as any));
-    expect(part(last(out).content, 'text').text).toBe('hi');
+    expect(part((last(out) as any).content, 'text').text).toBe('hi'); // type-only cast (orchestrator, 2026-12-01)
     await collect(adapter.run({ messages: msgs, abortSignal: new AbortController().signal } as any));
     expect(JSON.parse(f.mock.calls[0][1].body).idempotencyKey).not.toBe(JSON.parse(f.mock.calls[1][1].body).idempotencyKey);
   });

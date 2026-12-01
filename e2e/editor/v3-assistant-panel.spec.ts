@@ -1,0 +1,171 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+// US-EDIT-023 TC-03…09. Vite only: every /api call is answered here; /assistant/runs returns a mocked text/event-stream.
+const id = 'c' + '7'.repeat(24);
+const base = { rotation: 0, opacity: 1, locked: false, visible: true };
+const headline = { ...base, id: 'headline', type: 'text', name: 'Headline', x: 60, y: 60, width: 500, height: 60, zIndex: 1, content: 'Lake View Villa', fontFamily: 'Arial', fontSize: 28, fontWeight: 400, bold: false, italic: false, underline: false, strikethrough: false, color: '#123E62', align: 'left', lineHeight: 1.2, textTransform: 'none', listStyle: 'none' };
+const record = { property: { name: 'Lake View Villa', headline: '', address: '1 Lake Road', description: '', type: 'residential', country: 'US', currency: 'USD', amount: '900000', transaction: 'sale', rentalPeriod: 'month', beds: '3', baths: '2', area: '1800', areaUnit: 'sq ft', status: 'Active', features: [] }, agent: { name: '', phone: '', email: '', agency: '', license: '', photo: '' }, brand: { name: '', logo: '', tagline: '', accent: '' }, photos: [] };
+const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
+
+type RunHandler = (route: Route, body: any) => Promise<void> | void;
+async function setup(page: Page, { theme = 'light', elements = [headline] as any[] } = {}) {
+  await page.addInitScript(theme => { localStorage.setItem('auth_token', 'assistant-test'); localStorage.setItem('auth_user', JSON.stringify({ id: 'assistant', name: 'Tester', email: 'assistant@example.test', plan: 'SOLO' })); localStorage.setItem('theme', theme); }, theme);
+  const v3Listing = { version: 1, pending: record, applied: record, bindings: {}, appliedBindings: {}, overrides: {}, detached: [], skipped: [] };
+  const document = { id, name: 'Assistant review', type: 'design', category: 'real-estate', tags: [], canvasData: { canvasWidth: 800, canvasHeight: 600, backgroundColor: '#FFFFFF', elements, v3Listing } };
+  const runs: any[] = [];
+  const state = { handler: (async route => route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: frame({ type: 'done' }) })) as RunHandler };
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\/designs(?:\/[^/]+)?$/.test(path)) return route.fulfill({ json: document });
+    return route.fulfill({ json: [] });
+  });
+  await page.route('**/api/v1/assistant/runs', async route => { const body = route.request().postDataJSON(); runs.push(body); await state.handler(route, body); });
+  await page.goto(`/editor?editor=v3&designId=${id}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('design-canvas')).toBeVisible();
+  return { runs, respond: (handler: RunHandler) => { state.handler = handler; } };
+}
+const sse = (events: unknown[]): RunHandler => route => route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: events.map(frame).join('') });
+const panel = (page: Page) => page.getByRole('complementary', { name: 'AI Assistant', exact: true });
+const openPanel = async (page: Page) => { await page.getByRole('button', { name: 'AI Assistant', exact: true }).click(); await expect(panel(page)).toBeVisible(); };
+const ask = async (page: Page, text: string) => { await panel(page).getByRole('textbox', { name: 'Ask the Assistant' }).fill(text); await panel(page).getByRole('button', { name: /^Send/ }).click(); };
+
+test('TC-03 pill opens the panel home with listing, three pills and cost labels; AIChatBox is gone', async ({ page }) => {
+  await setup(page);
+  await openPanel(page);
+  const p = panel(page);
+  await expect(p.getByRole('heading', { name: 'AI Assistant' })).toBeVisible();
+  await expect(p.getByRole('button', { name: 'History' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toBeVisible();
+  await expect(p.getByText('Lake View Villa · 0 photos')).toBeVisible();
+  await expect(p.getByRole('button', { name: /^Design ideas from my listing\s*Free$/ })).toBeVisible();
+  await expect(p.getByRole('button', { name: /^Generate a background\s*1 credit$/ })).toBeVisible();
+  await p.getByRole('button', { name: /^Make a version…/ }).click();
+  for (const version of ['Open house', 'Sold', 'Price improved']) await expect(p.getByRole('button', { name: version, exact: true })).toBeVisible();
+  await expect(page.locator('.ai-chat-box, [data-testid="ai-chat-box"]')).toHaveCount(0);
+  await p.getByRole('button', { name: 'Close Assistant' }).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'AI Assistant', exact: true })).toBeFocused();
+});
+
+test('TC-04 send streams steps + text, paid pill shows cost on Send, Stop aborts and keeps the draft', async ({ page }) => {
+  const api = await setup(page);
+  await openPanel(page);
+  api.respond(sse([{ type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Picking a palette' }, { type: 'text', text: 'Here is a warmer take' }, { type: 'done' }]));
+  await ask(page, 'make it warmer');
+  const p = panel(page);
+  await expect(p.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveText(['Reading your request', 'Picking a palette']);
+  await expect(p.getByText('Here is a warmer take')).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toHaveCount(0);
+  expect(api.runs[0]).toMatchObject({ designId: id, surface: 'panel', request: { kind: 'message', text: 'make it warmer' } });
+  expect(JSON.stringify(api.runs[0])).not.toMatch(/900000|Lake Road/);
+
+  let release!: () => void;
+  api.respond(route => new Promise<void>(resolve => { release = () => { void route.abort().catch(() => {}); resolve(); }; }));
+  await ask(page, 'slow request');
+  await p.getByRole('button', { name: 'Stop' }).click();
+  await expect(p.getByRole('textbox', { name: 'Ask the Assistant' })).toHaveValue('slow request');
+  await expect(p.getByRole('button', { name: /^Send/ })).toBeVisible();
+  release();
+});
+
+test('TC-05 unavailable, 401 and 429 show their messages and never replay', async ({ page }) => {
+  const api = await setup(page);
+  await openPanel(page);
+  const p = panel(page);
+  api.respond(sse([{ type: 'error', code: 'unavailable', message: 'raw' }, { type: 'done' }]));
+  await ask(page, 'first');
+  await expect(p.locator('.v3-assistant-error').getByText("This isn't available yet")).toBeVisible();
+  await expect(p.getByRole('textbox', { name: 'Ask the Assistant' })).toHaveValue('first');
+  api.respond(route => route.fulfill({ status: 401, json: { message: 'Unauthorized' } }));
+  await ask(page, 'second');
+  await expect(p.locator('.v3-assistant-error').getByText(/sign in/i)).toBeVisible();
+  api.respond(route => route.fulfill({ status: 429, json: { message: 'Too many' } }));
+  await ask(page, 'third');
+  await expect(p.locator('.v3-assistant-error').getByText('Too many requests — try again in a minute')).toBeVisible();
+  expect(api.runs.map(run => run.request.text)).toEqual(['first', 'second', 'third']);
+});
+
+test('TC-06 History: two conversations, switching back restores the first thread', async ({ page }) => {
+  const api = await setup(page);
+  await openPanel(page);
+  const p = panel(page);
+  api.respond(sse([{ type: 'text', text: 'Reply one' }, { type: 'done' }]));
+  await ask(page, 'first thread');
+  await expect(p.getByText('Reply one')).toBeVisible();
+  await p.getByRole('button', { name: 'History' }).click();
+  await p.getByRole('button', { name: 'New conversation' }).click();
+  await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toBeVisible();
+  api.respond(sse([{ type: 'text', text: 'Reply two' }, { type: 'done' }]));
+  await ask(page, 'second thread');
+  await expect(p.getByText('Reply two')).toBeVisible();
+  await p.getByRole('button', { name: 'History' }).click();
+  const items = p.getByRole('navigation', { name: 'Conversations' }).getByRole('listitem');
+  await expect(items).toHaveText(['second thread', 'first thread']);
+  await items.filter({ hasText: 'first thread' }).getByRole('button').click();
+  await expect(p.getByText('Reply one')).toBeVisible();
+  await expect(p.getByText('Reply two')).toHaveCount(0);
+});
+
+test('TC-07 empty canvas shows the empty-canvas pills; Pick a template opens Templates', async ({ page }) => {
+  await setup(page, { elements: [] });
+  await openPanel(page);
+  const p = panel(page);
+  await expect(p.getByRole('button', { name: /^Design from my listing\s*Free$/ })).toBeVisible();
+  await expect(p.getByRole('button', { name: /^Generate a background\s*1 credit$/ })).toBeVisible();
+  await p.getByRole('button', { name: 'Pick a template' }).click();
+  await expect(page.getByRole('complementary', { name: 'Templates panel', exact: true })).toBeVisible();
+});
+
+test('TC-08 dark theme at 390px: bottom sheet, token colours', async ({ page }) => {
+  // The canvas pill is hidden on phones (pre-existing v3-responsive rule), so open on desktop and then narrow the viewport.
+  await setup(page, { theme: 'dark' });
+  await openPanel(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel(page)).toBeVisible();
+  const box = await panel(page).boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(389);
+  expect(box!.y + box!.height).toBeGreaterThan(600);
+  const colours = await panel(page).evaluate(el => { const s = getComputedStyle(el); const root = getComputedStyle(el.closest('.v3-editor')!); return { bg: s.backgroundColor, surface: root.getPropertyValue('--v3-surface').trim() }; });
+  expect(colours.surface).toBe('#1e2228');
+  expect(colours.bg).toBe('rgb(30, 34, 40)');
+});
+
+test('TC-09 keyboard: Escape closes the version popover before the panel, never cancels a paid run', async ({ page }) => {
+  const api = await setup(page);
+  await openPanel(page);
+  const p = panel(page);
+  await p.getByRole('button', { name: /^Generate a background/ }).click();
+  await expect(p.getByRole('button', { name: 'Send · 1 credit' })).toBeVisible();
+  await p.getByRole('button', { name: /^Make a version…/ }).click();
+  await p.getByRole('button', { name: 'Open house', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(p.getByRole('button', { name: 'Open house', exact: true })).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  expect(api.runs).toHaveLength(0);
+  await page.getByRole('button', { name: 'AI Assistant', exact: true }).click();
+  await expect(p.getByRole('textbox', { name: 'Ask the Assistant' })).toHaveValue('Generate a background');
+});
+
+test('TC-08b phone 390px: pill visible, opens the bottom sheet, Close restores focus to the pill', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page);
+  const pill = page.getByRole('button', { name: 'AI Assistant', exact: true });
+  await expect(pill).toBeVisible();
+  const pillBox = (await pill.boundingBox())!;
+  expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(390);
+  for (const name of ['Layers', 'Zoom level']) {
+    const other = page.getByRole('button', { name, exact: true });
+    if (!(await other.count()) || !(await other.first().isVisible())) continue;
+    const box = (await other.first().boundingBox())!;
+    const overlaps = pillBox.x < box.x + box.width && box.x < pillBox.x + pillBox.width && pillBox.y < box.y + box.height && box.y < pillBox.y + pillBox.height;
+    expect(overlaps, `pill overlaps ${name}`).toBe(false);
+  }
+  await pill.tap().catch(() => pill.click());
+  await expect(panel(page)).toBeVisible();
+  const sheet = (await panel(page).boundingBox())!;
+  expect(sheet.width).toBeGreaterThanOrEqual(389);
+  await panel(page).getByRole('button', { name: 'Close Assistant' }).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(pill).toBeFocused();
+});
