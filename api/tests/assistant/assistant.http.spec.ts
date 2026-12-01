@@ -1,0 +1,109 @@
+/**
+ * US-EDIT-045 AC2/AC3/AC6 at HTTP level. Hermetic: stubbed AssistantService, test-local passport
+ * 'jwt' strategy, real ProxyAwareThrottlerGuard wired as APP_GUARD exactly like app.module.ts.
+ * supertest is not installed in this repo, so the app is driven with fetch (as validated-body.runtime.spec.ts does).
+ */
+import 'reflect-metadata';
+import { Injectable, Module, type INestApplication } from '@nestjs/common';
+import { APP_GUARD, Reflector } from '@nestjs/core';
+import { PassportModule, PassportStrategy } from '@nestjs/passport';
+import { ThrottlerModule, ThrottlerStorage } from '@nestjs/throttler';
+import { NestFactory } from '@nestjs/core';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AssistantController } from '../../src/modules/assistant/assistant.controller';
+import { AssistantService } from '../../src/modules/assistant/assistant.service';
+import { ProxyAwareThrottlerGuard } from '../../src/common/guards/proxy-aware-throttler.guard';
+
+const SECRET = 'test-secret';
+let runs = 0;
+const stubService = {
+  async run() {
+    runs++;
+    async function* gen() {
+      yield { type: 'step', label: 'Reading your request' };
+      yield { type: 'done' };
+    }
+    return gen();
+  },
+};
+
+@Injectable()
+class TestJwtStrategy extends PassportStrategy(Strategy, 'jwt') {
+  constructor() {
+    super({ jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(), secretOrKey: SECRET, ignoreExpiration: false });
+  }
+  validate(payload: any) {
+    return { id: payload.sub, organizationId: 'org-1' };
+  }
+}
+
+@Module({
+  imports: [PassportModule, ThrottlerModule.forRoot({ throttlers: [{ name: 'default', ttl: 60000, limit: 100 }] })],
+  controllers: [AssistantController],
+  providers: [
+    { provide: AssistantService, useValue: stubService },
+    TestJwtStrategy,
+    {
+      provide: APP_GUARD,
+      useFactory: (o: any, s: any, r: any) => new ProxyAwareThrottlerGuard(o, s, r),
+      inject: ['THROTTLER:MODULE_OPTIONS', ThrottlerStorage, Reflector],
+    },
+  ],
+})
+class TestModule {}
+
+let app: INestApplication;
+let base: string;
+let token: string;
+const body = JSON.stringify({ request: { kind: 'message', text: 'hello' }, selection: [], idempotencyKey: 'k1', surface: 'panel' });
+const post = (headers: Record<string, string> = {}) =>
+  fetch(`${base}/assistant/runs`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
+
+beforeAll(async () => {
+  const jwt = await import('jsonwebtoken');
+  token = jwt.sign({ sub: 'user-1' }, SECRET, { expiresIn: '5m' });
+  app = await NestFactory.create(TestModule, { logger: false });
+  await app.listen(0);
+  base = (await app.getUrl()).replace('[::1]', 'localhost');
+});
+afterAll(async () => {
+  await app?.close();
+});
+
+describe('POST /assistant/runs over HTTP', () => {
+  // AC2 Contract: valid authed request -> exactly 200 (not Nest's default 201), SSE content type, data: frames.
+  it('answers 200 with text/event-stream and data: frames', async () => {
+    const res = await post({ authorization: `Bearer ${token}`, 'x-forwarded-for': '10.0.0.1' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toMatch(/^text\/event-stream/);
+    const text = await res.text();
+    expect(text).toContain('data: {"type":"step"');
+    expect(text).toContain('data: {"type":"done"}');
+  });
+
+  // AC6 Contract: missing / invalid JWT -> 401, no stream, service never run.
+  it.each([
+    ['no token', {}],
+    ['invalid token', { authorization: 'Bearer nope' }],
+  ])('rejects %s with 401 and no stream', async (_n, h) => {
+    const before = runs;
+    const res = await post({ ...h, 'x-forwarded-for': '10.0.0.2' });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('content-type') ?? '').not.toMatch(/event-stream/);
+    expect(runs).toBe(before);
+  });
+
+  // AC6 Contract: 21st request within a minute from one IP -> 429 (first 20 succeed).
+  it('returns 429 on the 21st request from one IP within a minute', async () => {
+    const h = { authorization: `Bearer ${token}`, 'x-forwarded-for': '10.0.0.3' };
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i++) {
+      const r = await post(h);
+      statuses.push(r.status);
+      await r.text();
+    }
+    expect(statuses.slice(0, 20).every((s) => s === 200)).toBe(true);
+    expect(statuses[20]).toBe(429);
+  });
+});

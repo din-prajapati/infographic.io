@@ -25,21 +25,22 @@ updated: 2026-12-01
 ## Tasks
 
 ### T1 — Shared contract
-- [ ] `shared/assistant.ts`: action ids, request schema (`designId?`, `propertyId?`, `request: {kind:'message',text} | {kind:'action',actionId,args}`, `selection: {id,type,slot?,text?}[]` capped at 20, `idempotencyKey`), event union, `ASSISTANT_CREDITS` table, per-action args schemas.
+- [x] `shared/assistant.ts`: action ids, request schema (`designId?`, `propertyId?`, `request: {kind:'message',text} | {kind:'action',actionId,args}`, `selection: {id,type,slot?,text?}[]` capped at 20, `idempotencyKey`), event union, `ASSISTANT_CREDITS` table, per-action args schemas.
 **Effort:** S
 
 ### T2 — Module, controller, guards
-- [ ] `assistant.module.ts`, `assistant.controller.ts` (`POST /assistant/runs`, JWT guard, `@Throttle` 20/min, SSE headers, abort on `req.on('close')`), register in `app.module.ts`.
+- [x] `assistant.module.ts`, `assistant.controller.ts` (`POST /assistant/runs`, JWT guard, `@Throttle` 20/min, SSE headers, abort on `req.on('close')`), register in `app.module.ts`.
 **Effort:** S
 
 ### T3 — Service, LLM router, registry
-- [ ] `assistant.service.ts`: load Property/Design by id with the properties module's ownership rule; build the context; dispatch.
-- [ ] `assistant-llm.service.ts`: `route(text, context)` → JSON validated against the shared schema; `streamText(prompt, signal)` async iterator. Tier routing copied from `openai.service.ts`.
-- [ ] `actions/registry.ts` + five stub handler files, each emitting `error{code:'unavailable'}`.
+- [x] `assistant.service.ts`: load Property/Design by id with the properties module's ownership rule; build the context; dispatch.
+- [x] `assistant-llm.service.ts`: `route(text, context)` → JSON validated against the shared schema; `streamText(prompt, signal)` async iterator. Tier routing copied from `openai.service.ts`.
+- [x] `actions/registry.ts` + five stub handler files, each emitting `error{code:'unavailable'}`.
 **Effort:** M
 
 ### T4 — Verify
-- [ ] Unit specs TC-01…08, TC-10. Manual TC-09 with `curl -N` through :5000.
+- [x] Unit specs TC-01…08, TC-10, TC-11 (40/40 green 2026-12-01).
+- [ ] Manual TC-09 with `curl -N` through :5000 — pending (orchestrator).
 **Effort:** S
 
 ---
@@ -62,6 +63,8 @@ updated: 2026-12-01
 | `api/src/modules/assistant/actions/generate-background.action.ts` | T3 | new stub |
 | `api/tests/assistant/assistant.controller.spec.ts` | T4 | new |
 | `api/tests/assistant/assistant.service.spec.ts` | T4 | new |
+| `api/tests/assistant/assistant.http.spec.ts` | T4 | new (review follow-up: real HTTP 200/401/429) |
+| `api/tests/assistant/assistant-llm.service.spec.ts` | T4 | new (security hardening: prompt budget, Gemini output cap) |
 
 ---
 
