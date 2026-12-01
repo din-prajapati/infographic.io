@@ -17,7 +17,7 @@ vi.mock('../../src/modules/assistant/assistant-llm.service', () => ({
   AssistantLlmService: class { streamText(...a: any[]) { return llmProbe.streamText(...a); } route = vi.fn(); },
 }));
 
-import type { AssistantEvent } from '@shared/assistant';
+import { ASSISTANT_CREDITS, assistantActionArgsSchemas, type AssistantEvent } from '@shared/assistant';
 import { makeVersionAction } from '../../src/modules/assistant/actions/make-version.action';
 
 // Args field names (STORY.md + this spec; implementation must tighten shared make-version args to these):
@@ -125,6 +125,10 @@ describe('make-version: Price improved (AC3)', () => {
 });
 
 describe('make-version: failure paths (AC7) and cost (AC6)', () => {
+  it('charges zero credits for make-version', () => {
+    expect(ASSISTANT_CREDITS['make-version']).toBe(0);
+  });
+
   // AC7 Contract: Expected: result still has status; ctaText omitted; note "Button wording left as it was"; no error event
   it('still returns the status when the CTA model fails, with ctaText omitted and a note', async () => {
     llmProbe.streamText = vi.fn(() => (async function* () { throw new Error('provider down'); yield ''; })());
@@ -166,5 +170,89 @@ describe('make-version: failure paths (AC7) and cost (AC6)', () => {
     expect(events.some(e => e.type === 'result')).toBe(false);
     expect(types(events)).toContain('error');
     expect(llmProbe.streamText).not.toHaveBeenCalled();
+  });
+});
+
+describe('make-version: validation and cancellation', () => {
+  it('preserves version arguments at the shared dispatch boundary and rejects invalid values', () => {
+    const schema = assistantActionArgsSchemas['make-version'];
+    expect(schema.parse({ kind: 'open-house', time: TIME, skip: false })).toEqual({ kind: 'open-house', time: TIME, skip: false });
+    expect(schema.parse({ kind: 'price-improved', pendingPrice: '11500000' })).toEqual({ kind: 'price-improved', pendingPrice: '11500000' });
+    for (const args of [{ kind: 'relisted' }, { kind: 'sold', skip: 'yes' }, { kind: 'open-house', time: 42 }, { kind: 'price-improved', pendingPrice: ' ' }]) {
+      expect(schema.safeParse(args).success).toBe(false);
+    }
+  });
+
+  it('treats a blank time as unanswered and lets Skip override a stale time', async () => {
+    expect(await run({ kind: 'open-house', time: '  ' })).toEqual([
+      { type: 'question', text: 'When is the open house?' }, { type: 'done' },
+    ]);
+    expect(result(await run({ kind: 'open-house', time: TIME, skip: true }))).toMatchObject({
+      status: 'OPEN HOUSE', assumed: 'The open house time was left off.',
+    });
+  });
+
+  it('does not offer a price change when the pending amount equals the current price', async () => {
+    expect(await run({ kind: 'price-improved', pendingPrice: PRICE })).toEqual([
+      { type: 'text', text: `Update the price in Listing first. Your listing still says ${PRICE}.` }, { type: 'done' },
+    ]);
+    expect(llmProbe.streamText).not.toHaveBeenCalled();
+  });
+
+  it('returns a price proposal without calling the CTA model or mutating the context', async () => {
+    const before = structuredClone(context);
+    expect(await run({ kind: 'price-improved', pendingPrice: '11500000' })).toEqual([
+      { type: 'result', actionId: 'make-version', data: { kind: 'make-version', status: 'PRICE IMPROVED', price: '11500000' } },
+      { type: 'done' },
+    ]);
+    expect(context).toEqual(before);
+    expect(llmProbe.streamText).not.toHaveBeenCalled();
+    noWrites();
+  });
+
+  it('does not call the model or emit events for an already aborted request', async () => {
+    const parent = new AbortController();
+    parent.abort();
+    expect(await run({ kind: 'sold' }, parent.signal)).toEqual([]);
+    expect(llmProbe.streamText).not.toHaveBeenCalled();
+  });
+
+  it('discards partial CTA text and emits nothing after the caller aborts', async () => {
+    const parent = new AbortController();
+    llmProbe.streamText = vi.fn(() => (async function* () {
+      yield 'Partial';
+      parent.abort();
+      yield ' text';
+    })());
+    expect(await run({ kind: 'sold' }, parent.signal)).toEqual([]);
+    expect(llmProbe.streamText.mock.calls[0][1].aborted).toBe(true);
+    noWrites();
+  });
+
+  it('times out a stalled CTA call, aborts its child signal, and keeps the status proposal', async () => {
+    vi.useFakeTimers();
+    try {
+      let started!: () => void;
+      const modelStarted = new Promise<void>(resolve => { started = resolve; });
+      llmProbe.streamText = vi.fn((_prompt: string, child: AbortSignal) => (async function* () {
+        started();
+        await new Promise<void>((_resolve, reject) => child.addEventListener('abort', () => reject(child.reason), { once: true }));
+        yield 'unreachable';
+      })());
+      const parent = new AbortController();
+      const pending = run({ kind: 'sold' }, parent.signal);
+      await modelStarted;
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await pending).toEqual([
+        { type: 'result', actionId: 'make-version', data: { kind: 'make-version', status: 'SOLD', note: 'Button wording left as it was' } },
+        { type: 'done' },
+      ]);
+      expect(llmProbe.streamText.mock.calls[0][1]).not.toBe(parent.signal);
+      expect(llmProbe.streamText.mock.calls[0][1].aborted).toBe(true);
+      expect(parent.signal.aborted).toBe(false);
+      noWrites();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
