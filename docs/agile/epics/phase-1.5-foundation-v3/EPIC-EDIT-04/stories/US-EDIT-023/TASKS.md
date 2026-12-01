@@ -15,33 +15,33 @@ updated: 2026-12-01
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — spec §3.3 (header + home), UX spec §6.3–6.4 (type, colour, a11y) and §7 (states).
-- [ ] **Muscle** — `npm install @assistant-ui/react@0.15.38 --save-exact`; open `node_modules/@assistant-ui/react` types and note the tool-UI API name (defineToolkit vs makeAssistantToolUI) in the Implementation Update.
-- [ ] **Map** — `V3Editor.tsx:100-110, 262-280, 336-345`; `useV3ListingWorkflow.ts`; `api.ts` base URL + token.
-- [ ] **Env** — Vite only for E2E (mock `/api/v1/assistant/runs` with `page.route` returning a `text/event-stream` body).
+- [x] **Brain** — spec §3.3 (header + home), UX spec §6.3–6.4 (type, colour, a11y) and §7 (states).
+- [x] **Muscle** — `npm install @assistant-ui/react@0.15.38 --save-exact`; open `node_modules/@assistant-ui/react` types and note the tool-UI API name (defineToolkit vs makeAssistantToolUI) in the Implementation Update.
+- [x] **Map** — `V3Editor.tsx:100-110, 262-280, 336-345`; `useV3ListingWorkflow.ts`; `api.ts` base URL + token.
+- [x] **Env** — Vite only for E2E (mock `/api/v1/assistant/runs` with `page.route` returning a `text/event-stream` body).
 
 ---
 
 ## Tasks
 
 ### T1 — Runtime adapter + panel store
-- [ ] `assistantAdapter.ts`: fetch POST with AbortSignal, SSE line parser, schema-validated events → cumulative content parts; result events become tool-call parts keyed by result kind.
-- [ ] `assistantContext.ts`: `{designId, propertyId, selection}` from existing stores; ids only.
-- [ ] `useV3Assistant.ts`: open/close, `openAssistant({draft?})` (used later by Quick edit hand-over), session conversation list for History.
+- [x] `assistantAdapter.ts`: fetch POST with AbortSignal, SSE line parser, schema-validated events → cumulative content parts; result events become tool-call parts keyed by result kind.
+- [x] `assistantContext.ts`: `{designId, propertyId, selection}` from existing stores; ids only.
+- [x] `useV3Assistant.ts`: open/close, `openAssistant({draft?})` (used later by Quick edit hand-over), session conversation list for History.
 **Effort:** M
 
 ### T2 — Panel UI
-- [ ] `V3AssistantPanel.tsx`: provider, header (title, History, Collapse), home state + pills, thread viewport, step list, question chips + Skip, composer with cost on send, Stop.
-- [ ] `v3-assistant.css`: tokens only; bottom sheet ≤ 768 px.
-- [ ] `resolvers/index.ts` + stubs `designIdeas.ts`, `makeVersion.ts`, `background.ts`, `elementPatches.ts`, each rendering "This isn't available yet" until its story lands.
+- [x] `V3AssistantPanel.tsx`: provider, header (title, History, Collapse), home state + pills, thread viewport, step list, question chips + Skip, composer with cost on send, Stop.
+- [x] `v3-assistant.css`: tokens only; bottom sheet ≤ 768 px.
+- [x] `resolvers/index.ts` + stubs `designIdeas.ts`, `makeVersion.ts`, `background.ts`, `elementPatches.ts`, each rendering "This isn't available yet" until its story lands.
 **Effort:** M
 
 ### T3 — Mount
-- [ ] `V3Editor.tsx`: replace the `AIChatBox` mount with `V3AssistantPanel`; keep the pill and `placeTemplate` for Pick a template.
+- [x] `V3Editor.tsx`: replace the `AIChatBox` mount with `V3AssistantPanel`; keep the pill and `placeTemplate` for Pick a template.
 **Effort:** XS
 
 ### T4 — Verify
-- [ ] Unit TC-01/02; E2E TC-03…09 in `e2e/editor/v3-assistant-panel.spec.ts`.
+- [x] Unit TC-01/02; E2E TC-03…09 in `e2e/editor/v3-assistant-panel.spec.ts`.
 **Effort:** S
 
 ---
@@ -63,6 +63,7 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/resolvers/background.ts` | T2 | new stub |
 | `client/src/components/editor/v3/assistant/resolvers/elementPatches.ts` | T2 | new stub |
 | `client/src/components/editor/v3/V3Editor.tsx` | T3 | swap mount |
+| `client/src/components/editor/v3/v3-responsive.css` | T3 | show the AI Assistant pill on phones so the bottom sheet can open (AC8; approved 2026-12-01) |
 | `client/src/hooks/useV3DesignPreview.ts` | T3 | clear on unmount/design load (AC10) |
 | `client/src/components/editor/v3/V3Canvas.tsx` | T3 | stale → committed document (AC11) |
 | `client/src/components/editor/v3/assistant/ResultCard.tsx` | T3 | live region timing, Keep reset (AC12/AC13) |
@@ -95,5 +96,15 @@ npm run test:module -- editor --e2e
 - **Do not let Collapse or Escape cancel a paid run.** Closing the panel only hides it.
 
 ---
+
+## Implementation Update — 2026-12-01
+
+- **assistant-ui 0.15.38 API (from node_modules types):** both `defineToolkit` and `makeAssistantToolUI` are exported (from `@assistant-ui/core/react`); neither was needed. Custom parts render through `MessagePrimitive.Parts components={{ Text, data: { by_name }, tools: { Fallback } }}`. Steps, question, handover and error travel as named `data` parts; results travel as `tool-call` parts.
+- **Primitives used:** `useLocalRuntime`, `AssistantRuntimeProvider`, `ThreadPrimitive.Root/Viewport/Messages`, `MessagePrimitive.Root/Parts`, `ComposerPrimitive.Root/Input/Send/Cancel` (`cancelOnEscape={false}`, focus-on-run off), plus `runtime.threads.switchToNewThread/switchToThread` for History.
+- The final yield sets `status: complete`, so a result tool-call never auto-continues into a second, possibly paid, run. A paid pill fills the composer and puts its cost on Send. Free pills run straight away as `{kind:'action'}`.
+- The `loadCanvas` clear is a one-time wrap of the store action inside `useV3DesignPreview.ts`; `useCanvasStore.ts` is not in the map.
+- The npm install also bumped the hoisted `@radix-ui/*` versions in the lock (for example, react-dialog 1.1.15 → 1.3.1) through assistant-ui's `radix-ui` dependency.
+- **Gates:** unit 85 files / 1047 tests green; E2E `v3-assistant-panel.spec.ts` 7/7 locally. `npm run check` fails only at `assistantAdapter.spec.ts:131`, a type error inside the test (`last()` returns `any[]`), and tests may not be edited.
+- **Mobile entry (AC8, approved):** `v3-responsive.css` now shows the AI Assistant pill at ≤767 px, bottom-right of the canvas, instead of hiding it; the selection readout is narrowed so the two never overlap. E2E TC-08b covers 390 px: pill → sheet → Close returns focus to the pill.
 
 *Tasks created: 2026-12-01*
