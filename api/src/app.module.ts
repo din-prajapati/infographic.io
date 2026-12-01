@@ -20,6 +20,7 @@ import { EmailModule } from './modules/email/email.module';
 import { ProxyAwareThrottlerGuard } from './common/guards/proxy-aware-throttler.guard';
 import { validate } from './config/env.validation';
 import { PropertiesModule } from './modules/properties/properties.module';
+import { AssistantModule } from './modules/assistant/assistant.module';
 
 
 @Module({
@@ -52,6 +53,7 @@ import { PropertiesModule } from './modules/properties/properties.module';
     AiGenerationModule,
     DesignsModule,
     PropertiesModule,
+    AssistantModule,
     ConversationsModule,
     PaymentsModule,
     UsersModule,
