@@ -108,6 +108,12 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
   }
 
   const reader = response.body.getReader();
+  // A body that ignores the signal must not keep a Stopped run alive: every read races the abort.
+  const ABORTED = Symbol('aborted');
+  const aborted = new Promise<typeof ABORTED>(resolve => {
+    if (opts.signal?.aborted) resolve(ABORTED);
+    opts.signal?.addEventListener('abort', () => resolve(ABORTED), { once: true });
+  });
   const decoder = new TextDecoder();
   let buffer = '';
   let done = false;
@@ -115,7 +121,9 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
     while (!done) {
       let chunk: ReadableStreamReadResult<Uint8Array>;
       try {
-        chunk = await reader.read();
+        const next = await Promise.race([reader.read(), aborted]);
+        if (next === ABORTED) { void reader.cancel().catch(() => {}); return; }
+        chunk = next;
       } catch (error) {
         if (isAbort(error) || opts.signal?.aborted) return;
         parts.error('network', ASSISTANT_MESSAGES.network);
