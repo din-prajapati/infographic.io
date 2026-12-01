@@ -8,7 +8,7 @@ updated: 2026-12-01
 # M-EDIT-08-ai-assistant — AI Assistant
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🔲 Not Started — all 11 stories hardened 2026-12-01; execution per the [runbook](./M-EDIT-08-RUNBOOK.md)
+> **Status:** 🔲 Not Started — 12 stories hardened 2026-12-01 (US-EDIT-053 added as a follow-up to the #96 review); execution per the [runbook](./M-EDIT-08-RUNBOOK.md)
 > **Milestone branch:** `feat/edit/m-08-ai-assistant` (from `main` @ `a8de8f2`)
 > **Target date:** TBD — estimate ~6 working days with three lanes (runbook §1)
 
@@ -35,6 +35,7 @@ Ship AI inside the V3 editor without AI Studio: one streaming **Assistant panel*
 | 4 | [US-EDIT-050](../stories/US-EDIT-050/STORY.md) | Quick edit for photos: re-centre, brighten, warmer tone | M | 015 | B | 🔲 | — |
 | 4 | [US-EDIT-008](../stories/US-EDIT-008/STORY.md) | Cost on every AI action and the monthly allowance in the Assistant | M | 023 | A | 🔲 | — |
 | 5 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M | 008 | A | 🔲 | — |
+| 2 | [US-EDIT-053](../stories/US-EDIT-053/STORY.md) | Template badge polish: room for long statuses, readable contrast, no doubled "Open house" | S | 052 | B | 🔲 | — |
 
 ---
 

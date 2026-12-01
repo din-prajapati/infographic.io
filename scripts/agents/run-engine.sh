@@ -91,13 +91,34 @@ make_worktree() {
   for nm in node_modules api/node_modules; do
     if [[ -d $REPO/$nm && ! -e $wt/$nm ]]; then
       if [[ ${OSTYPE:-} == msys* || ${OSTYPE:-} == cygwin* ]]; then
-        cmd //c mklink /J "$(cygpath -w "$wt/$nm")" "$(cygpath -w "$REPO/$nm")" >/dev/null
+        # MSYS rewrites `/J` into a path ("Invalid switch"), so the link was never made; exclude conversion.
+        MSYS2_ARG_CONV_EXCL='*' cmd /c mklink /J "$(cygpath -w "$wt/$nm")" "$(cygpath -w "$REPO/$nm")" >/dev/null
       else
         ln -s "$REPO/$nm" "$wt/$nm"
       fi
     fi
   done
   echo "$wt"
+}
+
+# Remove a worktree WITHOUT following its node_modules links. On Windows, `git worktree remove --force`
+# recurses through the directory junctions made above and empties the source checkout's node_modules
+# (seen 2026-12-01). Unlink first: `rmdir` without /s deletes a junction but refuses a real non-empty dir.
+remove_worktree() {
+  local wt=$1
+  for nm in node_modules api/node_modules; do
+    [[ -e $wt/$nm || -L $wt/$nm ]] || continue
+    if [[ ${OSTYPE:-} == msys* || ${OSTYPE:-} == cygwin* ]]; then
+      MSYS2_ARG_CONV_EXCL='*' cmd /c rmdir "$(cygpath -w "$wt/$nm")" >/dev/null 2>&1 || true
+    elif [[ -L $wt/$nm ]]; then
+      rm "$wt/$nm"
+    fi
+  done
+  # Still there means a real directory, not our link: keep the worktree rather than risk the delete.
+  for nm in node_modules api/node_modules; do
+    if [[ -e $wt/$nm ]]; then echo "run-engine: $wt/$nm is not a link; worktree kept" >&2; return 0; fi
+  done
+  git worktree remove --force "$wt" >/dev/null 2>&1 || true
 }
 
 REPORT_SHAPE='WHEN DONE, your final message must be this shape and at most 10 lines:
@@ -172,7 +193,7 @@ EOF
   run_clean codex exec -C "$WT" -s read-only \
     -c shell_environment_policy.inherit=core -c model_reasoning_effort=high ${CODEX_MODEL:+-m "$CODEX_MODEL"} \
     --json -o "$LOG/final.md" - < "$LOG/prompt.md" > "$LOG/events.jsonl" 2> "$LOG/stderr.log" || true
-  git worktree remove --force "$WT" >/dev/null 2>&1 || true
+  remove_worktree "$WT"
   ;;
 
 gemini:review|gemini:verify)
