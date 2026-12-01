@@ -21,7 +21,8 @@ updated: 2026-12-01
 ## Tasks
 
 ### T1 — Server action
-- [ ] `make-version.action.ts`: kind `open-house | sold | price-improved`; one `question` for open house; CTA rewording via `assistant-llm.service`; `result{kind:'make-version', status, ctaText?, assumed?}` or the price-first message.
+- [x] `make-version.action.ts`: kind `open-house | sold | price-improved`; one `question` for open house; CTA rewording via `assistant-llm.service`; `result{kind:'make-version', status, ctaText?, assumed?}` or the price-first message.
+  - Verified 2026-12-02: 22 action tests pass, including the 14 existing tests plus validation, zero-credit, cancellation and timeout coverage. Shared args extended and existing timeout helper exported as approved. T2 and full-story T3 remain deferred under Wave B′ scope.
 **Effort:** M
 ### T2 — Client resolver
 - [ ] `resolvers/makeVersion.ts`: build preview via `applyListingSnapshot` on a copied snapshot; Keep → `setPending` + `applyToDesign`; no-status-element and price-first paths.
