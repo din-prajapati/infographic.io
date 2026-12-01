@@ -8,7 +8,7 @@ import { getApiUrl } from '../../../../lib/api';
 export type AssistantPart =
   | { type: 'steps'; steps: string[] }
   | { type: 'text'; text: string }
-  | { type: 'question'; text: string }
+  | { type: 'question'; text: string; options?: string[] }
   | { type: 'handover'; text: string; actionId?: AssistantActionId }
   | { type: 'error'; code: string; message: string }
   | { type: 'tool-call'; toolCallId: string; toolName: AssistantActionId; args: Record<string, never>; argsText: string; result: unknown };
@@ -47,7 +47,7 @@ class PartsBuilder {
     const current = this.parts.get('text');
     this.set('text', { type: 'text', text: current?.type === 'text' && current.text ? `${current.text}\n\n${text}` : text });
   }
-  question(text: string) { this.set('question', { type: 'question', text }); }
+  question(text: string, options?: string[]) { this.set('question', { type: 'question', text, ...(options?.length ? { options: [...options] } : {}) }); }
   handover(text: string, actionId?: AssistantActionId) { this.set('handover', { type: 'handover', text, ...(actionId ? { actionId } : {}) }); }
   error(code: string, message: string) { this.set('error', { type: 'error', code, message }); }
   result(actionId: AssistantActionId, data: unknown) {
@@ -58,7 +58,9 @@ class PartsBuilder {
     // Fresh objects each yield: the runtime replaces content wholesale and consumers must not share mutable state.
     return this.order.map(key => {
       const part = this.parts.get(key)!;
-      return part.type === 'steps' ? { ...part, steps: [...part.steps] } : { ...part };
+      if (part.type === 'steps') return { ...part, steps: [...part.steps] };
+      if (part.type === 'question' && part.options) return { ...part, options: [...part.options] };
+      return { ...part };
     });
   }
 }
@@ -136,7 +138,7 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
         if (event.type === 'cost') continue; // Quota display belongs to US-EDIT-008.
         if (event.type === 'step') parts.step(event.label);
         else if (event.type === 'text') parts.text(event.text);
-        else if (event.type === 'question') parts.question(event.text);
+        else if (event.type === 'question') parts.question(event.text, event.options);
         else if (event.type === 'handover') parts.handover(event.text, event.actionId);
         else if (event.type === 'result') parts.result(event.actionId, event.data);
         else if (event.type === 'error') parts.error(event.code, event.code === 'unavailable' ? ASSISTANT_MESSAGES.unavailable : event.message || ASSISTANT_MESSAGES.failed);
