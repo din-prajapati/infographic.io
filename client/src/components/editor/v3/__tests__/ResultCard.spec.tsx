@@ -101,6 +101,15 @@ describe('US-EDIT-046 ResultCard', () => {
     input.remove();
   });
 
+  it('AC8 error state shows "Couldn't apply this result" with Discard only (orchestrator-added 2026-12-01)', () => {
+    const props = mount({ error: "Couldn't apply this result" });
+    expect(node.textContent).toContain("Couldn't apply this result");
+    expect(btn('Keep')).toBeUndefined();
+    expect(btn('Try again')).toBeUndefined();
+    act(() => btn('Discard')!.click());
+    expect(props.onDiscard).toHaveBeenCalledTimes(1);
+  });
+
   it('TC-07 result CSS uses only --v3-* tokens (no hex/rgb/hsl colour literals)', () => {
     const css = readFileSync(resolve(__dirname, '../assistant/v3-assistant-result.css'), 'utf8');
     expect(css.length).toBeGreaterThan(0);

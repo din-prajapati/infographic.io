@@ -129,3 +129,18 @@ describe('US-EDIT-046 design preview + keep transaction', () => {
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
 });
+
+describe('US-EDIT-046 AC8 error-path (orchestrator-added 2026-12-01)', () => {
+  it('TC-08 an unpreviewable candidate starts no preview and leaves the store untouched', () => {
+    const ref = useCanvasStore.getState().elements;
+    for (const variants of [[], [{ kind: 'patches' as const, patches: [{ id: 'missing', patch: { opacity: 0.4 } }] }],
+      [{ kind: 'patches' as const, patches: [{ id: 'a', patch: { opacity: Number.NaN } }] }],
+      [{ kind: 'design' as const, elements: undefined as unknown as CanvasElement[] }]]) {
+      const res = startPreview(variants as any) as { started?: boolean; skipped: string[] };
+      expect(res.started).toBe(false);
+      expect(useV3DesignPreview.getState().candidate).toBeNull();
+      expect(useCanvasStore.getState().elements).toBe(ref);
+      expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    }
+  });
+});
