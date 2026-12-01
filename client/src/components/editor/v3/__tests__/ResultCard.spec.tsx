@@ -1,0 +1,111 @@
+// US-EDIT-046 ResultCard contract (written before implementation).
+// Named export `ResultCard` from ../assistant/ResultCard. Props:
+//   {title, variants:{name, thumbnail?}[], activeIndex:number, changed:string[], notTouched:string[],
+//    assumed?, costLabel?, steps:string[], stale:boolean, onPick(i), onKeep(), onDiscard(), onRetry()}
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { ResultCard } from '../assistant/ResultCard';
+
+let node: HTMLDivElement, root: Root;
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+beforeEach(() => { node = document.createElement('div'); document.body.append(node); root = createRoot(node); });
+afterEach(() => { act(() => root.unmount()); node.remove(); });
+
+function mount(over: Record<string, unknown> = {}) {
+  const props = {
+    title: 'Warmer palette', variants: [{ name: 'Warm' }, { name: 'Bold' }], activeIndex: 0,
+    changed: ['Colours', 'Headline'], notTouched: ['Photos', 'Price'], steps: ['Read palette', 'Recolour', 'Check contrast'],
+    stale: false, onPick: vi.fn(), onKeep: vi.fn(), onDiscard: vi.fn(), onRetry: vi.fn(), ...over,
+  };
+  const Harness = () => {
+    const [i, setI] = React.useState(props.activeIndex as number);
+    return <ResultCard {...(props as any)} activeIndex={i} onPick={(n: number) => { (props.onPick as any)(n); setI(n); }} />;
+  };
+  act(() => root.render(<Harness />));
+  return props;
+}
+const btn = (label: string) => Array.from(node.querySelectorAll('button'))
+  .find(b => b.textContent?.trim().startsWith(label) || b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined;
+
+describe('US-EDIT-046 ResultCard', () => {
+  it('AC1 renders title, chips, not-touched, optional lines, steps count and Keep/Discard', () => {
+    mount({ assumed: 'brand blue', costLabel: '2 credits' });
+    const text = node.textContent!;
+    expect(node.querySelector('[aria-label="Warmer palette"]')).not.toBeNull();
+    expect(text).toContain('Colours');
+    expect(text).toContain('Headline');
+    expect(text).toContain('Not touched: Photos, Price');
+    expect(text).toContain('I assumed brand blue');
+    expect(text).toContain('2 credits');
+    expect(text).toContain('How I did it · 3 steps');
+    expect(btn('Keep')).toBeDefined();
+    expect(btn('Discard')).toBeDefined();
+  });
+
+  it('omits assumed and cost lines when not provided', () => {
+    mount();
+    expect(node.textContent).not.toContain('I assumed');
+    expect(node.textContent).not.toContain('credits');
+  });
+
+  it('TC-06 option buttons switch active variant and aria-pressed follows', () => {
+    const p = mount();
+    expect(btn('Warm')!.getAttribute('aria-pressed')).toBe('true');
+    expect(btn('Bold')!.getAttribute('aria-pressed')).toBe('false');
+    act(() => btn('Bold')!.click());
+    expect(p.onPick).toHaveBeenCalledWith(1);
+    expect(btn('Bold')!.getAttribute('aria-pressed')).toBe('true');
+    expect(btn('Warm')!.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('TC-06 double-clicking Keep calls onKeep once and disables Keep', () => {
+    const p = mount();
+    act(() => { btn('Keep')!.click(); });
+    act(() => { btn('Keep')!.click(); });
+    expect(p.onKeep).toHaveBeenCalledTimes(1);
+    expect(btn('Keep')!.disabled).toBe(true);
+  });
+
+  it('Discard button and Escape on the card call onDiscard', () => {
+    const p = mount();
+    act(() => btn('Discard')!.click());
+    expect(p.onDiscard).toHaveBeenCalledTimes(1);
+    act(() => {
+      node.querySelector('[aria-label="Warmer palette"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(p.onDiscard).toHaveBeenCalledTimes(2);
+  });
+
+  it('AC6 stale replaces Keep with Try again and says the design changed', () => {
+    const p = mount({ stale: true });
+    expect(btn('Keep')).toBeUndefined();
+    expect(node.textContent!.toLowerCase()).toContain('design changed');
+    act(() => btn('Try again')!.click());
+    expect(p.onRetry).toHaveBeenCalledTimes(1);
+    expect(p.onKeep).not.toHaveBeenCalled();
+  });
+
+  it('AC7 announces arrival in a polite live region and does not steal focus', () => {
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    mount();
+    const live = node.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live!.textContent!.length).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(input);
+    input.remove();
+  });
+
+  it('TC-07 result CSS uses only --v3-* tokens (no hex/rgb/hsl colour literals)', () => {
+    const css = readFileSync(resolve(__dirname, '../assistant/v3-assistant-result.css'), 'utf8');
+    expect(css.length).toBeGreaterThan(0);
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\b(rgb|rgba|hsl|hsla)\s*\(/i);
+    expect(css).toContain('var(--v3-');
+  });
+});
