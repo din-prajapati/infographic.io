@@ -39,6 +39,7 @@ updated: 2026-12-01
 | `api/tests/assistant/generate-background.action.spec.ts` | T3 | new |
 | `client/src/components/editor/v3/assistant/__tests__/background.spec.ts` | T3 | new |
 | `e2e/editor/v3-assistant-background.spec.ts` | T3 | new |
+| `shared/assistant.ts` | T1 | generate-background args: instruction?, photoReference? (approved 2026-12-01; same `instruction` field as US-EDIT-023) |
 
 ## Test Commands
 
