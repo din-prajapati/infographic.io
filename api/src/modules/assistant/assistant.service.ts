@@ -85,17 +85,28 @@ class ModelTimeoutError extends Error {
 }
 
 /**
- * Races the model call against a timer. The caller's AbortSignal is still the one passed to the
- * model, so a client disconnect keeps aborting the provider request.
+ * Runs a model call on a child signal and races it against a timer. The child aborts when the
+ * caller's signal aborts (client disconnect) or when the timer fires, so a timeout also cancels
+ * the provider request instead of leaving it running and billing.
  */
-function withTimeout<T>(call: Promise<T>, ms: number): Promise<T> {
+function withTimeout<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, parent: AbortSignal): Promise<T> {
+  const child = new AbortController();
+  // Not removed on settle: it lives only as long as the per-request caller signal, and keeps
+  // aborting anything still holding the child signal if the client disconnects later.
+  if (parent.aborted) child.abort(parent.reason);
+  else parent.addEventListener('abort', () => child.abort(parent.reason), { once: true });
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new ModelTimeoutError('Model call timed out')), ms);
+    timer = setTimeout(() => {
+      reject(new ModelTimeoutError('Model call timed out'));
+      child.abort(new ModelTimeoutError('Model call timed out'));
+    }, ms);
   });
+  const pending = call(child.signal);
   // The losing call may reject later; that must not surface as an unhandled rejection.
-  call.catch(() => undefined);
-  return Promise.race([call, timeout]).finally(() => clearTimeout(timer));
+  pending.catch(() => undefined);
+  return Promise.race([pending, timeout]).finally(() => clearTimeout(timer));
 }
 
 const isAbort = (err: unknown, signal: AbortSignal) =>
@@ -200,7 +211,7 @@ export class AssistantService {
       requested = { actionId: body.request.actionId, args: body.request.args };
     } else {
       const text = body.request.text;
-      const routed = routeResultSchema.safeParse(await withTimeout(this.llm.route(text, context, signal, user.planTier), MODEL_TIMEOUT_MS));
+      const routed = routeResultSchema.safeParse(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal));
       if (signal.aborted) return;
       const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
       if (isFactValueChange(text)) {

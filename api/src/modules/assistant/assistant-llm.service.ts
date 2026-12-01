@@ -13,6 +13,9 @@ import type { AssistantContext } from './actions/registry';
  * Never logs prompt text, listing facts or element text (PII — PR #89).
  */
 const GEMINI_TIERS = new Set(['free', 'solo', 'team']);
+/** Upper bound on user + selection content sent to a provider (cost and prompt-stuffing guard). */
+export const PROMPT_BUDGET_CHARS = 8000;
+const ROUTER_MAX_OUTPUT_TOKENS = 300;
 
 const ROUTER_SYSTEM_PROMPT = `You route requests for a real estate design editor to exactly one outcome.
 Return ONLY a JSON object, one of:
@@ -59,13 +62,13 @@ export class AssistantLlmService implements AssistantLlm {
    * The caller validates it against the shared schemas; nothing here is trusted.
    */
   async route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string): Promise<unknown> {
-    const userPrompt = `Context: ${JSON.stringify(context)}\n\nRequest: ${text}`;
+    const userPrompt = buildRouterPrompt(text, context);
 
     if (this.useGemini(planTier)) {
       const model = this.gemini!.getGenerativeModel({
         model: 'gemini-2.5-flash',
         systemInstruction: ROUTER_SYSTEM_PROMPT,
-        generationConfig: { responseMimeType: 'application/json' },
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS },
       });
       const result = await model.generateContent(userPrompt, { signal });
       return parseJson(result.response.text());
@@ -80,7 +83,7 @@ export class AssistantLlmService implements AssistantLlm {
             { role: 'user', content: userPrompt },
           ],
           response_format: { type: 'json_object' },
-          max_completion_tokens: 300,
+          max_completion_tokens: ROUTER_MAX_OUTPUT_TOKENS,
         },
         { signal },
       );
@@ -92,6 +95,7 @@ export class AssistantLlmService implements AssistantLlm {
 
   /** 💰 AI CALL — streams plain text chunks; stops when `signal` aborts. */
   async *streamText(prompt: string, signal: AbortSignal, planTier?: string): AsyncIterable<string> {
+    prompt = prompt.slice(0, PROMPT_BUDGET_CHARS);
     if (this.useGemini(planTier)) {
       const model = this.gemini!.getGenerativeModel({ model: 'gemini-2.5-flash' });
       const result = await model.generateContentStream(prompt, { signal });
@@ -118,6 +122,34 @@ export class AssistantLlmService implements AssistantLlm {
 
     yield 'The assistant is running in demo mode — no text model is configured.';
   }
+}
+
+const renderRouterPrompt = (text: string, context: AssistantContext) => `Context: ${JSON.stringify(context)}\n\nRequest: ${text}`;
+
+/**
+ * Fits the router prompt into PROMPT_BUDGET_CHARS deterministically: selection texts are cut
+ * first (last element first), then the tail of the message.
+ */
+export function buildRouterPrompt(text: string, context: AssistantContext): string {
+  let prompt = renderRouterPrompt(text, context);
+  if (prompt.length <= PROMPT_BUDGET_CHARS) return prompt;
+
+  const selection = context.selection.map(item => ({ ...item }));
+  const trimmed: AssistantContext = { ...context, selection };
+  for (let i = selection.length - 1; i >= 0 && prompt.length > PROMPT_BUDGET_CHARS; i--) {
+    const current = selection[i].text;
+    if (!current) continue;
+    const keep = Math.max(0, current.length - (prompt.length - PROMPT_BUDGET_CHARS));
+    selection[i] = { ...selection[i], text: current.slice(0, keep) };
+    prompt = renderRouterPrompt(text, trimmed);
+  }
+
+  if (prompt.length > PROMPT_BUDGET_CHARS) {
+    const keep = Math.max(0, text.length - (prompt.length - PROMPT_BUDGET_CHARS));
+    prompt = renderRouterPrompt(text.slice(0, keep), trimmed);
+  }
+
+  return prompt.length > PROMPT_BUDGET_CHARS ? prompt.slice(0, PROMPT_BUDGET_CHARS) : prompt;
 }
 
 function parseJson(raw: string): unknown {

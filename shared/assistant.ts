@@ -54,7 +54,7 @@ export const assistantSelectionItemSchema = z.object({
   id: shortText(200),
   type: shortText(50),
   slot: z.string().max(100).optional(),
-  text: z.string().max(5000).optional(),
+  text: z.string().max(500).optional(),
 });
 export type AssistantSelectionItem = z.infer<typeof assistantSelectionItemSchema>;
 
