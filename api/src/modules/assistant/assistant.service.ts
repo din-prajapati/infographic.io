@@ -56,14 +56,14 @@ const UNIT_VALUE = String.raw`(?:[₹$£€]\s?\d|\d[\d,]*(?:\.\d+)?\s?(?:cr|cro
  * ("change the price to 500000", "update the phone to 9876543210"), or "make/set it <value-with-unit>".
  * Refused whatever the routed action and on both surfaces.
  */
-const EXPLICIT_FACT_CHANGE = [
+/** Patterns whose object is a named listing fact. */
+const FACT_OBJECT_CHANGE = [
   new RegExp(
     String.raw`\b(?:change|update|set|edit|correct|rewrite|make|say|write|replace|put|lower|raise|increase|reduce)\s+(?:the\s+|my\s+|our\s+)?` +
       String.raw`(?:price|rent|area|sq\.?\s?ft|sqft|bhk|beds?|bedrooms?|baths?|bathrooms?|phone(?:\s+number)?|mobile|e-?mail|address|contact)\s*` +
       String.raw`(?:to|as|=|at|into|:)?\s*` + VALUE_START,
     'i',
   ),
-  new RegExp(String.raw`\b(?:make|set)\s+it\s+(?:to\s+)?` + UNIT_VALUE, 'i'),
   // Text values ("change the address to Park Road") need an explicit connector, so "make the price bigger" passes.
   new RegExp(
     String.raw`\b(?:change|update|set|edit|correct|rewrite|make|replace|put|rename)\s+(?:the\s+|my\s+|our\s+)?` +
@@ -73,7 +73,19 @@ const EXPLICIT_FACT_CHANGE = [
   ),
   /\brename\s+(?:the\s+|my\s+|our\s+|this\s+)?(?:property|listing|home|house|villa|flat|apartment)\s+(?:to|as)\s+\S/i,
 ];
-const isExplicitFactChange = (text: string) => EXPLICIT_FACT_CHANGE.some(re => re.test(text));
+/** "make/set it <value+unit>": in a message, "it" is the listing. */
+const IT_VALUE_CHANGE = new RegExp(String.raw`\b(?:make|set)\s+it\s+(?:to\s+)?` + UNIT_VALUE, 'i');
+const isExplicitFactChange = (text: string) => IT_VALUE_CHANGE.test(text) || FACT_OBJECT_CHANGE.some(re => re.test(text));
+/**
+ * Direct-action free text (args.instruction etc.). Here "it" is the targeted element, which the
+ * structural slot rule already covers, so only changes that name a listing fact count.
+ */
+const isExplicitFactChangeInArgs = (args: unknown) => {
+  const a = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>;
+  return ['instruction', 'text', 'prompt', 'adjustment']
+    .map(key => a[key])
+    .some(value => typeof value === 'string' && FACT_OBJECT_CHANGE.some(re => re.test(value)));
+};
 
 /** Elements bound to a listing fact; their text is owned by Listing. */
 const isListingSlot = (slot: string | undefined) => !!slot && (/^(property|agent)\./.test(slot) || slot === 'brand.name' || slot === 'brand.tagline');
@@ -282,6 +294,7 @@ export class AssistantService {
     // Rule 3: broader wording check, only when the action writes text.
     const refuse =
       (message !== null && isExplicitFactChange(message)) ||
+      (message === null && isExplicitFactChangeInArgs(args.data)) ||
       rewritesLinkedFact(id.data, requested.args, body.selection) ||
       (id.data === 'rewrite-text' && message !== null && isFactValueChange(message));
     if (refuse) {
