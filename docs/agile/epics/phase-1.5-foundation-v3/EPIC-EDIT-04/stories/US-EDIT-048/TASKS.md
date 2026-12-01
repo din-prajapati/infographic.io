@@ -41,6 +41,7 @@ updated: 2026-12-01
 | `e2e/editor/v3-assistant-make-version.spec.ts` | T3 | new |
 | `docs/agile/epics/phase-2-ai-refine/EPIC-KIT-01/EPIC.md` | T3 | note on US-KIT-004 |
 | `shared/assistant.ts` | T1 | make-version args: kind, time?, skip?, pendingPrice? (approved 2026-12-01) |
+| `api/src/modules/assistant/assistant.service.ts` | T1 | export the existing `withTimeout` helper for handler model calls — no behaviour change (approved 2026-12-01) |
 
 ## Test Commands
 
