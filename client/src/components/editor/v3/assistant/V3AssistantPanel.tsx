@@ -50,15 +50,17 @@ function ErrorPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type:
   return <p className="v3-assistant-error" data-code={data.code}><AssistantText text={data.message} /></p>;
 }
 
-function QuestionPart({ data }: DataMessagePartProps<{ text: string }>) {
+function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: string[] }>) {
   const runtime = useRuntime();
   const thread = useThreadState(runtime);
   const last = thread.messages[thread.messages.length - 1];
+  const reply = (text: string) => runtime.thread.append({ role: 'user', content: [{ type: 'text', text }] });
   const open = last?.role === 'assistant' && last.content.some(part => part.type === 'data' && part.name === 'question' && (part.data as { text?: string })?.text === data.text);
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
-      <button type="button" onClick={() => runtime.thread.append({ role: 'user', content: [{ type: 'text', text: 'Skip this question' }] })}>Skip</button>
+      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option)}><AssistantText text={option} /></button>)}
+      <button type="button" onClick={() => reply('Skip this question')}>Skip</button>
     </div>}
   </div>;
 }
@@ -156,9 +158,16 @@ function PanelBody({ runtime, listingName, photoCount, emptyCanvas, onPickTempla
   useEffect(() => {
     if (!pending) return;
     const composer = runtime.thread.composer;
-    return composer.subscribe(() => {
-      if (composer.getState().text !== pending.label) { composer.setRunConfig({}); setPending(null); }
+    // setRunConfig notifies subscribers synchronously; clear once and detach, or the reset re-enters itself.
+    let cleared = false;
+    const unsubscribe = composer.subscribe(() => {
+      if (cleared || composer.getState().text === pending.label) return;
+      cleared = true;
+      unsubscribe();
+      composer.setRunConfig({});
+      setPending(null);
     });
+    return () => { if (!cleared) unsubscribe(); };
   }, [pending, runtime]);
 
   useEffect(() => { if (open) inputRef.current?.focus({ preventScroll: true }); }, [open]);
