@@ -502,6 +502,60 @@ describe('listing-fact guard — action-scoped', () => {
   });
 });
 
+describe('listing-fact guard — explicit change regardless of action', () => {
+  const listingText = (events: AssistantEvent[]) => events.filter((e: any) => e.type === 'text' && /listing/i.test((e as any).text));
+  const changes = ['change the price to 500000', 'set the area to 1450 sq ft', 'update the phone to 9876543210', 'make it 4 BHK'];
+  const routes = [
+    ['make-version', { type: 'action', actionId: 'make-version', args: {} }],
+    ['design-ideas', { type: 'action', actionId: 'design-ideas', args: {} }],
+  ] as const;
+  const cases = changes.flatMap(t => routes.flatMap(([n, r]) => (['panel', 'quick-edit'] as const).map(s => [t, n, s, r] as const)));
+
+  // AC4 Contract: Expected: /listing/i text, no error/result/handover, no handler, done last;
+  // Location: events + registry probe; Condition: explicit fact-change message, any routed action, either surface.
+  it.each(cases)('refuses "%s" routed to %s on %s', async (text, _n, surface, route) => {
+    llm.route.mockResolvedValue(route);
+    const events = await collect(await run(msg(text, { surface })));
+    expect(listingText(events).length).toBeGreaterThan(0);
+    expect(types(events)).not.toContain('error');
+    expect(types(events)).not.toContain('result');
+    expect(types(events)).not.toContain('handover');
+    expect(registryProbe.calls).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Contract: mentions of a fact (no change verb + value) stay allowed.
+  it('still hands over "make a version for this 3 BHK" from quick-edit', async () => {
+    const text = 'make a version for this 3 BHK';
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'make-version', args: {} });
+    const events = await collect(await run(msg(text, { surface: 'quick-edit' })));
+    expect((events.find((e: any) => e.type === 'handover') as any)?.text).toBe(text);
+    expect(listingText(events)).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+  it.each([
+    ['generate-background', 'a Diwali backdrop for this 4 BHK villa'],
+    ['design-ideas', 'design ideas for my 1.45 Cr listing'],
+  ])('still dispatches %s on the panel for "%s"', async (actionId, text) => {
+    llm.route.mockResolvedValue({ type: 'action', actionId, args: {} });
+    const events = await collect(await run(msg(text)));
+    expect(registryProbe.calls).toContain(actionId);
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    expect(listingText(events)).toEqual([]);
+    expect(types(events)).not.toContain('handover');
+  });
+
+  // Contract: invalid args are reported (unsupported) before the structural refusal; no handler, no Listing text.
+  it('reports unsupported for invalid rewrite-text args on a linked element before refusing', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { instruction: 42 } });
+    const events = await collect(await run(msg('shorten this', { selection: [{ id: 'p1', type: 'text', slot: 'property.price' }] })));
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unsupported');
+    expect(types(events).at(-1)).toBe('done');
+    expect(registryProbe.calls).toEqual([]);
+    expect(listingText(events)).toEqual([]);
+  });
+});
+
 describe('security hardening', () => {
   const sel = (n: number) => ({ id: 's1', type: 'text', text: 'a'.repeat(n) });
 
