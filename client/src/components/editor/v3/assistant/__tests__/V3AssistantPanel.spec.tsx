@@ -185,3 +185,81 @@ describe('US-EDIT-023 AC8 closing never aborts or replays a run', () => {
     expect(posts()).toHaveLength(1);
   });
 });
+
+// ---- PR #100 Codex round-3 additions ----
+const sendLabel = () => (node.querySelector('.v3-assistant-send') as HTMLElement).textContent ?? '';
+
+// AC4/AC6 Contract:
+//   Expected: after a failed or aborted paid-pill run the composer holds the edited text, Send still says "1 credit", resend POSTs action/generate-background with args.instruction = edited text
+//   Location: textarea value, .v3-assistant-send text, POST body.request
+//   Condition: pill -> edit -> Send -> fetch rejects (or Stop) -> Send again
+describe('US-EDIT-023 AC4/AC6 paid pill recovery', () => {
+  const EDITED = 'Generate a background of a sunny lounge';
+  const resendExpectations = async () => {
+    expect(input().value).toBe(EDITED);
+    expect(sendLabel()).toContain('1 credit');
+    const before = posts().length;
+    send(); await flush();
+    expect(posts()).toHaveLength(before + 1);
+    const request = bodyOf(before).request;
+    expect(request).toMatchObject({ kind: 'action', actionId: 'generate-background' });
+    expect(request.args.instruction).toBe(EDITED);
+  };
+  it('network failure: edited text kept, 1 credit label kept, resend is an action', async () => {
+    fetchMock.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
+    act(() => find('Generate a background')!.click());
+    type(EDITED); send(); await flush();
+    expect(posts()).toHaveLength(1);
+    await resendExpectations();
+  });
+  it('Stop (abort): edited text kept, 1 credit label kept, resend is an action', async () => {
+    fetchMock.mockImplementationOnce(async () => hang());
+    act(() => find('Generate a background')!.click());
+    type(EDITED); send(); await flush();
+    act(() => find('Stop')!.click()); await flush();
+    await resendExpectations();
+  });
+});
+
+// AC7 Contract:
+//   Expected: History + thread messages for design A survive unmounting the panel (A -> unmount -> B -> unmount -> A)
+//   Location: History nav + thread text
+//   Condition: streamed text reply on A, full unmount/mount cycles
+describe('US-EDIT-023 AC7 conversations survive unmount', () => {
+  const mount = (designId: string) => { node = document.createElement('div'); document.body.append(node); root = createRoot(node); renderPanel(designId); };
+  const unmount = () => { act(() => root.unmount()); node.remove(); };
+  it('restores A thread content (user + assistant messages) after A -> B -> A remounts', async () => {
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'text', text: 'alpha answer here' }, { type: 'done' }]));
+    type('alpha question'); send(); await flush();
+    expect(node.textContent).toContain('alpha answer here');
+    unmount(); mount('d2'); await flush();
+    unmount(); mount('d1'); await flush();
+    if (!node.querySelector('.v3-assistant-history')) act(() => find('History')!.click());
+    const items = Array.from(node.querySelectorAll('.v3-assistant-history li button')).map(b => b.textContent?.trim());
+    expect(items).toEqual(['alpha question']);
+    act(() => find('alpha question')!.click()); await flush();
+    expect(node.textContent).toContain('alpha question');
+    expect(node.textContent).toContain('alpha answer here');
+  });
+  it('negative: design B never shows A messages after remount', async () => {
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'text', text: 'alpha answer here' }, { type: 'done' }]));
+    type('alpha question'); send(); await flush();
+    unmount(); mount('d2'); await flush();
+    expect(node.textContent).not.toContain('alpha answer here');
+  });
+});
+
+// Contract: two identical-text `question` events across turns => only the latest question renders chips/Skip
+describe('US-EDIT-023 duplicate question text', () => {
+  it('only the latest question message renders chips', async () => {
+    const q = { type: 'question', text: 'When is the open house?', options: ['Sun', 'Sat'] };
+    fetchMock.mockImplementationOnce(async () => sse([q, { type: 'done' }]));
+    fetchMock.mockImplementationOnce(async () => sse([q, { type: 'done' }]));
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    act(() => find('Sun')!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    const groups = node.querySelectorAll('.v3-assistant-chips');
+    expect(groups).toHaveLength(1);
+    expect(Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(b => b.textContent?.trim())).toEqual(['Sun', 'Sat', 'Skip']);
+  });
+});
