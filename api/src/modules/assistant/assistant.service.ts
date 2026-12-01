@@ -93,7 +93,10 @@ export class AssistantService {
       if (!user.organizationId) throw new NotFoundException(NOT_FOUND_MESSAGE);
       const row = await prisma.property.findFirst({
         where: { id: body.propertyId, organizationId: user.organizationId },
-        select: { id: true, record: true, name: true, address: true, amount: true, currency: true },
+        select: {
+          id: true, record: true, name: true, address: true, type: true, transaction: true, amount: true, currency: true,
+          beds: true, baths: true, sqft: true, features: true,
+        },
       });
       if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
       context.property = propertyFacts(row);
@@ -170,14 +173,16 @@ export class AssistantService {
       const text = body.request.text;
       const routed = routeResultSchema.safeParse(await withTimeout(this.llm.route(text, context, signal, user.planTier), MODEL_TIMEOUT_MS));
       if (signal.aborted) return;
-      if (routed.success && routed.data.type === 'refusal') {
+      const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
+      if (LISTING_FACT_CHANGE.test(text)) {
+        // A fact change always ends with the Listing pointer; a model refusal is kept only if it already gives it.
         state.outcome = 'refused';
-        yield { type: 'text', text: routed.data.text };
+        yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };
         return;
       }
-      if (LISTING_FACT_CHANGE.test(text)) {
+      if (modelRefusal !== null) {
         state.outcome = 'refused';
-        yield { type: 'text', text: LISTING_REFUSAL };
+        yield { type: 'text', text: modelRefusal };
         return;
       }
       if (!routed.success) {
@@ -195,7 +200,7 @@ export class AssistantService {
     }
 
     const id = assistantActionIdSchema.safeParse(requested.actionId);
-    const args = id.success ? assistantActionArgsSchemas[id.data].safeParse(requested.args ?? {}) : null;
+    const args = id.success ? assistantActionArgsSchemas[id.data].safeParse(requested.args) : null;
     const handler = id.success ? getActionHandler(id.data) : undefined;
     if (!id.success || !args?.success || !handler) {
       state.outcome = 'unsupported';
@@ -217,28 +222,43 @@ export class AssistantService {
   }
 }
 
-function propertyFacts(row: {
+type PropertyRow = {
   id: string;
   record: unknown;
   name?: string | null;
   address?: string | null;
+  type?: string | null;
+  transaction?: string | null;
   amount?: unknown;
   currency?: string | null;
-}): AssistantPropertyFacts {
-  const p = ((row.record as { property?: Record<string, unknown> } | null)?.property ?? {}) as Record<string, unknown>;
+  beds?: number | null;
+  baths?: number | null;
+  sqft?: string | null;
+  features?: string[] | null;
+};
+
+/** Saved record first; legacy rows (record: null) fall back to the Property scalar columns. */
+function propertyFacts(row: PropertyRow): AssistantPropertyFacts {
+  const record = (row.record ?? null) as { property?: Record<string, unknown>; agent?: Record<string, unknown> } | null;
+  const p = record?.property ?? {};
   const str = (value: unknown) => (typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value));
   const amount = p.amount ?? row.amount;
-  return {
+  const features = Array.isArray(p.features) ? p.features : row.features ?? [];
+  const facts: AssistantPropertyFacts = {
     id: row.id,
     name: str(p.name ?? row.name),
     address: str(p.address ?? row.address),
-    type: str(p.type),
-    transaction: str(p.transaction),
+    type: str(p.type ?? row.type),
+    transaction: str(p.transaction ?? row.transaction),
     currency: str(p.currency ?? row.currency),
     amount: amount === null || amount === undefined || amount === '' ? null : str(amount),
-    beds: str(p.beds),
-    baths: str(p.baths),
-    area: str(p.area),
-    features: Array.isArray(p.features) ? p.features.filter((f): f is string => typeof f === 'string') : [],
+    beds: str(p.beds ?? row.beds),
+    baths: str(p.baths ?? row.baths),
+    area: str(p.area ?? row.sqft),
+    features: features.filter((f): f is string => typeof f === 'string'),
   };
+  if (record?.agent) {
+    facts.agent = { name: str(record.agent.name), phone: str(record.agent.phone), email: str(record.agent.email) };
+  }
+  return facts;
 }

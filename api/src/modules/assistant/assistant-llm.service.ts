@@ -20,6 +20,7 @@ Return ONLY a JSON object, one of:
 {"type":"question","text":"<one short clarification question>"}
 {"type":"refusal","text":"<short reason>"}
 Allowed action ids: ${ASSISTANT_ACTION_IDS.join(', ')}.
+Always include "args" as an object; use {} when no argument applies.
 - design-ideas args: {"count"?: 1-4}
 - make-version args: {"instruction"?: string}
 - rewrite-text args: {"elementId"?: string, "text"?: string, "tone"?: string}

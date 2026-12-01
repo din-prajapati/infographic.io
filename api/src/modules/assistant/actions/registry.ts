@@ -18,6 +18,8 @@ export interface AssistantPropertyFacts {
   baths: string;
   area: string;
   features: string[];
+  /** Saved agent contact from the listing record. */
+  agent?: { name: string; phone: string; email: string };
 }
 
 export interface AssistantContext {
