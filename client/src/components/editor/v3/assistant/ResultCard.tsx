@@ -27,20 +27,24 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
   const accepting = useRef(false);
   const attempt = useRef(0);
   const [result, setResult] = useState({ title, variants });
+  const [announcement, setAnnouncement] = useState('');
+  const [resultToken, setResultToken] = useState(0);
   if (result.title !== title || result.variants !== variants) {
     // A new result is a new decision: Keep is available again (AC13).
     attempt.current++;
     accepting.current = false;
     setResult({ title, variants });
     setAccepted(false);
+    // Empty the live region, then refill it after commit, so a replacement result is announced again (AC12).
+    setAnnouncement('');
+    setResultToken(token => token + 1);
   }
   const statusId = useId();
   const failed = !!error || variants.length === 0 || !variants[activeIndex];
   const disabled = accepted || applying;
-  const message = failed ? "Couldn't apply this result" : stale ? 'The design changed. Try again to use the latest design.' : 'Result ready. Preview · not kept yet';
+  const message = failed ? "Couldn't apply this result" : stale ? 'The design changed. Try again to use the latest design.' : `Result ready: ${title}. Preview · not kept yet`;
   // The live region mounts empty and receives its text afterwards, so screen readers announce it (AC12).
-  const [announcement, setAnnouncement] = useState('');
-  useEffect(() => { setAnnouncement(message); }, [message]);
+  useEffect(() => { setAnnouncement(message); }, [message, resultToken]);
   const keep = () => {
     if (accepting.current || disabled || stale || failed) return;
     accepting.current = true;
