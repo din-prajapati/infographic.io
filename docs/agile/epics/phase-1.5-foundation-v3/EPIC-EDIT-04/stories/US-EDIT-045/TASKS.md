@@ -39,7 +39,8 @@ updated: 2026-12-01
 **Effort:** M
 
 ### T4 — Verify
-- [ ] Unit specs TC-01…08, TC-10 (38/38 green 2026-12-01). Manual TC-09 with `curl -N` through :5000 — pending (orchestrator).
+- [x] Unit specs TC-01…08, TC-10, TC-11 (40/40 green 2026-12-01).
+- [ ] Manual TC-09 with `curl -N` through :5000 — pending (orchestrator).
 **Effort:** S
 
 ---
