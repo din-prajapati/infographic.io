@@ -10,7 +10,8 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-049](./STORY.md) · **Branch:** `feat/edit/us-edit-049-fit-to-box` · **PR:** #_____
 > **PR scope:** Fill the Fit menu stub with a pure fit function.
 
-## Four-Pillars Pre-flight
+> **Wave B scope (2026-12-01): implement the pure `client/src/lib/v3FitText.ts` (+ `v3FitText.spec.ts`) ONLY.** Do NOT create `quick-edit/menus/fit.ts`: that stub is created by US-AI-015; the menu resumes after 015 merges.
+
 
 - [ ] **Brain** — spec §4 call 3.
 - [ ] **Muscle** — US-AI-015 merged; Quick edit opens on a text element.
