@@ -1,0 +1,90 @@
+import { z } from 'zod';
+
+/**
+ * US-EDIT-045 — the one contract shared by the V3 editor (Assistant panel, Quick edit) and the
+ * NestJS `assistant` module. Neither side redeclares these types.
+ */
+
+export const ASSISTANT_ACTION_IDS = ['design-ideas', 'make-version', 'rewrite-text', 'photo-adjust', 'generate-background'] as const;
+export type AssistantActionId = (typeof ASSISTANT_ACTION_IDS)[number];
+export const assistantActionIdSchema = z.enum(ASSISTANT_ACTION_IDS);
+
+/** Credits charged per action. Read by the quota stories (US-EDIT-008 / US-EDIT-051); not charged here. */
+export const ASSISTANT_CREDITS: Readonly<Record<AssistantActionId, number>> = {
+  'design-ideas': 0,
+  'make-version': 0,
+  'rewrite-text': 0,
+  'photo-adjust': 0,
+  'generate-background': 1,
+};
+
+/** Actions that change the whole design; Quick edit hands these over to the panel instead of running them. */
+export const ASSISTANT_WHOLE_DESIGN_ACTIONS: ReadonlySet<AssistantActionId> = new Set(['design-ideas', 'make-version', 'generate-background']);
+
+export const ASSISTANT_SURFACES = ['panel', 'quick-edit'] as const;
+export type AssistantSurface = (typeof ASSISTANT_SURFACES)[number];
+
+const shortText = (max: number) => z.string().trim().min(1).max(max);
+
+/**
+ * Per-action argument schemas. Model output and direct requests are dispatched only when the
+ * args parse here. Each action story may tighten its own entry.
+ */
+export const assistantActionArgsSchemas = {
+  'design-ideas': z.object({ count: z.number().int().min(1).max(4).optional() }),
+  'make-version': z.object({ instruction: z.string().max(500).optional() }),
+  'rewrite-text': z.object({
+    elementId: z.string().max(200).optional(),
+    text: z.string().max(2000).optional(),
+    tone: z.string().max(50).optional(),
+  }),
+  'photo-adjust': z.object({
+    elementId: z.string().max(200).optional(),
+    adjustment: z.string().max(200).optional(),
+  }),
+  'generate-background': z.object({ prompt: z.string().max(1000).optional() }),
+} satisfies Record<AssistantActionId, z.ZodTypeAny>;
+export type AssistantActionArgs<T extends AssistantActionId> = z.infer<(typeof assistantActionArgsSchemas)[T]>;
+
+export const ASSISTANT_SELECTION_MAX = 20;
+
+export const assistantSelectionItemSchema = z.object({
+  id: shortText(200),
+  type: shortText(50),
+  slot: z.string().max(100).optional(),
+  text: z.string().max(5000).optional(),
+});
+export type AssistantSelectionItem = z.infer<typeof assistantSelectionItemSchema>;
+
+export const assistantRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('message'), text: shortText(2000) }),
+  z.object({ kind: z.literal('action'), actionId: assistantActionIdSchema, args: z.unknown() }),
+]);
+
+/** Non-strict: unknown keys (body-supplied facts, user/org ids) are stripped, never trusted. */
+export const assistantRunRequestSchema = z.object({
+  designId: shortText(100).optional(),
+  propertyId: shortText(100).optional(),
+  surface: z.enum(ASSISTANT_SURFACES).default('panel'),
+  request: assistantRequestSchema,
+  selection: z.array(assistantSelectionItemSchema).max(ASSISTANT_SELECTION_MAX).default([]),
+  idempotencyKey: shortText(200),
+});
+export type AssistantRunRequest = z.infer<typeof assistantRunRequestSchema>;
+export type AssistantRunRequestInput = z.input<typeof assistantRunRequestSchema>;
+
+export const ASSISTANT_ERROR_CODES = ['unsupported', 'unavailable', 'internal'] as const;
+export type AssistantErrorCode = (typeof ASSISTANT_ERROR_CODES)[number];
+
+export const assistantEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('step'), label: z.string() }),
+  z.object({ type: z.literal('text'), text: z.string() }),
+  z.object({ type: z.literal('question'), text: z.string() }),
+  z.object({ type: z.literal('result'), actionId: assistantActionIdSchema, data: z.unknown() }),
+  z.object({ type: z.literal('handover'), text: z.string(), actionId: assistantActionIdSchema.optional() }),
+  z.object({ type: z.literal('cost'), actionId: assistantActionIdSchema, credits: z.number().int().min(0) }),
+  z.object({ type: z.literal('error'), code: z.enum(ASSISTANT_ERROR_CODES), message: z.string() }),
+  z.object({ type: z.literal('done') }),
+]);
+export type AssistantEvent = z.infer<typeof assistantEventSchema>;
+export type AssistantEventType = AssistantEvent['type'];
