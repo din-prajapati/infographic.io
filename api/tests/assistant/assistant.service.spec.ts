@@ -175,12 +175,9 @@ describe('AssistantService.run', () => {
   });
 
   // TC-08 / AC7 Contract: caller's AbortSignal reaches the model; abort is not logged as failure.
-  it('forwards the abort signal to the model router', async () => {
-    const ac = new AbortController();
-    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
-    await collect(await run(msg('hi'), ac.signal));
-    expect(llm.route.mock.calls[0][2]).toBe(ac.signal);
-  });
+  // Retired 2026-12-01 (orchestrator): 'forwards the abort signal to the model router' asserted identity with
+  // the caller's signal. The 30 s timeout must now cancel the provider call, so the service passes a child signal;
+  // the replacement contract is 'aborts the signal passed to route when the caller signal aborts' (security hardening).
   it('does not log an error when the model call is aborted', async () => {
     const errSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const ac = new AbortController();
@@ -443,5 +440,47 @@ describe('listing-fact guard — structural rule', () => {
     expect(registryProbe.calls).toContain('rewrite-text');
     expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
     expect(listingText(events)).toEqual([]);
+  });
+});
+
+describe('security hardening', () => {
+  const sel = (n: number) => ({ id: 's1', type: 'text', text: 'a'.repeat(n) });
+
+  // Contract: Expected selection text <= 500 chars / message text <= 2000 chars; Location: assistantRunRequestSchema.safeParse; Condition: boundary lengths.
+  it('rejects a selection item text over 500 chars and accepts exactly 500', () => {
+    expect(assistantRunRequestSchema.safeParse(msg('hi', { selection: [sel(501)] })).success).toBe(false);
+    expect(assistantRunRequestSchema.safeParse(msg('hi', { selection: [sel(500)] })).success).toBe(true);
+  });
+  it('rejects a message text over 2000 chars and accepts exactly 2000', () => {
+    expect(assistantRunRequestSchema.safeParse(msg('a'.repeat(2001))).success).toBe(false);
+    expect(assistantRunRequestSchema.safeParse(msg('a'.repeat(2000))).success).toBe(true);
+  });
+
+  // Contract: the signal given to llm.route aborts when the caller's signal aborts (not necessarily the same object).
+  it('aborts the signal passed to route when the caller signal aborts', async () => {
+    const ac = new AbortController();
+    let routed: AbortSignal | undefined;
+    llm.route.mockImplementation(async (_t: string, _c: unknown, s: AbortSignal) => { routed = s; return { type: 'question', text: 'q' }; });
+    await collect(await run(msg('hi'), ac.signal));
+    expect(routed).toBeDefined();
+    expect(routed!.aborted).toBe(false);
+    ac.abort();
+    expect(routed!.aborted).toBe(true);
+  });
+
+  // Contract: after the 30 s timeout the signal given to llm.route is aborted, cancelling the provider call.
+  it('aborts the signal passed to route when the 30 s timeout fires', async () => {
+    vi.useFakeTimers();
+    try {
+      let routed: AbortSignal | undefined;
+      llm.route.mockImplementation((_t: string, _c: unknown, s: AbortSignal) => { routed = s; return new Promise(() => undefined); });
+      const pending = (async () => collect(await run(msg('three design ideas'))))();
+      await vi.advanceTimersByTimeAsync(30_001);
+      const events = await pending;
+      expect(routed?.aborted).toBe(true);
+      expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('model_unavailable');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

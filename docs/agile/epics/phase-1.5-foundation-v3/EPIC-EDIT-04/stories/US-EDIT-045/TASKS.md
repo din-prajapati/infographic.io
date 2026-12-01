@@ -64,6 +64,7 @@ updated: 2026-12-01
 | `api/tests/assistant/assistant.controller.spec.ts` | T4 | new |
 | `api/tests/assistant/assistant.service.spec.ts` | T4 | new |
 | `api/tests/assistant/assistant.http.spec.ts` | T4 | new (review follow-up: real HTTP 200/401/429) |
+| `api/tests/assistant/assistant-llm.service.spec.ts` | T4 | new (security hardening: prompt budget, Gemini output cap) |
 
 ---
 
