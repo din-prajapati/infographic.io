@@ -363,3 +363,85 @@ describe('AssistantService re-review gaps', () => {
     expect(llm.route.mock.calls[0][1].property.amount).toBe('4500000');
   });
 });
+
+// ---- AC4 structural listing-fact guard ----
+describe('listing-fact guard — structural rule', () => {
+  const priceEl = { id: 'p1', type: 'text', slot: 'property.price', text: '₹1.45 Cr' };
+  const specsEl = { id: 's1', type: 'text', slot: 'property.specs', text: '3 BHK' };
+  const freeEl = { id: 'f1', type: 'text', text: 'Open house Sunday' };
+  const listingText = (events: AssistantEvent[]) => events.filter((e: any) => e.type === 'text' && /listing/i.test((e as any).text));
+  const expectRefused = (events: AssistantEvent[]) => {
+    expect(listingText(events).length).toBeGreaterThan(0);
+    expect(types(events)).not.toContain('error');
+    expect(types(events)).not.toContain('result');
+    expect(registryProbe.calls).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  };
+
+  // AC4 Contract: Expected: /listing/i text, no handler; Location: events + registry probe;
+  // Condition: direct rewrite-text whose targetId is a linked (slotted) element, any args shape.
+  it.each([
+    ['full args', { targetId: 'p1', instruction: 'make it 2 Cr' }],
+    ['target only', { targetId: 'p1' }],
+    ['style-only args', { targetId: 'p1', instruction: 'shorter' }],
+  ])('(a) refuses a direct rewrite-text on a linked price element (%s)', async (_n, args) => {
+    const body = { request: { kind: 'action', actionId: 'rewrite-text', args }, selection: [priceEl], idempotencyKey: 'k', surface: 'panel' };
+    const events = await collect(await run(body));
+    expectRefused(events);
+    expect(llm.route).not.toHaveBeenCalled();
+  });
+
+  // Contract: message "change the price to 1.2 Cr" + route rewrite-text -> refused, no dispatch.
+  it('(b) refuses "change the price to 1.2 Cr" routed to rewrite-text', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 'p1' } });
+    const events = await collect(await run(msg('change the price to 1.2 Cr', { selection: [priceEl] })));
+    expectRefused(events);
+  });
+
+  // Contract: "make it 4 BHK" + linked specs element + route rewrite-text -> refused.
+  it('(c) refuses "make it 4 BHK" when the selection has a linked specs element', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 's1' } });
+    const events = await collect(await run(msg('make it 4 BHK', { selection: [specsEl] })));
+    expectRefused(events);
+  });
+
+  // Contract: whole-design request carrying a BHK number is not a fact edit: quick-edit -> handover with original text.
+  it('(d) hands over "Give me design ideas for this 3 BHK" from quick-edit', async () => {
+    const text = 'Give me design ideas for this 3 BHK';
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'design-ideas', args: {} });
+    const events = await collect(await run(msg(text, { surface: 'quick-edit' })));
+    const handover = events.find((e: any) => e.type === 'handover') as any;
+    expect(handover?.text).toBe(text);
+    expect(listingText(events)).toEqual([]);
+    expect(events.find((e: any) => e.type === 'error')).toBeUndefined();
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Contract: same message on panel dispatches design-ideas (stub -> unavailable), not a Listing refusal.
+  it('(e) dispatches "Give me design ideas for this 3 BHK" on the panel', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'design-ideas', args: {} });
+    const events = await collect(await run(msg('Give me design ideas for this 3 BHK')));
+    expect(registryProbe.calls).toContain('design-ideas');
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    expect(listingText(events)).toEqual([]);
+    expect(types(events)).not.toContain('handover');
+  });
+
+  // Contract: style-only message on a linked price element carries no new value -> no Listing refusal.
+  it('(f) does not refuse "make the price bigger" on a linked price element (no new value)', async () => {
+    llm.route.mockResolvedValue({ type: 'question', text: 'Which size?' });
+    const events = await collect(await run(msg('make the price bigger', { surface: 'quick-edit', selection: [priceEl] })));
+    expect(listingText(events)).toEqual([]);
+    expect((events.find((e: any) => e.type === 'question') as any)?.text).toBe('Which size?');
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Contract: direct rewrite-text on an unlinked free text element is dispatched (stub unavailable).
+  it('(g) dispatches a direct rewrite-text on an unlinked free text element', async () => {
+    const body = { request: { kind: 'action', actionId: 'rewrite-text', args: { targetId: 'f1', instruction: 'make it 2 Cr' } }, selection: [freeEl, priceEl], idempotencyKey: 'k', surface: 'panel' };
+    const events = await collect(await run(body));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    expect(listingText(events)).toEqual([]);
+  });
+});
