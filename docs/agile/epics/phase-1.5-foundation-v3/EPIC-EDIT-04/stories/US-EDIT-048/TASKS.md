@@ -10,7 +10,8 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-048](./STORY.md) · **Branch:** `feat/edit/us-edit-048-make-a-version` · **PR:** #_____
 > **PR scope:** Fill the `make-version` action and resolver stubs.
 
-## Four-Pillars Pre-flight
+> **Wave B′ scope (2026-12-01, engine swap): Codex implements T1 ONLY** — `make-version.action.ts` + `api/tests/assistant/make-version.action.spec.ts`. Do NOT create or edit `resolvers/makeVersion.ts` (US-EDIT-023 creates it); Claude does T2 after 023 merges. Use the shared timeout/child-signal helper for the CTA model call (runbook note).
+
 
 - [ ] **Brain** — spec §4 call 15, §7 (one question at most); mockup v4 scene 5.
 - [ ] **Muscle** — US-EDIT-052 merged; a curated template on the canvas shows a status element.
