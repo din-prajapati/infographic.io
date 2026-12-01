@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, HttpCode, HttpStatus, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
@@ -20,6 +20,7 @@ export class AssistantController {
    * all fail before the first header is written.
    */
   @Post('runs')
+  @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Run one Assistant request as a server-sent event stream' })
   async run(@Req() req: Request, @Res() res: Response, @Body() body: unknown): Promise<void> {
@@ -48,6 +49,7 @@ export class AssistantController {
     try {
       const events = await this.assistant.run({ user, body: parsed.data, signal: controller.signal });
 
+      res.status?.(HttpStatus.OK);
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
