@@ -236,36 +236,64 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
     }
   });
 
-  // AC5/TC-06: a 32-char status never silently clips. maxOneLineChars = floor(width / (0.62 * fontSize)).
-  // US-EDIT-048 (and any later layout change) must keep statuses within these limits. Frozen minimums from the
-  // data on 2026-12-01 (>= assertions, so layout tweaks that widen a box do not break this). MLS was 26 before
-  // the US-EDIT-053 fix and must now reach >= 32.
-  const MIN_ONE_LINE_CHARS: Record<string, number> = {
+  // AC5/TC-06. Tightened 2026-12-01 per Codex re-review of #97.
+  // maxOneLineChars = floor(width / (0.62 * fontSize)). These EXACT capacities (computed from the data on
+  // 2026-12-01) are the documented limit that US-EDIT-048 (and any layout change) must respect: a status longer
+  // than this clips unless the box wraps to two lines. Changing a box means updating this map deliberately.
+  const EXACT_ONE_LINE_CHARS: Record<string, number> = {
     'premium-ig-story-listing': 36,
     'premium-square-listing': 34,
-    'premium-mls-listing-sheet': 32,
+    'premium-mls-listing-sheet': 35,
   };
+  const LONG_STATUS = 'OPEN HOUSE · Sunday, 15 November · 4–6 pm · RSVP';
+  const TWO_LINE_TEMPLATES = ['premium-ig-story-listing', 'premium-square-listing'];
+  const statusOf = (t: (typeof PREMIUM_CANVAS_TEMPLATES)[number]) =>
+    (t.canvasData.elements as El[]).find((e) => e.slot === 'property.status')!;
+  const capacity = (st: El) => Math.floor(st.width / (CHAR_WIDTH_EM * st.fontSize));
+
   describe('TC-EDIT-053-06 status capacity (AC5)', () => {
+    it('long status sample is 48 characters', () => {
+      expect(LONG_STATUS).toHaveLength(48);
+    });
+
     for (const t of listingTemplates.filter((x) => x.id !== FLYER_ID)) {
-      it(`${t.id}: maxOneLineChars >= ${MIN_ONE_LINE_CHARS[t.id]} (>= 32); a two-line box overlaps nothing`, () => {
-        const els = t.canvasData.elements as El[];
-        const st = els.find((e) => e.slot === 'property.status')!;
+      it(`${t.id}: exact one-line capacity equals frozen map`, () => {
+        const st = statusOf(t);
         expect(st).toBeDefined();
-        const maxOneLineChars = Math.floor(st.width / (CHAR_WIDTH_EM * st.fontSize));
-        expect(MIN_ONE_LINE_CHARS[t.id], `${t.id} missing from frozen map`).toBeGreaterThanOrEqual(MAX_STATUS_CHARS);
-        expect(maxOneLineChars, `${st.id} fits ${maxOneLineChars} chars`).toBeGreaterThanOrEqual(MIN_ONE_LINE_CHARS[t.id]);
-        expect(maxOneLineChars).toBeGreaterThanOrEqual(MAX_STATUS_CHARS);
-        if (st.height >= 2 * st.fontSize * (st.lineHeight ?? 1.2)) {
-          // Elements stacked beneath the badge (zIndex below it: pill/background) are intended; everything else must not intersect.
-          for (const o of els.filter((e) => e !== st && ['text', 'shape', 'image'].includes(e.type) &&
-              (e.type === 'text' || !(e.zIndex < st.zIndex)))) {
-            const overlap = st.x < o.x + o.width && o.x < st.x + st.width &&
-              st.y < o.y + o.height && o.y < st.y + st.height;
-            expect(overlap, `${st.id} two-line box intersects ${o.id}`).toBe(false);
-          }
-        }
+        expect(capacity(st), `${st.id} capacity`).toBe(EXACT_ONE_LINE_CHARS[t.id]);
       });
     }
+
+    for (const id of TWO_LINE_TEMPLATES) {
+      it(`${id}: a 48-char status wraps to two lines without overlapping other content`, () => {
+        const t = listingTemplates.find((x) => x.id === id)!;
+        const els = t.canvasData.elements as El[];
+        const st = statusOf(t);
+        const lineHeight = st.lineHeight ?? 1.2;
+        expect(st.height, `${st.id} too short for two lines`).toBeGreaterThanOrEqual(2 * st.fontSize * lineHeight);
+        expect(2 * capacity(st), `${st.id} two-line capacity`).toBeGreaterThanOrEqual(LONG_STATUS.length);
+        const inside = (o: El) => st.x >= o.x && st.y >= o.y &&
+          st.x + st.width <= o.x + o.width && st.y + st.height <= o.y + o.height;
+        for (const o of els) {
+          if (o === st || !['text', 'shape', 'image'].includes(o.type)) continue;
+          const overlap = st.x < o.x + o.width && o.x < st.x + st.width &&
+            st.y < o.y + o.height && o.y < st.y + st.height;
+          if (!overlap) continue;
+          // Allowed: its own panel/card, i.e. a lower-zIndex shape/image that fully contains the box. Text never.
+          const ownPanel = o.type !== 'text' && o.zIndex < st.zIndex && inside(o);
+          expect(ownPanel, `${st.id} two-line box intersects ${o.id}`).toBe(true);
+        }
+        expect(st.x + st.width).toBeLessThanOrEqual(t.canvasData.canvasWidth);
+        expect(st.y + st.height).toBeLessThanOrEqual(t.canvasData.canvasHeight);
+      });
+    }
+
+    it('premium-mls-listing-sheet: no room for a second line, so the one-line capacity is the contract', () => {
+      const t = listingTemplates.find((x) => x.id === 'premium-mls-listing-sheet')!;
+      const st = statusOf(t);
+      expect(st.height).toBeLessThan(2 * st.fontSize * (st.lineHeight ?? 1.2));
+      expect(capacity(st)).toBe(EXACT_ONE_LINE_CHARS['premium-mls-listing-sheet']);
+    });
   });
 
   describe('TC-EDIT-053-02 badge contrast >= 4.5:1 (AC2)', () => {
