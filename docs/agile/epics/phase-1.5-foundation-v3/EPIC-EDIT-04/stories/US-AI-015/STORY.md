@@ -33,8 +33,10 @@ updated: 2026-12-01
 - [ ] **AC1 [happy-path]:** With exactly one element selected, the V3 element toolbar shows **Quick edit**. It opens a box anchored under the element (under the artboard for elements taller than 200 px) with a prompt input, a **Run** button showing the cost label, and menus by element type from a registry (`quick-edit/menus/index.ts`).
 - [ ] **AC2 [happy-path] Free text** (text element with no listing binding): menus **Wording** (Shorter, More premium, Warmer) and **Language** (हिन्दी, मराठी, ગુજરાતી, Hinglish). A menu option runs at once (Free); typed text runs on **Run**. The `rewrite-text` action returns three variants; they preview in place through `ResultCard` (inline under the element); Keep commits one undo step.
 - [ ] **AC3 [guard] Linked fact** (element bound to a listing slot, e.g. price, contact): no Wording or Language menu; the box states "<value> comes from your listing. I can change how it looks, not what it says." with **Open Listing**. Asking to change the value returns the Listing refusal from US-EDIT-045.
-- [ ] **AC4 [happy-path] Hand-over:** a whole-design request typed into Quick edit (server `handover` event) closes Quick edit, opens the Assistant panel with the text filled in, and shows the toast "That changes the whole design, so it is in the Assistant now. Press Enter to run it." Nothing runs automatically.
+- [ ] **AC4 [happy-path]:** **Hand-over** — a whole-design request typed into Quick edit (server `handover` event) closes Quick edit, opens the Assistant panel with the text filled in, and shows the toast "That changes the whole design, so it is in the Assistant now. Press Enter to run it." Nothing runs automatically.
 - [ ] **AC5 [edge-case]:** Variant text that would overflow the box is still offered; the card notes "Longer than the box" so the user can choose Fit to box (US-EDIT-049) after Keep. Scripts other than Latin render on canvas and in PNG export (verified in TC-06).
+- [ ] **AC7 [error-path]:** If `rewrite-text` fails or times out, the Quick edit box shows "Couldn't rewrite this — try again" with the prompt kept; the element and history are unchanged.
+- [ ] **AC8 [regression]:** `V3ElementToolbar.spec.tsx` and `e2e/editor/v3-element-toolbars.spec.ts` pass unchanged; existing toolbar group order and overflow priorities are untouched.
 - [ ] **AC6 [edge-case]:** Selection changes or Escape close Quick edit and discard an unkept preview; with several elements selected, Quick edit is hidden (panel chips are out of scope).
 
 ---
@@ -84,6 +86,8 @@ Rules: touch only mapped files; tests first; gates; report ≤10 lines.
 | TC-AI-015-04 | Unit | P0 | `rewrite-text` action: free element only; bound element id → refusal; 3 variants; language arg validated | 🔲 | |
 | TC-AI-015-05 | E2E | P1 | Escape and selection change discard an unkept preview | 🔲 | |
 | TC-AI-015-06 | Manual | P1 | हिन्दी and ગુજરાતી variants render on canvas and in exported PNG | 🔲 | |
+| TC-AI-015-08 | Unit | P0 | Action error → message, prompt kept, element unchanged | 🔲 | |
+| TC-AI-015-09 | Unit+E2E | P0 | Existing toolbar unit + E2E specs pass unchanged | 🔲 | |
 | TC-AI-015-07 | E2E | P2 | Two elements selected → no Quick edit button | 🔲 | |
 
 ---

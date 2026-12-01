@@ -32,6 +32,7 @@ updated: 2026-12-01
 - [ ] **AC2 [edge-case]:** Text that already fits → message "It already fits", no preview.
 - [ ] **AC3 [edge-case]:** Text that does not fit even at 8 px → preview at 8 px with the note "Still longer than the box at the smallest size".
 - [ ] **AC4 [contract]:** Measurement uses the same text-layout function the canvas renderer uses (no second wrapping algorithm), so preview and export agree.
+- [ ] **AC6 [error-path]:** If the text cannot be measured (font not loaded yet, zero-width box, or the measure function throws), Fit to box shows "Couldn't measure this text yet" and previews nothing.
 - [ ] **AC5 [happy-path]:** Linked facts get Fit to box too (it changes how they look, not what they say).
 
 ---
@@ -71,6 +72,7 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 | TC-EDIT-049-01 | Unit | P0 | Overflowing 3-line headline at 32 px → largest fitting size found; result fits | 🔲 | |
 | TC-EDIT-049-02 | Unit | P0 | Already-fitting text → "It already fits" | 🔲 | |
 | TC-EDIT-049-03 | Unit | P1 | Never fits → 8 px + note | 🔲 | |
+| TC-EDIT-049-05 | Unit | P1 | Measure throws / zero width → message, no preview | 🔲 | |
 | TC-EDIT-049-04 | E2E | P1 | Price (linked) → Size › Fit to box → Keep → Undo | 🔲 | |
 
 ---
