@@ -43,8 +43,11 @@ const EMAIL_VALUE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const SPEC_VALUE =
   /\b\d+(?:\.\d+)?\s?(?:bhk|bed(?:room)?s?|bath(?:room)?s?|sq\.?\s?ft|sqft|square\s+(?:feet|foot|met(?:er|re)s?)|sqm|sq\.?\s?m)\b/i;
 
+const FACT_WORD = /\b(price|rent|area|sq\.?\s?ft|sqft|bhk|beds?|bedrooms?|baths?|bathrooms?|phone|e-?mail|address|contact)\b/i;
+
 const isFactValueChange = (text: string) =>
-  CHANGE_VERB.test(text) && [PRICE_AMOUNT, PHONE_VALUE, EMAIL_VALUE, SPEC_VALUE].some(re => re.test(text));
+  CHANGE_VERB.test(text) &&
+  ([PRICE_AMOUNT, PHONE_VALUE, EMAIL_VALUE, SPEC_VALUE].some(re => re.test(text)) || (FACT_WORD.test(text) && /\d/.test(text)));
 
 /** Elements bound to a listing fact; their text is owned by Listing. */
 const isListingSlot = (slot: string | undefined) => !!slot && (/^(property|agent)\./.test(slot) || slot === 'brand.name' || slot === 'brand.tagline');
@@ -214,7 +217,13 @@ export class AssistantService {
       const routed = routeResultSchema.safeParse(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal));
       if (signal.aborted) return;
       const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
-      if (isFactValueChange(text)) {
+      // The wording check only guards outcomes that write text: rewrite-text, refusal, question or unsupported.
+      // Whole-design and photo actions never write listing facts, so a fact merely mentioned does not block them.
+      const routedAction = routed.success && routed.data.type === 'action'
+        ? assistantActionIdSchema.safeParse((routed.data as { actionId: string }).actionId)
+        : null;
+      const writesText = !(routedAction?.success && routedAction.data !== 'rewrite-text');
+      if (writesText && isFactValueChange(text)) {
         // A fact change always ends with the Listing pointer; a model refusal is kept only if it already gives it.
         state.outcome = 'refused';
         yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };
