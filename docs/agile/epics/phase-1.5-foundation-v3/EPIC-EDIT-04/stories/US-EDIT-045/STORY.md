@@ -35,6 +35,7 @@ updated: 2026-12-01
 - [ ] **AC5 [edge-case]:** Every action id resolves to a handler in `actions/registry.ts`. Handlers not yet built (all five in this story) emit `error{code:'unavailable'}` then `done`. Later stories replace one stub file each, without editing the registry.
 - [ ] **AC6 [rate-limit]:** The route is limited to 20 requests per user per minute with the existing `@Throttle` + `ProxyAwareThrottlerGuard`. Over the limit → HTTP `429` before the stream opens.
 - [ ] **AC7 [edge-case]:** If the client disconnects mid-stream, the model call is aborted (AbortSignal), nothing more is written, and no error is logged as a failure.
+- [ ] **AC9 [error-path]:** If the model provider fails, times out (30 s) or is unconfigured mid-run, the stream emits `error{code:'model_unavailable', message}` then `done`; no partial `result` is emitted, nothing is dispatched, and the failure is logged without prompt text.
 - [ ] **AC8 [observability]:** Logs carry action id, user id, latency and outcome only — never the prompt text, listing facts or element text (PII; same rule as PR #89).
 
 ---
@@ -93,6 +94,7 @@ Gates: npm run check && npm run test:unit — quote real output. Final report �
 | TC-EDIT-045-07 | Unit | P1 | 21st request in a minute → 429 before stream | 🔲 | |
 | TC-EDIT-045-08 | Unit | P1 | Client abort → model AbortSignal fired, no write after close | 🔲 | |
 | TC-EDIT-045-09 | Manual | P1 | `curl -N` through Express :5000 shows events arriving incrementally (no proxy buffering) | 🔲 | |
+| TC-EDIT-045-11 | Unit | P0 | Model throws / times out → `error{code:'model_unavailable'}` then `done`; no `result` event | 🔲 | |
 | TC-EDIT-045-10 | Unit | P2 | Log spy: no prompt or listing text in any log line | 🔲 | |
 
 **Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked

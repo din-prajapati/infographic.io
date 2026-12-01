@@ -32,6 +32,7 @@ updated: 2026-12-01
 - [ ] **AC2 [happy-path]:** With a listing applied, the intent element renders `FOR SALE` or `FOR RENT` (existing `resolveSlot`), and the status element renders the listing's status text; an empty status renders nothing visible.
 - [x] **AC3 [contract]:** The data file's `version` stays at its create-time value (1) and `proven` is unchanged; `seed-premium-templates.ts --refresh` bumps each stored row to `previousVersion + 1` (US-PROP-005 mechanism, `seed-premium-templates.ts:347-348`). *(Clarified 2026-12-01.)*
 - [x] **AC4 [regression]:** `property.price`, contact and photo bindings on every template are unchanged (snapshot of bound slots before/after, only the two new slots added).
+- [ ] **AC5 [error-path]:** With no listing applied, the new elements never print placeholder text: status defaults to empty and intent to `FOR SALE`, so an export made before Apply shows no `[Status]`/`[Intent]` brackets.
 
 ---
 
@@ -74,6 +75,7 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 | TC-EDIT-052-01 | Unit | P0 | Every listing template has exactly one `property.intent` and one `property.status` element inside the artboard | 🔲 | |
 | TC-EDIT-052-02 | Unit | P0 | Bound-slot snapshot: only the two new slots differ from `main` | 🔲 | |
 | TC-EDIT-052-03 | Unit | P1 | New text boxes do not intersect existing text boxes | 🔲 | |
+| TC-EDIT-052-05 | Unit | P0 | Default contents: every status element is `""`, every intent element is `FOR SALE`; no `[`…`]` placeholder | 🔲 | |
 | TC-EDIT-052-04 | Manual | P1 | Local `seed --refresh --dry-run` reports the changed templates with a version bump | 🔲 | |
 
 ---
