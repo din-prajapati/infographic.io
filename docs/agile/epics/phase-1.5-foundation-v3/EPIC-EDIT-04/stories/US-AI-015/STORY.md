@@ -39,6 +39,7 @@ updated: 2026-12-01
 - [ ] **AC8 [regression]:** `V3ElementToolbar.spec.tsx` and `e2e/editor/v3-element-toolbars.spec.ts` pass unchanged; existing toolbar group order and overflow priorities are untouched.
 - [ ] **AC9 [edge-case]:** Styling a linked fact is not a fact change: typed "make the price bigger / bolder / a different colour" in Quick edit is treated as a style request (no Listing refusal) when it carries no new value. *The server rule is implemented in US-EDIT-045 (structural guard, 2026-12-01); this story verifies it at the Quick edit surface.*
 - [ ] **AC10 [security]:** A Quick edit rewrite on a linked element is refused with the Listing pointer even when sent as a direct action. *Enforced server-side by US-EDIT-045 (rewrite-text on a slot-bound target); this story asserts the UI shows that refusal.*
+- [ ] **AC11 [security]:** When `rewrite-text` gets its real handler, the target element's listing `slot` is resolved from the **stored design** (server), not from the client-sent selection; a request whose target is linked in the stored design is refused even if the body omits `slot`. *(US-EDIT-045 security review finding 4, 2026-12-01.)*
 - [ ] **AC6 [edge-case]:** Selection changes or Escape close Quick edit and discard an unkept preview; with several elements selected, Quick edit is hidden (panel chips are out of scope).
 
 ---
@@ -92,6 +93,7 @@ Rules: touch only mapped files; tests first; gates; report ≤10 lines.
 | TC-AI-015-09 | Unit+E2E | P0 | Existing toolbar unit + E2E specs pass unchanged | 🔲 | |
 | TC-AI-015-10 | Unit | P1 | "make the price bigger" → style request, no refusal; "make the price 95 lakh" → refusal | 🔲 | |
 | TC-AI-015-11 | Unit | P0 | Direct action rewrite-text with instruction "say ₹1.2 Cr" → refusal, no model call | 🔲 | |
+| TC-AI-015-12 | Unit | P0 | Body omits `slot` but stored design binds the target to property.price → Listing refusal, no model call | 🔲 | |
 | TC-AI-015-07 | E2E | P2 | Two elements selected → no Quick edit button | 🔲 | |
 
 ---
