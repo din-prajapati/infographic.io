@@ -10,7 +10,7 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-047](./STORY.md) · **Branch:** `feat/edit/us-edit-047-design-ideas` · **PR:** #_____
 > **PR scope:** Fill the `design-ideas` action and resolver stubs.
 
-> **Wave B scope (2026-12-01): implement T1 ONLY** — `design-ideas.action.ts` + its server test. Do NOT create or edit `resolvers/designIdeas.ts`: that stub is created by US-EDIT-023; T2 resumes after 023 merges.
+> **Wave C (2026-12-02): T1 is done; implement T2 now** — the client resolver `resolvers/designIdeas.ts` (023 merged, its stub is here) plus the async-resolver + notice support approved below. T1 files stay as they are.
 
 
 - [ ] **Brain** — spec §4 call 12; runbook D4 (proven templates in v1).
@@ -41,6 +41,8 @@ updated: 2026-12-01
 | `e2e/editor/v3-assistant-design-ideas.spec.ts` | T3 | new |
 | `api/src/modules/assistant/assistant.service.ts` | T1 | add design canvas size to the action context (approved 2026-12-01) |
 | `api/src/modules/assistant/actions/registry.ts` | T1 | context type: design canvas size |
+| `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | make resolvers awaitable; add the `notice` result kind (approved 2026-12-02) |
+| `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | await resolvers; render notice results with their actions (Open Listing / Pick a template) (approved 2026-12-02) |
 
 ## Test Commands
 

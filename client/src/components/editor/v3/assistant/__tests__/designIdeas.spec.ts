@@ -1,0 +1,137 @@
+// US-EDIT-047 AC2-AC5 (TC-EDIT-047-02 / -05) client resolver contract.
+// The resolver must now be async (it loads templates): the panel awaits `resolveResult('design-ideas', data)`;
+// these tests `await` so a sync-or-async return both work at runtime.
+//  Ready result (extends ResolvedResult 'ready'): + `onKeep(): {kept:boolean}` which Keeps the previewed variant
+//   (keepCandidate) and calls setCanvasOrigin({templateId: <chosen template id>}).
+//  Notice result: { status:'notice', message:string, actions:{label:string}[] }  (no candidates are built).
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEmptyListing, formatListingPrice } from '@shared/listingWorkflow';
+import { createTextElement } from '../../../../../lib/canvasUtils';
+import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
+import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
+import { discardPreview, pickVariant, startPreview, useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
+import * as workflow from '../../../../../lib/v3TemplateWorkflow';
+import { loadTemplateById } from '../../../../../lib/storage';
+import { resolveResult } from '../resolvers';
+
+vi.mock('../../../../../lib/storage', async importOriginal => ({ ...(await importOriginal<object>()), loadTemplateById: vi.fn() }));
+
+const SERVER = (ids: string[]) => ({ kind: 'design-ideas', templates: ids.map(id => ({ id, name: `Name ${id}` })), assumed: 'a Just Listed post' });
+const templateDoc = (id: string) => {
+  const price = { ...createTextElement(10, 10, '[Price]'), id: `${id}-price`, slot: 'property.price' };
+  return { id, name: `Name ${id}`, canvasData: { canvasWidth: 800, canvasHeight: 600, backgroundColor: '#fff', elements: [price] } };
+};
+const record = (amount: string) => { const r = createEmptyListing(); r.property.amount = amount; r.property.currency = 'USD'; r.property.name = `L${amount}`; return r; };
+const resolve = async (data: unknown) => (await (resolveResult as unknown as (a: string, d: unknown) => unknown)('design-ideas', data)) as any;
+const mockedLoad = vi.mocked(loadTemplateById);
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  discardPreview();
+  mockedLoad.mockReset();
+  mockedLoad.mockImplementation(async id => templateDoc(id) as never);
+  const prior = { ...createTextElement(0, 0, 'Original design'), id: 'orig' };
+  useCanvasStore.setState({ elements: [prior], canvasWidth: 800, canvasHeight: 600, canvasOrigin: null, history: { past: [], future: [] } } as never);
+});
+const applyListing = () => {
+  const snap = createListingSnapshot(record('900000'), [], 'L1');
+  snap.pending = record('111111'); // unapplied edits must NOT leak into candidates
+  snap.selectedListingVersion = 4;
+  useV3ListingStore.setState({ snapshot: snap });
+};
+const noListing = () => useV3ListingStore.setState({ snapshot: createListingSnapshot() });
+
+describe('US-EDIT-047 design-ideas resolver', () => {
+  // AC2: Expected 3 candidates named by template, built from APPLIED record, price == formatted applied price.
+  it('loads each template and builds three named design candidates from the applied record', async () => {
+    applyListing();
+    const build = vi.spyOn(workflow, 'createDesignFromTemplate');
+    const r = await resolve(SERVER(['t1', 't2', 't3']));
+    expect(r.status).toBe('ready');
+    expect(mockedLoad.mock.calls.map(c => c[0])).toEqual(['t1', 't2', 't3']);
+    expect(build).toHaveBeenCalledTimes(3);
+    for (const call of build.mock.calls) {
+      expect(call[1].property.amount).toBe('900000');
+      expect(call[2]).toBe('L1');
+      expect(call[3]).toBe(4);
+    }
+    expect(r.variants.map((v: any) => v.name)).toEqual(['Name t1', 'Name t2', 'Name t3']);
+    expect(r.candidates).toHaveLength(3);
+    const expected = formatListingPrice(record('900000').property);
+    expect(expected).not.toBe('');
+    for (const c of r.candidates) {
+      expect(c.kind).toBe('design');
+      expect(c.elements[0].content).toBe(expected);
+      expect(c.elements[0].content).not.toContain('111');
+    }
+    expect(r.changed).toEqual(['Layout', 'Colours']);
+    expect(r.notTouched).toEqual(['your listing facts']);
+    expect(r.assumed).toBe('a Just Listed post');
+  });
+
+  // AC3: Keep replaces canvas with chosen candidate as ONE undo step + origin.
+  it('Keep applies the picked candidate as one undo step and records the template origin', async () => {
+    applyListing();
+    const r = await resolve(SERVER(['t1', 't2', 't3']));
+    startPreview(r.candidates);
+    pickVariant(1);
+    const out = await r.onKeep();
+    expect(out.kept).toBe(true);
+    const s = useCanvasStore.getState();
+    expect(s.elements.map(e => e.id)).toEqual(['t2-price']);
+    expect(s.canvasOrigin).toEqual({ templateId: 't2' });
+    expect(s.history.past).toHaveLength(1);
+    s.undo();
+    expect(useCanvasStore.getState().elements.map(e => e.id)).toEqual(['orig']);
+  });
+
+  // AC5: one failing template is dropped.
+  it('drops a template that fails to load and still offers the other two', async () => {
+    applyListing();
+    mockedLoad.mockImplementation(async id => { if (id === 't2') throw new Error('boom'); return templateDoc(id) as never; });
+    const r = await resolve(SERVER(['t1', 't2', 't3']));
+    expect(r.status).toBe('ready');
+    expect(r.variants.map((v: any) => v.name)).toEqual(['Name t1', 'Name t3']);
+    expect(r.candidates).toHaveLength(2);
+  });
+  it('treats a template that loads as null or without canvasData as failed', async () => {
+    applyListing();
+    mockedLoad.mockImplementation(async id => (id === 't1' ? null : id === 't2' ? { id } : templateDoc(id)) as never);
+    const r = await resolve(SERVER(['t1', 't2', 't3']));
+    expect(r.variants.map((v: any) => v.name)).toEqual(['Name t3']);
+  });
+  it('zero usable templates -> a notice offering "Pick a template", no candidates', async () => {
+    applyListing();
+    mockedLoad.mockRejectedValue(new Error('down'));
+    const r = await resolve(SERVER(['t1', 't2']));
+    expect(r.status).toBe('notice');
+    expect(r.candidates).toBeUndefined();
+    expect(r.actions.map((a: any) => a.label)).toContain('Pick a template');
+    expect(r.message).toMatch(/couldn.t|no .*template|usable/i);
+  });
+  it('an empty server template list also offers "Pick a template"', async () => {
+    applyListing();
+    const r = await resolve(SERVER([]));
+    expect(r.status).toBe('notice');
+    expect(r.actions.map((a: any) => a.label)).toContain('Pick a template');
+  });
+
+  // AC4: no applied listing -> one question, Open Listing, nothing built.
+  it('with no listing applied asks "Which listing?" with Open Listing and builds nothing', async () => {
+    noListing();
+    const build = vi.spyOn(workflow, 'createDesignFromTemplate');
+    const r = await resolve(SERVER(['t1', 't2', 't3']));
+    expect(r.status).toBe('notice');
+    expect(r.message).toBe('Which listing?');
+    expect(r.actions.map((a: any) => a.label)).toContain('Open Listing');
+    expect(build).not.toHaveBeenCalled();
+    expect(r.candidates).toBeUndefined();
+  });
+  it('a malformed server payload is not a ready result', async () => {
+    applyListing();
+    const r = await resolve({ kind: 'design-ideas' });
+    expect(r.status).not.toBe('ready');
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+  });
+});
