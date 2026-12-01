@@ -110,3 +110,14 @@ Gates: npm run check && npm run test:unit — quote real output. Final report �
 ---
 
 *Story hardened: 2026-12-01*
+
+---
+
+## Implementation Update — 2026-12-01
+
+- New: `shared/assistant.ts`, `api/src/modules/assistant/` (module, controller, service, llm service, registry + 5 stubs); `app.module.ts` registers `AssistantModule`. Not committed.
+- `tests/assistant` 38/38 · `npm run check` exit 0 · `npm run test:unit` 980 passed, 1 skipped, but exits 1 because of an unhandled jsdom error that predates this story (`V3ListingPanel.tsx:340` `scrollIntoView`; it reproduces when that spec runs alone).
+- Abort: Node 20 emits req `close` as soon as the body is read, so the controller aborts only when the socket is destroyed, and it also listens on res `close`.
+- Open: the global `APP_GUARD` plus the controller-level `ProxyAwareThrottlerGuard` (which the spec requires) both increment the same key, so the effective limit is about 10/min. The tracker is the IP, not the user.
+- Listing-fact refusal = a regex on the user text that runs after the model, so model refusals still pass through unchanged. `surface` defaults to `panel`. The args schemas are placeholders for the action stories to tighten.
+- TC-09 (curl -N through :5000) is still pending.
