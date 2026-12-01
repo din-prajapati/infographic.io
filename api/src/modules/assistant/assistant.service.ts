@@ -1,0 +1,217 @@
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { z } from 'zod';
+import {
+  ASSISTANT_WHOLE_DESIGN_ACTIONS,
+  assistantActionArgsSchemas,
+  assistantActionIdSchema,
+  assistantRunRequestSchema,
+  type AssistantActionId,
+  type AssistantEvent,
+  type AssistantRunRequest,
+} from '@shared/assistant';
+import { prisma } from '../../database/prisma.client';
+import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
+import { getActionHandler, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
+
+export interface AssistantRunInput {
+  user: AssistantActionUser;
+  body: unknown;
+  signal: AbortSignal;
+}
+
+/** One body for "not yours" and "does not exist" so ownership cannot be probed. */
+const NOT_FOUND_MESSAGE = 'Not found';
+
+export const LISTING_REFUSAL =
+  'Listing facts like price, size and contact details come from Listing. Change them in Listing and the design updates.';
+
+/**
+ * Requests that change a listing fact are always refused, even when the model proposes an action
+ * (spec "What the assistant will not do").
+ */
+const LISTING_FACT_CHANGE =
+  /\b(change|update|set|edit|correct|fix|modify|lower|raise|increase|reduce|replace|drop)\b.*\b(price|pricing|rent|amount|beds?|bedrooms?|baths?|bathrooms?|sq\.?\s?ft|square\s+(feet|foot|metres?|meters?)|area|address|phone|email|contact)\b/i;
+
+const routeResultSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('action'), actionId: z.string(), args: z.unknown() }),
+  z.object({ type: z.literal('question'), text: z.string().trim().min(1).max(1000) }),
+  z.object({ type: z.literal('refusal'), text: z.string().trim().min(1).max(1000) }),
+]);
+
+type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'aborted' | 'failed';
+interface RunState { outcome: Outcome; actionId?: AssistantActionId }
+
+const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
+
+const isAbort = (err: unknown, signal: AbortSignal) =>
+  signal.aborted || (err as { name?: string } | null)?.name === 'AbortError';
+
+@Injectable()
+export class AssistantService {
+  private readonly logger = new Logger(AssistantService.name);
+
+  constructor(@Inject(AssistantLlmService) private readonly llm: AssistantLlm) {}
+
+  /** Ownership checks run here, before any stream opens, so a 404 is a plain HTTP error. */
+  async run({ user, body, signal }: AssistantRunInput): Promise<AsyncIterable<AssistantEvent>> {
+    const parsed = assistantRunRequestSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const context = await this.loadContext(user, parsed.data);
+    return this.stream(user, parsed.data, context, signal);
+  }
+
+  private async loadContext(user: AssistantActionUser, body: AssistantRunRequest): Promise<AssistantContext> {
+    const context: AssistantContext = { surface: body.surface, selection: body.selection };
+
+    if (body.propertyId) {
+      if (!user.organizationId) throw new NotFoundException(NOT_FOUND_MESSAGE);
+      const row = await prisma.property.findFirst({
+        where: { id: body.propertyId, organizationId: user.organizationId },
+        select: { id: true, record: true, name: true, address: true, amount: true, currency: true },
+      });
+      if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
+      context.property = propertyFacts(row);
+    }
+
+    if (body.designId) {
+      const row = await prisma.infographic.findFirst({
+        where: { id: body.designId, userId: user.id, aiModel: 'canvas-editor' },
+        select: { id: true },
+      });
+      if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
+      context.design = { id: row.id };
+    }
+
+    return context;
+  }
+
+  private async *stream(
+    user: AssistantActionUser,
+    body: AssistantRunRequest,
+    context: AssistantContext,
+    signal: AbortSignal,
+  ): AsyncGenerator<AssistantEvent> {
+    const started = Date.now();
+    const state: RunState = { outcome: 'ok' };
+    let doneSent = false;
+
+    try {
+      for await (const event of this.execute(user, body, context, signal, state)) {
+        if (signal.aborted) {
+          state.outcome = 'aborted';
+          break;
+        }
+        yield event;
+        if (event.type === 'done') {
+          doneSent = true;
+          break;
+        }
+      }
+    } catch (err) {
+      if (isAbort(err, signal)) {
+        state.outcome = 'aborted';
+      } else {
+        state.outcome = 'failed';
+        this.logger.error(
+          JSON.stringify({ msg: 'assistant_run_failed', actionId: state.actionId ?? null, userId: user.id, error: (err as Error)?.name ?? 'Error' }),
+        );
+        yield { type: 'error', code: 'internal', message: 'Something went wrong. Please try again.' };
+      }
+    } finally {
+      // Only ids, latency and outcome — never prompt text, listing facts or element text (AC8).
+      this.logger.log(
+        JSON.stringify({ msg: 'assistant_run', actionId: state.actionId ?? null, userId: user.id, latencyMs: Date.now() - started, outcome: state.outcome }),
+      );
+    }
+
+    if (!doneSent && !signal.aborted) yield { type: 'done' };
+  }
+
+  private async *execute(
+    user: AssistantActionUser,
+    body: AssistantRunRequest,
+    context: AssistantContext,
+    signal: AbortSignal,
+    state: RunState,
+  ): AsyncGenerator<AssistantEvent> {
+    yield { type: 'step', label: 'Reading your request' };
+
+    let requested: { actionId: unknown; args: unknown };
+    if (body.request.kind === 'action') {
+      requested = { actionId: body.request.actionId, args: body.request.args };
+    } else {
+      const text = body.request.text;
+      const routed = routeResultSchema.safeParse(await this.llm.route(text, context, signal, user.planTier));
+      if (signal.aborted) return;
+      if (routed.success && routed.data.type === 'refusal') {
+        state.outcome = 'refused';
+        yield { type: 'text', text: routed.data.text };
+        return;
+      }
+      if (LISTING_FACT_CHANGE.test(text)) {
+        state.outcome = 'refused';
+        yield { type: 'text', text: LISTING_REFUSAL };
+        return;
+      }
+      if (!routed.success) {
+        state.outcome = 'unsupported';
+        yield UNSUPPORTED;
+        return;
+      }
+      if (routed.data.type === 'question') {
+        state.outcome = 'question';
+        yield { type: 'question', text: routed.data.text };
+        return;
+      }
+      const action = routed.data as { actionId: string; args: unknown };
+      requested = { actionId: action.actionId, args: action.args };
+    }
+
+    const id = assistantActionIdSchema.safeParse(requested.actionId);
+    const args = id.success ? assistantActionArgsSchemas[id.data].safeParse(requested.args ?? {}) : null;
+    const handler = id.success ? getActionHandler(id.data) : undefined;
+    if (!id.success || !args?.success || !handler) {
+      state.outcome = 'unsupported';
+      yield UNSUPPORTED;
+      return;
+    }
+    state.actionId = id.data;
+
+    if (body.surface === 'quick-edit' && ASSISTANT_WHOLE_DESIGN_ACTIONS.has(id.data)) {
+      state.outcome = 'handover';
+      yield { type: 'handover', text: body.request.kind === 'message' ? body.request.text : '', actionId: id.data };
+      return;
+    }
+
+    for await (const event of handler({ args: args.data, context, user, signal })) {
+      if (event.type === 'error') state.outcome = event.code;
+      yield event;
+    }
+  }
+}
+
+function propertyFacts(row: {
+  id: string;
+  record: unknown;
+  name?: string | null;
+  address?: string | null;
+  amount?: unknown;
+  currency?: string | null;
+}): AssistantPropertyFacts {
+  const p = ((row.record as { property?: Record<string, unknown> } | null)?.property ?? {}) as Record<string, unknown>;
+  const str = (value: unknown) => (typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value));
+  const amount = p.amount ?? row.amount;
+  return {
+    id: row.id,
+    name: str(p.name ?? row.name),
+    address: str(p.address ?? row.address),
+    type: str(p.type),
+    transaction: str(p.transaction),
+    currency: str(p.currency ?? row.currency),
+    amount: amount === null || amount === undefined || amount === '' ? null : str(amount),
+    beds: str(p.beds),
+    baths: str(p.baths),
+    area: str(p.area),
+    features: Array.isArray(p.features) ? p.features.filter((f): f is string => typeof f === 'string') : [],
+  };
+}

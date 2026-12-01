@@ -1,0 +1,56 @@
+import type { AssistantActionId, AssistantEvent, AssistantSelectionItem, AssistantSurface } from '@shared/assistant';
+import { designIdeasAction } from './design-ideas.action';
+import { makeVersionAction } from './make-version.action';
+import { rewriteTextAction } from './rewrite-text.action';
+import { photoAdjustAction } from './photo-adjust.action';
+import { generateBackgroundAction } from './generate-background.action';
+
+/** Listing facts loaded server-side from Prisma by id — never from the request body. */
+export interface AssistantPropertyFacts {
+  id: string;
+  name: string;
+  address: string;
+  type: string;
+  transaction: string;
+  currency: string;
+  amount: string | null;
+  beds: string;
+  baths: string;
+  area: string;
+  features: string[];
+}
+
+export interface AssistantContext {
+  surface: AssistantSurface;
+  property?: AssistantPropertyFacts;
+  design?: { id: string };
+  selection: AssistantSelectionItem[];
+}
+
+export interface AssistantActionUser {
+  id: string;
+  organizationId: string | null;
+  planTier?: string;
+}
+
+export interface AssistantActionInput {
+  args: unknown;
+  context: AssistantContext;
+  user: AssistantActionUser;
+  signal: AbortSignal;
+}
+
+export type AssistantActionHandler = (input: AssistantActionInput) => AsyncIterable<AssistantEvent>;
+
+/** Each action story replaces its own stub file; this map does not change. */
+const handlers: Readonly<Record<AssistantActionId, AssistantActionHandler>> = {
+  'design-ideas': designIdeasAction,
+  'make-version': makeVersionAction,
+  'rewrite-text': rewriteTextAction,
+  'photo-adjust': photoAdjustAction,
+  'generate-background': generateBackgroundAction,
+};
+
+export function getActionHandler(id: string): AssistantActionHandler | undefined {
+  return Object.prototype.hasOwnProperty.call(handlers, id) ? handlers[id as AssistantActionId] : undefined;
+}
