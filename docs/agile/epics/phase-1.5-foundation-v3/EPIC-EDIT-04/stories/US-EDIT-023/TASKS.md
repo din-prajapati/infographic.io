@@ -63,6 +63,11 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/resolvers/background.ts` | T2 | new stub |
 | `client/src/components/editor/v3/assistant/resolvers/elementPatches.ts` | T2 | new stub |
 | `client/src/components/editor/v3/V3Editor.tsx` | T3 | swap mount |
+| `client/src/hooks/useV3DesignPreview.ts` | T3 | clear on unmount/design load (AC10) |
+| `client/src/components/editor/v3/V3Canvas.tsx` | T3 | stale → committed document (AC11) |
+| `client/src/components/editor/v3/assistant/ResultCard.tsx` | T3 | live region timing, Keep reset (AC12/AC13) |
+| `client/src/components/editor/v3/__tests__/ResultCard.spec.tsx` | T4 | AC12/AC13 cases |
+| `client/src/lib/__tests__/v3AssistantApply.spec.ts` | T4 | AC10/AC11 cases |
 | `client/src/components/editor/v3/assistant/__tests__/assistantAdapter.spec.ts` | T4 | new |
 | `e2e/editor/v3-assistant-panel.spec.ts` | T4 | new |
 
