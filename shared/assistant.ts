@@ -43,6 +43,8 @@ export const assistantActionArgsSchemas = {
   'photo-adjust': z.object({
     elementId: z.string().max(200).optional(),
     adjustment: z.string().max(200).optional(),
+    subject: z.enum(['home', 'face']).optional(),
+    imageUrl: z.string().max(8000).optional(),
   }),
   'generate-background': z.object({ prompt: z.string().max(1000).optional() }),
 } satisfies Record<AssistantActionId, z.ZodTypeAny>;

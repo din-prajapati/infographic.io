@@ -27,7 +27,8 @@ Always include "args" as an object; use {} when no argument applies.
 - design-ideas args: {"count"?: 1-4}
 - make-version args: {"instruction"?: string}
 - rewrite-text args: {"targetId"?: string, "instruction"?: string, "tone"?: string}
-- photo-adjust args: {"elementId"?: string, "adjustment"?: string}
+- photo-adjust args: {"elementId"?: string, "adjustment"?: string, "subject"?: "home" | "face", "imageUrl"?: string}
+Photo corrections only re-frame or adjust light. Refuse requests to add/remove objects, stage furniture or change the camera angle. Never invent an imageUrl.
 - generate-background args: {"prompt"?: string}
 Never change listing facts (price, beds, baths, area, address, phone, email, contact). For those, refuse and say they are edited in Listing.
 If the request is ambiguous, ask one question. If it matches no allowed action, refuse.`;
@@ -55,6 +56,55 @@ export class AssistantLlmService implements AssistantLlm {
 
   private useGemini(planTier?: string): boolean {
     return GEMINI_TIERS.has((planTier || '').toLowerCase()) && !!this.gemini;
+  }
+
+  /** Vision only: references the uploaded image; never downloads or alters pixels. */
+  async vision(imageUrl: string, prompt: string, signal: AbortSignal, planTier?: string): Promise<unknown> {
+    const url = new URL(imageUrl);
+    if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Uploaded HTTPS photo required');
+    prompt = prompt.slice(0, PROMPT_BUDGET_CHARS);
+    signal.throwIfAborted();
+    const child = new AbortController();
+    const abort = () => child.abort(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const pending = (async () => {
+        if (this.useGemini(planTier)) {
+          const model = this.gemini!.getGenerativeModel({
+            model: 'gemini-2.5-flash',
+            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS },
+          });
+          const result = await model.generateContent([
+            { text: prompt },
+            { fileData: { mimeType: 'image/jpeg', fileUri: imageUrl } },
+          ], { signal: child.signal });
+          return parseJson(result.response.text());
+        }
+        if (this.openai) {
+          const response = await this.openai.chat.completions.create({
+            model: 'gpt-4o',
+            messages: [{ role: 'user', content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: imageUrl } },
+            ] }],
+            response_format: { type: 'json_object' },
+            max_completion_tokens: ROUTER_MAX_OUTPUT_TOKENS,
+          }, { signal: child.signal });
+          return parseJson(response.choices[0]?.message?.content ?? '');
+        }
+        throw new Error('Vision model unavailable');
+      })();
+      const cancelled = new Promise<never>((_, reject) => {
+        child.signal.addEventListener('abort', () => reject(child.signal.reason), { once: true });
+        timer = setTimeout(() => child.abort(new Error('Vision model timed out')), 30_000);
+        if (child.signal.aborted) reject(child.signal.reason);
+      });
+      return await Promise.race([pending, cancelled]);
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+    }
   }
 
   /**
