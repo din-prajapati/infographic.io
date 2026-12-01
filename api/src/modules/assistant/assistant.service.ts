@@ -64,6 +64,14 @@ const EXPLICIT_FACT_CHANGE = [
     'i',
   ),
   new RegExp(String.raw`\b(?:make|set)\s+it\s+(?:to\s+)?` + UNIT_VALUE, 'i'),
+  // Text values ("change the address to Park Road") need an explicit connector, so "make the price bigger" passes.
+  new RegExp(
+    String.raw`\b(?:change|update|set|edit|correct|rewrite|make|replace|put|rename)\s+(?:the\s+|my\s+|our\s+)?` +
+      String.raw`(?:(?:property|listing|agent)(?:'s)?\s+name|name|address|location|contact(?:\s+details)?|e-?mail|phone(?:\s+number)?|mobile|price|rent|area|beds?|bedrooms?|baths?|bathrooms?|bhk)` +
+      String.raw`\s*(?:to|as|=|into|:)\s*\S`,
+    'i',
+  ),
+  /\brename\s+(?:the\s+|my\s+|our\s+|this\s+)?(?:property|listing|home|house|villa|flat|apartment)\s+(?:to|as)\s+\S/i,
 ];
 const isExplicitFactChange = (text: string) => EXPLICIT_FACT_CHANGE.some(re => re.test(text));
 
@@ -238,7 +246,7 @@ export class AssistantService {
       if (!routed.success || routed.data.type !== 'action') {
         // Text-writing outcomes (refusal, question, unsupported): the broad wording check applies.
         const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
-        if (isFactValueChange(text)) {
+        if (isExplicitFactChange(text) || isFactValueChange(text)) {
           // A model refusal is kept only if it already points to Listing.
           state.outcome = 'refused';
           yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };

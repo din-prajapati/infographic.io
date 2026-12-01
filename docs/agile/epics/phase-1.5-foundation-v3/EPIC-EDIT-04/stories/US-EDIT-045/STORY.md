@@ -134,3 +134,4 @@ Gates: npm run check && npm run test:unit â€” quote real output. Final report â‰
 ### Known limitation
 
 - Message wording is a heuristic. The backstops are the structural rule (rewrite-text on a listing-slot element is always refused) and handlers that never write listing facts.
+- Direct `rewrite-text` instructions are re-checked by the real handler (US-AI-015 AC10/AC11). Further phrasing edge cases are tracked as BL-62.
