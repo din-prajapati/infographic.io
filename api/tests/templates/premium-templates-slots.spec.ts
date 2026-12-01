@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { PREMIUM_CANVAS_TEMPLATES } from '../../scripts/data/premium-templates.data';
+import { createEmptyListing } from '../../../shared/listingWorkflow';
+import { applyListingSnapshot, createListingSnapshot } from '../../../client/src/lib/v3ListingWorkflow';
+import type { CanvasElement } from '../../../client/src/lib/canvasTypes';
 
 // US-EDIT-052 (BL-58) contract
 // AC1/TC-01: every listing template has exactly one `property.intent` and one
@@ -56,6 +59,38 @@ const sorted = (o: Record<string, number>) =>
   Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 
 describe('premium templates property.intent / property.status (US-EDIT-052)', () => {
+  // AC3: the data file keeps the create-time version (1). `seed --refresh` bumps the stored row to
+  // previousVersion + 1 (seed-premium-templates.ts:347-348), so editing data must NOT change `version`.
+  it('data keeps create-time version 1 and proven true (refresh bumps the stored version)', () => {
+    for (const t of PREMIUM_CANVAS_TEMPLATES) {
+      expect(t.version, t.id).toBe(1);
+      expect(t.proven, t.id).toBe(true);
+    }
+  });
+
+  // AC2: Apply writes the resolved intent/status into the actual template texts,
+  // including clearing an already-populated status when the listing becomes empty.
+  describe('AC2 applied listing text', () => {
+    for (const t of listingTemplates) {
+      for (const transaction of ['sale', 'rent'] as const) {
+        for (const status of ['Just listed', 'Open house', 'Sold', '']) {
+          it(`${t.id}: Apply renders ${transaction} and status ${JSON.stringify(status)}`, () => {
+            const elements = t.canvasData.elements as unknown as CanvasElement[];
+            const record = createEmptyListing();
+            record.property.transaction = transaction;
+            record.property.status = 'Previous status';
+            const first = applyListingSnapshot(createListingSnapshot(record, elements), elements);
+            first.snapshot.pending.property.status = status;
+            const applied = applyListingSnapshot(first.snapshot, first.elements);
+            expect(applied.elements.find(e => e.slot === 'property.intent')?.content)
+              .toBe(transaction === 'rent' ? 'FOR RENT' : 'FOR SALE');
+            expect(applied.elements.find(e => e.slot === 'property.status')?.content).toBe(status);
+          });
+        }
+      }
+    }
+  });
+
   it('sanity: template set matches the baseline ids (no template added/removed)', () => {
     expect(PREMIUM_CANVAS_TEMPLATES.map((t) => t.id).sort()).toEqual(Object.keys(BASELINE).sort());
     expect(listingTemplates.length).toBeGreaterThan(0);
