@@ -1,0 +1,172 @@
+import { Injectable, Logger } from '@nestjs/common';
+import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+import { ASSISTANT_ACTION_IDS } from '@shared/assistant';
+import type { AssistantContext } from './actions/registry';
+
+/**
+ * 💰 AI CALLS — text model for the Assistant. Tier routing copied from
+ * ai-generation/services/openai.service.ts (not shared, by story scope):
+ * Gemini 2.5 Flash for FREE/SOLO/TEAM, GPT-4o for BROKERAGE and as the Gemini fallback,
+ * a deterministic demo route when neither key is configured.
+ *
+ * Never logs prompt text, listing facts or element text (PII — PR #89).
+ */
+const GEMINI_TIERS = new Set(['free', 'solo', 'team']);
+/** Upper bound on user + selection content sent to a provider (cost and prompt-stuffing guard). */
+export const PROMPT_BUDGET_CHARS = 8000;
+const ROUTER_MAX_OUTPUT_TOKENS = 300;
+
+const ROUTER_SYSTEM_PROMPT = `You route requests for a real estate design editor to exactly one outcome.
+Return ONLY a JSON object, one of:
+{"type":"action","actionId":"<id>","args":{...}}
+{"type":"question","text":"<one short clarification question>"}
+{"type":"refusal","text":"<short reason>"}
+Allowed action ids: ${ASSISTANT_ACTION_IDS.join(', ')}.
+Always include "args" as an object; use {} when no argument applies.
+- design-ideas args: {"count"?: 1-4}
+- make-version args: {"instruction"?: string}
+- rewrite-text args: {"targetId"?: string, "instruction"?: string, "tone"?: string}
+- photo-adjust args: {"elementId"?: string, "adjustment"?: string}
+- generate-background args: {"prompt"?: string}
+Never change listing facts (price, beds, baths, area, address, phone, email, contact). For those, refuse and say they are edited in Listing.
+If the request is ambiguous, ask one question. If it matches no allowed action, refuse.`;
+
+export interface AssistantLlm {
+  route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string): Promise<unknown>;
+  streamText(prompt: string, signal: AbortSignal, planTier?: string): AsyncIterable<string>;
+}
+
+@Injectable()
+export class AssistantLlmService implements AssistantLlm {
+  private readonly logger = new Logger(AssistantLlmService.name);
+  private readonly openai: OpenAI | null;
+  private readonly gemini: GoogleGenerativeAI | null;
+
+  constructor() {
+    const apiKey = process.env.OPENAI_API_KEY;
+    this.openai = apiKey ? new OpenAI({ apiKey }) : null;
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    this.gemini = geminiApiKey ? new GoogleGenerativeAI(geminiApiKey) : null;
+    if (!this.openai && !this.gemini) {
+      this.logger.warn('Neither OPENAI_API_KEY nor GEMINI_API_KEY is configured — Assistant runs in demo mode.');
+    }
+  }
+
+  private useGemini(planTier?: string): boolean {
+    return GEMINI_TIERS.has((planTier || '').toLowerCase()) && !!this.gemini;
+  }
+
+  /**
+   * 💰 AI CALL — returns the model's parsed JSON (or the raw string when it is not JSON).
+   * The caller validates it against the shared schemas; nothing here is trusted.
+   */
+  async route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string): Promise<unknown> {
+    const userPrompt = buildRouterPrompt(text, context);
+
+    if (this.useGemini(planTier)) {
+      const model = this.gemini!.getGenerativeModel({
+        model: 'gemini-2.5-flash',
+        systemInstruction: ROUTER_SYSTEM_PROMPT,
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS },
+      });
+      const result = await model.generateContent(userPrompt, { signal });
+      return parseJson(result.response.text());
+    }
+
+    if (this.openai) {
+      const response = await this.openai.chat.completions.create(
+        {
+          model: 'gpt-4o',
+          messages: [
+            { role: 'system', content: ROUTER_SYSTEM_PROMPT },
+            { role: 'user', content: userPrompt },
+          ],
+          response_format: { type: 'json_object' },
+          max_completion_tokens: ROUTER_MAX_OUTPUT_TOKENS,
+        },
+        { signal },
+      );
+      return parseJson(response.choices[0]?.message?.content ?? '');
+    }
+
+    return demoRoute(text);
+  }
+
+  /** 💰 AI CALL — streams plain text chunks; stops when `signal` aborts. */
+  async *streamText(prompt: string, signal: AbortSignal, planTier?: string): AsyncIterable<string> {
+    prompt = prompt.slice(0, PROMPT_BUDGET_CHARS);
+    if (this.useGemini(planTier)) {
+      const model = this.gemini!.getGenerativeModel({ model: 'gemini-2.5-flash' });
+      const result = await model.generateContentStream(prompt, { signal });
+      for await (const chunk of result.stream) {
+        if (signal.aborted) return;
+        const piece = chunk.text();
+        if (piece) yield piece;
+      }
+      return;
+    }
+
+    if (this.openai) {
+      const stream = await this.openai.chat.completions.create(
+        { model: 'gpt-4o', messages: [{ role: 'user', content: prompt }], stream: true },
+        { signal },
+      );
+      for await (const chunk of stream) {
+        if (signal.aborted) return;
+        const piece = chunk.choices[0]?.delta?.content;
+        if (piece) yield piece;
+      }
+      return;
+    }
+
+    yield 'The assistant is running in demo mode — no text model is configured.';
+  }
+}
+
+const renderRouterPrompt = (text: string, context: AssistantContext) => `Context: ${JSON.stringify(context)}\n\nRequest: ${text}`;
+
+/**
+ * Fits the router prompt into PROMPT_BUDGET_CHARS deterministically: selection texts are cut
+ * first (last element first), then the tail of the message.
+ */
+export function buildRouterPrompt(text: string, context: AssistantContext): string {
+  let prompt = renderRouterPrompt(text, context);
+  if (prompt.length <= PROMPT_BUDGET_CHARS) return prompt;
+
+  const selection = context.selection.map(item => ({ ...item }));
+  const trimmed: AssistantContext = { ...context, selection };
+  for (let i = selection.length - 1; i >= 0 && prompt.length > PROMPT_BUDGET_CHARS; i--) {
+    const current = selection[i].text;
+    if (!current) continue;
+    const keep = Math.max(0, current.length - (prompt.length - PROMPT_BUDGET_CHARS));
+    selection[i] = { ...selection[i], text: current.slice(0, keep) };
+    prompt = renderRouterPrompt(text, trimmed);
+  }
+
+  if (prompt.length > PROMPT_BUDGET_CHARS) {
+    const keep = Math.max(0, text.length - (prompt.length - PROMPT_BUDGET_CHARS));
+    prompt = renderRouterPrompt(text.slice(0, keep), trimmed);
+  }
+
+  return prompt.length > PROMPT_BUDGET_CHARS ? prompt.slice(0, PROMPT_BUDGET_CHARS) : prompt;
+}
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** Deterministic keyword route used only when no model key is configured. */
+function demoRoute(text: string): unknown {
+  const t = text.toLowerCase();
+  if (/\bideas?\b/.test(t)) return { type: 'action', actionId: 'design-ideas', args: {} };
+  if (/\bbackground\b/.test(t)) return { type: 'action', actionId: 'generate-background', args: {} };
+  if (/\bversion\b|open house|\bsold\b/.test(t)) return { type: 'action', actionId: 'make-version', args: {} };
+  if (/\bphoto\b|\bbrighter\b|\bcrop\b/.test(t)) return { type: 'action', actionId: 'photo-adjust', args: {} };
+  if (/\brewrite\b|\bshorten\b|\bheadline\b|\btext\b/.test(t)) return { type: 'action', actionId: 'rewrite-text', args: {} };
+  return { type: 'question', text: 'What would you like to change — the text, the photo, or the whole design?' };
+}

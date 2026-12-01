@@ -1,0 +1,366 @@
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { z } from 'zod';
+import {
+  ASSISTANT_WHOLE_DESIGN_ACTIONS,
+  assistantActionArgsSchemas,
+  assistantActionIdSchema,
+  assistantRunRequestSchema,
+  type AssistantActionId,
+  type AssistantEvent,
+  type AssistantRunRequest,
+  type AssistantSelectionItem,
+} from '@shared/assistant';
+import { prisma } from '../../database/prisma.client';
+import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
+import { getActionHandler, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
+
+export interface AssistantRunInput {
+  user: AssistantActionUser;
+  body: unknown;
+  signal: AbortSignal;
+}
+
+/** One body for "not yours" and "does not exist" so ownership cannot be probed. */
+const NOT_FOUND_MESSAGE = 'Not found';
+
+export const LISTING_REFUSAL =
+  'Listing facts like price, size and contact details come from Listing. Change them in Listing and the design updates.';
+
+/**
+ * Requests that change a listing fact are always refused, even when the model proposes an action
+ * (spec "What the assistant will not do").
+ */
+/**
+ * AC4 structural rule, part 2: a change verb plus a NEW fact value. A fact that is only mentioned
+ * ("design ideas for this 3 BHK", "make the price bigger") is not a fact edit.
+ */
+const CHANGE_VERB = /\b(change|update|set|edit|correct|rewrite|make|say|write|replace|put)\b/i;
+/** A price amount: currency symbol + number, or number + Indian/short-scale unit. */
+const PRICE_AMOUNT = /(?:[₹$£€]\s?\d)|(?:\b\d[\d,]*(?:\.\d+)?\s?(?:cr|crores?|lakhs?|lacs?|k)\b)/i;
+const PHONE_VALUE = /\+?\d[\d\s().-]{6,}\d/;
+const EMAIL_VALUE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+/** A spec value: N BHK / bed / bath / sq ft / sqm. */
+const SPEC_VALUE =
+  /\b\d+(?:\.\d+)?\s?(?:bhk|bed(?:room)?s?|bath(?:room)?s?|sq\.?\s?ft|sqft|square\s+(?:feet|foot|met(?:er|re)s?)|sqm|sq\.?\s?m)\b/i;
+
+const FACT_WORD = /\b(price|rent|area|sq\.?\s?ft|sqft|bhk|beds?|bedrooms?|baths?|bathrooms?|phone|e-?mail|address|contact)\b/i;
+
+const isFactValueChange = (text: string) =>
+  CHANGE_VERB.test(text) &&
+  ([PRICE_AMOUNT, PHONE_VALUE, EMAIL_VALUE, SPEC_VALUE].some(re => re.test(text)) || (FACT_WORD.test(text) && /\d/.test(text)));
+
+const VALUE_START = String.raw`(?:[₹$£€+]\s?\d|\d|[^\s@]+@[^\s@]+\.[^\s@]+)`;
+const UNIT_VALUE = String.raw`(?:[₹$£€]\s?\d|\d[\d,]*(?:\.\d+)?\s?(?:cr|crores?|lakhs?|lacs?|k|bhk|bed(?:room)?s?|bath(?:room)?s?|sq\.?\s?ft|sqft|sqm)\b)`;
+/**
+ * AC4 rule 1: an EXPLICIT fact change — the verb's object is a fact and a value follows
+ * ("change the price to 500000", "update the phone to 9876543210"), or "make/set it <value-with-unit>".
+ * Refused whatever the routed action and on both surfaces.
+ */
+/** Patterns whose object is a named listing fact. */
+const FACT_OBJECT_CHANGE = [
+  new RegExp(
+    String.raw`\b(?:change|update|set|edit|correct|rewrite|make|say|write|replace|put|lower|raise|increase|reduce)\s+(?:the\s+|my\s+|our\s+)?` +
+      String.raw`(?:price|rent|area|sq\.?\s?ft|sqft|bhk|beds?|bedrooms?|baths?|bathrooms?|phone(?:\s+number)?|mobile|e-?mail|address|contact)\s*` +
+      String.raw`(?:to|as|=|at|into|:)?\s*` + VALUE_START,
+    'i',
+  ),
+  // Text values ("change the address to Park Road") need an explicit connector, so "make the price bigger" passes.
+  new RegExp(
+    String.raw`\b(?:change|update|set|edit|correct|rewrite|make|replace|put|rename)\s+(?:the\s+|my\s+|our\s+)?` +
+      String.raw`(?:(?:property|listing|agent)(?:'s)?\s+name|name|address|location|contact(?:\s+details)?|e-?mail|phone(?:\s+number)?|mobile|price|rent|area|beds?|bedrooms?|baths?|bathrooms?|bhk)` +
+      String.raw`\s*(?:to|as|=|into|:)\s*\S`,
+    'i',
+  ),
+  /\brename\s+(?:the\s+|my\s+|our\s+|this\s+)?(?:property|listing|home|house|villa|flat|apartment)\s+(?:to|as)\s+\S/i,
+];
+/** "make/set it <value+unit>": in a message, "it" is the listing. */
+const IT_VALUE_CHANGE = new RegExp(String.raw`\b(?:make|set)\s+it\s+(?:to\s+)?` + UNIT_VALUE, 'i');
+const isExplicitFactChange = (text: string) => IT_VALUE_CHANGE.test(text) || FACT_OBJECT_CHANGE.some(re => re.test(text));
+/**
+ * Direct-action free text (args.instruction etc.). Here "it" is the targeted element, which the
+ * structural slot rule already covers, so only changes that name a listing fact count.
+ */
+const isExplicitFactChangeInArgs = (args: unknown) => {
+  const a = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>;
+  return ['instruction', 'text', 'prompt', 'adjustment']
+    .map(key => a[key])
+    .some(value => typeof value === 'string' && FACT_OBJECT_CHANGE.some(re => re.test(value)));
+};
+
+/** Elements bound to a listing fact; their text is owned by Listing. */
+const isListingSlot = (slot: string | undefined) => !!slot && (/^(property|agent)\./.test(slot) || slot === 'brand.name' || slot === 'brand.tagline');
+
+/**
+ * AC4 structural rule, part 1: rewrite-text aimed at a listing-linked element. The target is
+ * args.targetId (or elementId); without one, the single selected element.
+ */
+function rewritesLinkedFact(actionId: AssistantActionId, args: unknown, selection: AssistantSelectionItem[]): boolean {
+  if (actionId !== 'rewrite-text') return false;
+  const a = (args && typeof args === 'object' ? args : {}) as { targetId?: unknown; elementId?: unknown };
+  const targetId = typeof a.targetId === 'string' ? a.targetId : typeof a.elementId === 'string' ? a.elementId : undefined;
+  const target = targetId !== undefined ? selection.find(el => el.id === targetId) : selection.length === 1 ? selection[0] : undefined;
+  return isListingSlot(target?.slot);
+}
+
+const routeResultSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('action'), actionId: z.string(), args: z.unknown() }),
+  z.object({ type: z.literal('question'), text: z.string().trim().min(1).max(1000) }),
+  z.object({ type: z.literal('refusal'), text: z.string().trim().min(1).max(1000) }),
+]);
+
+type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'model_unavailable' | 'aborted';
+interface RunState { outcome: Outcome; actionId?: AssistantActionId }
+
+const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
+
+const MODEL_UNAVAILABLE: AssistantEvent = {
+  type: 'error',
+  code: 'model_unavailable',
+  message: 'The assistant is not available right now. Please try again in a moment.',
+};
+
+export const MODEL_TIMEOUT_MS = 30_000;
+
+class ModelTimeoutError extends Error {
+  readonly name = 'ModelTimeoutError';
+}
+
+/**
+ * Runs a model call on a child signal and races it against a timer. The child aborts when the
+ * caller's signal aborts (client disconnect) or when the timer fires, so a timeout also cancels
+ * the provider request instead of leaving it running and billing.
+ */
+function withTimeout<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, parent: AbortSignal): Promise<T> {
+  const child = new AbortController();
+  // Not removed on settle: it lives only as long as the per-request caller signal, and keeps
+  // aborting anything still holding the child signal if the client disconnects later.
+  if (parent.aborted) child.abort(parent.reason);
+  else parent.addEventListener('abort', () => child.abort(parent.reason), { once: true });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new ModelTimeoutError('Model call timed out'));
+      child.abort(new ModelTimeoutError('Model call timed out'));
+    }, ms);
+  });
+  const pending = call(child.signal);
+  // The losing call may reject later; that must not surface as an unhandled rejection.
+  pending.catch(() => undefined);
+  return Promise.race([pending, timeout]).finally(() => clearTimeout(timer));
+}
+
+const isAbort = (err: unknown, signal: AbortSignal) =>
+  signal.aborted || (err as { name?: string } | null)?.name === 'AbortError';
+
+@Injectable()
+export class AssistantService {
+  private readonly logger = new Logger(AssistantService.name);
+
+  constructor(@Inject(AssistantLlmService) private readonly llm: AssistantLlm) {}
+
+  /** Ownership checks run here, before any stream opens, so a 404 is a plain HTTP error. */
+  async run({ user, body, signal }: AssistantRunInput): Promise<AsyncIterable<AssistantEvent>> {
+    const parsed = assistantRunRequestSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const context = await this.loadContext(user, parsed.data);
+    return this.stream(user, parsed.data, context, signal);
+  }
+
+  private async loadContext(user: AssistantActionUser, body: AssistantRunRequest): Promise<AssistantContext> {
+    const context: AssistantContext = { surface: body.surface, selection: body.selection };
+
+    if (body.propertyId) {
+      if (!user.organizationId) throw new NotFoundException(NOT_FOUND_MESSAGE);
+      const row = await prisma.property.findFirst({
+        where: { id: body.propertyId, organizationId: user.organizationId },
+        select: {
+          id: true, record: true, name: true, address: true, type: true, transaction: true, amount: true, currency: true,
+          beds: true, baths: true, sqft: true, features: true,
+        },
+      });
+      if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
+      context.property = propertyFacts(row);
+    }
+
+    if (body.designId) {
+      const row = await prisma.infographic.findFirst({
+        where: { id: body.designId, userId: user.id, aiModel: 'canvas-editor' },
+        select: { id: true },
+      });
+      if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
+      context.design = { id: row.id };
+    }
+
+    return context;
+  }
+
+  private async *stream(
+    user: AssistantActionUser,
+    body: AssistantRunRequest,
+    context: AssistantContext,
+    signal: AbortSignal,
+  ): AsyncGenerator<AssistantEvent> {
+    const started = Date.now();
+    const state: RunState = { outcome: 'ok' };
+    let doneSent = false;
+
+    try {
+      for await (const event of this.execute(user, body, context, signal, state)) {
+        if (signal.aborted) {
+          state.outcome = 'aborted';
+          break;
+        }
+        yield event;
+        if (event.type === 'done') {
+          doneSent = true;
+          break;
+        }
+      }
+    } catch (err) {
+      if (isAbort(err, signal)) {
+        state.outcome = 'aborted';
+      } else {
+        // AC9: provider failure, timeout or misconfiguration. Nothing was dispatched past this point.
+        state.outcome = 'model_unavailable';
+        this.logger.error(
+          JSON.stringify({ msg: 'assistant_run_failed', actionId: state.actionId ?? null, userId: user.id, outcome: state.outcome }),
+        );
+        yield MODEL_UNAVAILABLE;
+      }
+    } finally {
+      // Only ids, latency and outcome — never prompt text, listing facts or element text (AC8).
+      this.logger.log(
+        JSON.stringify({ msg: 'assistant_run', actionId: state.actionId ?? null, userId: user.id, latencyMs: Date.now() - started, outcome: state.outcome }),
+      );
+    }
+
+    if (!doneSent && !signal.aborted) yield { type: 'done' };
+  }
+
+  private async *execute(
+    user: AssistantActionUser,
+    body: AssistantRunRequest,
+    context: AssistantContext,
+    signal: AbortSignal,
+    state: RunState,
+  ): AsyncGenerator<AssistantEvent> {
+    yield { type: 'step', label: 'Reading your request' };
+
+    const message = body.request.kind === 'message' ? body.request.text : null;
+    let requested: { actionId: unknown; args: unknown };
+    if (body.request.kind === 'action') {
+      requested = { actionId: body.request.actionId, args: body.request.args };
+    } else {
+      const text = body.request.text;
+      const routed = routeResultSchema.safeParse(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal));
+      if (signal.aborted) return;
+      if (!routed.success || routed.data.type !== 'action') {
+        // Text-writing outcomes (refusal, question, unsupported): the broad wording check applies.
+        const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
+        if (isExplicitFactChange(text) || isFactValueChange(text)) {
+          // A model refusal is kept only if it already points to Listing.
+          state.outcome = 'refused';
+          yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };
+          return;
+        }
+        if (modelRefusal !== null) {
+          state.outcome = 'refused';
+          yield { type: 'text', text: modelRefusal };
+          return;
+        }
+        if (routed.success && routed.data.type === 'question') {
+          state.outcome = 'question';
+          yield { type: 'question', text: routed.data.text };
+          return;
+        }
+        state.outcome = 'unsupported';
+        yield UNSUPPORTED;
+        return;
+      }
+      const action = routed.data as { actionId: string; args: unknown };
+      requested = { actionId: action.actionId, args: action.args };
+    }
+
+    // Rule 0: only an allowlisted id with schema-valid args goes any further.
+    const id = assistantActionIdSchema.safeParse(requested.actionId);
+    const args = id.success ? assistantActionArgsSchemas[id.data].safeParse(requested.args) : null;
+    if (!id.success || !args?.success) {
+      state.outcome = 'unsupported';
+      yield UNSUPPORTED;
+      return;
+    }
+    // Rule 1: explicit fact change, any action, any surface. Rule 2: rewrite-text on a listing-linked element.
+    // Rule 3: broader wording check, only when the action writes text.
+    const refuse =
+      (message !== null && isExplicitFactChange(message)) ||
+      (message === null && isExplicitFactChangeInArgs(args.data)) ||
+      rewritesLinkedFact(id.data, requested.args, body.selection) ||
+      (id.data === 'rewrite-text' && message !== null && isFactValueChange(message));
+    if (refuse) {
+      state.outcome = 'refused';
+      yield { type: 'text', text: LISTING_REFUSAL };
+      return;
+    }
+    const handler = getActionHandler(id.data);
+    if (!handler) {
+      state.outcome = 'unsupported';
+      yield UNSUPPORTED;
+      return;
+    }
+    state.actionId = id.data;
+
+    if (body.surface === 'quick-edit' && ASSISTANT_WHOLE_DESIGN_ACTIONS.has(id.data)) {
+      state.outcome = 'handover';
+      yield { type: 'handover', text: message ?? '', actionId: id.data };
+      return;
+    }
+
+    for await (const event of handler({ args: args.data, context, user, signal })) {
+      if (event.type === 'error') state.outcome = event.code;
+      yield event;
+    }
+  }
+}
+
+type PropertyRow = {
+  id: string;
+  record: unknown;
+  name?: string | null;
+  address?: string | null;
+  type?: string | null;
+  transaction?: string | null;
+  amount?: unknown;
+  currency?: string | null;
+  beds?: number | null;
+  baths?: number | null;
+  sqft?: string | null;
+  features?: string[] | null;
+};
+
+/** Saved record values are authoritative, explicit nulls included; legacy rows (record: null) use the scalar columns. */
+function propertyFacts(row: PropertyRow): AssistantPropertyFacts {
+  const record = (row.record ?? null) as { property?: Record<string, unknown>; agent?: Record<string, unknown> } | null;
+  const str = (value: unknown) => (typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value));
+  const nullableAmount = (value: unknown) => (value === null || value === undefined || value === '' ? null : str(value));
+  const strings = (value: unknown) => (Array.isArray(value) ? value.filter((f): f is string => typeof f === 'string') : []);
+
+  if (!record) {
+    return {
+      id: row.id, name: str(row.name), address: str(row.address), type: str(row.type), transaction: str(row.transaction),
+      currency: str(row.currency), amount: nullableAmount(row.amount), beds: str(row.beds), baths: str(row.baths),
+      area: str(row.sqft), features: strings(row.features),
+    };
+  }
+
+  const p = record.property ?? {};
+  const facts: AssistantPropertyFacts = {
+    id: row.id, name: str(p.name), address: str(p.address), type: str(p.type), transaction: str(p.transaction),
+    currency: str(p.currency), amount: nullableAmount(p.amount), beds: str(p.beds), baths: str(p.baths),
+    area: str(p.area), features: strings(p.features),
+  };
+  if (record.agent) {
+    facts.agent = { name: str(record.agent.name), phone: str(record.agent.phone), email: str(record.agent.email) };
+  }
+  return facts;
+}
