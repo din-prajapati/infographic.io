@@ -443,6 +443,65 @@ describe('listing-fact guard — structural rule', () => {
   });
 });
 
+describe('listing-fact guard — action-scoped', () => {
+  const listingText = (events: AssistantEvent[]) => events.filter((e: any) => e.type === 'text' && /listing/i.test((e as any).text));
+
+  // AC4 Contract: Expected: handover with original text, done, no Listing text; Location: events;
+  // Condition: quick-edit, whole-design action routed, message carries a BHK number.
+  it('hands over "make a version for this 3 BHK" from quick-edit with no Listing refusal', async () => {
+    const text = 'make a version for this 3 BHK';
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'make-version', args: {} });
+    const events = await collect(await run(msg(text, { surface: 'quick-edit' })));
+    expect((events.find((e: any) => e.type === 'handover') as any)?.text).toBe(text);
+    expect(listingText(events)).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Contract: panel dispatches whole-design actions (stub -> unavailable) despite a BHK number in the message.
+  it.each([
+    ['make-version', 'make a version for this 3 BHK'],
+    ['design-ideas', 'make a version for this 3 BHK'],
+    ['generate-background', 'a Diwali backdrop for this 4 BHK villa'],
+  ])('dispatches %s on the panel for "%s" with no Listing refusal', async (actionId, text) => {
+    llm.route.mockResolvedValue({ type: 'action', actionId, args: {} });
+    const events = await collect(await run(msg(text)));
+    expect(registryProbe.calls).toContain(actionId);
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    expect(listingText(events)).toEqual([]);
+  });
+
+  // Contract: fact-change wording refuses with Listing pointer and no handler when routed to a refusal or rewrite-text.
+  it('replaces a generic model refusal with the Listing pointer for "change the price to 500000"', async () => {
+    llm.route.mockResolvedValue({ type: 'refusal', text: 'Cannot help' });
+    const events = await collect(await run(msg('change the price to 500000')));
+    expect(listingText(events).length).toBeGreaterThan(0);
+    expect(types(events)).not.toContain('error');
+    expect(registryProbe.calls).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+  it.each([
+    'change the price to 500000',
+    'set the area to 1450',
+    'update phone 9876543210',
+  ])('refuses "%s" routed to rewrite-text with the Listing pointer and no handler', async text => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: {} });
+    const events = await collect(await run(msg(text)));
+    expect(listingText(events).length).toBeGreaterThan(0);
+    expect(types(events)).not.toContain('error');
+    expect(types(events)).not.toContain('result');
+    expect(registryProbe.calls).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Negative control: style-only wording on rewrite-text is dispatched.
+  it('dispatches "make the headline shorter" routed to rewrite-text', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: {} });
+    const events = await collect(await run(msg('make the headline shorter')));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect(listingText(events)).toEqual([]);
+  });
+});
+
 describe('security hardening', () => {
   const sel = (n: number) => ({ id: 's1', type: 'text', text: 'a'.repeat(n) });
 
