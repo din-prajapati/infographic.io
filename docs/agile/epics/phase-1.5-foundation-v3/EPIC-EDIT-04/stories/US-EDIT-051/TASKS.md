@@ -10,7 +10,8 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-051](./STORY.md) · **Branch:** `feat/edit/us-edit-051-generate-background` · **PR:** #_____
 > **PR scope:** Fill the `generate-background` action and `background` resolver; reuse the existing generation endpoints.
 
-## Four-Pillars Pre-flight
+> **Wave B′ scope (2026-12-01, engine swap): Codex implements T1 ONLY** — `generate-background.action.ts` (text-free prompt builder; NO charging, NO generation call) + `api/tests/assistant/generate-background.action.spec.ts`. Do NOT touch `resolvers/background.ts` — Claude Opus does T2 (generation start, quota, preview) after 023 merges.
+
 
 - [ ] **Brain** — spec §4 calls 13–14; UX spec §7 (Partial/failed, Quota unavailable rows).
 - [ ] **Muscle** — local `POST /infographics/generations` works with `photoReference` on a QA account (mock Ideogram in tests; one real call only with owner approval, TC-07).
