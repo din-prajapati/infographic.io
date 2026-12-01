@@ -597,3 +597,60 @@ describe('security hardening', () => {
     }
   });
 });
+
+describe('listing-fact guard — text-valued explicit changes', () => {
+  const listingText = (events: AssistantEvent[]) => events.filter((e: any) => e.type === 'text' && /listing/i.test((e as any).text));
+  const freeEl = { id: 'f1', type: 'text', text: 'Open house Sunday' };
+  const changes = [
+    'change the address to Park Road',
+    'update the agent name to Priya Shah',
+    'set my email to priya@example.com',
+    'change the contact to Rahul',
+    'rename the property to Lake View Villa',
+  ];
+  const routes = [
+    ['question', { type: 'question', text: 'Which address?' }],
+    ['design-ideas', { type: 'action', actionId: 'design-ideas', args: {} }],
+  ] as const;
+  const cases = changes.flatMap(t => routes.flatMap(([n, r]) => (['panel', 'quick-edit'] as const).map(s => [t, n, s, r] as const)));
+
+  // AC4 Contract: Expected: /listing/i text, no error/result/handover/question, no handler, done last;
+  // Location: events + registry probe; Condition: explicit change verb + TEXT value for a listing fact, any route, either surface.
+  it.each(cases)('refuses "%s" routed to %s on %s', async (text, _n, surface, route) => {
+    llm.route.mockResolvedValue(route);
+    const events = await collect(await run(msg(text, { surface })));
+    expect(listingText(events).length).toBeGreaterThan(0);
+    expect(types(events)).not.toContain('error');
+    expect(types(events)).not.toContain('result');
+    expect(types(events)).not.toContain('handover');
+    expect(types(events)).not.toContain('question');
+    expect(registryProbe.calls).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Contract: non-fact edit on an unlinked selection is dispatched.
+  it('dispatches "change the headline to Luxury living" routed to rewrite-text on an unlinked selection', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: {} });
+    const events = await collect(await run(msg('change the headline to Luxury living', { selection: [freeEl] })));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect(listingText(events)).toEqual([]);
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+  });
+
+  // Contract: a mention of an address (no change verb + value) is not refused.
+  it('dispatches "design ideas for my Park Road listing" routed to design-ideas on the panel', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'design-ideas', args: {} });
+    const events = await collect(await run(msg('design ideas for my Park Road listing')));
+    expect(registryProbe.calls).toContain('design-ideas');
+    expect(listingText(events)).toEqual([]);
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+  });
+  it('hands over "make a version for the Park Road home" from quick-edit', async () => {
+    const text = 'make a version for the Park Road home';
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'make-version', args: {} });
+    const events = await collect(await run(msg(text, { surface: 'quick-edit' })));
+    expect((events.find((e: any) => e.type === 'handover') as any)?.text).toBe(text);
+    expect(listingText(events)).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+});
