@@ -39,6 +39,8 @@ updated: 2026-12-01
 | `api/tests/assistant/design-ideas.action.spec.ts` | T3 | new |
 | `client/src/components/editor/v3/assistant/__tests__/designIdeas.spec.ts` | T3 | new |
 | `e2e/editor/v3-assistant-design-ideas.spec.ts` | T3 | new |
+| `api/src/modules/assistant/assistant.service.ts` | T1 | add design canvas size to the action context (approved 2026-12-01) |
+| `api/src/modules/assistant/actions/registry.ts` | T1 | context type: design canvas size |
 
 ## Test Commands
 
