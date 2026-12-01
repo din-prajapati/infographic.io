@@ -20,7 +20,7 @@ updated: 2026-12-01
 ## Tasks
 
 ### T1 — Data
-- [ ] Fit (AC1/AC5), contrast (AC2), flyer status removal (AC3) in `premium-templates.data.ts`.
+- [x] Fit (AC1/AC5), contrast (AC2), flyer status removal (AC3) in `premium-templates.data.ts`.
 **Effort:** S
 ### T2 — Verify
 - [ ] Extend `premium-templates-slots.spec.ts` with TC-01…04 (tests written first by unit-test-agent).
