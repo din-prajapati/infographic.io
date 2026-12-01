@@ -22,11 +22,12 @@ export function selectionSummary(): AssistantSelectionItem[] {
   });
 }
 
-/** Ids + selection only — never listing facts (US-EDIT-045 AC3). */
+/** Ids + selection only — never listing facts (US-EDIT-045 AC3). The applied listing wins over the URL/handoff id. */
 export function getAssistantContext(ids: { designId?: string | null; propertyId?: string | null }): AssistantRunContext {
+  const propertyId = useV3ListingStore.getState().snapshot.appliedListingId || ids.propertyId;
   return {
     ...(ids.designId ? { designId: ids.designId } : {}),
-    ...(ids.propertyId ? { propertyId: ids.propertyId } : {}),
+    ...(propertyId ? { propertyId } : {}),
     selection: selectionSummary(),
   };
 }
