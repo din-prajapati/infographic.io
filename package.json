@@ -45,6 +45,7 @@
     "check:api": "tsc --noEmit -p api/tsconfig.json"
   },
   "dependencies": {
+    "@assistant-ui/react": "0.15.38",
     "@aws-sdk/client-s3": "^3.1121.0",
     "@google/generative-ai": "^0.24.0",
     "@hookform/resolvers": "^3.10.0",
