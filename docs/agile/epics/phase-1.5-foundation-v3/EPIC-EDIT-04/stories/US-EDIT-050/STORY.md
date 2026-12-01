@@ -7,7 +7,7 @@ updated: 2026-12-01
 
 # Story Card — US-EDIT-050 — Quick edit for photos: re-centre, brighten, warmer tone (free)
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Status:** 🔲 In Progress (Wave B implemented; menu integration deferred) — hardened 2026-12-01
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -32,7 +32,7 @@ updated: 2026-12-01
 - [ ] **AC2 [happy-path]:** **Framing** — **Framing › Re-centre on the home** (photo) / **Re-centre on the face** (`agent.photo`) calls `photo-adjust`; a vision model returns a focal point as fractions (0–1) of the image. The client converts it to the element's existing `crop` so the subject is centred at the current aspect ratio; preview, then Keep.
 - [ ] **AC3 [guard]:** The box for a listing photo states "Listing photo. I can re-frame it and adjust the light. I won't add, remove or re-angle anything." Typed requests to add/remove objects, change angle or stage furniture get the refusal, never an image-model call.
 - [ ] **AC4 [edge-case]:** The image goes to the vision model by URL (`aiSourceUrl` or an uploaded `https` src). A `data:` source is not sent (100 kB body limit); the menu explains "Re-centre needs the photo uploaded" and Light still works.
-- [ ] **AC5 [error-path]:** A focal point outside 0–1, or a model failure → "Couldn't find the subject"; nothing previews.
+- [x] **AC5 [error-path]:** A focal point outside 0–1, or a model failure → "Couldn't find the subject"; nothing previews.
 
 ---
 
@@ -84,3 +84,11 @@ Rules: touch only mapped files; skip icon elements; gates; report ≤10 lines.
 ---
 
 *Story hardened: 2026-12-01*
+
+## Implementation Update (log)
+
+- **2026-12-01 — Wave B:** Implemented T1 and the pure T2 helpers only, per the Wave B scope. `photo-adjust` validates home/face and HTTPS URLs, refuses fabrication before provider calls, returns validated fractional focal points, and reports "Couldn't find the subject" without a result on model/validation failure. Vision uses existing tier routing, an 8k prompt budget, 300-token JSON output, cancellation and a 30-second timeout. Pure helpers implement relative/clamped Brighten, low-opacity Warmer, SVG-icon exclusion and bounded focal-centred crops.
+- Existing story tests were preserved; added provider-boundary routing/budget/cancellation/timeout tests and icon exclusion coverage. Backend output: `Test Files 77 passed (77)` / `Tests 1176 passed (1176)` with `npm run test:unit:backend -- --no-cache`. Client output: `Test Files 83 passed (83)` / `Tests 1029 passed | 1 skipped (1030)` with `npm run test:unit:client -- --no-cache`; the skipped test is pre-existing.
+- Required gates: the first `npm run check` exited 0; the final rerun failed with `TS5033` / `EPERM` writing linked `node_modules/typescript/tsbuildinfo`. `npm run test:unit` reported all 1176 backend tests passed, then hit `EPERM` writing linked `api/node_modules/.vite/vitest/results.json`, preventing its client phase. Cache-free verification is recorded separately; the exact final gate commands are not claimed green. Node symlink-preservation options were needed to launch the installed npm under this sandbox.
+- AC5 is covered. AC1–AC4 remain partially implemented until US-AI-015 menu integration: no menu, preview/Keep/Undo integration or E2E was changed. Gate 2/3 and TC-05 are deferred with that UI scope; live API smoke/integration was not run because no environment files are permitted. No commits, pushes or PR were made.
+- Cache-free type verification: `node --preserve-symlinks --preserve-symlinks-main node_modules/typescript/bin/tsc --incremental false` and the same compiler with `--noEmit -p api/tsconfig.json --incremental false` both exited 0: `Non-incremental type checks: client=0 api=0`. `git diff --check` exited 0.

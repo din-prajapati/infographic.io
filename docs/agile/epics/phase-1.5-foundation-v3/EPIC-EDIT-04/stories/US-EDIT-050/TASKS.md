@@ -21,7 +21,7 @@ updated: 2026-12-01
 ## Tasks
 
 ### T1 — Server action
-- [ ] `photo-adjust.action.ts`: subject `home | face`; vision call returns `{x,y}` in 0–1; refusals for fabrication requests.
+- [x] `photo-adjust.action.ts`: subject `home | face`; vision call returns `{x,y}` in 0–1; refusals for fabrication requests.
 **Effort:** S
 ### T2 — Client
 - [ ] `v3PhotoAdjust.ts` (light patches, focal-point → crop); `menus/photo.ts` (Framing, Light, guard copy).
@@ -58,3 +58,13 @@ npm run test:module -- editor --e2e
 - **Do not send data: URLs to the API.** The JSON body limit is 100 kB.
 
 *Tasks created: 2026-12-01*
+
+## Wave B completion — 2026-12-01
+
+- [x] T1: server action, shared subject/imageUrl arguments and capped, cancellable vision call.
+- [x] T2 (pure helper portion): `v3PhotoAdjust.ts` light patches and focal-point crop conversion.
+- [x] T3 (unit portion): existing action/helper contracts plus provider routing, budget, timeout/cancellation and icon tests.
+- [ ] T2 menu integration / preview / Keep: deferred until US-AI-015 merges, as required above.
+- [ ] T3 TC-01 Keep/Undo and TC-04 menu assertions, TC-05 E2E: deferred with the menu.
+
+Verification evidence and cache-permission gate failures are recorded in STORY.md Implementation Update (log). Parent T2/T3 remain unchecked because their UI/E2E portions are deferred.
