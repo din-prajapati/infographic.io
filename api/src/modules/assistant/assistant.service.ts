@@ -130,7 +130,7 @@ class ModelTimeoutError extends Error {
  * caller's signal aborts (client disconnect) or when the timer fires, so a timeout also cancels
  * the provider request instead of leaving it running and billing.
  */
-function withTimeout<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, parent: AbortSignal): Promise<T> {
+export function withTimeout<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, parent: AbortSignal): Promise<T> {
   const child = new AbortController();
   // Not removed on settle: it lives only as long as the per-request caller signal, and keeps
   // aborting anything still holding the child signal if the client disconnects later.

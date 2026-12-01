@@ -32,7 +32,14 @@ const shortText = (max: number) => z.string().trim().min(1).max(max);
  */
 export const assistantActionArgsSchemas = {
   'design-ideas': z.object({ count: z.number().int().min(1).max(4).optional() }),
-  'make-version': z.object({ instruction: z.string().max(500).optional() }),
+  'make-version': z.object({
+    // Older router responses use instruction (or {}); the handler reports an unavailable version.
+    instruction: z.string().max(500).optional(),
+    kind: z.enum(['open-house', 'sold', 'price-improved']).optional(),
+    time: z.string().trim().max(500).optional(),
+    skip: z.boolean().optional(),
+    pendingPrice: shortText(100).optional(),
+  }),
   'rewrite-text': z.object({
     targetId: z.string().max(200).optional(),
     elementId: z.string().max(200).optional(),
