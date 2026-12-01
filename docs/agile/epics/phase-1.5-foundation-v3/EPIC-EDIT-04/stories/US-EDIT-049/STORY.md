@@ -31,7 +31,7 @@ updated: 2026-12-01
 - [ ] **AC1 [happy-path]:** For any text element (free or linked), Quick edit shows **Size › Fit to box** (Free). It runs at once, with no server call, and previews the largest integer font size between 8 px and the current size at which the text's measured height fits the element box at its current width; Keep commits one undo step.
 - [ ] **AC2 [edge-case]:** Text that already fits → message "It already fits", no preview.
 - [ ] **AC3 [edge-case]:** Text that does not fit even at 8 px → preview at 8 px with the note "Still longer than the box at the smallest size".
-- [ ] **AC4 [contract]:** Measurement uses the same text-layout function the canvas renderer uses (no second wrapping algorithm), so preview and export agree.
+- [x] **AC4 [contract]:** Measurement uses the same text-layout function the canvas renderer uses (no second wrapping algorithm), so preview and export agree.
 - [ ] **AC6 [error-path]:** If the text cannot be measured (font not loaded yet, zero-width box, or the measure function throws), Fit to box shows "Couldn't measure this text yet" and previews nothing.
 - [ ] **AC5 [happy-path]:** Linked facts get Fit to box too (it changes how they look, not what they say).
 
@@ -84,3 +84,14 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 ---
 
 *Story hardened: 2026-12-01*
+
+## Implementation Update (log)
+
+### 2026-12-01 - Wave B implementation
+
+- Implemented `v3FitText.ts` with a synchronous, client-only binary search for the largest fitting integer size, an 8px floor, already-fitting / too-long / error results, and no content or element mutation. Linked facts use the same size-only result.
+- Extracted the existing export renderer layout into one shared path in `canvasExport.ts`; the default height measure reuses its font, formatting, tracking, inset width, wrapping, line height and vertical padding. Font readiness and missing canvas context fail without a preview size.
+- Preserved all original tests and added production-measurement and size-boundary coverage: 25 fit tests pass.
+- Gate 1: `npm run check` exited 0 (root TypeScript and API TypeScript). `npm run test:unit` exited 0: backend `Test Files 76 passed (76)`, `Tests 1147 passed (1147)`; client `Test Files 83 passed (83)`, `Tests 1035 passed | 1 skipped (1036)`. The pre-existing skipped test was unchanged. Initial baseline runs failed on the missing fit module; final runs above passed after implementation.
+- AC4 is complete. AC1/AC2/AC3/AC5/AC6 have pure-function coverage; their menu, messages, preview and Keep/Undo integration remains deferred by TASKS.md Wave B scope until US-AI-015 merges. They remain unchecked as end-to-end criteria.
+- Gates 2/3 and TC-04 E2E deferred under the Wave B contract: no menu/UI integration is in this wave. Gate 4 is inapplicable because no backend changed. Story DoD remains open; no commit, push or PR was made.

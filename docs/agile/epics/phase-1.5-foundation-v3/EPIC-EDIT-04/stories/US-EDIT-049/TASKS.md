@@ -13,18 +13,20 @@ updated: 2026-12-01
 > **Wave B scope (2026-12-01): implement the pure `client/src/lib/v3FitText.ts` (+ `v3FitText.spec.ts`) ONLY.** Do NOT create `quick-edit/menus/fit.ts`: that stub is created by US-AI-015; the menu resumes after 015 merges.
 
 
-- [ ] **Brain** — spec §4 call 3.
+- [x] **Brain** — spec §4 call 3.
 - [ ] **Muscle** — US-AI-015 merged; Quick edit opens on a text element.
-- [ ] **Map** — locate the renderer's wrap/measure function in `canvasUtils.ts` / `shapeRenderers.ts`.
-- [ ] **Env** — Vite only.
+- [x] **Map** — locate the renderer's wrap/measure function in `canvasUtils.ts` / `shapeRenderers.ts`.
+- [x] **Env** — Vite only.
 
 ## Tasks
 
 ### T1 — Fit function + menu
-- [ ] `v3FitText.ts` (binary search over integer sizes using the renderer's measure); `menus/fit.ts` entry.
+- [x] `v3FitText.ts`: binary search over integer sizes using the shared renderer measurement (Wave B).
+- [ ] `menus/fit.ts` entry: deferred until US-AI-015 merges, per Wave B scope.
 **Effort:** S
 ### T2 — Verify
-- [ ] TC-01…04.
+- [x] Pure-function verification: TC-01, TC-02, TC-03, TC-05 and linked-fact size-only behavior; 25 tests pass.
+- [ ] TC-04 menu / Keep / Undo E2E: deferred until US-AI-015 merges, per Wave B scope.
 **Effort:** S
 
 ## File → Task Map
