@@ -40,6 +40,7 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/__tests__/makeVersion.spec.ts` | T3 | new |
 | `e2e/editor/v3-assistant-make-version.spec.ts` | T3 | new |
 | `docs/agile/epics/phase-2-ai-refine/EPIC-KIT-01/EPIC.md` | T3 | note on US-KIT-004 |
+| `shared/assistant.ts` | T1 | make-version args: kind, time?, skip?, pendingPrice? (approved 2026-12-01) |
 
 ## Test Commands
 

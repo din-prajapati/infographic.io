@@ -1,0 +1,170 @@
+import 'reflect-metadata';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { db, llmProbe } = vi.hoisted(() => {
+  const w = () => vi.fn();
+  return {
+    db: new Proxy({} as Record<string, any>, {
+      get: (t, model: string) => (t[model] ??= { create: w(), update: w(), updateMany: w(), upsert: w(), delete: w(), deleteMany: w(), createMany: w(), findFirst: w(), findUnique: w(), findMany: w() }),
+    }),
+    llmProbe: { streamText: undefined as any },
+  };
+});
+vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
+// The action reaches the text model through assistant-llm.service (streamText); mocked at that boundary.
+vi.mock('../../src/modules/assistant/assistant-llm.service', () => ({
+  PROMPT_BUDGET_CHARS: 8000,
+  AssistantLlmService: class { streamText(...a: any[]) { return llmProbe.streamText(...a); } route = vi.fn(); },
+}));
+
+import type { AssistantEvent } from '@shared/assistant';
+import { makeVersionAction } from '../../src/modules/assistant/actions/make-version.action';
+
+// Args field names (STORY.md + this spec; implementation must tighten shared make-version args to these):
+//   { kind: 'open-house'|'sold'|'price-improved', time?: string, skip?: boolean, pendingPrice?: string }
+// Result data: { kind:'make-version', status, ctaText?, assumed?: string, price?: string, note?: string }
+const PRICE = '12000000';
+const context: any = {
+  surface: 'panel', selection: [], design: { id: 'd1' },
+  property: { id: 'p1', name: 'Sea View Villa', address: '9 Secret Lane', type: 'Villa', transaction: 'sale', currency: 'INR', amount: PRICE, beds: '4', baths: '3', area: '2400', features: ['Pool'] },
+};
+const user = { id: 'u1', organizationId: 'org-1' };
+const TIME = 'Sun 15 Nov · 4–6 pm';
+
+const chunks = (...parts: string[]) => async function* () { for (const p of parts) yield p; };
+async function collect(it: AsyncIterable<AssistantEvent>) { const out: AssistantEvent[] = []; for await (const e of it) out.push(e); return out; }
+const run = (args: unknown, signal = new AbortController().signal) => collect(makeVersionAction({ args, context, user, signal }));
+const result = (l: AssistantEvent[]) => (l.find(e => e.type === 'result') as any)?.data;
+const types = (l: AssistantEvent[]) => l.map(e => e.type);
+const noWrites = () => {
+  for (const model of Object.keys(db)) for (const fn of ['create', 'update', 'updateMany', 'upsert', 'delete', 'deleteMany', 'createMany']) expect(db[model][fn]).not.toHaveBeenCalled();
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  llmProbe.streamText = vi.fn(() => chunks('Join us ', 'this Sunday')());
+});
+
+describe('make-version: Open house (AC1)', () => {
+  // AC1 Contract: Expected: exactly [question "When is the open house?", done]; Location: event stream; Condition: kind open-house, no time, no skip
+  it('asks exactly one question when no time is given, then finishes without a result', async () => {
+    const events = await run({ kind: 'open-house' });
+    expect(types(events)).toEqual(['question', 'done']);
+    expect((events[0] as any).text).toBe('When is the open house?');
+    expect(llmProbe.streamText).not.toHaveBeenCalled();
+  });
+
+  // AC1 Contract: Expected: result.status === 'OPEN HOUSE · <time>' and reworded ctaText; Condition: args.time given
+  it('uses the answered time in the status and rewords the CTA', async () => {
+    const events = await run({ kind: 'open-house', time: TIME });
+    expect(events.some(e => e.type === 'question')).toBe(false);
+    expect(events.some(e => e.type === 'error')).toBe(false);
+    expect(result(events)).toMatchObject({ kind: 'make-version', status: `OPEN HOUSE · ${TIME}`, ctaText: 'Join us this Sunday' });
+    expect(result(events).assumed).toBeUndefined();
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // AC1 Contract: Expected: status 'OPEN HOUSE' + assumed line mentioning the time; Condition: skip:true
+  it('Skip leaves the time off and says so in an assumed line', async () => {
+    const events = await run({ kind: 'open-house', skip: true });
+    expect(types(events)).not.toContain('question');
+    const data = result(events);
+    expect(data.status).toBe('OPEN HOUSE');
+    expect(data.assumed).toEqual(expect.stringMatching(/time/i));
+  });
+
+  it('asks the model for an invitation wording (prompt is about an open house)', async () => {
+    await run({ kind: 'open-house', time: TIME });
+    expect(llmProbe.streamText).toHaveBeenCalledTimes(1);
+    expect(String(llmProbe.streamText.mock.calls[0][0])).toMatch(/open house/i);
+  });
+
+  // MLS sheet has no second status line: <= 35 chars with a typical time
+  it('keeps the status within the 35-character MLS limit for a typical time', async () => {
+    const data = result(await run({ kind: 'open-house', time: TIME }));
+    expect(data.status.length).toBeLessThanOrEqual(35);
+  });
+
+  it('never writes listing facts', async () => {
+    await run({ kind: 'open-house', time: TIME });
+    await run({ kind: 'open-house', skip: true });
+    noWrites();
+  });
+});
+
+describe('make-version: Sold (AC2)', () => {
+  // AC2 Contract: Expected: status 'SOLD', no question, ctaText from the model, prompt asks to invite sellers
+  it('sets SOLD without asking and rewords the CTA to invite sellers', async () => {
+    llmProbe.streamText = vi.fn(() => chunks('Thinking of selling?')());
+    const events = await run({ kind: 'sold' });
+    expect(types(events)).not.toContain('question');
+    expect(result(events)).toMatchObject({ kind: 'make-version', status: 'SOLD', ctaText: 'Thinking of selling?' });
+    expect(String(llmProbe.streamText.mock.calls[0][0])).toMatch(/sell/i);
+    noWrites();
+  });
+});
+
+describe('make-version: Price improved (AC3)', () => {
+  // AC3 Contract: Expected: status 'PRICE IMPROVED' and the new price in result.price; Condition: args.pendingPrice present
+  it('applies the pending price and sets PRICE IMPROVED', async () => {
+    const events = await run({ kind: 'price-improved', pendingPrice: '11500000' });
+    expect(result(events)).toMatchObject({ kind: 'make-version', status: 'PRICE IMPROVED', price: '11500000' });
+    noWrites();
+  });
+
+  // AC3 Contract: Expected: one text event "Update the price in Listing first..." with current price, no result; Condition: no pendingPrice
+  it('without a pending price sends the price-first message with the current price and no result', async () => {
+    const events = await run({ kind: 'price-improved' });
+    expect(events.some(e => e.type === 'result')).toBe(false);
+    const text = events.filter(e => e.type === 'text').map((e: any) => e.text).join(' ');
+    expect(text).toContain('Update the price in Listing first');
+    expect(text.replace(/[,\s]/g, '')).toContain(PRICE);
+    expect(types(events).at(-1)).toBe('done');
+    noWrites();
+  });
+});
+
+describe('make-version: failure paths (AC7) and cost (AC6)', () => {
+  // AC7 Contract: Expected: result still has status; ctaText omitted; note "Button wording left as it was"; no error event
+  it('still returns the status when the CTA model fails, with ctaText omitted and a note', async () => {
+    llmProbe.streamText = vi.fn(() => (async function* () { throw new Error('provider down'); yield ''; })());
+    const events = await run({ kind: 'sold' });
+    const data = result(events);
+    expect(data.status).toBe('SOLD');
+    expect(data.ctaText).toBeUndefined();
+    expect(data.note).toEqual(expect.stringContaining('Button wording left as it was'));
+    expect(types(events)).not.toContain('error');
+    expect(types(events).at(-1)).toBe('done');
+    noWrites();
+  });
+
+  it('treats an empty model reply as CTA failure rather than emitting an empty ctaText', async () => {
+    llmProbe.streamText = vi.fn(() => chunks('  ')());
+    const data = result(await run({ kind: 'sold' }));
+    expect(data.status).toBe('SOLD');
+    expect(data.ctaText || undefined).toBeUndefined();
+  });
+
+  // Contract: model call gets a child AbortSignal that aborts when the caller's signal aborts
+  it('passes an AbortSignal to the CTA model call that follows the caller signal', async () => {
+    const parent = new AbortController();
+    await run({ kind: 'sold' }, parent.signal);
+    const passed = llmProbe.streamText.mock.calls[0][1];
+    expect(passed).toBeInstanceOf(AbortSignal);
+    expect(passed.aborted).toBe(false);
+    parent.abort();
+    expect(passed.aborted).toBe(true);
+  });
+
+  it('does not call the model for price-improved without a pending price', async () => {
+    await run({ kind: 'price-improved' });
+    expect(llmProbe.streamText).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown kind with an error event (no result, no model call)', async () => {
+    const events = await run({ kind: 'relisted' });
+    expect(events.some(e => e.type === 'result')).toBe(false);
+    expect(types(events)).toContain('error');
+    expect(llmProbe.streamText).not.toHaveBeenCalled();
+  });
+});
