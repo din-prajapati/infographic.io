@@ -12,7 +12,7 @@ updated: 2026-12-01
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** S
 > **Depends on:** US-EDIT-052 (merged, #96)
-> **Author / reviewer:** Codex / Claude Opus
+> **Author / reviewer:** Claude (code-agent, Sonnet) / Codex — swapped 2026-12-01 so it runs beside Codex on US-EDIT-046
 > **Created:** 2026-12-01 | **Closed:** —
 > **Source:** non-blocking findings 2–4 of the Opus review of PR #96; owner asked on 2026-12-01 to fix them in a follow-up
 
