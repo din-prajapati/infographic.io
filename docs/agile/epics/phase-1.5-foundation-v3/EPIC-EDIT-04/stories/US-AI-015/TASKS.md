@@ -36,6 +36,7 @@ updated: 2026-12-01
 | File | Task | Change type |
 |---|:--:|---|
 | `api/src/modules/assistant/actions/rewrite-text.action.ts` | T1 | replace stub |
+| `shared/assistant.ts` | T1 | rewrite-text args: targetId?, instruction?, tone? (approved 2026-12-02) |
 | `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx` | T2 | new |
 | `client/src/components/editor/v3/assistant/quick-edit/v3-quick-edit.css` | T2 | new |
 | `client/src/components/editor/v3/assistant/quick-edit/menus/index.ts` | T2 | new |
