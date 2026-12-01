@@ -1,0 +1,223 @@
+import type { ChatModelAdapter, ChatModelRunOptions, ThreadAssistantMessagePart } from '@assistant-ui/react';
+import {
+  assistantActionIdSchema, assistantEventSchema,
+  type AssistantActionId, type AssistantRunRequestInput, type AssistantSelectionItem,
+} from '@shared/assistant';
+import { getApiUrl } from '../../../../lib/api';
+
+export type AssistantPart =
+  | { type: 'steps'; steps: string[] }
+  | { type: 'text'; text: string }
+  | { type: 'question'; text: string }
+  | { type: 'handover'; text: string; actionId?: AssistantActionId }
+  | { type: 'error'; code: string; message: string }
+  | { type: 'tool-call'; toolCallId: string; toolName: AssistantActionId; args: Record<string, never>; argsText: string; result: unknown };
+
+export const ASSISTANT_MESSAGES = {
+  unavailable: "This isn't available yet",
+  signIn: 'Your session has ended. Sign in again to use the Assistant.',
+  rateLimited: 'Too many requests — try again in a minute',
+  network: 'Connection lost. Your request is kept — try again.',
+  unreadable: 'The Assistant sent a reply this editor could not read.',
+  endedEarly: 'The reply stopped before it finished. Try again.',
+  failed: 'Something went wrong. Try again.',
+} as const;
+
+export interface StreamOptions { signal?: AbortSignal; fetch?: typeof fetch }
+
+const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError'
+  || typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError';
+
+const newId = (prefix: string) => `${prefix}-${typeof crypto !== 'undefined' && 'randomUUID' in crypto
+  ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+
+class PartsBuilder {
+  private order: string[] = [];
+  private parts = new Map<string, AssistantPart>();
+  private set(key: string, part: AssistantPart) {
+    if (!this.parts.has(key)) this.order.push(key);
+    this.parts.set(key, part);
+  }
+  get(key: string) { return this.parts.get(key); }
+  step(label: string) {
+    const current = this.parts.get('steps');
+    this.set('steps', { type: 'steps', steps: [...(current?.type === 'steps' ? current.steps : []), label] });
+  }
+  text(text: string) {
+    const current = this.parts.get('text');
+    this.set('text', { type: 'text', text: current?.type === 'text' && current.text ? `${current.text}\n\n${text}` : text });
+  }
+  question(text: string) { this.set('question', { type: 'question', text }); }
+  handover(text: string, actionId?: AssistantActionId) { this.set('handover', { type: 'handover', text, ...(actionId ? { actionId } : {}) }); }
+  error(code: string, message: string) { this.set('error', { type: 'error', code, message }); }
+  result(actionId: AssistantActionId, data: unknown) {
+    const toolCallId = newId(`result-${actionId}`);
+    this.set(toolCallId, { type: 'tool-call', toolCallId, toolName: actionId, args: {}, argsText: '{}', result: data });
+  }
+  snapshot(): AssistantPart[] {
+    // Fresh objects each yield: the runtime replaces content wholesale and consumers must not share mutable state.
+    return this.order.map(key => {
+      const part = this.parts.get(key)!;
+      return part.type === 'steps' ? { ...part, steps: [...part.steps] } : { ...part };
+    });
+  }
+}
+
+function httpError(status: number): { code: string; message: string } {
+  if (status === 401) return { code: 'unauthorized', message: ASSISTANT_MESSAGES.signIn };
+  if (status === 429) return { code: 'rate_limited', message: ASSISTANT_MESSAGES.rateLimited };
+  return { code: 'http', message: ASSISTANT_MESSAGES.failed };
+}
+
+/** Parses one SSE block; returns null for blocks without data (comments, keep-alives). */
+function parseBlock(block: string): string | null {
+  const data: string[] = [];
+  for (const line of block.split(/\r?\n/)) {
+    if (line.startsWith('data:')) data.push(line.slice(line.startsWith('data: ') ? 6 : 5));
+  }
+  return data.length ? data.join('\n') : null;
+}
+
+/**
+ * POSTs one Assistant run and yields the FULL cumulative parts after every event. Never throws for
+ * HTTP, parse or network failures (they become a visible 'error' part); an abort ends quietly.
+ */
+export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: StreamOptions = {}): AsyncGenerator<AssistantPart[]> {
+  const doFetch = opts.fetch ?? fetch;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('auth_token') : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const parts = new PartsBuilder();
+
+  let response: Response;
+  try {
+    response = await doFetch(getApiUrl('/assistant/runs'), { method: 'POST', headers, body: JSON.stringify(body), signal: opts.signal });
+  } catch (error) {
+    if (isAbort(error) || opts.signal?.aborted) return;
+    parts.error('network', ASSISTANT_MESSAGES.network);
+    yield parts.snapshot();
+    return;
+  }
+  if (!response.ok || !response.body) {
+    const { code, message } = response.ok ? { code: 'http', message: ASSISTANT_MESSAGES.failed } : httpError(response.status);
+    parts.error(code, message);
+    yield parts.snapshot();
+    return;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let done = false;
+  try {
+    while (!done) {
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        chunk = await reader.read();
+      } catch (error) {
+        if (isAbort(error) || opts.signal?.aborted) return;
+        parts.error('network', ASSISTANT_MESSAGES.network);
+        yield parts.snapshot();
+        return;
+      }
+      if (opts.signal?.aborted) return;
+      buffer += chunk.done ? decoder.decode() : decoder.decode(chunk.value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = chunk.done ? '' : blocks.pop() ?? '';
+      for (const block of blocks) {
+        const data = parseBlock(block);
+        if (data === null) continue;
+        let raw: unknown;
+        try { raw = JSON.parse(data); } catch { raw = undefined; }
+        const parsed = assistantEventSchema.safeParse(raw);
+        if (!parsed.success) { parts.error('unreadable', ASSISTANT_MESSAGES.unreadable); yield parts.snapshot(); continue; }
+        const event = parsed.data;
+        if (event.type === 'done') { done = true; break; }
+        if (event.type === 'cost') continue; // Quota display belongs to US-EDIT-008.
+        if (event.type === 'step') parts.step(event.label);
+        else if (event.type === 'text') parts.text(event.text);
+        else if (event.type === 'question') parts.question(event.text);
+        else if (event.type === 'handover') parts.handover(event.text, event.actionId);
+        else if (event.type === 'result') parts.result(event.actionId, event.data);
+        else if (event.type === 'error') parts.error(event.code, event.code === 'unavailable' ? ASSISTANT_MESSAGES.unavailable : event.message || ASSISTANT_MESSAGES.failed);
+        yield parts.snapshot();
+      }
+      if (chunk.done && !done) {
+        if (!parts.get('error')) { parts.error('ended_early', ASSISTANT_MESSAGES.endedEarly); yield parts.snapshot(); }
+        return;
+      }
+    }
+  } finally {
+    if (done) void reader.cancel().catch(() => {});
+  }
+}
+
+export interface AssistantRunContext {
+  designId?: string;
+  propertyId?: string;
+  selection?: AssistantSelectionItem[];
+}
+export interface AssistantRunConfigCustom { actionId?: AssistantActionId; args?: Record<string, unknown> }
+
+interface RunInput {
+  messages: readonly { role: string; content: readonly { type: string; text?: string }[] }[];
+  abortSignal?: AbortSignal;
+  runConfig?: { custom?: Record<string, unknown> };
+}
+
+const pickSelection = (items: AssistantSelectionItem[] | undefined): AssistantSelectionItem[] =>
+  (items ?? []).map(item => ({ id: item.id, type: item.type, ...(item.slot ? { slot: item.slot } : {}), ...(item.text !== undefined ? { text: item.text } : {}) }));
+
+/** Builds the request from ids + selection only; listing facts are loaded server-side (US-EDIT-045 AC3). */
+export function createAssistantAdapter({ getContext, fetch: doFetch }: { getContext: () => AssistantRunContext; fetch?: typeof fetch }) {
+  return {
+    async *run({ messages, abortSignal, runConfig }: RunInput): AsyncGenerator<{ content: AssistantPart[] }> {
+      const context = getContext();
+      const lastUser = [...messages].reverse().find(message => message.role === 'user');
+      const text = (lastUser?.content ?? []).filter(part => part.type === 'text').map(part => part.text ?? '').join('\n').trim();
+      const custom = runConfig?.custom as AssistantRunConfigCustom | undefined;
+      const action = assistantActionIdSchema.safeParse(custom?.actionId);
+      const body: AssistantRunRequestInput = {
+        ...(context.designId ? { designId: context.designId } : {}),
+        ...(context.propertyId ? { propertyId: context.propertyId } : {}),
+        surface: 'panel',
+        request: action.success ? { kind: 'action', actionId: action.data, args: custom?.args ?? {} } : { kind: 'message', text },
+        selection: pickSelection(context.selection),
+        idempotencyKey: newId('run'),
+      };
+      for await (const content of streamAssistantRun(body, { signal: abortSignal, fetch: doFetch })) yield { content };
+    },
+  };
+}
+
+/** Maps our parts onto assistant-ui message parts: our non-standard parts travel as named `data` parts. */
+export function toMessageParts(parts: AssistantPart[]): ThreadAssistantMessagePart[] {
+  return parts.map((part): ThreadAssistantMessagePart => {
+    if (part.type === 'text') return { type: 'text', text: part.text };
+    if (part.type === 'tool-call') return { type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, args: part.args, argsText: part.argsText, result: part.result };
+    return { type: 'data', name: part.type, data: part };
+  });
+}
+
+/** LocalRuntime adapter. The final status is explicit so a tool-call with a result never auto-continues (no replayed run). */
+export function toChatModelAdapter(adapter: ReturnType<typeof createAssistantAdapter>, onSettled?: (parts: AssistantPart[], options: ChatModelRunOptions, aborted: boolean) => void): ChatModelAdapter {
+  return {
+    async *run(options) {
+      let last: AssistantPart[] = [];
+      // The runtime stops iterating on abort, so the abort is observed on the signal, not after the loop.
+      const onAbort = () => onSettled?.(last, options, true);
+      options.abortSignal.addEventListener('abort', onAbort, { once: true });
+      try {
+        for await (const { content } of adapter.run(options as unknown as RunInput)) {
+          last = content;
+          yield { content: toMessageParts(content) };
+        }
+      } finally {
+        options.abortSignal.removeEventListener('abort', onAbort);
+      }
+      if (options.abortSignal.aborted) return;
+      onSettled?.(last, options, false);
+      yield { content: toMessageParts(last), status: { type: 'complete', reason: 'stop' } };
+    },
+  };
+}
