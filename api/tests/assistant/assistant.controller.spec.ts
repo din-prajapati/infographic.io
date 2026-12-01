@@ -36,16 +36,18 @@ async function* events(list: AssistantEvent[]) { for (const e of list) yield e; 
 
 describe('AssistantController route contract', () => {
   // AC3/AC6 Contract:
-  //   Expected: JWT guard + ProxyAwareThrottlerGuard installed; limit 20 per 60_000ms
+  //   Expected: JWT guard installed on the route; the throttler is NOT re-installed here.
+  //   ProxyAwareThrottlerGuard is already global (APP_GUARD, app.module.ts:73); adding it on the
+  //   controller counted every request twice (effective ~10/min). Corrected 2026-12-01 (orchestrator).
   //   Location: POST assistant/runs handler metadata
   //   Condition: static decorators (guards reject with 401 / 429 before the handler runs)
-  it('installs the JWT and proxy-aware throttler guards', () => {
+  it('installs the JWT guard and relies on the global throttler (no duplicate count)', () => {
     const guards = [
       ...(Reflect.getMetadata(GUARDS_METADATA, AssistantController) ?? []),
       ...(Reflect.getMetadata(GUARDS_METADATA, AssistantController.prototype.run) ?? []),
     ];
-    expect(guards.length).toBeGreaterThanOrEqual(2);
-    expect(guards).toContain(ProxyAwareThrottlerGuard);
+    expect(guards.length).toBeGreaterThanOrEqual(1);
+    expect(guards).not.toContain(ProxyAwareThrottlerGuard);
   });
   it('limits the route to 20 requests per minute', () => {
     const handler = AssistantController.prototype.run;

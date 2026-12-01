@@ -184,6 +184,32 @@ describe('AssistantService.run', () => {
     errSpy.mockRestore();
   });
 
+  // TC-11 / AC9 Contract: provider failure or timeout -> error{code:'model_unavailable'} then done;
+  // no result event and no action dispatched. (Added 2026-12-01 by the orchestrator with AC9.)
+  it('maps a model failure to error model_unavailable then done, with no result', async () => {
+    llm.route.mockRejectedValue(new Error('provider 503'));
+    const events = await collect(await run(msg('three design ideas')));
+    expect(types(events)).not.toContain('result');
+    const err: any = events.find((e: any) => e.type === 'error');
+    expect(err?.code).toBe('model_unavailable');
+    expect(types(events).at(-1)).toBe('done');
+  });
+  it('treats a route call slower than 30 s as model_unavailable', async () => {
+    vi.useFakeTimers();
+    try {
+      llm.route.mockImplementation((_t: string, _c: unknown, signal: AbortSignal) => new Promise((_res, rej) => {
+        signal?.addEventListener?.('abort', () => { const e: any = new Error('aborted'); e.name = 'AbortError'; rej(e); });
+      }));
+      const pending = (async () => collect(await run(msg('three design ideas'))))();
+      await vi.advanceTimersByTimeAsync(30_001);
+      const events = await pending;
+      expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('model_unavailable');
+      expect(types(events).at(-1)).toBe('done');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // TC-10 / AC8 Contract: no prompt text or listing facts in any log call.
   it('never logs prompt text or listing facts', async () => {
     const spies = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map(m => vi.spyOn(Logger.prototype, m).mockImplementation(() => undefined));
