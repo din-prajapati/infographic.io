@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useCanvasStore } from '../../hooks/useCanvasStore';
 import { useV3DesignPreview, startPreview, pickVariant, discardPreview } from '../../hooks/useV3DesignPreview';
 import { keepCandidate } from '../v3AssistantApply';
-import { createShapeElement } from '../canvasUtils';
+import { createShapeElement, createTextElement } from '../canvasUtils';
 import type { CanvasElement } from '../canvasTypes';
 
 let a: CanvasElement, b: CanvasElement;
@@ -139,6 +139,89 @@ describe('US-EDIT-046 AC8 error-path (orchestrator-added 2026-12-01)', () => {
       const res = startPreview(variants as any) as { started?: boolean; skipped: string[] };
       expect(res.started).toBe(false);
       expect(useV3DesignPreview.getState().candidate).toBeNull();
+      expect(useCanvasStore.getState().elements).toBe(ref);
+      expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    }
+  });
+});
+
+describe('US-EDIT-046 document boundaries', () => {
+  // Contract: Keep consumes one proposal and Undo/Redo restores the exact painted background.
+  it('keeps once and preserves complete background history', () => {
+    const paint = { type: 'linear' as const, angle: 90 as const, stops: [{ color: '#112233', opacity: 1 }, { color: '#445566', opacity: 0.5 }] };
+    useCanvasStore.setState({ backgroundPaint: paint });
+    startPreview([design()]);
+    expect(useV3DesignPreview.getState().document?.backgroundPaint).toBeUndefined();
+    expect(keepCandidate().kept).toBe(true);
+    expect(keepCandidate().kept).toBe(false);
+    expect(useCanvasStore.getState().history.past).toHaveLength(1);
+    useCanvasStore.getState().undo();
+    expect(useCanvasStore.getState().backgroundPaint).toEqual(paint);
+    expect(useCanvasStore.getState().elements).toEqual([a, b]);
+    useCanvasStore.getState().redo();
+    expect(useCanvasStore.getState().backgroundPaint).toBeUndefined();
+    expect(useCanvasStore.getState().backgroundColor).toBe('#112233');
+  });
+
+  // Contract: An omitted background retains the committed paint in both presentation and Keep.
+  it('preserves the existing background when no replacement was proposed', () => {
+    const paint = { type: 'solid' as const, color: '#445566', opacity: 0.5 };
+    useCanvasStore.setState({ backgroundPaint: paint });
+    startPreview([{ kind: 'design', elements: [a] }]);
+    expect(useV3DesignPreview.getState().document?.backgroundPaint).toEqual(paint);
+    keepCandidate();
+    expect(useCanvasStore.getState().backgroundPaint).toEqual(paint);
+  });
+
+  // Contract: View changes retain a usable proposal; artwork dimension/background edits invalidate it.
+  it('ignores zoom and selection but detects document changes without allowing a variant switch to reset stale', () => {
+    startPreview([design(), { kind: 'design', elements: [b] }]);
+    useCanvasStore.getState().setZoom(1.5);
+    useCanvasStore.getState().selectElement('a');
+    expect(useV3DesignPreview.getState().stale).toBe(false);
+    useCanvasStore.setState({ canvasWidth: useCanvasStore.getState().canvasWidth + 1 });
+    expect(useV3DesignPreview.getState().stale).toBe(true);
+    pickVariant(1);
+    expect(useV3DesignPreview.getState().variantIndex).toBe(0);
+    expect(keepCandidate().kept).toBe(false);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    startPreview([design()]);
+    useCanvasStore.getState().setBackgroundColor('#abcdef');
+    expect(useV3DesignPreview.getState().stale).toBe(true);
+  });
+
+  // Contract: Provider-owned input cannot alter the artwork the user reviewed after startPreview.
+  it('owns the proposal snapshot', () => {
+    const candidate = design();
+    startPreview([candidate]);
+    candidate.elements[0].x = 999;
+    candidate.backgroundColor = '#abcdef';
+    keepCandidate();
+    expect(useCanvasStore.getState().elements[0].x).toBe(a.x);
+    expect(useCanvasStore.getState().backgroundColor).toBe('#112233');
+  });
+
+  // Contract: Invalid identity/paint patches are reported, while valid colour edits clear old paint overrides.
+  it('protects element identity and validates the rendered merged document', () => {
+    useCanvasStore.setState({ elements: [{ ...a, paints: { fill: { type: 'solid', color: '#123456', opacity: 1 } } }, b] });
+    const result = startPreview([{ kind: 'patches', patches: [
+      { id: 'a', patch: { id: 'other' } },
+      { id: 'b', patch: { paints: { color: { type: 'solid', color: '#123456', opacity: 1 } } } },
+      { id: 'a', patch: { fill: '#abcdef' } },
+    ] }]);
+    expect(result.skipped).toEqual(['a', 'b']);
+    expect(useV3DesignPreview.getState().document?.elements[0]).toMatchObject({ id: 'a', fill: '#abcdef', paints: undefined });
+    expect(keepCandidate()).toEqual({ kept: true, skipped: ['a', 'b'] });
+  });
+
+  // Contract: Malformed runtime data starts no preview and performs no document/history write.
+  it('rejects malformed text, image and duplicate-id design candidates', () => {
+    const ref = useCanvasStore.getState().elements;
+    const text = { ...createTextElement(), content: undefined } as unknown as CanvasElement;
+    const image = { ...a, type: 'image', src: 'example', filters: undefined } as unknown as CanvasElement;
+    for (const elements of [[text], [image], [a, a], new Array<CanvasElement>(1)]) {
+      expect(startPreview([{ kind: 'design', elements }]).started).toBe(false);
+      expect(useV3DesignPreview.getState().error).toBe("Couldn't apply this result");
       expect(useCanvasStore.getState().elements).toBe(ref);
       expect(useCanvasStore.getState().history.past).toHaveLength(0);
     }

@@ -8,11 +8,24 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultCard } from '../assistant/ResultCard';
+import { V3Canvas } from '../V3Canvas';
+import { useCanvasStore } from '../../../../hooks/useCanvasStore';
+import { startPreview, pickVariant, discardPreview } from '../../../../hooks/useV3DesignPreview';
+import { createShapeElement } from '../../../../lib/canvasUtils';
+
+vi.mock('../../../../lib/theme-provider', () => ({ useTheme: () => ({ resolvedTheme: 'light', setTheme: vi.fn() }) }));
+vi.mock('../../../../lib/canvasState', () => ({ fitCanvasZoomToViewport: vi.fn() }));
+vi.mock('../../../../hooks/useV3ColorPanel', () => ({ useV3ColorPanel: () => ({ target: null, draft: null }), openColorPanel: vi.fn() }));
+vi.mock('../../../canvas/ShapeElement', () => ({ ShapeElement: ({ element, isSelected }: { element: { id: string; fill: string }; isSelected: boolean }) =>
+  <div data-element={element.id} data-fill={element.fill} data-selected={isSelected} /> }));
+vi.mock('../V3LinkOverlay', () => ({ V3LinkOverlay: () => <div data-testid="link-overlay" /> }));
+vi.mock('../V3ElementToolbar', () => ({ V3ElementToolbar: () => <div data-testid="element-toolbar" /> }));
+vi.mock('../../../canvas/RotationHandle', () => ({ RotationHandle: () => <div data-testid="rotation-handle" /> }));
 
 let node: HTMLDivElement, root: Root;
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 beforeEach(() => { node = document.createElement('div'); document.body.append(node); root = createRoot(node); });
-afterEach(() => { act(() => root.unmount()); node.remove(); });
+afterEach(() => { act(() => { root.unmount(); discardPreview(); }); node.remove(); });
 
 function mount(over: Record<string, unknown> = {}) {
   const props = {
@@ -101,7 +114,7 @@ describe('US-EDIT-046 ResultCard', () => {
     input.remove();
   });
 
-  it('AC8 error state shows "Couldn't apply this result" with Discard only (orchestrator-added 2026-12-01)', () => {
+  it(`AC8 error state shows "Couldn't apply this result" with Discard only (orchestrator-added 2026-12-01)`, () => {
     const props = mount({ error: "Couldn't apply this result" });
     expect(node.textContent).toContain("Couldn't apply this result");
     expect(btn('Keep')).toBeUndefined();
@@ -116,5 +129,62 @@ describe('US-EDIT-046 ResultCard', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/\b(rgb|rgba|hsl|hsla)\s*\(/i);
     expect(css).toContain('var(--v3-');
+  });
+
+  // Contract: Empty results expose only Discard; no implicit successful preview or Keep.
+  it('empty variants show the error without requiring an error prop', () => {
+    mount({ variants: [] });
+    expect(node.textContent).toContain("Couldn't apply this result");
+    expect(Array.from(node.querySelectorAll('button')).map(button => button.textContent)).toEqual(['Discard']);
+  });
+
+  // Contract: Skipped patches are disclosed at the card, and provenance starts collapsed.
+  it('reports skipped elements and renders a collapsed step list', () => {
+    mount({ skipped: ['deleted-photo', 'price'] });
+    expect(node.textContent).toContain('Not applied: deleted-photo, price');
+    expect(node.querySelector('details')!.open).toBe(false);
+    expect(Array.from(node.querySelectorAll('details li')).map(li => li.textContent)).toEqual(['Read palette', 'Recolour', 'Check contrast']);
+  });
+
+  // Contract: During applying, all accept/variant controls are disabled and cannot apply again.
+  it('blocks Keep and variant picking while applying', () => {
+    const p = mount({ applying: true });
+    expect(btn('Keep')!.disabled).toBe(true);
+    expect(btn('Bold')!.disabled).toBe(true);
+    act(() => { btn('Keep')!.click(); btn('Bold')!.click(); });
+    expect(p.onKeep).toHaveBeenCalledTimes(0);
+    expect(p.onPick).toHaveBeenCalledTimes(0);
+  });
+});
+
+describe('US-EDIT-046 canvas presentation', () => {
+  // Contract: The canvas renders only the ephemeral candidate; committed artwork/history remain unchanged.
+  it('renders the active proposal read-only, switches variants, and restores committed artwork on Discard', () => {
+    const ResizeObserverMock = class { observe() {} disconnect() {} unobserve() {} };
+    vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+    const committed = { ...createShapeElement('rectangle'), id: 'original' };
+    const first = { ...committed, id: 'warm', fill: '#ff8800' };
+    const second = { ...committed, id: 'bold', fill: '#990000' };
+    useCanvasStore.setState({ elements: [committed], selectedElementIds: ['original'], backgroundColor: '#ffffff', backgroundPaint: undefined,
+      canvasWidth: 1200, canvasHeight: 800, activeTool: 'select', history: { past: [], future: [] } });
+    act(() => { startPreview([{ kind: 'design', elements: [first], backgroundColor: '#112233' }, { kind: 'design', elements: [second] }]); root.render(<V3Canvas showLinks />); });
+    expect(node.querySelector('[data-element="warm"]')?.getAttribute('data-fill')).toBe('#ff8800');
+    expect(node.querySelector('[data-testid="design-canvas"]')?.getAttribute('data-preview')).toBe('true');
+    expect((node.querySelector('[data-testid="design-canvas"]') as HTMLElement).style.pointerEvents).toBe('none');
+    expect(node.querySelector('[data-element="warm"]')?.parentElement?.inert).toBe(true);
+    expect(node.textContent).toContain('Preview · not kept yet');
+    expect(node.querySelector('[data-testid="element-toolbar"]')).toBeNull();
+    expect(node.querySelector('[data-testid="link-overlay"]')).toBeNull();
+    expect(node.querySelector('[aria-label="Canvas settings"]')).toBeNull();
+    expect(useCanvasStore.getState().elements).toEqual([committed]);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    act(() => pickVariant(1));
+    expect(node.querySelector('[data-element="bold"]')?.getAttribute('data-fill')).toBe('#990000');
+    expect((node.querySelector('[data-testid="design-canvas"]') as HTMLElement).style.background).toBe('rgb(255, 255, 255)');
+    act(() => discardPreview());
+    expect(node.querySelector('[data-element="original"]')?.getAttribute('data-selected')).toBe('true');
+    expect(node.querySelector('[data-testid="design-canvas"]')?.getAttribute('data-preview')).toBe('false');
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    vi.unstubAllGlobals();
   });
 });
