@@ -28,11 +28,12 @@ updated: 2026-12-01
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path] Open house:** asks exactly one `question` — "When is the open house?" — with a free-text answer and **Skip**. The result previews the design with `property.status` = `OPEN HOUSE · <answer>` (Skip → `OPEN HOUSE`, and the card's "I assumed" line says the time was left off). A free-text CTA element (`agent.cta` or name "CTA") is reworded to an invitation by the text model. Price, specs, contact and photos are listed under "Not touched".
-- [ ] **AC2 [happy-path] Sold:** no question; preview sets status to `SOLD` and rewords the CTA to invite sellers (e.g. "Thinking of selling?").
-- [ ] **AC3 [happy-path] Price improved:** if the listing has a pending price change (`listingPendingChanges` includes the price), the preview applies the new price and sets status to `PRICE IMPROVED`. If not, no preview: a message "Update the price in Listing first. Your listing still says <price>." with **Open Listing**.
+- [ ] **AC1 [happy-path]:** **Open house** — asks exactly one `question` — "When is the open house?" — with a free-text answer and **Skip**. The result previews the design with `property.status` = `OPEN HOUSE · <answer>` (Skip → `OPEN HOUSE`, and the card's "I assumed" line says the time was left off). A free-text CTA element (`agent.cta` or name "CTA") is reworded to an invitation by the text model. Price, specs, contact and photos are listed under "Not touched".
+- [ ] **AC2 [happy-path]:** **Sold** — no question; preview sets status to `SOLD` and rewords the CTA to invite sellers (e.g. "Thinking of selling?").
+- [ ] **AC3 [happy-path]:** **Price improved** — if the listing has a pending price change (`listingPendingChanges` includes the price), the preview applies the new price and sets status to `PRICE IMPROVED`. If not, no preview: a message "Update the price in Listing first. Your listing still says <price>." with **Open Listing**.
 - [ ] **AC4 [contract]:** **Keep** stages the status through the listing workflow (`v3ListingActions.setPending` + `applyToDesign`) as one undo step, so the change shows in the Listing panel as a pending listing edit and is saved to the Property only through the existing **Save property** flow. The Assistant never writes the Property itself.
 - [ ] **AC5 [edge-case]:** A design with no element bound to `property.status` gets a result card that says "This design has no status label" with **Design ideas** as the next step; nothing is changed.
+- [ ] **AC7 [error-path]:** If the text model fails while rewording the CTA, the version still previews with the status change and the CTA unchanged, and the card notes "Button wording left as it was"; if the action itself fails, the card says so and the canvas is unchanged.
 - [ ] **AC6 [cost]:** All three are Free (`ASSISTANT_CREDITS['make-version'] = 0`); CTA rewording uses the text model only.
 
 ---
@@ -79,6 +80,7 @@ existing actions, STOP and ask — do not edit useV3ListingWorkflow.ts.
 | TC-EDIT-048-03 | E2E | P0 | Sold → Keep → status element shows SOLD; Listing panel shows a pending status edit; Undo reverts | 🔲 | |
 | TC-EDIT-048-04 | Unit | P0 | Price improved without a pending price change → message, no candidate | 🔲 | |
 | TC-EDIT-048-05 | Unit | P1 | Price improved with pending price → new price + PRICE IMPROVED | 🔲 | |
+| TC-EDIT-048-07 | Unit | P1 | CTA model failure → status preview offered, CTA text unchanged, note shown | 🔲 | |
 | TC-EDIT-048-06 | E2E | P1 | Design without a status element → "no status label" card, canvas unchanged | 🔲 | |
 
 ---
