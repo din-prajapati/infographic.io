@@ -1,0 +1,219 @@
+import 'reflect-metadata';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
+
+const { db } = vi.hoisted(() => ({ db: {
+  property: { findFirst: vi.fn() },
+  infographic: { findFirst: vi.fn() },
+} }));
+vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
+
+import {
+  ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS, assistantEventSchema, assistantRunRequestSchema, type AssistantEvent,
+} from '@shared/assistant';
+import { AssistantService } from '../../src/modules/assistant/assistant.service';
+import { getActionHandler } from '../../src/modules/assistant/actions/registry';
+
+// Expected exports (see report):
+//   AssistantService(llm: { route(text, context, signal): Promise<unknown>; streamText(prompt, signal): AsyncIterable<string> })
+//   service.run({ user:{id,organizationId}, body, signal }): Promise<AsyncIterable<AssistantEvent>>   (404 thrown before stream)
+//   llm.route returns: {type:'action',actionId,args} | {type:'question',text} | {type:'refusal',text}
+//   getActionHandler(id)({ args, context, user, signal }) -> AsyncIterable<AssistantEvent>
+
+const user = { id: 'user-1', organizationId: 'org-1' };
+const PRICE = '12000000';
+const propertyRow = { id: 'p1', record: { property: { name: 'Sea View Villa', address: '9 Secret Lane', amount: PRICE, currency: 'INR' }, contact: { phone: '+91 99999 11111' } } };
+
+const msg = (text: string, extra: Record<string, unknown> = {}) =>
+  ({ request: { kind: 'message', text }, selection: [], idempotencyKey: 'k1', surface: 'panel', ...extra }) as any;
+async function collect(it: AsyncIterable<AssistantEvent>) { const out: AssistantEvent[] = []; for await (const e of it) out.push(e); return out; }
+const types = (l: AssistantEvent[]) => l.map((e: any) => e.type);
+
+let llm: { route: ReturnType<typeof vi.fn>; streamText: ReturnType<typeof vi.fn> };
+let service: AssistantService;
+beforeEach(() => {
+  vi.resetAllMocks();
+  llm = { route: vi.fn(), streamText: vi.fn() };
+  db.property.findFirst.mockResolvedValue(propertyRow);
+  db.infographic.findFirst.mockResolvedValue({ id: 'd1' });
+  service = new AssistantService(llm as any);
+});
+const run = (body: any, signal = new AbortController().signal) => service.run({ user, body, signal });
+
+describe('shared contract (AC1)', () => {
+  // Contract: exact action ids and credit table
+  it('defines the five allowlisted action ids', () => {
+    expect([...ASSISTANT_ACTION_IDS].sort()).toEqual(['design-ideas', 'generate-background', 'make-version', 'photo-adjust', 'rewrite-text']);
+  });
+  it('charges 1 credit for generate-background and 0 for every other action', () => {
+    expect(ASSISTANT_CREDITS['generate-background']).toBe(1);
+    for (const id of ASSISTANT_ACTION_IDS.filter(i => i !== 'generate-background')) expect(ASSISTANT_CREDITS[id]).toBe(0);
+  });
+  it('request schema accepts both surfaces and rejects unknown surface', () => {
+    expect(assistantRunRequestSchema.safeParse(msg('hi')).success).toBe(true);
+    expect(assistantRunRequestSchema.safeParse(msg('hi', { surface: 'quick-edit' })).success).toBe(true);
+    expect(assistantRunRequestSchema.safeParse(msg('hi', { surface: 'sidebar' })).success).toBe(false);
+  });
+  it('event schema accepts known event types and rejects unknown ones', () => {
+    expect(assistantEventSchema.safeParse({ type: 'done' }).success).toBe(true);
+    expect(assistantEventSchema.safeParse({ type: 'error', code: 'unavailable', message: 'x' }).success).toBe(true);
+    expect(assistantEventSchema.safeParse({ type: 'explode' }).success).toBe(false);
+  });
+});
+
+describe('AssistantService.run', () => {
+  // TC-01 / AC2 Contract: events start with step, end with done, all parse against the union.
+  it('emits step first and done last, every event schema-valid', async () => {
+    llm.route.mockResolvedValue({ type: 'question', text: 'Which room should I focus on?' });
+    const events = await collect(await run(msg('make it nicer')));
+    expect(types(events)[0]).toBe('step');
+    expect(types(events).at(-1)).toBe('done');
+    expect(types(events)).toContain('question');
+    for (const e of events) expect(assistantEventSchema.safeParse(e).success).toBe(true);
+  });
+
+  // TC-02 / AC3 Contract: another org's / unknown property -> NotFound 404, identical body, before any stream.
+  it('scopes the property lookup to the caller organization', async () => {
+    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
+    await collect(await run(msg('hi', { propertyId: 'p1' })));
+    const where = db.property.findFirst.mock.calls[0][0].where;
+    expect(where).toMatchObject({ id: 'p1', organizationId: 'org-1' });
+  });
+  it('returns an identical 404 for another tenant property and an unknown id', async () => {
+    db.property.findFirst.mockResolvedValue(null);
+    const a = await run(msg('hi', { propertyId: 'other-tenant' })).catch(e => e);
+    const b = await run(msg('hi', { propertyId: 'does-not-exist' })).catch(e => e);
+    expect(a.getStatus()).toBe(404);
+    expect(b.getStatus()).toBe(404);
+    expect(a.getResponse()).toEqual(b.getResponse());
+    expect(llm.route).not.toHaveBeenCalled();
+  });
+  it('returns 404 for a design the caller does not own and never calls the model', async () => {
+    db.infographic.findFirst.mockResolvedValue(null);
+    const err = await run(msg('hi', { designId: 'd-other' })).catch(e => e);
+    expect(err.getStatus()).toBe(404);
+    expect(JSON.stringify(db.infographic.findFirst.mock.calls[0][0].where)).toMatch(/org-1|user-1/);
+    expect(llm.route).not.toHaveBeenCalled();
+  });
+
+  // TC-03 / AC3 Contract: model context carries the Prisma price, body-supplied price ignored.
+  it('uses the stored price and ignores body-supplied facts', async () => {
+    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
+    await collect(await run(msg('hi', { propertyId: 'p1', price: '1', facts: { price: '1' }, userId: 'evil' })));
+    const ctx = JSON.stringify(llm.route.mock.calls[0][1]);
+    expect(ctx).toContain(PRICE);
+    expect(ctx).not.toMatch(/"price":"1"/);
+    expect(ctx).not.toContain('evil');
+  });
+
+  // TC-04 / AC4 Contract: price-change request -> text refusal pointing to Listing; no action dispatched,
+  // even if the model (worst case) proposes an action.
+  it('refuses to change a listing fact and points to Listing', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { text: 'Price 1.2 Cr' } });
+    const events = await collect(await run(msg('change the price to 1.2 Cr', { propertyId: 'p1' })));
+    const text = events.find((e: any) => e.type === 'text') as any;
+    expect(text).toBeTruthy();
+    expect(text.text).toMatch(/listing/i);
+    expect(events.find((e: any) => e.type === 'error')).toBeUndefined();
+    expect(types(events).at(-1)).toBe('done');
+  });
+  it('passes through a model refusal as a text event', async () => {
+    llm.route.mockResolvedValue({ type: 'refusal', text: 'Edit that in Listing.' });
+    const events = await collect(await run(msg('change the phone number')));
+    expect((events.find((e: any) => e.type === 'text') as any).text).toBe('Edit that in Listing.');
+  });
+
+  // Quick-edit handover (AC4)
+  it.each(['generate-background', 'make-version', 'design-ideas'])('hands over %s from quick-edit with the original text', async actionId => {
+    llm.route.mockResolvedValue({ type: 'action', actionId, args: {} });
+    const events = await collect(await run(msg('make the background night', { surface: 'quick-edit' })));
+    const handover = events.find((e: any) => e.type === 'handover') as any;
+    expect(handover).toBeTruthy();
+    expect(handover.text).toBe('make the background night');
+    expect(events.find((e: any) => e.type === 'error')).toBeUndefined();
+    expect(types(events).at(-1)).toBe('done');
+  });
+  it('does not hand over the same whole-design request on the panel surface', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'design-ideas', args: {} });
+    const events = await collect(await run(msg('three design ideas')));
+    expect(types(events)).not.toContain('handover');
+  });
+
+  // TC-05 / AC4 Contract: unknown action or bad args -> error{unsupported}, nothing executed.
+  it('maps an unknown model action to error unsupported', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'delete-everything', args: {} });
+    const events = await collect(await run(msg('wipe it')));
+    expect(events.find((e: any) => e.type === 'error')).toMatchObject({ code: 'unsupported' });
+    expect(types(events).at(-1)).toBe('done');
+  });
+  it('maps args that fail the zod schema to error unsupported', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: 'not-an-object' });
+    const events = await collect(await run(msg('shorten it')));
+    expect(events.find((e: any) => e.type === 'error')).toMatchObject({ code: 'unsupported' });
+    expect(events.find((e: any) => e.type === 'error' && (e as any).code === 'unavailable')).toBeUndefined();
+  });
+  it('maps non-object / malformed model output to error unsupported', async () => {
+    llm.route.mockResolvedValue('garbage');
+    const events = await collect(await run(msg('hmm')));
+    expect(events.find((e: any) => e.type === 'error')).toMatchObject({ code: 'unsupported' });
+  });
+
+  // Direct action request dispatches through the registry (stub -> unavailable)
+  it('dispatches a direct action request and surfaces unavailable then done', async () => {
+    const body = { request: { kind: 'action', actionId: 'design-ideas', args: {} }, selection: [], idempotencyKey: 'k', surface: 'panel' };
+    const events = await collect(await run(body));
+    const tail = events.filter((e: any) => e.type !== 'step');
+    expect(tail.map((e: any) => e.type)).toEqual(['error', 'done']);
+    expect((tail[0] as any).code).toBe('unavailable');
+    expect(llm.route).not.toHaveBeenCalled();
+  });
+
+  // TC-08 / AC7 Contract: caller's AbortSignal reaches the model; abort is not logged as failure.
+  it('forwards the abort signal to the model router', async () => {
+    const ac = new AbortController();
+    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
+    await collect(await run(msg('hi'), ac.signal));
+    expect(llm.route.mock.calls[0][2]).toBe(ac.signal);
+  });
+  it('does not log an error when the model call is aborted', async () => {
+    const errSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const ac = new AbortController();
+    llm.route.mockImplementation(async () => { ac.abort(); const e: any = new Error('aborted'); e.name = 'AbortError'; throw e; });
+    await collect(await run(msg('hi'), ac.signal)).catch(() => undefined);
+    expect(errSpy).not.toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+
+  // TC-10 / AC8 Contract: no prompt text or listing facts in any log call.
+  it('never logs prompt text or listing facts', async () => {
+    const spies = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map(m => vi.spyOn(Logger.prototype, m).mockImplementation(() => undefined));
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const errConsole = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const secretPrompt = 'SECRET-PROMPT-ZEBRA please mention 9 Secret Lane';
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'design-ideas', args: {} });
+    await collect(await run(msg(secretPrompt, { propertyId: 'p1' })));
+    llm.route.mockRejectedValue(new Error('boom'));
+    await collect(await run(msg(secretPrompt, { propertyId: 'p1' }))).catch(() => undefined);
+    const logged = JSON.stringify([...spies.flatMap(s => s.mock.calls), ...logSpy.mock.calls, ...errConsole.mock.calls]);
+    for (const secret of ['SECRET-PROMPT-ZEBRA', '9 Secret Lane', '+91 99999 11111', 'Sea View Villa', PRICE]) {
+      expect(logged).not.toContain(secret);
+    }
+    [...spies, logSpy, errConsole].forEach(s => s.mockRestore());
+  });
+});
+
+describe('action registry stubs (AC5)', () => {
+  // TC-06 Contract: each of the five ids resolves to a handler that emits error{unavailable} then done.
+  it.each([...ASSISTANT_ACTION_IDS])('%s emits unavailable then done', async id => {
+    const handler = getActionHandler(id);
+    expect(typeof handler).toBe('function');
+    const events = await collect(handler({ args: {}, context: {}, user, signal: new AbortController().signal } as any));
+    const tail = events.filter((e: any) => e.type !== 'step');
+    expect(tail.map((e: any) => e.type)).toEqual(['error', 'done']);
+    expect((tail[0] as any).code).toBe('unavailable');
+    expect(events.find((e: any) => e.type === 'cost')).toBeUndefined();
+  });
+  it('returns no handler for an unknown id', () => {
+    expect(getActionHandler('nope' as any)).toBeUndefined();
+  });
+});
