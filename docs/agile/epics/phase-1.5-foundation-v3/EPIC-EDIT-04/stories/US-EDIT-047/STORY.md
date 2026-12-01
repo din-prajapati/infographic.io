@@ -32,7 +32,7 @@ updated: 2026-12-01
 - [ ] **AC2 [happy-path]:** The client resolver loads each template's canvas data, builds a candidate with the existing `createDesignFromTemplate(source, record, listingId, version)` using the **applied** listing record, and shows them in `ResultCard` named by template, with "Changed: Layout, Colours" and "Not touched: your listing facts".
 - [ ] **AC3 [happy-path]:** **Keep** replaces the canvas with the chosen candidate as one undo step and records the template origin (`setCanvasOrigin({templateId})`); linked elements stay linked to the listing.
 - [ ] **AC4 [edge-case]:** No listing applied → the result asks one question: "Which listing?" with an **Open Listing** action; no candidates are built from empty facts.
-- [ ] **AC5 [edge-case]:** A template that fails to load is dropped; with zero usable templates the card says so and offers **Pick a template**.
+- [ ] **AC5 [error-path]:** A template that fails to load is dropped; with zero usable templates the card says so and offers **Pick a template**.
 
 ---
 

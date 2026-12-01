@@ -28,11 +28,11 @@ updated: 2026-12-01
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path] Light:** On an image element, Quick edit shows **Light › Brighten** and **Light › Warmer tone** (Free, instant, no server call). Brighten previews `filters.brightness` +18 and `filters.saturation` +8 (clamped to existing limits); Warmer previews a warm `colorOverlay` at low opacity. Keep = one undo step.
-- [ ] **AC2 [happy-path] Framing:** **Framing › Re-centre on the home** (photo) / **Re-centre on the face** (`agent.photo`) calls `photo-adjust`; a vision model returns a focal point as fractions (0–1) of the image. The client converts it to the element's existing `crop` so the subject is centred at the current aspect ratio; preview, then Keep.
+- [ ] **AC1 [happy-path]:** **Light** — On an image element, Quick edit shows **Light › Brighten** and **Light › Warmer tone** (Free, instant, no server call). Brighten previews `filters.brightness` +18 and `filters.saturation` +8 (clamped to existing limits); Warmer previews a warm `colorOverlay` at low opacity. Keep = one undo step.
+- [ ] **AC2 [happy-path]:** **Framing** — **Framing › Re-centre on the home** (photo) / **Re-centre on the face** (`agent.photo`) calls `photo-adjust`; a vision model returns a focal point as fractions (0–1) of the image. The client converts it to the element's existing `crop` so the subject is centred at the current aspect ratio; preview, then Keep.
 - [ ] **AC3 [guard]:** The box for a listing photo states "Listing photo. I can re-frame it and adjust the light. I won't add, remove or re-angle anything." Typed requests to add/remove objects, change angle or stage furniture get the refusal, never an image-model call.
 - [ ] **AC4 [edge-case]:** The image goes to the vision model by URL (`aiSourceUrl` or an uploaded `https` src). A `data:` source is not sent (100 kB body limit); the menu explains "Re-centre needs the photo uploaded" and Light still works.
-- [ ] **AC5 [edge-case]:** A focal point outside 0–1, or a model failure → "Couldn't find the subject"; nothing previews.
+- [ ] **AC5 [error-path]:** A focal point outside 0–1, or a model failure → "Couldn't find the subject"; nothing previews.
 
 ---
 
