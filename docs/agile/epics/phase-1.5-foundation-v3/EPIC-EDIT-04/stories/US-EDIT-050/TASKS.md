@@ -10,7 +10,8 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-050](./STORY.md) · **Branch:** `feat/edit/us-edit-050-quick-edit-photo` · **PR:** #_____
 > **PR scope:** Fill the photo menu and `photo-adjust` action stubs.
 
-## Four-Pillars Pre-flight
+> **Wave B scope (2026-12-01): implement T1 + the pure `client/src/lib/v3PhotoAdjust.ts` (+ its test) ONLY.** Do NOT create `quick-edit/menus/photo.ts`: that stub is created by US-AI-015; the menu resumes after 015 merges.
+
 
 - [ ] **Brain** — spec §6 "Corrections" tier (free, no label); mockup v4 scene 10.
 - [ ] **Muscle** — US-AI-015 merged; a placed listing photo has an `https` src or `aiSourceUrl` locally.
