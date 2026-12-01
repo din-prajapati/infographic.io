@@ -69,6 +69,9 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/__tests__/ResultCard.spec.tsx` | T4 | AC12/AC13 cases |
 | `client/src/lib/__tests__/v3AssistantApply.spec.ts` | T4 | AC10/AC11 cases |
 | `client/src/components/editor/v3/assistant/__tests__/assistantAdapter.spec.ts` | T4 | new |
+| `client/src/components/editor/v3/assistant/AssistantText.tsx` | T2 | new — plain-text renderer (AC9) |
+| `client/src/components/editor/v3/assistant/__tests__/AssistantText.spec.tsx` | T4 | new |
+| `client/src/hooks/__tests__/useV3Assistant.spec.ts` | T4 | new |
 | `e2e/editor/v3-assistant-panel.spec.ts` | T4 | new |
 
 ---

@@ -188,3 +188,83 @@ describe('US-EDIT-046 canvas presentation', () => {
     vi.unstubAllGlobals();
   });
 });
+
+// ---- US-EDIT-023 AC12 / AC13 (written before implementation) ----
+describe('US-EDIT-023 ResultCard live region + Keep reset', () => {
+  const baseProps = () => ({
+    title: 'Warmer palette', variants: [{ name: 'Warm' }], activeIndex: 0, changed: ['Colours'], notTouched: ['Photos'],
+    steps: ['Read'], stale: false, onPick: vi.fn(), onDiscard: vi.fn(), onRetry: vi.fn(),
+  });
+  const keepBtn = () => btn('Keep') as HTMLButtonElement;
+
+  // AC12 Contract: Expected the [aria-live] node is connected to the document EMPTY; text arrives afterwards.
+  it('TC-13 live region is mounted before its text is set', async () => {
+    const connectedText: string[] = [];
+    const rec = (n: Node) => {
+      if (!(n instanceof Element)) return;
+      const live = n.matches('[aria-live]') ? n : n.querySelector('[aria-live]');
+      if (live && live.isConnected) connectedText.push(live.textContent ?? '');
+    };
+    const ia = Node.prototype.appendChild, ib = Node.prototype.insertBefore;
+    Node.prototype.appendChild = function <T extends Node>(this: Node, c: T): T { const r = ia.call(this, c) as T; rec(c); return r; };
+    Node.prototype.insertBefore = function <T extends Node>(this: Node, c: T, ref: Node | null): T { const r = ib.call(this, c, ref) as T; rec(c); return r; };
+    try {
+      act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={vi.fn()} />));
+      await act(async () => { await Promise.resolve(); });
+    } finally { Node.prototype.appendChild = ia; Node.prototype.insertBefore = ib; }
+    expect(connectedText.length).toBeGreaterThan(0);
+    expect(connectedText[0]).toBe('');
+    expect(node.querySelector('[aria-live]')?.textContent).toMatch(/Result ready/);
+  });
+
+  it('TC-13 only one live region announces the result (card does not duplicate the canvas caption)', () => {
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={vi.fn()} />));
+    expect(node.querySelectorAll('[aria-live]').length).toBe(1);
+  });
+
+  // AC13 Contract: Keep returns {kept:false} / rejects -> Keep enabled again
+  it('TC-14 Keep is re-enabled when onKeep resolves {kept:false}', async () => {
+    const onKeep = vi.fn().mockResolvedValue({ kept: false, skipped: [] });
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    act(() => keepBtn().click());
+    expect(onKeep).toHaveBeenCalledTimes(1);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(keepBtn().disabled).toBe(false);
+    act(() => keepBtn().click());
+    expect(onKeep).toHaveBeenCalledTimes(2);
+  });
+
+  it('TC-14 Keep is re-enabled when onKeep returns {kept:false} synchronously', async () => {
+    const onKeep = vi.fn().mockReturnValue({ kept: false, skipped: [] });
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    await act(async () => { keepBtn().click(); });
+    expect(keepBtn().disabled).toBe(false);
+  });
+
+  it('TC-14 Keep is re-enabled when onKeep rejects', async () => {
+    const onKeep = vi.fn().mockRejectedValue(new Error('boom'));
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    await act(async () => { keepBtn().click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(keepBtn().disabled).toBe(false);
+  });
+
+  it('TC-14 Keep stays disabled after a successful keep ({kept:true}) - no double accept', async () => {
+    const onKeep = vi.fn().mockResolvedValue({ kept: true, skipped: [] });
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    await act(async () => { keepBtn().click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(keepBtn().disabled).toBe(true);
+    act(() => keepBtn().click());
+    expect(onKeep).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-14 a new result prop re-enables Keep', async () => {
+    const onKeep = vi.fn().mockReturnValue(new Promise(() => {}));
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    act(() => keepBtn().click());
+    expect(keepBtn().disabled).toBe(true);
+    act(() => root.render(<ResultCard {...(baseProps() as any)} title="Bolder palette" variants={[{ name: 'Bold' }]} onKeep={onKeep} />));
+    expect(keepBtn().disabled).toBe(false);
+  });
+});
