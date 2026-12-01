@@ -1,0 +1,93 @@
+---
+title: Story Card — US-EDIT-048
+type: story
+tags: [orion, story, phase-1.5, ai-assistant, lifecycle]
+updated: 2026-12-01
+---
+
+# Story Card — US-EDIT-048 — Make a version: Open house, Sold, Price improved
+
+> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Epic:** [EPIC-EDIT-04](../../EPIC.md)
+> **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
+> **Size:** M
+> **Depends on:** US-EDIT-045, US-EDIT-023, US-EDIT-046, US-EDIT-052 (status element on curated templates)
+> **Author / reviewer:** Claude (code-agent, Sonnet) / Codex
+> **Created:** 2026-12-01 | **Closed:** —
+> **Source:** [Spec 2026-11-15 §4 call 15](../../../../../../research/2026-11-15-LOVART-AI-ASSISTANT-SPEC.md) · mockup v4 scene 5 · decision D3 (pulled forward from US-KIT-004, approved 2026-12-01)
+
+---
+
+## Story
+
+*As* an agent whose listing moves from Just listed to Open house to Sold
+*I want* the Assistant to turn my current design into the next version in one step
+*So that* I stop rebuilding the same poster every time the listing's status changes
+
+---
+
+## Acceptance Criteria
+
+- [ ] **AC1 [happy-path] Open house:** asks exactly one `question` — "When is the open house?" — with a free-text answer and **Skip**. The result previews the design with `property.status` = `OPEN HOUSE · <answer>` (Skip → `OPEN HOUSE`, and the card's "I assumed" line says the time was left off). A free-text CTA element (`agent.cta` or name "CTA") is reworded to an invitation by the text model. Price, specs, contact and photos are listed under "Not touched".
+- [ ] **AC2 [happy-path] Sold:** no question; preview sets status to `SOLD` and rewords the CTA to invite sellers (e.g. "Thinking of selling?").
+- [ ] **AC3 [happy-path] Price improved:** if the listing has a pending price change (`listingPendingChanges` includes the price), the preview applies the new price and sets status to `PRICE IMPROVED`. If not, no preview: a message "Update the price in Listing first. Your listing still says <price>." with **Open Listing**.
+- [ ] **AC4 [contract]:** **Keep** stages the status through the listing workflow (`v3ListingActions.setPending` + `applyToDesign`) as one undo step, so the change shows in the Listing panel as a pending listing edit and is saved to the Property only through the existing **Save property** flow. The Assistant never writes the Property itself.
+- [ ] **AC5 [edge-case]:** A design with no element bound to `property.status` gets a result card that says "This design has no status label" with **Design ideas** as the next step; nothing is changed.
+- [ ] **AC6 [cost]:** All three are Free (`ASSISTANT_CREDITS['make-version'] = 0`); CTA rewording uses the text model only.
+
+---
+
+## Out of Scope
+
+- Festival greeting version (it is a background — US-EDIT-051)
+- Multi-asset lifecycle kits, scheduling, or posting (EPIC-KIT-01)
+- Editing the open-house date as a structured field (`openHouse.date` slot) — v1 writes status text only
+
+---
+
+## Engineering / PR
+
+- **Branch:** `feat/edit/us-edit-048-make-a-version` · **PR:** #_____
+- **Primary files touched:** [TASKS.md](./TASKS.md)
+
+---
+
+## AI Implementation Prompt
+
+```
+Story: US-EDIT-048 — Make a version (Open house / Sold / Price improved), free, via the listing workflow
+Read STORY.md then TASKS.md in docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-048/.
+VERIFIED CONTEXT (2026-12-01):
+- property.status is a free string on the listing (shared/listingWorkflow.ts:6); resolveSlot maps
+  'property.status' → p.status (client/src/lib/v3ListingWorkflow.ts:23-37).
+- Listing actions: v3ListingActions in client/src/hooks/useV3ListingWorkflow.ts:68 — setPending, applyToDesign,
+  undoLastApply …; listingPendingChanges(snapshot) in v3ListingWorkflow.ts:94; applyListingSnapshot is pure (62)
+  and is how to build the preview candidate without touching the store.
+- CTA elements in curated templates use slot 'agent.cta' (premium-templates.data.ts:393).
+Rules: replace only your stubs + tests; gates; report ≤10 lines. If Keep cannot be one undo step with the
+existing actions, STOP and ask — do not edit useV3ListingWorkflow.ts.
+```
+
+---
+
+## Test Cases
+
+| TC ID | Type | Priority | Scenario | Status | Finding |
+|-------|------|:--------:|----------|:------:|---------|
+| TC-EDIT-048-01 | Unit | P0 | Open house + "Sun 15 Nov · 4–6 pm" → candidate status text exact; price/contact elements identical | 🔲 | |
+| TC-EDIT-048-02 | Unit | P0 | Open house + Skip → `OPEN HOUSE` and an `assumed` line | 🔲 | |
+| TC-EDIT-048-03 | E2E | P0 | Sold → Keep → status element shows SOLD; Listing panel shows a pending status edit; Undo reverts | 🔲 | |
+| TC-EDIT-048-04 | Unit | P0 | Price improved without a pending price change → message, no candidate | 🔲 | |
+| TC-EDIT-048-05 | Unit | P1 | Price improved with pending price → new price + PRICE IMPROVED | 🔲 | |
+| TC-EDIT-048-06 | E2E | P1 | Design without a status element → "no status label" card, canvas unchanged | 🔲 | |
+
+---
+
+## Definition of Done
+
+- [ ] All ACs ✅ · Gate 1 + editor E2E · reviewed by Codex · squash-merged
+- [ ] EPIC-KIT-01 / US-KIT-004 notes that Open house / Sold / Price improved shipped here
+
+---
+
+*Story hardened: 2026-12-01*

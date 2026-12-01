@@ -1,48 +1,61 @@
 ---
 title: M-EDIT-08-ai-assistant — AI Assistant
 type: milestone
-tags: [orion, milestone, phase-1.5]
-updated: 2026-10-29
+tags: [orion, milestone, phase-1.5, ai-assistant]
+updated: 2026-12-01
 ---
 
 # M-EDIT-08-ai-assistant — AI Assistant
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🔲 Not Started
-> **Target date:** TBD (Phase 1.5 sequence — see the [phase README](../../README.md))
+> **Status:** 🔲 Not Started — all 11 stories hardened 2026-12-01; execution per the [runbook](./M-EDIT-08-RUNBOOK.md)
+> **Milestone branch:** `feat/edit/m-08-ai-assistant` (from `main` @ `a8de8f2`)
+> **Target date:** TBD — estimate ~6 working days with three lanes (runbook §1)
 
 ---
 
 ## Goal
 
-AI lives in one Assistant panel with two tasks — Create design and Generate Background — refine chips, and a visible credit cost.
+Ship AI inside the V3 editor without AI Studio: one streaming **Assistant panel** (assistant-ui) for whole-design work — Design ideas, Make a version, Generate a background — and **Quick edit** on a selected element for wording, language, fit and photo light/framing. Text actions are free; image generation spends the existing monthly generation quota. Direction: [spec 2026-11-15](../../../../../research/2026-11-15-LOVART-AI-ASSISTANT-SPEC.md) (Quick edit + panel) and mockup `Mockups/buildographic-ai-assistant-v4/`.
 
 ---
 
 ## Stories in this Milestone
 
-| Order | Story | Title | Size | Blocked By | Status | PR |
-|:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-EDIT-023](../stories/US-EDIT-023/STORY.md) | AI Assistant — Create design or Generate Background | L | US-PROP-003, US-EDIT-009 | 🔲 | — |
-| 2 | [US-AI-015](../stories/US-AI-015/STORY.md) | Quick Refine chips (re-scoped) | M | US-EDIT-023 | 🔲 | — |
-| 2 | [US-EDIT-008](../stories/US-EDIT-008/STORY.md) | Editable quota badge + charge confirmation | M | US-EDIT-023 | 🔲 | — |
+| Order | Story | Title | Size | Blocked By | Lane | Status | PR |
+|:-----:|-------|-------|:----:|------------|:----:|:------:|:--:|
+| 1 | [US-EDIT-045](../stories/US-EDIT-045/STORY.md) | Assistant run endpoint: streaming, allowlisted actions, server-loaded context | M | — | A | 🔲 | — |
+| 1 | [US-EDIT-052](../stories/US-EDIT-052/STORY.md) | Curated listing templates show Sale/rent and listing status (BL-58) | S | — | B | 🔲 | — |
+| 1 | [US-EDIT-046](../stories/US-EDIT-046/STORY.md) | Result card and canvas preview: Keep or Discard, one undo step | M | — | B | 🔲 | — |
+| 2 | [US-EDIT-023](../stories/US-EDIT-023/STORY.md) | Assistant panel on assistant-ui: home, streaming thread, composer | M | 045, 046 | A | 🔲 | — |
+| 3 | [US-EDIT-047](../stories/US-EDIT-047/STORY.md) | Design ideas from my listing | M | 023 | B | 🔲 | — |
+| 3 | [US-EDIT-048](../stories/US-EDIT-048/STORY.md) | Make a version: Open house, Sold, Price improved | M | 023, 052 | A | 🔲 | — |
+| 3 | [US-AI-015](../stories/US-AI-015/STORY.md) | Quick edit: element menus, text wording and language | M | 023, 046 | C | 🔲 | — |
+| 4 | [US-EDIT-049](../stories/US-EDIT-049/STORY.md) | Quick edit: Fit text to its box (no AI) | S | 015 | C | 🔲 | — |
+| 4 | [US-EDIT-050](../stories/US-EDIT-050/STORY.md) | Quick edit for photos: re-centre, brighten, warmer tone | M | 015 | B | 🔲 | — |
+| 4 | [US-EDIT-008](../stories/US-EDIT-008/STORY.md) | Cost on every AI action and the monthly allowance in the Assistant | M | 023 | A | 🔲 | — |
+| 5 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M | 008 | A | 🔲 | — |
 
 ---
 
 ## Acceptance (Milestone Done When…)
 
-- [ ] The floating chat is gone; pasted listing text lands in the Property via review
-- [ ] Generate Background never changes linked text
-- [ ] Every AI action shows its credit cost before it runs
-- [ ] All stories above have status ✅ Done
-- [ ] Verification gates pass for affected domains
+- [ ] V3 no longer mounts `AIChatBox`; the Assistant panel streams from `POST /api/v1/assistant/runs`
+- [ ] Every AI result previews on the canvas and changes nothing until Keep; one Undo reverses it
+- [ ] No AI action changes a listing fact (price, specs, contact); requests to do so point to Listing
+- [ ] Generate a background never changes any text element
+- [ ] Every AI action shows its cost before it runs; paid runs use the existing monthly quota
+- [ ] All stories above ✅ Done · Gate 1 green on the milestone branch · Gemini whole-milestone verify passed
+- [ ] Owner demo on staging: listing → Design ideas → Hindi headline → Sold version → festival backdrop
 
 ---
 
 ## Notes / Blockers
 
-- US-AI-015 and US-EDIT-008 were written before this restructure; re-scope both with `/new-story` against the Assistant.
+- Decisions D1–D5 are recorded in the runbook §0 (streaming on assistant-ui; existing quota; lifecycle versions pulled from US-KIT-004; proven templates for Design ideas; text effects deferred).
+- Production still serves pre-V3 code (BL-57). This milestone merges to `main` → staging only; production follows the existing promotion gates.
+- Wave 3 (paid image edits: remove background, upscale, day-to-dusk) is **not** in this milestone; decide it from agent feedback on the staging demo.
 
 ---
 
-*Milestone created: 2026-10-29*
+*Milestone created: 2026-10-29 · re-planned and hardened: 2026-12-01*
