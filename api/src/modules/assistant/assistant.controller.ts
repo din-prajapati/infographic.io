@@ -4,14 +4,14 @@ import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { assistantRunRequestSchema } from '@shared/assistant';
-import { ProxyAwareThrottlerGuard } from '../../common/guards/proxy-aware-throttler.guard';
 import { AssistantService } from './assistant.service';
 
 type AuthedUser = { id: string; organizationId?: string | null; organization?: { planTier?: string | null } | null };
 
 @ApiTags('assistant')
 @Controller('assistant')
-@UseGuards(AuthGuard('jwt'), ProxyAwareThrottlerGuard)
+// The rate limit is enforced by the global ProxyAwareThrottlerGuard (APP_GUARD); adding it here would count each request twice.
+@UseGuards(AuthGuard('jwt'))
 export class AssistantController {
   constructor(@Inject(AssistantService) private readonly assistant: AssistantService) {}
 
