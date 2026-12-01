@@ -87,3 +87,101 @@ describe('US-EDIT-023 AC4 question options', () => {
     expect(chipLabels()).toEqual(['Skip']);
   });
 });
+
+// ---- PR #100 Codex re-review additions ----
+const renderPanel = (designId: string) => act(() => root.render(<V3AssistantPanel designId={designId} propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />));
+const hang = () => new Response(new ReadableStream({ start() { /* never closes: run stays active */ } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+
+// AC4 Contract:
+//   Expected: paid pill + edited text => Send still labelled "1 credit"; ONE POST, request.kind 'action', actionId 'generate-background', edited text as args.instruction
+//   Location: Send button cost + POST body.request
+//   Condition: click "Generate a background", extend the composer text, click Send
+describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
+  it('keeps the credit label and sends an action request carrying the edited text', async () => {
+    act(() => find('Generate a background')!.click());
+    type('Generate a background of a sunny lounge');
+    await flush();
+    expect((node.querySelector('.v3-assistant-send') as HTMLElement).textContent).toContain('1 credit');
+    send();
+    await flush();
+    expect(posts()).toHaveLength(1);
+    const request = bodyOf(0).request;
+    expect(request).toMatchObject({ kind: 'action', actionId: 'generate-background' });
+    expect(request.args.instruction).toBe('Generate a background of a sunny lounge');
+  });
+  it('negative: plain typed text without a pill is still a message', async () => {
+    type('hello there'); send(); await flush();
+    expect(bodyOf(0).request).toMatchObject({ kind: 'message', text: 'hello there' });
+  });
+});
+
+// AC7 Contract:
+//   Expected: History is per design; switching design A -> B -> A restores A threads, selectable with messages shown
+//   Location: History nav + thread messages
+//   Condition: conversation on A, panel re-rendered with designId B, then A
+describe('US-EDIT-023 AC7 conversations per design', () => {
+  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history li button')).map(b => b.textContent?.trim());
+  const openHistory = () => act(() => find('History')!.click());
+  it('design B starts empty, records its own thread, and A is restored with usable messages', async () => {
+    type('alpha question'); send(); await flush();
+    renderPanel('d2'); await flush();
+    openHistory();
+    expect(historyItems()).toEqual([]);
+    act(() => find('History')!.click());
+    type('beta question'); send(); await flush();
+    openHistory();
+    expect(historyItems()).toEqual(['beta question']);
+    renderPanel('d1'); await flush();
+    if (!node.querySelector('.v3-assistant-history')) openHistory();
+    expect(historyItems()).toEqual(['alpha question']);
+    act(() => find('alpha question')!.click());
+    await flush();
+    expect(node.textContent).toContain('alpha question');
+    expect(node.textContent).not.toContain('beta question');
+  });
+});
+
+// AC6 Contract:
+//   Expected: network failure keeps the composer text and shows the error
+//   Location: composer textarea value + .v3-assistant-error
+//   Condition: fetch rejects with TypeError on Send
+describe('US-EDIT-023 AC6 network failure keeps the draft', () => {
+  it('composer text is not cleared and an error is visible', async () => {
+    fetchMock.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
+    type('please redesign my flyer'); send(); await flush();
+    expect(posts()).toHaveLength(1);
+    expect(input().value).toBe('please redesign my flyer');
+    expect(node.querySelector('.v3-assistant-error')).not.toBeNull();
+  });
+});
+
+// AC8 Contract:
+//   Expected: closing (Collapse button / Escape) mid-run leaves the fetch signal un-aborted and never replays the request on reopen
+//   Location: fetch init.signal; POST count
+//   Condition: run active (stream never ends), panel closed then reopened
+describe('US-EDIT-023 AC8 closing never aborts or replays a run', () => {
+  const start = async () => {
+    let signal: AbortSignal | undefined;
+    fetchMock.mockImplementationOnce(async (_u: unknown, init: RequestInit) => { signal = init.signal as AbortSignal; return hang(); });
+    type('long running ask'); send(); await flush();
+    expect(posts()).toHaveLength(1);
+    return () => signal!;
+  };
+  it('Collapse keeps the run alive and reopening does not re-POST', async () => {
+    const sig = await start();
+    act(() => find('Close Assistant')!.click()); await flush();
+    expect(sig().aborted).toBe(false);
+    openAssistant(); await flush();
+    expect(sig().aborted).toBe(false);
+    expect(posts()).toHaveLength(1);
+  });
+  it('Escape keeps the run alive and reopening does not re-POST', async () => {
+    const sig = await start();
+    act(() => { input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    await flush();
+    expect(sig().aborted).toBe(false);
+    openAssistant(); await flush();
+    expect(sig().aborted).toBe(false);
+    expect(posts()).toHaveLength(1);
+  });
+});

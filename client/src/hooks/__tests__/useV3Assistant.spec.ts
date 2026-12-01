@@ -55,3 +55,29 @@ describe('US-EDIT-023 useV3Assistant', () => {
     expect(s().conversations).toHaveLength(1);
   });
 });
+
+// AC7 per-design contract (PR #100 review). Required API: setAssistantDesign(designId: string | null)
+//   switches which design {conversations, activeId} the store exposes; each design keeps its own; draft/open are global.
+import { setAssistantDesign } from '../useV3Assistant';
+describe('US-EDIT-023 AC7 per-design conversations', () => {
+  it('B shows empty history, records its own, and returning to A restores A and its selectable threads', () => {
+    setAssistantDesign('A');
+    const a1 = startConversation('A one'); const a2 = startConversation('A two');
+    setAssistantDesign('B');
+    expect(s().conversations).toEqual([]);
+    expect(s().activeId).toBeNull();
+    const b1 = startConversation('B one');
+    expect(s().conversations.map(c => c.id)).toEqual([b1]);
+    setAssistantDesign('A');
+    expect(s().conversations.map(c => c.id)).toEqual([a2, a1]);
+    selectConversation(a1);
+    expect(s().activeId).toBe(a1);
+    selectConversation(b1); // belongs to B: ignored
+    expect(s().activeId).toBe(a1);
+  });
+  it('negative: resetAssistantSession clears every design', () => {
+    setAssistantDesign('A'); startConversation('x'); setAssistantDesign('B'); startConversation('y');
+    resetAssistantSession(); setAssistantDesign('A');
+    expect(s().conversations).toEqual([]);
+  });
+});
