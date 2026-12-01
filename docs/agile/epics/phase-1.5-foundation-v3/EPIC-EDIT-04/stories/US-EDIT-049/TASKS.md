@@ -35,6 +35,7 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/quick-edit/menus/fit.ts` | T1 | replace stub |
 | `client/src/lib/__tests__/v3FitText.spec.ts` | T2 | new |
 | `e2e/editor/v3-quick-edit-fit.spec.ts` | T2 | new |
+| `client/src/lib/canvasExport.ts` | T1 | extract + export the renderer's text-height measure for reuse (AC4, approved 2026-12-01) |
 
 ## Test Commands
 
