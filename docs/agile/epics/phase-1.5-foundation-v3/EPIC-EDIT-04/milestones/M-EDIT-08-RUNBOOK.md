@@ -105,6 +105,7 @@ ORION agents are pinned to Sonnet: Opus runs need an explicit `model: opus` over
 - 015: toolbar `V3ElementToolbar.tsx` (responsive `ToolbarGroup` priorities); bindings in the listing snapshot.
 - 050: `ImageElement.filters`, `colorOverlay`, `crop`, `aiSourceUrl` (`canvasTypes.ts:106-150`).
 - 008: quota `GET /infographics/generations/usage/quota`; client call `api.ts:391`.
+- **All action stories (047, 048, 050, 051, US-AI-015):** model calls made *inside* a handler are not covered by US-EDIT-045's 30 s route timeout (handlers get the caller's signal). Wrap handler `streamText`/vision calls with the same child-signal timeout helper from `assistant.service.ts` (export it if needed — it is in 045's file map; coordinate, do not copy). Prompt budget: `assistant-llm.service.ts` caps prompts at 8000 chars.
 - 051: `POST /infographics/generations` + `photoReference` → composition `background`; status/variations `api.ts:406-416`.
 
 **Self-service — fix these, do not ask:**
