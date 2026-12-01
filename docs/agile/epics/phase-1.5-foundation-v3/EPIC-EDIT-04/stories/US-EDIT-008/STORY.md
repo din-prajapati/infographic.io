@@ -1,154 +1,71 @@
 ---
 title: Story Card — US-EDIT-008
 type: story
-tags: [orion, edit, quota, billing-ux]
-updated: 2026-08-26
+tags: [orion, edit, quota, billing-ux, ai-assistant]
+updated: 2026-12-01
 ---
 
-# Story Card — US-EDIT-008
+# Story Card — US-EDIT-008 — Cost on every AI action and the monthly allowance in the Assistant
 
-> **Status:** 🔲 Not Started
+> **Status:** 🔲 Not Started — re-scoped and hardened 2026-12-01
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
-> **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) — split from US-EDIT-005 AC4; unassigned until 2026-10-29
-> **Moved 2026-10-29:** from EPIC-EDIT-03 (Phase 1) to EPIC-EDIT-04 / M-EDIT-08 (Phase 1.5) by the Phase 1.5 restructure — [ADR-003](../../../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md). The quota badge now sits on the AI Assistant and on Make editable.
+> **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
-> **Deferred from:** [US-EDIT-005](../../../../phase-1-ai-core/EPIC-EDIT-03/stories/US-EDIT-005/STORY.md) AC4 — descoped 2026-08-26 so that
-> story could close on the value it had actually delivered.
-> **Created:** 2026-08-26 | **Closed:** —
+> **Depends on:** US-EDIT-045 (`ASSISTANT_CREDITS`), US-EDIT-023 (panel header, pills, send button)
+> **Author / reviewer:** Claude (code-agent, Sonnet; read-only quota display) / Codex
+> **Created:** 2026-08-26 | **Re-scoped:** 2026-12-01 | **Closed:** —
+> **Source:** [Spec 2026-11-15 §3.1 "Cost", §4](../../../../../../research/2026-11-15-LOVART-AI-ASSISTANT-SPEC.md) · [UX spec §8.4](../../../../../../research/2026-11-14-LOVART-AI-ASSISTANT-UI-UX-SPEC.md) · decision D2 (paid actions use the existing generation quota, approved 2026-12-01)
+
+**Re-scope note (2026-12-01):** the 2026-08-26 card targeted the legacy `CanvasEditToolbar` compose badge (US-EDIT-005 AC4). V3 is now the default editor and the M-EDIT-08 milestone note asks to re-scope this card against the Assistant. The compose cache-hit / credit-consumed signal moved to the backlog as **BL-60**, unchanged in substance.
 
 ---
 
 ## Story
 
-*As* a customer on a paid plan
-*I want* to see my editable-design allowance change at the exact moment an extraction is charged
-*So that* I can tell a free extraction from one I paid for, instead of discovering the difference
-on an invoice
-
----
-
-## Why this is a separate story
-
-US-EDIT-005 built the "Edit elements" control and delivered AC1/2/3/5. AC4 — the quota badge
-decrementing at the moment of charge — could not be built honestly, for a **structural** reason
-rather than an incomplete one:
-
-`POST /:id/compose` never returns `isCacheHit` or `isExtraCompose` to the client. Both are local
-variables in `generations.service.ts` (confirmed absent from `composed-design.types.ts` on
-`main`). The client therefore has no way to distinguish:
-
-- a **cache hit** — free on every tier
-- a **first compose** — free under the FREE lifetime trial, and free as the first distinct
-  variation on a paid tier
-- an **extra compose** — the one case that actually spends a credit
-
-Showing a charge-specific confirmation without that signal means guessing. US-EDIT-005
-deliberately refused to fake it, and that refusal still stands — this story exists to supply the
-missing signal rather than to work around its absence.
-
-**Half the dependency already cleared.** `getEditableUsageQuota()` shipped to `main` with the
-EPIC-PAY-05 merge (`GET /infographics/generations/usage/quota/editable`,
-`generations.controller.ts:29`), so the quota *number* is already fetchable. What remains is the
-per-call charge signal.
+*As* an agent on any plan
+*I want* to see what each AI action costs and how much of my monthly allowance is left, before I press it
+*So that* nothing I click spends my allowance by surprise
 
 ---
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [contract]:** The `/:id/compose` response carries an explicit, typed indication of
-      whether that call was a cache hit and whether it consumed a credit. Added to
-      `ComposedDesign` (or a wrapper) in `composed-design.types.ts` — a real field, not inferred
-      client-side from timing or payload shape.
-- [ ] **AC2 [happy-path]:** The control shows the real remaining editable allowance, sourced from
-      `GET /infographics/generations/usage/quota/editable`. No second, parallel quota mechanism is
-      introduced.
-- [ ] **AC3 [happy-path]:** On a compose that **did** consume a credit, the displayed allowance
-      decrements at that moment, with a visible confirmation naming what was charged.
-- [ ] **AC4 [happy-path]:** On a cache hit or a free first compose, the allowance is **unchanged**
-      and no charge confirmation appears — visibly distinct from AC3.
-- [ ] **AC5 [error-path]:** If the quota endpoint fails or is slow, the control still works and
-      composing is still possible — the badge degrades to absent, never to a wrong number and
-      never to a blocked button.
-- [ ] **AC6 [regression]:** US-EDIT-005's live spec still passes, including its assertion that
-      placing a variation issues no compose call.
+- [ ] **AC1 [happy-path]:** Every Assistant pill, chip, Quick edit menu option and Run/send button shows its cost label from `ASSISTANT_CREDITS` ("Free" or "1 credit"). No cost number is hard-coded in a component.
+- [ ] **AC2 [happy-path]:** The panel header shows "N of M left this month" from the existing `GET /infographics/generations/usage/quota` (via `client/src/lib/api.ts`). No second quota mechanism is introduced.
+- [ ] **AC3 [happy-path]:** After a paid run completes, the count refreshes from the server (React Query invalidation); the result card shows "1 credit used · N left". A free run does not change it.
+- [ ] **AC4 [edge-case]:** With 0 left, paid pills/buttons are disabled with "0 left this month · See plans" linking to `/pricing`; free actions stay enabled.
+- [ ] **AC5 [error-path]:** If the quota request fails or is slow, the header count is absent (never a wrong number) and actions stay enabled; the server's own quota enforcement decides.
+- [ ] **AC6 [contract]:** A paid action starts only from an explicit press on a control that showed its cost (pill or Run); typing a paid request fills the box and puts the cost on Run (mockup v4 rule "Free runs at once; paid waits for Run").
 
 ---
 
 ## Out of Scope
 
-- **Changing what is charged, when.** The credit rules in `generations.service.ts`
-  (FREE lifetime trial, first distinct variation free on paid tiers, extras metered) are correct
-  and stay exactly as they are. This story makes the existing behaviour *legible*, it does not
-  reprice it.
-- **Any change to compose caching** (`US-AI-048`) or to the extraction pipeline.
-- **A pre-purchase confirmation dialog** ("this will use 1 credit — continue?"). That is a
-  different product decision about consent, not about display.
-- **Surfacing quota anywhere other than this control** — pricing page, account page and usage
-  dashboard are all out.
+- Changing prices, plan limits or what counts as a generation (EPIC-PAY-05)
+- A credits ledger or credit purchase
+- The legacy editor compose badge (BL-60)
+- Quota anywhere other than the Assistant panel and Quick edit
 
 ---
 
 ## Engineering / PR
 
-- **Branch:** `feat/edit/us-edit-008-quota-badge`
-- **PR:** #_____
-- **Primary files touched:**
-  - `api/src/modules/ai-generation/types/composed-design.types.ts` — response contract (AC1)
-  - `api/src/modules/infographics/services/generations.service.ts` — return the existing local
-    flags rather than discarding them
-  - `client/src/lib/api.ts` — read the new fields
-  - `client/src/components/editor/CanvasEditToolbar.tsx` — badge + charge confirmation
-  - `e2e/us-edit-008-quota-badge.spec.ts` (new)
+- **Branch:** `feat/edit/us-edit-008-assistant-cost-quota` · **PR:** #_____
+- **Primary files touched:** [TASKS.md](./TASKS.md)
 
 ---
 
 ## AI Implementation Prompt
 
-> Paste this block into Claude Code to implement the story.
-
 ```
-Project context: see PROJECT_CONTEXT.yaml at repo root.
-
-Story: US-EDIT-008 — editable quota badge + charge confirmation
-Deferred from US-EDIT-005 AC4.
-
-VERIFIED CONTEXT (do not re-derive):
-- POST /:id/compose does NOT return isCacheHit / isExtraCompose. They are local variables in
-  generations.service.ts and are absent from composed-design.types.ts. This is the whole reason
-  AC4 could not be built in US-EDIT-005.
-- getEditableUsageQuota() ALREADY EXISTS on main:
-  GET /infographics/generations/usage/quota/editable (generations.controller.ts:29).
-  Do NOT build a second quota mechanism.
-- Charging rules already work and are correct: FREE gets one lifetime trial; paid tiers get the
-  first distinct variation per generation free; extra distinct variations meter a credit.
-
-Acceptance Criteria:
-  AC1: /:id/compose response carries typed cache-hit + credit-consumed fields. A real field on
-       the contract, never inferred client-side from timing.
-  AC2: control shows real remaining allowance from the existing endpoint.
-  AC3: credit consumed -> allowance decrements at that moment + visible confirmation.
-  AC4: cache hit or free first compose -> allowance unchanged, no confirmation. Visibly distinct.
-  AC5: quota endpoint failure -> badge absent, control still usable, compose still possible.
-       Never a wrong number, never a blocked button.
-  AC6: e2e/us-edit-005-canvas-edit-toolbar.spec.ts still passes.
-
-Out of Scope:
-  Changing what is charged or when. Compose caching (US-AI-048). Extraction pipeline. A
-  pre-purchase confirmation dialog. Quota display anywhere other than this control.
-
-Primary files (do NOT touch others):
-  api/src/modules/ai-generation/types/composed-design.types.ts
-  api/src/modules/infographics/services/generations.service.ts
-  client/src/lib/api.ts
-  client/src/components/editor/CanvasEditToolbar.tsx
-  e2e/us-edit-008-quota-badge.spec.ts (new)
-
-Rules:
-- Touch ONLY the files listed above
-- Do NOT implement anything in Out of Scope
-- Backend change is additive: return flags that already exist, do not recompute them
-- Run verification gates (PROJECT_CONTEXT.yaml.gates) before declaring done
-- When done: list files changed, ACs checked, test command output
+Story: US-EDIT-008 — cost labels + monthly allowance in the Assistant (display only)
+Read STORY.md then TASKS.md in docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-008/.
+VERIFIED CONTEXT (2026-12-01):
+- Quota: GET /infographics/generations/usage/quota (generations.controller.ts:18, usageLimitService.getUsageQuotaForUser);
+  client call already exists in client/src/lib/api.ts:391.
+- Cost table: ASSISTANT_CREDITS in shared/assistant.ts (US-EDIT-045).
+- Panel: V3AssistantPanel.tsx (US-EDIT-023); Quick edit has no paid options in this milestone.
+Rules: display only — never change charging; touch only mapped files; gates; report ≤10 lines.
 ```
 
 ---
@@ -157,27 +74,19 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-008-01 | Unit | P0 | `/compose` response includes the cache-hit and credit-consumed fields for each of: cache hit, free first compose, metered extra compose | 🔲 | |
-| TC-EDIT-008-02 | E2E | P0 | Paid tier, extra distinct variation → allowance decrements at that moment with a visible confirmation | 🔲 | |
-| TC-EDIT-008-03 | E2E | P0 | Cache hit on an already-composed variation → allowance unchanged, no confirmation | 🔲 | |
-| TC-EDIT-008-04 | E2E | P1 | Quota endpoint returns 500 → badge absent, control still usable, compose still succeeds | 🔲 | |
-| TC-EDIT-008-05 | E2E | P1 | US-EDIT-005 live spec still passes unchanged | 🔲 | |
-
-**Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked
+| TC-EDIT-008-01 | E2E | P0 | Panel home shows "Free" / "1 credit" on pills and "3 of 3 left this month" (mocked quota) | 🔲 | |
+| TC-EDIT-008-02 | E2E | P0 | Quota 0 → Generate a background disabled with See plans; Design ideas enabled | 🔲 | |
+| TC-EDIT-008-03 | E2E | P1 | Quota endpoint 500 → no count shown; actions enabled | 🔲 | |
+| TC-EDIT-008-04 | Unit | P1 | Typed "diwali background" → Run shows 1 credit; nothing starts until Run | 🔲 | |
+| TC-EDIT-008-05 | E2E | P1 | Paid run completes → count refetched and decreases by 1 | 🔲 | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes (`npm run check`, `npm run test:unit`)
-- [ ] Gate 2 passes (frontend, browser-verified)
-- [ ] PR merged
-- [ ] No console errors for the changed flow
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [ ] All ACs ✅ · Gate 1 + editor E2E · reviewed by Codex · squash-merged
+- [ ] BL-60 row present in `docs/agile/BACKLOG.md`
 
 ---
 
-*Story created: 2026-08-26 — deferred from US-EDIT-005 AC4*
+*Story created: 2026-08-26 · re-scoped: 2026-12-01*

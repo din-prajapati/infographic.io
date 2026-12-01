@@ -1,0 +1,91 @@
+---
+title: Tasks — US-EDIT-023
+type: tasks
+tags: [orion, ai-assistant, frontend, assistant-ui]
+updated: 2026-12-01
+---
+
+# Tasks — US-EDIT-023
+
+> **Story:** [US-EDIT-023](./STORY.md) — Assistant panel on assistant-ui
+> **Branch:** `feat/edit/us-edit-023-assistant-panel` · **PR:** #_____
+> **PR scope:** Install assistant-ui, build the panel from primitives with V3 tokens, stream from US-EDIT-045, render results through US-EDIT-046, and ship one resolver stub per result kind.
+
+---
+
+## Four-Pillars Pre-flight
+
+- [ ] **Brain** — spec §3.3 (header + home), UX spec §6.3–6.4 (type, colour, a11y) and §7 (states).
+- [ ] **Muscle** — `npm install @assistant-ui/react@0.15.38 --save-exact`; open `node_modules/@assistant-ui/react` types and note the tool-UI API name (defineToolkit vs makeAssistantToolUI) in the Implementation Update.
+- [ ] **Map** — `V3Editor.tsx:100-110, 262-280, 336-345`; `useV3ListingWorkflow.ts`; `api.ts` base URL + token.
+- [ ] **Env** — Vite only for E2E (mock `/api/v1/assistant/runs` with `page.route` returning a `text/event-stream` body).
+
+---
+
+## Tasks
+
+### T1 — Runtime adapter + panel store
+- [ ] `assistantAdapter.ts`: fetch POST with AbortSignal, SSE line parser, schema-validated events → cumulative content parts; result events become tool-call parts keyed by result kind.
+- [ ] `assistantContext.ts`: `{designId, propertyId, selection}` from existing stores; ids only.
+- [ ] `useV3Assistant.ts`: open/close, `openAssistant({draft?})` (used later by Quick edit hand-over), session conversation list for History.
+**Effort:** M
+
+### T2 — Panel UI
+- [ ] `V3AssistantPanel.tsx`: provider, header (title, History, Collapse), home state + pills, thread viewport, step list, question chips + Skip, composer with cost on send, Stop.
+- [ ] `v3-assistant.css`: tokens only; bottom sheet ≤ 768 px.
+- [ ] `resolvers/index.ts` + stubs `designIdeas.ts`, `makeVersion.ts`, `background.ts`, `elementPatches.ts`, each rendering "This isn't available yet" until its story lands.
+**Effort:** M
+
+### T3 — Mount
+- [ ] `V3Editor.tsx`: replace the `AIChatBox` mount with `V3AssistantPanel`; keep the pill and `placeTemplate` for Pick a template.
+**Effort:** XS
+
+### T4 — Verify
+- [ ] Unit TC-01/02; E2E TC-03…09 in `e2e/editor/v3-assistant-panel.spec.ts`.
+**Effort:** S
+
+---
+
+## File → Task Map
+
+| File | Task | Change type |
+|---|:--:|---|
+| `package.json` | T1 | add `@assistant-ui/react` 0.15.38 (exact) |
+| `package-lock.json` | T1 | lock |
+| `client/src/components/editor/v3/assistant/assistantAdapter.ts` | T1 | new |
+| `client/src/components/editor/v3/assistant/assistantContext.ts` | T1 | new |
+| `client/src/hooks/useV3Assistant.ts` | T1 | new |
+| `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | new |
+| `client/src/components/editor/v3/assistant/v3-assistant.css` | T2 | new |
+| `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | new |
+| `client/src/components/editor/v3/assistant/resolvers/designIdeas.ts` | T2 | new stub |
+| `client/src/components/editor/v3/assistant/resolvers/makeVersion.ts` | T2 | new stub |
+| `client/src/components/editor/v3/assistant/resolvers/background.ts` | T2 | new stub |
+| `client/src/components/editor/v3/assistant/resolvers/elementPatches.ts` | T2 | new stub |
+| `client/src/components/editor/v3/V3Editor.tsx` | T3 | swap mount |
+| `client/src/components/editor/v3/assistant/__tests__/assistantAdapter.spec.ts` | T4 | new |
+| `e2e/editor/v3-assistant-panel.spec.ts` | T4 | new |
+
+---
+
+## Test Commands
+
+```bash
+npm run check
+npm run test:unit
+npx vitest run client/src/components/editor/v3/assistant
+npm run test:module -- editor --e2e
+```
+
+---
+
+## Anti-patterns for this story
+
+- **Do not use the assistant-ui CLI scaffolds.** They assume Tailwind v4 + shadcn; we are on Tailwind v3 with V3 tokens.
+- **Do not send listing facts.** Ids only; the server loads facts (US-EDIT-045 AC3).
+- **Do not yield deltas.** LocalRuntime replaces content on each yield — yield the cumulative message.
+- **Do not let Collapse or Escape cancel a paid run.** Closing the panel only hides it.
+
+---
+
+*Tasks created: 2026-12-01*

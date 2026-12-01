@@ -1,60 +1,98 @@
-# Story Card — US-AI-015
+---
+title: Story Card — US-AI-015
+type: story
+tags: [orion, story, phase-1.5, ai-assistant, quick-edit]
+updated: 2026-12-01
+---
 
-> **Status:** 🔲 Not Started
-> **Feature:** F-AI-03-01 — Quick Refine + Canvas-to-Chat connection
-> **Epic:** [EPIC-EDIT-04](../../EPIC.md) (was EPIC-AI-03)
-> **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md)
-> **Moved 2026-10-29:** from EPIC-AI-03 / M-AI-08 (Phase 2) to EPIC-EDIT-04 / M-EDIT-08 (Phase 1.5) by the Phase 1.5 restructure — [ADR-003](../../../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md). **Re-scope before implementing:** fixed refine chips plus one optional line of direction, on the AI Assistant result card (preview → compare → Use). Absorbs US-AI-009 (AI-generated chips, superseded).
-> **Linear:** LIN-US-AI-015 | **Created:** 2026-04-28
+# Story Card — US-AI-015 — Quick edit: element menus, text wording and language
+
+> **Status:** 🔲 Not Started — hardened 2026-12-01 (re-scoped from "Quick Refine chips", 2026-04-28)
+> **Epic:** [EPIC-EDIT-04](../../EPIC.md) (moved from EPIC-AI-03 on 2026-10-29)
+> **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
+> **Size:** M
+> **Depends on:** US-EDIT-045 (stub `rewrite-text.action.ts`), US-EDIT-023 (`useV3Assistant.openAssistant`, adapter SSE parser), US-EDIT-046 (`ResultCard`)
+> **Author / reviewer:** Claude (code-agent, Sonnet) / Codex
+> **Created:** 2026-04-28 | **Hardened:** 2026-12-01 | **Closed:** —
+> **Source:** [Spec 2026-11-15 §3.1–3.2, §4 calls 1–2](../../../../../../research/2026-11-15-LOVART-AI-ASSISTANT-SPEC.md) · mockup v4 scenes 7, 8, 9, 13
+
+**Re-scope note (2026-12-01):** "refine chips after generation" was replaced by Quick edit on the selected element (owner decision 2026-11-15). The old AIChatBox/ConversationAiService approach is dropped.
 
 ---
 
 ## Story
 
-*As a* real estate agent who just received a generated infographic
-*I want* quick one-tap refinement options after generation
-*So that* I can improve the result without re-entering all property details
+*As* an agent polishing one element of my poster
+*I want* to select it, press Quick edit, and get a shorter, warmer or translated version in place
+*So that* small wording changes take seconds and never touch the rest of my design
 
 ---
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** After generation completes, 3 Quick Refine chips appear below the result (e.g., "More luxurious", "Darker background", "Create Just Sold version")
-- [ ] **AC2:** Tapping a chip re-calls `ConversationAiService` with the original infographic context + chip text as the refinement instruction
-- [ ] **AC3:** A new refined version is generated and displayed in <15 seconds
-- [ ] **AC4:** Quick Refine chips are contextually different from suggestion chips (they appear after generation, not after every AI reply)
-- [ ] **AC5:** `npm run check` passes
+- [ ] **AC1 [happy-path]:** With exactly one element selected, the V3 element toolbar shows **Quick edit**. It opens a box anchored under the element (under the artboard for elements taller than 200 px) with a prompt input, a **Run** button showing the cost label, and menus by element type from a registry (`quick-edit/menus/index.ts`).
+- [ ] **AC2 [happy-path] Free text** (text element with no listing binding): menus **Wording** (Shorter, More premium, Warmer) and **Language** (हिन्दी, मराठी, ગુજરાતી, Hinglish). A menu option runs at once (Free); typed text runs on **Run**. The `rewrite-text` action returns three variants; they preview in place through `ResultCard` (inline under the element); Keep commits one undo step.
+- [ ] **AC3 [guard] Linked fact** (element bound to a listing slot, e.g. price, contact): no Wording or Language menu; the box states "<value> comes from your listing. I can change how it looks, not what it says." with **Open Listing**. Asking to change the value returns the Listing refusal from US-EDIT-045.
+- [ ] **AC4 [happy-path] Hand-over:** a whole-design request typed into Quick edit (server `handover` event) closes Quick edit, opens the Assistant panel with the text filled in, and shows the toast "That changes the whole design, so it is in the Assistant now. Press Enter to run it." Nothing runs automatically.
+- [ ] **AC5 [edge-case]:** Variant text that would overflow the box is still offered; the card notes "Longer than the box" so the user can choose Fit to box (US-EDIT-049) after Keep. Scripts other than Latin render on canvas and in PNG export (verified in TC-06).
+- [ ] **AC6 [edge-case]:** Selection changes or Escape close Quick edit and discard an unkept preview; with several elements selected, Quick edit is hidden (panel chips are out of scope).
 
 ---
 
 ## Out of Scope
 
-- "Refine with AI" from canvas (US-AI-016)
-- Element-level editing (US-AI-017)
-- Persisting refine history beyond the session
+- Fit to box (US-EDIT-049), photo menus (US-EDIT-050), headshot/logo background removal (Wave 3)
+- Text effects such as gold foil / glass / neon — text elements have no effect fields today (follow-up, runbook §6)
+- Logging Quick edits into the panel thread; multi-select chips; AI lettering
+- Changing listing facts from Quick edit
 
 ---
 
 ## Engineering / PR
 
-- **Branch:** `feat/ai-us-ai-015-quick-refine-chips`
-- **Primary files touched:**
-  - `client/src/components/ai-chat/AIChatBox.tsx`
-  - `api/src/modules/ai-generation/services/quick-edit.service.ts` (new)
+- **Branch:** `feat/edit/us-ai-015-quick-edit-text` · **PR:** #_____
+- **Primary files touched:** [TASKS.md](./TASKS.md)
+
+---
+
+## AI Implementation Prompt
+
+```
+Story: US-AI-015 — Quick edit surface + free text wording/language
+Read STORY.md then TASKS.md in docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-AI-015/.
+VERIFIED CONTEXT (2026-12-01):
+- Toolbar: client/src/components/editor/v3/V3ElementToolbar.tsx (326 lines; ToolbarGroup with responsive
+  priority overflow). Add one group with the Quick edit button; do not restructure existing groups.
+- Linked detection: listing snapshot bindings[elementId] (useV3ListingStore → snapshot.bindings).
+- Element preview for inline patches: previewElementPatch/clearElementPreview (useV3ElementPreview.ts);
+  ResultCard + keep transaction from US-EDIT-046.
+- Panel hand-over: useV3Assistant.openAssistant({draft}) from US-EDIT-023. SSE parsing: export from
+  assistantAdapter.ts (US-EDIT-023) — import, do not copy.
+- TextElement has no effect/shadow fields (canvasTypes.ts:63-82) — effects are out of scope.
+Rules: touch only mapped files; tests first; gates; report ≤10 lines.
+```
 
 ---
 
 ## Test Cases
 
-| TC ID | Type | Priority | Scenario | Status |
-|-------|------|----------|----------|--------|
-| TC-AI-015-01 | Manual | P0 | Generate infographic → 3 Quick Refine chips appear | 🔲 |
-| TC-AI-015-02 | Manual | P0 | Tap "More luxurious" → new generation appears in <15s | 🔲 |
+| TC ID | Type | Priority | Scenario | Status | Finding |
+|-------|------|:--------:|----------|:------:|---------|
+| TC-AI-015-01 | E2E | P0 | Select headline → Quick edit → Wording › Shorter → 3 variants preview → Keep → Undo restores | 🔲 | |
+| TC-AI-015-02 | E2E | P0 | Select price → no Wording/Language; listing message + Open Listing | 🔲 | |
+| TC-AI-015-03 | E2E | P0 | Type "new background" in Quick edit → panel opens with draft; nothing runs | 🔲 | |
+| TC-AI-015-04 | Unit | P0 | `rewrite-text` action: free element only; bound element id → refusal; 3 variants; language arg validated | 🔲 | |
+| TC-AI-015-05 | E2E | P1 | Escape and selection change discard an unkept preview | 🔲 | |
+| TC-AI-015-06 | Manual | P1 | हिन्दी and ગુજરાતી variants render on canvas and in exported PNG | 🔲 | |
+| TC-AI-015-07 | E2E | P2 | Two elements selected → no Quick edit button | 🔲 | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅ | `npm run check` ✅ | `npm run test:unit` ✅ | PR merged | [TASKS.md](./TASKS.md) checked
+- [ ] All ACs ✅ · Gate 1 + editor E2E · reviewed by Codex · squash-merged
+- [ ] [TASKS.md](./TASKS.md) checked · status ✅ Done
 
-*Story created: 2026-04-28*
+---
+
+*Story created: 2026-04-28 · hardened: 2026-12-01*

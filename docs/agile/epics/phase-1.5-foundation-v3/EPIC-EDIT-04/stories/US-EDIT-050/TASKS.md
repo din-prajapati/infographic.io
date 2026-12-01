@@ -1,0 +1,57 @@
+---
+title: Tasks — US-EDIT-050
+type: tasks
+tags: [orion, quick-edit, photo]
+updated: 2026-12-01
+---
+
+# Tasks — US-EDIT-050
+
+> **Story:** [US-EDIT-050](./STORY.md) · **Branch:** `feat/edit/us-edit-050-quick-edit-photo` · **PR:** #_____
+> **PR scope:** Fill the photo menu and `photo-adjust` action stubs.
+
+## Four-Pillars Pre-flight
+
+- [ ] **Brain** — spec §6 "Corrections" tier (free, no label); mockup v4 scene 10.
+- [ ] **Muscle** — US-AI-015 merged; a placed listing photo has an `https` src or `aiSourceUrl` locally.
+- [ ] **Map** — `canvasTypes.ts:106-150`, `v3ElementEditing.ts`, crop handling in the V3 image editor.
+- [ ] **Env** — `npm run dev` with `GEMINI_API_KEY` for a manual check; tests mock the model.
+
+## Tasks
+
+### T1 — Server action
+- [ ] `photo-adjust.action.ts`: subject `home | face`; vision call returns `{x,y}` in 0–1; refusals for fabrication requests.
+**Effort:** S
+### T2 — Client
+- [ ] `v3PhotoAdjust.ts` (light patches, focal-point → crop); `menus/photo.ts` (Framing, Light, guard copy).
+**Effort:** M
+### T3 — Verify
+- [ ] TC-01…05.
+**Effort:** S
+
+## File → Task Map
+
+| File | Task | Change type |
+|---|:--:|---|
+| `api/src/modules/assistant/actions/photo-adjust.action.ts` | T1 | replace stub |
+| `client/src/lib/v3PhotoAdjust.ts` | T2 | new |
+| `client/src/components/editor/v3/assistant/quick-edit/menus/photo.ts` | T2 | replace stub |
+| `api/tests/assistant/photo-adjust.action.spec.ts` | T3 | new |
+| `client/src/lib/__tests__/v3PhotoAdjust.spec.ts` | T3 | new |
+| `e2e/editor/v3-quick-edit-photo.spec.ts` | T3 | new |
+
+## Test Commands
+
+```bash
+npm run check && npm run test:unit
+cd api && npx vitest run tests/assistant/photo-adjust.action.spec.ts
+npx vitest run client/src/lib/__tests__/v3PhotoAdjust.spec.ts
+npm run test:module -- editor --e2e
+```
+
+## Anti-patterns for this story
+
+- **Do not generate or alter pixels.** Corrections are filters and crops; image models are Wave 3.
+- **Do not send data: URLs to the API.** The JSON body limit is 100 kB.
+
+*Tasks created: 2026-12-01*
