@@ -41,6 +41,7 @@ updated: 2026-12-01
 | `client/src/lib/__tests__/v3PhotoAdjust.spec.ts` | T3 | new |
 | `e2e/editor/v3-quick-edit-photo.spec.ts` | T3 | new |
 | `shared/assistant.ts` | T1 | photo-adjust args: subject, imageUrl (approved 2026-12-01) |
+| `api/src/modules/assistant/assistant-llm.service.ts` | T1 | add a vision call (image URL + prompt → JSON) with the same tier routing, 8k prompt budget, output cap and timeout signal (approved 2026-12-01) |
 
 ## Test Commands
 
