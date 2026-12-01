@@ -109,5 +109,6 @@ npm run test:module -- editor --e2e
 - The npm install also bumped the hoisted `@radix-ui/*` versions in the lock (for example, react-dialog 1.1.15 → 1.3.1) through assistant-ui's `radix-ui` dependency.
 - **Gates:** unit 85 files / 1047 tests green; E2E `v3-assistant-panel.spec.ts` 7/7 locally. `npm run check` fails only at `assistantAdapter.spec.ts:131`, a type error inside the test (`last()` returns `any[]`), and tests may not be edited.
 - **Mobile entry (AC8, approved):** `v3-responsive.css` now shows the AI Assistant pill at ≤767 px, bottom-right of the canvas, instead of hiding it; the selection readout is narrowed so the two never overlap. E2E TC-08b covers 390 px: pill → sheet → Close returns focus to the pill.
+- **PR #100 review round 1:** the paid-starter reset now clears once and detaches, so editing no longer loops and Send issues one POST. `question` gains optional `options` (string ≤200 chars, at most 6), shown as chips plus Skip. ResultCard re-announces a replacement result: the live region is emptied and refilled, and its text now includes the title.
 
 *Tasks created: 2026-12-01*
