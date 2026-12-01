@@ -10,7 +10,7 @@ import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
 import { resolveResult } from './resolvers';
-import { closeAssistant, newConversation, selectConversation, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import { closeAssistant, newConversation, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
@@ -128,7 +128,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   </AssistantRuntimeProvider>;
 }
 
-function PanelBody({ runtime, listingName, photoCount, emptyCanvas, onPickTemplate }: V3AssistantPanelProps & { runtime: AssistantRuntime }) {
+function PanelBody({ runtime, designId, listingName, photoCount, emptyCanvas, onPickTemplate }: V3AssistantPanelProps & { runtime: AssistantRuntime }) {
   const { open, draft, conversations, activeId } = useV3Assistant();
   const thread = useThreadState(runtime);
   const [view, setView] = useState<'chat' | 'history'>('chat');
@@ -154,21 +154,45 @@ function PanelBody({ runtime, listingName, photoCount, emptyCanvas, onPickTempla
     return composer.subscribe(() => setAssistantDraft(composer.getState().text));
   }, [draft, runtime]);
 
-  // A paid starter stays pending only while its label is still what the composer will send.
+  // A pill-started request stays that action while the composer has text; the edited text travels as
+  // args.instruction (AC4). setRunConfig notifies subscribers synchronously, so only write on a real change.
   useEffect(() => {
     if (!pending) return;
     const composer = runtime.thread.composer;
-    // setRunConfig notifies subscribers synchronously; clear once and detach, or the reset re-enters itself.
-    let cleared = false;
+    let instruction: string | null = pending.label;
+    let done = false;
     const unsubscribe = composer.subscribe(() => {
-      if (cleared || composer.getState().text === pending.label) return;
-      cleared = true;
-      unsubscribe();
-      composer.setRunConfig({});
-      setPending(null);
+      if (done) return;
+      const text = composer.getState().text.trim();
+      if (!text) { done = true; unsubscribe(); composer.setRunConfig({}); setPending(null); return; }
+      const next = text.slice(0, 500);
+      if (next === instruction) return;
+      instruction = next;
+      composer.setRunConfig({ custom: { actionId: pending.actionId, args: { ...pending.args, instruction: next } } });
     });
-    return () => { if (!cleared) unsubscribe(); };
+    return () => { if (!done) unsubscribe(); };
   }, [pending, runtime]);
+
+  // Per-design History (AC7): park this design's thread, then show the next design's last thread (or a new one).
+  const designThreads = useRef(new Map<string, string>());
+  const lastDesign = useRef<string | null | undefined>(undefined);
+  const designSwitch = useRef(Promise.resolve());
+  useEffect(() => {
+    const next = designId ?? null;
+    const previous = lastDesign.current;
+    if (previous === next) return;
+    lastDesign.current = next;
+    if (previous === undefined) { setAssistantDesign(next); return; }
+    designSwitch.current = designSwitch.current.then(async () => {
+      designThreads.current.set(previous ?? '', runtime.threads.getState().mainThreadId);
+      setPending(null);
+      setView('chat');
+      const target = designThreads.current.get(next ?? '');
+      // Switch the thread before the store, or the old messages would be recorded as the new design's conversation.
+      if (target) await runtime.threads.switchToThread(target); else await runtime.threads.switchToNewThread();
+      setAssistantDesign(next);
+    }).catch(() => setAssistantDesign(next));
+  }, [designId, runtime]);
 
   useEffect(() => { if (open) inputRef.current?.focus({ preventScroll: true }); }, [open]);
 
@@ -192,7 +216,7 @@ function PanelBody({ runtime, listingName, photoCount, emptyCanvas, onPickTempla
       // Paid starters fill the composer and wait for an explicit Send that shows the cost.
       const composer = runtime.thread.composer;
       composer.setText(starter.label);
-      composer.setRunConfig({ custom: { actionId: starter.actionId, args: starter.args ?? {} } });
+      composer.setRunConfig({ custom: { actionId: starter.actionId, args: { ...starter.args, instruction: starter.label } } });
       setPending(starter);
       inputRef.current?.focus();
       return;
