@@ -37,8 +37,8 @@ updated: 2026-12-01
 - [ ] **AC5 [edge-case]:** Variant text that would overflow the box is still offered; the card notes "Longer than the box" so the user can choose Fit to box (US-EDIT-049) after Keep. Scripts other than Latin render on canvas and in PNG export (verified in TC-06).
 - [ ] **AC7 [error-path]:** If `rewrite-text` fails or times out, the Quick edit box shows "Couldn't rewrite this — try again" with the prompt kept; the element and history are unchanged.
 - [ ] **AC8 [regression]:** `V3ElementToolbar.spec.tsx` and `e2e/editor/v3-element-toolbars.spec.ts` pass unchanged; existing toolbar group order and overflow priorities are untouched.
-- [ ] **AC9 [edge-case]:** Styling a linked fact is not a fact change: typed "make the price bigger / bolder / a different colour" in Quick edit is treated as a size/style request (no Listing refusal) as long as it carries no new value (no amount, no N BHK, no phone). US-EDIT-045's message guard currently refuses these (author note 2026-12-01) — narrow it with a styling-word exception, tests first.
-- [ ] **AC10 [security]:** `rewrite-text` re-checks its own instruction text with the listing-fact guard (direct `kind:'action'` requests carry no message text, so US-EDIT-045's message check never sees them).
+- [ ] **AC9 [edge-case]:** Styling a linked fact is not a fact change: typed "make the price bigger / bolder / a different colour" in Quick edit is treated as a style request (no Listing refusal) when it carries no new value. *The server rule is implemented in US-EDIT-045 (structural guard, 2026-12-01); this story verifies it at the Quick edit surface.*
+- [ ] **AC10 [security]:** A Quick edit rewrite on a linked element is refused with the Listing pointer even when sent as a direct action. *Enforced server-side by US-EDIT-045 (rewrite-text on a slot-bound target); this story asserts the UI shows that refusal.*
 - [ ] **AC6 [edge-case]:** Selection changes or Escape close Quick edit and discard an unkept preview; with several elements selected, Quick edit is hidden (panel chips are out of scope).
 
 ---
