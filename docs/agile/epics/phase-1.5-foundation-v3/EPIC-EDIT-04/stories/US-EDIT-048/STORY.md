@@ -38,6 +38,13 @@ updated: 2026-12-01
 
 ---
 
+## Template limits from US-EDIT-053 (merged #97, 2026-12-01)
+
+- **Open-house flyer has no `property.status` element** (its fixed "OPEN HOUSE" title states the status) → AC5's "This design has no status label" message is the expected result there.
+- **One-line status capacity** (`floor(width / (0.62 × fontSize))`): IG story **36**, square **34**, MLS sheet **35** characters. IG story and square wrap to two lines (≥ 48 chars); **MLS has no second line**, so keep statuses ≤ 35 characters there (e.g. `OPEN HOUSE · Sun 15 Nov · 4–6 pm` = 32).
+
+---
+
 ## Out of Scope
 
 - Festival greeting version (it is a background — US-EDIT-051)
