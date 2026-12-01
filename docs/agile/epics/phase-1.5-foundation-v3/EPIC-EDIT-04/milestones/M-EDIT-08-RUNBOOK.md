@@ -29,26 +29,23 @@ Copy-paste steps for each stage. An agent **interrupts only on a decision**, nev
 
 ---
 
-## 1 · Lanes
+## 1 · Lanes — re-planned 2026-12-01 for Claude ∥ Codex
 
-Stories that share a file never run at the same time. The order inside a lane is the merge order.
+Stories that share a file never run at the same time. **Concurrency cap: one Codex job + one Claude job** (a background run was killed for low memory on Day 1).
 
-| Lane | Stories (in order) | Waits for | Worktree |
-|---|---|---|---|
-| A — Claude (orchestrator / code-agent) | US-EDIT-045 → US-EDIT-023 → US-EDIT-048 → US-EDIT-008 → US-EDIT-051 | 023 needs 045 + 046 merged | `../IE-wt/m08-lane-a` |
-| B — Codex | US-EDIT-052 → US-EDIT-046 → US-EDIT-053 → US-EDIT-047 → US-EDIT-050 | 047 needs 023; 050 needs 015 | created by `run-engine.sh` |
-| C — Claude code-agent (second worktree) | US-AI-015 → US-EDIT-049 | 015 needs 023 + 046 | `../IE-wt/m08-lane-c` |
+**Key to the parallelism:** every story's *server* action replaces one stub from US-EDIT-045 and depends on nothing else, so Codex builds those server halves (and 049's pure fit function) on their story branches while Claude builds the panel. The client halves finish once US-EDIT-023 / US-AI-015 land; each story still ships as **one PR** when complete. Tests come first for each half (unit-test-agent).
 
-**Day plan (estimate):**
-
-| Day | Lane A | Lane B | Lane C | Reviews / verify |
+| Wave | Starts when | Claude (one job) | Codex (one job) | Reviews |
 |---|---|---|---|---|
-| 1 | 045 | 052, then 046 | — | Gemini: BL-56 review of US-EDIT-024/031 (independent of this milestone) |
-| 2 | 023 | review 045 | — | Claude Opus reviews 052, 046 |
-| 3 | 048 | 047 | 015 | Codex reviews 023 |
-| 4 | 008 | 050 | 049 | cross-reviews of day-3 stories |
-| 5 | 051 | review 008 | review queue | Gemini whole-milestone verify |
-| 6 | milestone PR → owner review | | | |
+| A | now | US-EDIT-045 round 4 (structural fact guard) → `/security-review` | US-EDIT-046 implement | Codex re-reviews 045 · Claude Opus reviews 046 |
+| A′ | Claude slot frees | US-EDIT-053 badge polish (author **swapped to Claude** Sonnet) | — | Codex reviews 053 |
+| B | 045 + 046 merged | US-EDIT-023 panel (Opus) | server halves: 047 `design-ideas.action`, 050 `photo-adjust.action`; 049 `v3FitText.ts` | — |
+| C | 023 merged | US-EDIT-048 Make a version (whole story) | 047 client resolver → **PR 047** | Codex reviews 023 · Claude Opus reviews 047 |
+| D | 048 PR open | US-AI-015 Quick edit text (needs 023 + 046) | review 048; then waits for 015 | Codex reviews 015 |
+| E | 015 merged | US-EDIT-008 cost + quota → US-EDIT-051 background (Opus) | 049 menu → **PR 049**; 050 menu → **PR 050** | Claude Opus reviews 049, 050 · Codex reviews 008, 051 |
+| F | all merged | Gemini whole-milestone verify → milestone PR → owner | | |
+
+Merged so far: **US-EDIT-052** (#96). Estimate to milestone PR: ~4 more working days at the cap above.
 
 Shared hot files and their owners: `V3Editor.tsx` → 023 only · `V3Canvas.tsx` → 046 only · `V3ElementToolbar.tsx` → 015 only · `V3AssistantPanel.tsx` → 023, then 008 (same lane, sequential) · `assistant.module.ts` / `registry.ts` → 045 only.
 
@@ -57,7 +54,8 @@ Shared hot files and their owners: `V3Editor.tsx` → 023 only · `V3Canvas.tsx`
 | Story | Size | Tests (Sonnet) | Author | Reviewer (≠ author) | `/security-review`? |
 |---|:-:|---|---|---|:-:|
 | US-EDIT-045 | M | qa-agent → unit-test-agent | code-agent · **Opus** (auth boundary) | Codex | ✅ |
-| US-EDIT-052 | S | unit-test-agent | Codex | Claude reviewer-agent · Opus | — |
+| US-EDIT-052 | S | unit-test-agent | Codex | Claude reviewer-agent · Opus | — | ✅ merged #96
+| US-EDIT-053 | S | unit-test-agent | code-agent · Sonnet (swapped from Codex 2026-12-01) | Codex | — |
 | US-EDIT-046 | M | qa-agent → unit-test-agent | Codex | Claude reviewer-agent · Opus | — |
 | US-EDIT-023 | M | qa-agent → unit-test-agent + e2e-test-agent | code-agent · **Opus** | Codex | — |
 | US-EDIT-047 | M | qa-agent → unit-test-agent | Codex | Claude reviewer-agent · Opus | — |
