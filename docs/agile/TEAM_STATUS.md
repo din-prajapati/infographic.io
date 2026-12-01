@@ -1,6 +1,6 @@
 # Team Status Board — InfographicAI
 
-> **Merge update — 2026-11-30:** the V3 editor + Listing Workspace merged to `main` in [PR #91](https://github.com/din-prajapati/infographic.io/pull/91) (`cfd6f7c`, 115 commits). Phase 1.5 now has **27/42 stories Done** (EDIT 21/25 · PROP 6/12 · OBS 0/5); US-PROP-005 merged but open for its staging seed check. **Staging** deploys from `main`; **production is paused on `release/production` @ `4334eab`** and is promoted only through [BL-57](BACKLOG.md). Post-merge acceptance sweep on staging: [BL-56](BACKLOG.md). Next: M-EDIT-08 AI Assistant · M-PROP-02 Brand profile · M-EDIT-10 · M-OBS-01.
+> **Update — 2026-12-01:** the V3 editor + Listing Workspace merged to `main` in [PR #91](https://github.com/din-prajapati/infographic.io/pull/91) (2026-11-30). Phase 1.5 now has **28/42 stories Done** (EDIT 21/25 · PROP 7/12 · OBS 0/5); US-PROP-005 closed 2026-12-01 after its staging seed refresh. **Staging** deploys from `main`; **production is paused on `release/production` @ `4334eab`** and is promoted only through [BL-57](BACKLOG.md). Staging acceptance sweep [BL-56](BACKLOG.md): automated parts passed 2026-12-01; your UI/font fidelity review and an independent code review remain. Next: M-PROP-02 Brand profile · M-EDIT-08 AI Assistant · M-EDIT-10 · M-OBS-01.
 
 
 > **Audience:** Engineering leads and domain teams  
@@ -29,7 +29,7 @@ V3 work is committed on isolated branches, not merged to main. Current candidate
 
 | Domain | Active Epic | Status | Blocked | Upcoming |
 |--------|-------------|--------|---------|----------|
-| [Property (PROP)](#-property--brand-prop) | [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) — Phase 1.5 | 🟡 6/12 Done (PR #91, 2026-11-30); US-PROP-005 merged, open for its staging seed check | M-PROP-02 Brand profile not started | Run US-PROP-005 seed refresh on staging; start M-PROP-02 |
+| [Property (PROP)](#-property--brand-prop) | [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) — Phase 1.5 | 🟡 7/12 Done — M-PROP-01 and M-PROP-03 closed (US-PROP-005 verified on staging 2026-12-01) | M-PROP-02 Brand profile not started | Start M-PROP-02 (all 5 stories hardened) |
 | [Canvas Editor (EDIT)](#-canvas-editor-edit) | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) — Phase 1.5 | 🟡 21/25 Done — M-EDIT-03/06/07/09/11 closed (PR #91, 2026-11-30) | Production promotion gated by BL-56 / BL-57 | M-EDIT-08 AI Assistant (harden US-EDIT-023 first) · M-EDIT-10 |
 | [Infrastructure (INFRA)](#-infrastructure-infra) | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) — Phase 1.5 Wave 0 | 🟡 0/5 — US-OBS-005 merged; US-OBS-002/003 partly built outside their cards | **US-OBS-005 T5 (HUMAN)** — closes **BL-34 (P1)** | Reconcile US-OBS-002/003 · US-OBS-001 · BL-35/36/37/48 |
 | [AI Generation (AI)](#-ai-generation-ai) | none in flight | ✅ Phase 1 AI work closed (EPIC-AI-02, EPIC-AI-06) | — | AI Assistant + refine chips live in EPIC-EDIT-04 (Phase 1.5); EPIC-AI-03 asset quality (Phase 2) |

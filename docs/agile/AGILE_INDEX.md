@@ -1,6 +1,6 @@
 # Agile Hierarchy — Master Index
 
-> **Merge update — 2026-11-30:** the V3 editor + Listing Workspace merged to `main` in [PR #91](https://github.com/din-prajapati/infographic.io/pull/91) (`cfd6f7c`, 115 commits). Phase 1.5 now has **27/42 stories Done** (EDIT 21/25 · PROP 6/12 · OBS 0/5); US-PROP-005 merged but open for its staging seed check. **Staging** deploys from `main`; **production is paused on `release/production` @ `4334eab`** and is promoted only through [BL-57](BACKLOG.md). Post-merge acceptance sweep on staging: [BL-56](BACKLOG.md). Next: M-EDIT-08 AI Assistant · M-PROP-02 Brand profile · M-EDIT-10 · M-OBS-01.
+> **Update — 2026-12-01:** the V3 editor + Listing Workspace merged to `main` in [PR #91](https://github.com/din-prajapati/infographic.io/pull/91) (2026-11-30). Phase 1.5 now has **28/42 stories Done** (EDIT 21/25 · PROP 7/12 · OBS 0/5); US-PROP-005 closed 2026-12-01 after its staging seed refresh. **Staging** deploys from `main`; **production is paused on `release/production` @ `4334eab`** and is promoted only through [BL-57](BACKLOG.md). Staging acceptance sweep [BL-56](BACKLOG.md): automated parts passed 2026-12-01; your UI/font fidelity review and an independent code review remain. Next: M-PROP-02 Brand profile · M-EDIT-08 AI Assistant · M-EDIT-10 · M-OBS-01.
 
 
 > **Entry point for all planning, story, and delivery work.**  
@@ -58,7 +58,7 @@ Every PR is traceable from `git log` → Story → Milestone → Epic.
 | Epic ID | Title | Status | Stories |
 |---------|-------|--------|---------|
 | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) | Structured Observability (Sentry · uptime) — moved from Phase 1 | 🟡 0/5 — US-OBS-005 waits on T5 (BL-34); reconcile US-OBS-002/003 against the existing Sentry wiring | US-OBS-001 to US-OBS-005 |
-| [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) | Property & Brand Foundation (Property record · structured price + intent · Auto-Fill · Brand profile · template contract) | 🟡 6/12 Done (PR #91, 2026-11-30); US-PROP-005 merged, open; M-PROP-02 not started | US-PROP-001 to 007 · US-AI-028 · US-LAUNCH-016/017 · US-EDIT-006/007 |
+| [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) | Property & Brand Foundation (Property record · structured price + intent · Auto-Fill · Brand profile · template contract) | 🟡 7/12 Done (M-PROP-01, M-PROP-03); M-PROP-02 not started | US-PROP-001 to 007 · US-AI-028 · US-LAUNCH-016/017 · US-EDIT-006/007 |
 | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) | V3 Editor Simplification (single editable path · linked editing · Design tab · AI Assistant · export review · V3 shell, light + dark · Property/Contact tabs · autosave · Edit Elements review) | 🟡 21/25 Done (PR #91, 2026-11-30); M-EDIT-08 and M-EDIT-10 not started | US-EDIT-008/009 · US-EDIT-020 to 027 · US-EDIT-031 to 044 · US-AI-015 |
 
 ## AI Capability Epics (Phase 0.5 → Phase 3)

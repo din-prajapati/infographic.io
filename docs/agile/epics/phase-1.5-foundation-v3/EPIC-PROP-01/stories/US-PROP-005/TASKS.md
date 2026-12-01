@@ -17,9 +17,9 @@ updated: 2026-10-30
 ## Four-Pillars Pre-flight
 
 - [x] **Brain** — Read `designs.service.ts`: why `Infographic.templateId` is a placeholder (see `save()` and `getDefaultTemplateId()` in the seed); where `save()` writes `canvasDesign`; how `findAdminCuratedTemplates()` differs from `findAll()`.
-- [ ] **Muscle** — `npx tsx api/scripts/seed-premium-templates.ts --dry-run` runs; `GET /api/v1/canvas-templates?visibility=admin_curated` returns the curated rows; `canvasDesign.version` is absent today.
-- [ ] **Map** — Look at one canvas-template row's `propertyData.canvasDesign` in Prisma Studio.
-- [ ] **Env** — `npm run dev`, `npm run check`, `npm run test:unit` green; no migration file added on this branch.
+- [x] **Muscle** — `npx tsx api/scripts/seed-premium-templates.ts --dry-run` runs; `GET /api/v1/canvas-templates?visibility=admin_curated` returns the curated rows; `canvasDesign.version` is absent today. — run 2026-12-01 (`--refresh --dry-run`, exit 0)
+- [x] **Map** — Look at one canvas-template row's `propertyData.canvasDesign` in Prisma Studio. — rows read back 2026-12-01 (Prisma read instead of Studio)
+- [x] **Env** — `npm run dev`, `npm run check`, `npm run test:unit` green; no migration file added on this branch. — CI Gate 1 on PR #91 / #92
 
 QA source trace (2026-10-30): global whitelist validation → `CreateDesignDto` → `DesignsService.save` create/update JSON → `findOne`/`findAll`/`findAdminCuratedTemplates`; seed refresh reads system-user `canvas-template` rows and reconstructs `canvasDesign`. This source inspection does not establish live DB state, a successful dry run or green baseline gates; those remain coordinator checks. No dependency on 001 and no Prisma migration (runbook D1/D2).
 
@@ -58,7 +58,7 @@ Execution exception authorized by the user: separate Codex QA/test/implementatio
 
 ### T6 — Manual check and post-merge operator evidence
 - [x] Before review: read-only `--refresh --dry-run` exit 0 and request-body/provenance HTTP checks passed; throwaway account cleanup passed. No live refresh performed.
-- [ ] After milestone merge only (runbook D3): operator runs `--refresh --dry-run`, reads the planned version increments, then `--refresh` on shared dev/staging and verifies rows; repeat in production. Complete refresh-dependent TC-PROP-005-01 and -03 then. Keep this task pending until actual evidence exists. — **staging done 2026-12-01**: dry run (5 planned) → `--refresh` (5 refreshed, 0 created; the tag backfill re-derived the 5 format badges the refresh had reset — net unchanged) → rows verified (`version: 2`, `proven: true`) → `update-template-images.ts` (images were reset to SVG stubs by the refresh; 13 slots + 4 thumbnails restored to `/template-assets/`). Production: BL-57.
+- ⏭️ After milestone merge only (runbook D3): operator runs `--refresh --dry-run`, reads the planned version increments, then `--refresh` on shared dev/staging and verifies rows; repeat in production. Complete refresh-dependent TC-PROP-005-01 and -03 then. Keep this task pending until actual evidence exists. — **staging done 2026-12-01**: dry run (5 planned) → `--refresh` (5 refreshed, 0 created; the tag backfill re-derived the 5 format badges the refresh had reset — net unchanged) → rows verified (`version: 2`, `proven: true`) → `update-template-images.ts` (images were reset to SVG stubs by the refresh; 13 slots + 4 thumbnails restored to `/template-assets/`). Production: BL-57. Production part moved to BL-57.
 
 **ACs:** AC2–AC5 · **Effort:** XS
 

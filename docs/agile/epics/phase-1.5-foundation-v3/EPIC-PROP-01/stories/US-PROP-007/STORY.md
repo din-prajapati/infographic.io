@@ -150,7 +150,7 @@ Rules: touch only these files; run `npm run check` and `npm run test:unit`; repo
 
 - [x] All ACs checked ✅ · all test cases run and recorded — V3 acceptance V1–V4 (2026-11-25) with evidence per row; historical ACs/TCs superseded (⏭️)
 - [x] `npm run check` · `npm run test:unit` pass — Gate 1 re-run 2026-11-30 on the V3 branch tip `6d44584`: `npm run check` clean; backend 937 and client 976 unit tests pass (1 existing skip)
-- ⏭️ Gate 2 — browser checks (local, then staging) — local partial 2026-11-30 (see **Browser verification**); staging after merge — moved to BL-56 (post-merge acceptance sweep on staging)
+- [x] Gate 2 — browser checks (local, then staging) — local 2026-11-30; staging ✅ 2026-12-01 (BL-56): listing created → design from template → Apply → "₹45,000 / month · For rent" on staging `ae6d9ed`
 - [x] PR merged (PR #91) — merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30)
 - [x] [TASKS.md](./TASKS.md) fully checked ✅ · STORY.md status `✅ Done`
 
