@@ -111,5 +111,6 @@ npm run test:module -- editor --e2e
 - **Gates:** unit 85 files / 1047 tests green; E2E `v3-assistant-panel.spec.ts` 7/7 locally. `npm run check` fails only at `assistantAdapter.spec.ts:131`, a type error inside the test (`last()` returns `any[]`), and tests may not be edited.
 - **Mobile entry (AC8, approved):** `v3-responsive.css` now shows the AI Assistant pill at ≤767 px, bottom-right of the canvas, instead of hiding it; the selection readout is narrowed so the two never overlap. E2E TC-08b covers 390 px: pill → sheet → Close returns focus to the pill.
 - **PR #100 review round 1:** the paid-starter reset now clears once and detaches, so editing no longer loops and Send issues one POST. `question` gains optional `options` (string ≤200 chars, at most 6), shown as chips plus Skip. ResultCard re-announces a replacement result: the live region is emptied and refilled, and its text now includes the title.
+- **PR #100 review round 2:** an edited paid pill stays `{kind:'action'}` with `args.instruction` = the edited text (≤500 chars; `instruction` added to the generate-background args schema) and Send keeps its cost; `setAssistantDesign` keeps History per design, and the panel parks and restores each design's runtime thread; the applied listing id now wins over the URL `propertyId`.
 
 *Tasks created: 2026-12-01*
