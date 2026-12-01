@@ -337,7 +337,8 @@ export function V3ListingPanel({
     }
   };
   // Save results appear next to the button; bring them into view (field-edit errors do not scroll).
-  const showSaveFeedback = () => requestAnimationFrame(() => saveFeedback.current?.scrollIntoView({ block: "nearest" }));
+  // `scrollIntoView?.` — jsdom lacks it, and this frame can fire after a test unmounts (BL-61).
+  const showSaveFeedback = () => requestAnimationFrame(() => saveFeedback.current?.scrollIntoView?.({ block: "nearest" }));
   const saveProfile = async () => {
     if (!profile.data) return;
     const profileRecord = {
