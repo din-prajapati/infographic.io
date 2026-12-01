@@ -14,7 +14,7 @@ updated: 2026-10-31
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 21/33 stories Done — V3 editor merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30), on staging; production promotion pending (BL-57). Remaining: M-EDIT-08 AI Assistant (11, re-planned and hardened 2026-12-01 — see its [runbook](milestones/M-EDIT-08-RUNBOOK.md)) and M-EDIT-10 extraction review (1).
+> **Status:** 🟡 21/34 stories Done — V3 editor merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30), on staging; production promotion pending (BL-57). Remaining: M-EDIT-08 AI Assistant (12, re-planned and hardened 2026-12-01 — see its [runbook](milestones/M-EDIT-08-RUNBOOK.md)) and M-EDIT-10 extraction review (1).
 
 > **Owner:** Dinesh
 
@@ -94,7 +94,8 @@ facts, generate a background without touching the text, and is stopped at Export
 | 30 | [US-EDIT-049](stories/US-EDIT-049/STORY.md) | Quick edit: Fit text to its box (no AI) | M-EDIT-08 | S | 🔲 |
 | 31 | [US-EDIT-050](stories/US-EDIT-050/STORY.md) | Quick edit for photos: re-centre, brighten, warmer tone | M-EDIT-08 | M | 🔲 |
 | 32 | [US-EDIT-051](stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M-EDIT-08 | M | 🔲 |
-| 33 | [US-EDIT-052](stories/US-EDIT-052/STORY.md) | Curated listing templates show Sale/rent and listing status (BL-58) | M-EDIT-08 | S | 🔲 |
+| 33 | [US-EDIT-052](stories/US-EDIT-052/STORY.md) | Curated listing templates show Sale/rent and listing status (BL-58) | M-EDIT-08 | S | ✅ Done (#96, into milestone branch) |
+| 34 | [US-EDIT-053](stories/US-EDIT-053/STORY.md) | Template badge polish: room for long statuses, readable contrast, no doubled "Open house" | M-EDIT-08 | S | 🔲 |
 
 ---
 
