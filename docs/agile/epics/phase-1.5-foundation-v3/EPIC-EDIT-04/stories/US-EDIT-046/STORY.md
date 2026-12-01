@@ -34,6 +34,7 @@ updated: 2026-12-01
 - [ ] **AC4 [happy-path]:** **Discard** (and Escape on the card) clears the preview; the canvas returns to the committed document with no history entry.
 - [ ] **AC5 [edge-case]:** Two candidate shapes are supported: a full design (`elements` + optional background) and element patches (`{id, patch}[]`). A patch whose element no longer exists, or that fails `isValidElementPatch`, is skipped and listed as "Not applied"; the rest still preview and keep.
 - [ ] **AC6 [edge-case]:** If the user edits the canvas while a preview is open, the preview is marked **stale**: the card says the design changed and Keep is replaced by "Try again" (no silent apply over newer edits).
+- [ ] **AC8 [error-path]:** A candidate that cannot be previewed at all (no variants, a malformed design candidate, or every patch invalid) does not start a preview: the card shows "Couldn't apply this result" with Discard only, and the canvas, history and autosave are untouched.
 - [ ] **AC7 [a11y]:** Card has an accessible name; option buttons, Keep and Discard are keyboard reachable; result arrival is announced in a polite live region; focus is not stolen from the composer.
 
 ---
@@ -83,6 +84,7 @@ Rules: touch only mapped files; tests first; npm run check && npm run test:unit;
 | TC-EDIT-046-04 | Unit | P1 | Patch for a deleted element is skipped and reported; other patches apply | 🔲 | |
 | TC-EDIT-046-05 | Unit | P1 | Canvas edited during preview → stale; Keep unavailable | 🔲 | |
 | TC-EDIT-046-06 | Component | P1 | ResultCard: option strip switches active variant; aria-pressed follows; Keep double-click applies once | 🔲 | |
+| TC-EDIT-046-08 | Unit | P0 | All patches invalid / empty variants → no preview started, `Couldn't apply this result`, store untouched | 🔲 | |
 | TC-EDIT-046-07 | Component | P2 | Dark theme renders with tokens only (no hard-coded colours in the CSS file) | 🔲 | |
 
 ---
