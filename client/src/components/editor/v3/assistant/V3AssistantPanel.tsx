@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useLocalRuntime,
-  type AssistantRuntime, type DataMessagePartProps, type ToolCallMessagePartProps,
+  type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { ArrowUp, ChevronDown, ChevronUp, History, House, PanelRightClose, Plus, Sparkles, Square } from 'lucide-react';
 import { ASSISTANT_CREDITS, type AssistantActionId } from '@shared/assistant';
-import { createAssistantAdapter, toChatModelAdapter, type AssistantPart } from './assistantAdapter';
+import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
 import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
 import { resolveResult } from './resolvers';
-import { closeAssistant, newConversation, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import { closeAssistant, getConversationThread, newConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
@@ -55,7 +55,8 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   const thread = useThreadState(runtime);
   const last = thread.messages[thread.messages.length - 1];
   const reply = (text: string) => runtime.thread.append({ role: 'user', content: [{ type: 'text', text }] });
-  const open = last?.role === 'assistant' && last.content.some(part => part.type === 'data' && part.name === 'question' && (part.data as { text?: string })?.text === data.text);
+  // Only the latest message's question is answerable; earlier (even identical) questions show no chips.
+  const open = last?.role === 'assistant' && last.id === React.useContext(MessageIdContext);
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
@@ -84,6 +85,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
+const MessageIdContext = React.createContext<string | null>(null);
 function useRuntime() {
   const runtime = React.useContext(RuntimeContext);
   if (!runtime) throw new Error('V3AssistantPanel runtime missing');
@@ -108,6 +110,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const latest = useRef(props);
   latest.current = props;
   const runtimeRef = useRef<AssistantRuntime | null>(null);
+  const recoverRef = useRef<((text: string, custom?: AssistantRunConfigCustom) => void) | null>(null);
   const [adapter] = useState(() => toChatModelAdapter(
     createAssistantAdapter({ getContext: () => getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId }) }),
     (parts, options, aborted) => {
@@ -116,7 +119,8 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
       if (!aborted && (!error || !KEEP_REQUEST.has(error.code)) || !composer || composer.getState().text) return;
       const lastUser = [...options.messages].reverse().find(message => message.role === 'user');
       const text = userText(lastUser);
-      if (text) composer.setText(text);
+      // Restore the whole request, not just its words: a paid action stays that action with its cost on Send (AC4/AC6).
+      if (text) recoverRef.current?.(text, options.runConfig?.custom as AssistantRunConfigCustom | undefined);
     },
   ));
   const runtime = useLocalRuntime(adapter);
@@ -124,12 +128,17 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   useEffect(() => { syncPreviewDesignId(props.designId ?? null); }, [props.designId]);
   useEffect(() => () => clearDesignPreviewOnUnmount(), []);
   return <AssistantRuntimeProvider runtime={runtime}>
-    <RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} /></RuntimeContext.Provider>
+    <RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider>
   </AssistantRuntimeProvider>;
 }
 
-function PanelBody({ runtime, designId, listingName, photoCount, emptyCanvas, onPickTemplate }: V3AssistantPanelProps & { runtime: AssistantRuntime }) {
-  const { open, draft, conversations, activeId } = useV3Assistant();
+function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emptyCanvas, onPickTemplate }: V3AssistantPanelProps & {
+  runtime: AssistantRuntime; recoverRef: React.MutableRefObject<((text: string, custom?: AssistantRunConfigCustom) => void) | null>;
+}) {
+  const open = useV3Assistant(state => state.open);
+  const draft = useV3Assistant(state => state.draft);
+  const conversations = useV3Assistant(state => state.conversations);
+  const activeId = useV3Assistant(state => state.activeId);
   const thread = useThreadState(runtime);
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -173,6 +182,39 @@ function PanelBody({ runtime, designId, listingName, photoCount, emptyCanvas, on
     return () => { if (!done) unsubscribe(); };
   }, [pending, runtime]);
 
+  recoverRef.current = (text, custom) => {
+    const composer = runtime.thread.composer;
+    if (composer.getState().text) return;
+    composer.setText(text);
+    if (!custom?.actionId) return;
+    const { instruction: _instruction, ...args } = custom.args ?? {};
+    composer.setRunConfig({ custom: { actionId: custom.actionId, args: { ...args, instruction: text } } });
+    setPending({ label: text, actionId: custom.actionId, args });
+  };
+
+  // Persist the settled thread of the active conversation in the store, so a remounted panel can rebuild it (AC7).
+  // Saved only while the main thread is the one that conversation owns: mid-switch, they briefly disagree.
+  useEffect(() => {
+    if (!activeId || thread.isRunning || thread.messages.length === 0) return;
+    if (threadIds.current.get(activeId) !== runtime.threads.getState().mainThreadId) return;
+    saveConversationThread(activeId, runtime.thread.export());
+  }, [activeId, thread.isRunning, thread.messages, runtime]);
+
+  const restoreConversation = async (id: string) => {
+    const known = threadIds.current.get(id);
+    if (known) { await runtime.threads.switchToThread(known); selectConversation(id); return; }
+    const saved = getConversationThread(id) as ExportedMessageRepository | undefined;
+    if (!saved) return;
+    await runtime.threads.switchToNewThread();
+    threadIds.current.set(id, runtime.threads.getState().mainThreadId);
+    selectConversation(id);
+    runtime.thread.import(saved);
+  };
+  const restoreActive = async () => {
+    const active = useV3Assistant.getState().activeId;
+    if (active && !threadIds.current.has(active)) await restoreConversation(active);
+  };
+
   // Per-design History (AC7): park this design's thread, then show the next design's last thread (or a new one).
   const designThreads = useRef(new Map<string, string>());
   const lastDesign = useRef<string | null | undefined>(undefined);
@@ -182,7 +224,11 @@ function PanelBody({ runtime, designId, listingName, photoCount, emptyCanvas, on
     const previous = lastDesign.current;
     if (previous === next) return;
     lastDesign.current = next;
-    if (previous === undefined) { setAssistantDesign(next); return; }
+    if (previous === undefined) {
+      setAssistantDesign(next);
+      designSwitch.current = designSwitch.current.then(restoreActive).catch(() => {});
+      return;
+    }
     designSwitch.current = designSwitch.current.then(async () => {
       designThreads.current.set(previous ?? '', runtime.threads.getState().mainThreadId);
       setPending(null);
@@ -191,6 +237,7 @@ function PanelBody({ runtime, designId, listingName, photoCount, emptyCanvas, on
       // Switch the thread before the store, or the old messages would be recorded as the new design's conversation.
       if (target) await runtime.threads.switchToThread(target); else await runtime.threads.switchToNewThread();
       setAssistantDesign(next);
+      await restoreActive();
     }).catch(() => setAssistantDesign(next));
   }, [designId, runtime]);
 
@@ -231,10 +278,8 @@ function PanelBody({ runtime, designId, listingName, photoCount, emptyCanvas, on
     newConversation();
   };
   const choose = (id: string) => {
-    const threadId = threadIds.current.get(id);
     setView('chat');
-    if (!threadId) return;
-    void runtime.threads.switchToThread(threadId).then(() => selectConversation(id));
+    void restoreConversation(id).catch(() => {});
   };
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -281,7 +326,8 @@ function PanelBody({ runtime, designId, listingName, photoCount, emptyCanvas, on
       </div>
     </section> : <ThreadPrimitive.Root className="v3-assistant-thread">
       <ThreadPrimitive.Viewport className="v3-assistant-viewport">
-        <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+        <ThreadPrimitive.Messages>{({ message }) => message.role === 'user' ? <UserMessage />
+          : <MessageIdContext.Provider value={message.id}><AssistantMessage /></MessageIdContext.Provider>}</ThreadPrimitive.Messages>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>}
     <ComposerPrimitive.Root className="v3-assistant-composer">
