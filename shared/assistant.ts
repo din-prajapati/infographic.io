@@ -34,7 +34,9 @@ export const assistantActionArgsSchemas = {
   'design-ideas': z.object({ count: z.number().int().min(1).max(4).optional() }),
   'make-version': z.object({ instruction: z.string().max(500).optional() }),
   'rewrite-text': z.object({
+    targetId: z.string().max(200).optional(),
     elementId: z.string().max(200).optional(),
+    instruction: z.string().max(1000).optional(),
     text: z.string().max(2000).optional(),
     tone: z.string().max(50).optional(),
   }),

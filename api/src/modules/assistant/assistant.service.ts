@@ -8,6 +8,7 @@ import {
   type AssistantActionId,
   type AssistantEvent,
   type AssistantRunRequest,
+  type AssistantSelectionItem,
 } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
@@ -29,15 +30,36 @@ export const LISTING_REFUSAL =
  * Requests that change a listing fact are always refused, even when the model proposes an action
  * (spec "What the assistant will not do").
  */
-const FACT_VERB_TARGET =
-  /\b(change|update|set|edit|correct|fix|modify|lower|raise|increase|reduce|replace|drop|cut|bump|adjust|round|rewrite|reword|rephrase|make|put|write|say|show|type|enter|use)\b.*\b(price|pricing|cost|rent|amount|phone|mobile|e-?mail|bhk|beds?|bedrooms?|baths?|bathrooms?|sq\.?\s?ft|sqft|square\s+(feet|foot|met(er|re)s?)|sqm|area|address|contact)\b/i;
+/**
+ * AC4 structural rule, part 2: a change verb plus a NEW fact value. A fact that is only mentioned
+ * ("design ideas for this 3 BHK", "make the price bigger") is not a fact edit.
+ */
+const CHANGE_VERB = /\b(change|update|set|edit|correct|rewrite|make|say|write|replace|put)\b/i;
 /** A price amount: currency symbol + number, or number + Indian/short-scale unit. */
-const PRICE_AMOUNT = /(?:[₹$£€]\s?\d)|(?:\b\d[\d,]*(?:\.\d+)?\s?(?:cr|crores?|lakhs?|lacs?|k|mn|million)\b)/i;
+const PRICE_AMOUNT = /(?:[₹$£€]\s?\d)|(?:\b\d[\d,]*(?:\.\d+)?\s?(?:cr|crores?|lakhs?|lacs?|k)\b)/i;
+const PHONE_VALUE = /\+?\d[\d\s().-]{6,}\d/;
+const EMAIL_VALUE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 /** A spec value: N BHK / bed / bath / sq ft / sqm. */
 const SPEC_VALUE =
   /\b\d+(?:\.\d+)?\s?(?:bhk|bed(?:room)?s?|bath(?:room)?s?|sq\.?\s?ft|sqft|square\s+(?:feet|foot|met(?:er|re)s?)|sqm|sq\.?\s?m)\b/i;
 
-const isListingFactChange = (text: string) => FACT_VERB_TARGET.test(text) || PRICE_AMOUNT.test(text) || SPEC_VALUE.test(text);
+const isFactValueChange = (text: string) =>
+  CHANGE_VERB.test(text) && [PRICE_AMOUNT, PHONE_VALUE, EMAIL_VALUE, SPEC_VALUE].some(re => re.test(text));
+
+/** Elements bound to a listing fact; their text is owned by Listing. */
+const isListingSlot = (slot: string | undefined) => !!slot && (/^(property|agent)\./.test(slot) || slot === 'brand.name' || slot === 'brand.tagline');
+
+/**
+ * AC4 structural rule, part 1: rewrite-text aimed at a listing-linked element. The target is
+ * args.targetId (or elementId); without one, the single selected element.
+ */
+function rewritesLinkedFact(actionId: AssistantActionId, args: unknown, selection: AssistantSelectionItem[]): boolean {
+  if (actionId !== 'rewrite-text') return false;
+  const a = (args && typeof args === 'object' ? args : {}) as { targetId?: unknown; elementId?: unknown };
+  const targetId = typeof a.targetId === 'string' ? a.targetId : typeof a.elementId === 'string' ? a.elementId : undefined;
+  const target = targetId !== undefined ? selection.find(el => el.id === targetId) : selection.length === 1 ? selection[0] : undefined;
+  return isListingSlot(target?.slot);
+}
 
 const routeResultSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('action'), actionId: z.string(), args: z.unknown() }),
@@ -181,7 +203,7 @@ export class AssistantService {
       const routed = routeResultSchema.safeParse(await withTimeout(this.llm.route(text, context, signal, user.planTier), MODEL_TIMEOUT_MS));
       if (signal.aborted) return;
       const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
-      if (isListingFactChange(text)) {
+      if (isFactValueChange(text)) {
         // A fact change always ends with the Listing pointer; a model refusal is kept only if it already gives it.
         state.outcome = 'refused';
         yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };
@@ -208,7 +230,12 @@ export class AssistantService {
 
     const id = assistantActionIdSchema.safeParse(requested.actionId);
     const args = id.success ? assistantActionArgsSchemas[id.data].safeParse(requested.args) : null;
-    const handler = id.success ? getActionHandler(id.data) : undefined;
+    if (id.success && rewritesLinkedFact(id.data, requested.args, body.selection)) {
+      state.outcome = 'refused';
+      yield { type: 'text', text: LISTING_REFUSAL };
+      return;
+    }
+    const handler = id.success && args?.success ? getActionHandler(id.data) : undefined;
     if (!id.success || !args?.success || !handler) {
       state.outcome = 'unsupported';
       yield UNSUPPORTED;

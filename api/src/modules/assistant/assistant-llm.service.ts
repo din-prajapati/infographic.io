@@ -23,7 +23,7 @@ Allowed action ids: ${ASSISTANT_ACTION_IDS.join(', ')}.
 Always include "args" as an object; use {} when no argument applies.
 - design-ideas args: {"count"?: 1-4}
 - make-version args: {"instruction"?: string}
-- rewrite-text args: {"elementId"?: string, "text"?: string, "tone"?: string}
+- rewrite-text args: {"targetId"?: string, "instruction"?: string, "tone"?: string}
 - photo-adjust args: {"elementId"?: string, "adjustment"?: string}
 - generate-background args: {"prompt"?: string}
 Never change listing facts (price, beds, baths, area, address, phone, email, contact). For those, refuse and say they are edited in Listing.
