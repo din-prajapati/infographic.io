@@ -654,3 +654,45 @@ describe('listing-fact guard — text-valued explicit changes', () => {
     expect(types(events).at(-1)).toBe('done');
   });
 });
+
+describe('listing-fact guard — direct action instructions', () => {
+  const listingText = (events: AssistantEvent[]) => events.filter((e: any) => e.type === 'text' && /listing/i.test((e as any).text));
+  const freeEl = { id: 'f1', type: 'text', text: 'Open house Sunday' };
+  const direct = (instruction: string, selection: unknown[]) =>
+    ({ request: { kind: 'action', actionId: 'rewrite-text', args: { instruction } }, selection, idempotencyKey: 'k', surface: 'panel' }) as any;
+
+  // AC4 Contract: Expected: /listing/i text, no error/result, no handler lookup, done last; Location: events + registry probe;
+  // Condition: direct rewrite-text whose args.instruction is an explicit fact change (change verb + value), empty selection.
+  it.each([
+    'change the price to 1.2 Cr',
+    'set the area to 1450 sq ft',
+    'change the address to Park Road',
+    'rename the property to Lake View Villa',
+  ])('refuses direct rewrite-text instruction "%s" without dispatching', async instruction => {
+    const events = await collect(await run(direct(instruction, [])));
+    expect(listingText(events).length).toBeGreaterThan(0);
+    expect(types(events)).not.toContain('error');
+    expect(types(events)).not.toContain('result');
+    expect(registryProbe.calls).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+    expect(llm.route).not.toHaveBeenCalled();
+  });
+
+  // Contract: style-only instruction on an unlinked selection is dispatched (stub -> unavailable).
+  it('dispatches direct rewrite-text "make it shorter" on an unlinked selection', async () => {
+    const events = await collect(await run(direct('make it shorter', [freeEl])));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    expect(listingText(events)).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Contract: "make the price bigger" carries no new value -> not refused by wording; dispatched on an unlinked selection.
+  it('dispatches direct rewrite-text "make the price bigger" on an unlinked selection', async () => {
+    const events = await collect(await run(direct('make the price bigger', [freeEl])));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    expect(listingText(events)).toEqual([]);
+    expect(types(events).at(-1)).toBe('done');
+  });
+});
