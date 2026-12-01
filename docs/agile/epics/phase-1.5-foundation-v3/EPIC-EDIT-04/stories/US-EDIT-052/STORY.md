@@ -7,7 +7,7 @@ updated: 2026-12-01
 
 # Story Card — US-EDIT-052 — Curated listing templates show Sale/rent and listing status (BL-58)
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Status:** 🟡 In review — PR #96 approved by Claude reviewer-agent (Opus) 2026-12-01; squash-merge into the milestone branch pending CI Gate 1
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** S
@@ -29,10 +29,10 @@ updated: 2026-12-01
 ## Acceptance Criteria
 
 - [x] **AC1 [happy-path]:** Every curated template in `PREMIUM_CANVAS_TEMPLATES` that presents a single listing gets one text element bound to `property.intent` and one bound to `property.status` (the market-report template is excluded and named in the PR). Both are inside the artboard and do not overlap existing text boxes at their default sizes.
-- [ ] **AC2 [happy-path]:** With a listing applied, the intent element renders `FOR SALE` or `FOR RENT` (existing `resolveSlot`), and the status element renders the listing's status text; an empty status renders nothing visible.
+- [x] **AC2 [happy-path]:** With a listing applied, the intent element renders `FOR SALE` or `FOR RENT` (existing `resolveSlot`), and the status element renders the listing's status text; an empty status renders nothing visible.
 - [x] **AC3 [contract]:** The data file's `version` stays at its create-time value (1) and `proven` is unchanged; `seed-premium-templates.ts --refresh` bumps each stored row to `previousVersion + 1` (US-PROP-005 mechanism, `seed-premium-templates.ts:347-348`). *(Clarified 2026-12-01.)*
 - [x] **AC4 [regression]:** `property.price`, contact and photo bindings on every template are unchanged (snapshot of bound slots before/after, only the two new slots added).
-- [ ] **AC5 [error-path]:** With no listing applied, the new elements never print placeholder text: status defaults to empty and intent to `FOR SALE`, so an export made before Apply shows no `[Status]`/`[Intent]` brackets.
+- [x] **AC5 [error-path]:** With no listing applied, the new elements never print placeholder text: status defaults to empty and intent to `FOR SALE`, so an export made before Apply shows no `[Status]`/`[Intent]` brackets.
 
 ---
 
@@ -46,7 +46,7 @@ updated: 2026-12-01
 
 ## Engineering / PR
 
-- **Branch:** `feat/edit/us-edit-052-template-intent-status` · **PR:** #_____
+- **Branch:** `feat/edit/us-edit-052-template-intent-status` · **PR:** #96
 - **Primary files touched:** [TASKS.md](./TASKS.md)
 
 ---
@@ -98,8 +98,7 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 - ~~Increased the four listing seed versions from 1 to 2~~ — **reverted by the orchestrator:** the refresh already bumps stored rows, and the data bump broke 5 US-PROP-005 tests (`tests/canvas/template-version-proven.spec.ts`). Data stays at version 1; the added AC3 test now pins that. All `proven` flags stay true. The existing refresh path increments each stored row's previous version by one and copies these canvas elements.
 - Preserved every existing element/binding and existing test assertion. Added Apply tests for sale/rent and Just listed/Open house/Sold/empty status, including clearing a previous status, plus seed version/proven assertions. AC2 implementation follows the existing `createListingSnapshot` ? `applyListingSnapshot` ? `resolveSlot` path; its checkbox remains pending execution of the new runtime tests.
 - Independent Node assertions on the data (type annotations stripped in memory only): `5 templates passed; 0 failed (slots, geometry, versions, proven).` This is supplemental validation, not a Vitest or TypeScript gate pass.
-- `npm run check` ? exit 1: `'tsc' is not recognized as an internal or external command, operable program or batch file.` No TypeScript diagnostic counts were produced.
-- `npm run test:unit` ? exit 1 before tests: `Startup Error` / `Error: Cannot find native binding.` Cause: `Cannot find module '@rolldown/binding-wasm32-wasi'`. No test pass/fail counts were produced; the client suite was not reached.
-- Targeted `npx vitest run tests/templates --reporter=verbose` ? exit 1: `EPERM: operation not permitted, lstat 'C:\Users\dinpr'`. No test results produced. Dependencies are absent in this worktree; no dependency or lockfile changes made.
 - TC-04 / seed refresh dry-run not run: script requires DATABASE_URL and includes root .env loading, conflicting with this task's no-database/no-.env constraints. No staging/production refresh performed. T2 remains pending; review/merge DoD remains unchecked.
-- Gates 2?4 not triggered: seed data and unit tests only; no components, CSS, critical user flow, backend modules, controllers, services, schema or middleware changed. Working tree only; no commit, push, PR, ORION state writes or parent-document edits, per the explicit scope.
+- Gates 2–4 not triggered: seed data and unit tests only; no components, CSS, critical user flow, backend modules, controllers, services, schema or middleware changed. Working tree only; no commit, push, PR, ORION state writes or parent-document edits, per the explicit scope.
+- **Orchestrator gate run (2026-12-01, packages linked):** `npx vitest run tests/templates tests/canvas/template-version-proven.spec.ts` → 76 passed · `npm run check` → exit 0 · backend unit → 994 passed · client unit → 980 passed, 1 skipped (plus the pre-existing BL-61 flake, unrelated). The earlier failed runs were the Codex worktree having no `node_modules` (runner bug, fixed in PR #94).
+- Review (Opus): Approve; non-blocking design notes — long statuses may overflow the narrow MLS/square boxes, `#0ca0eb` intent text is ~2.6–2.9:1 contrast, the flyer could print "Open house" twice. Left for the owner as template-design decisions.

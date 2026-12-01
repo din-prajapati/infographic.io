@@ -24,7 +24,7 @@ updated: 2026-12-01
 **Effort:** S
 
 ### T2 — Verify
-- [ ] `api/tests/templates/premium-templates-slots.spec.ts`: TC-01…03. Manual TC-04.
+- [x] `api/tests/templates/premium-templates-slots.spec.ts`: TC-01…03, TC-05 (76 passed with US-PROP-005 spec). Manual TC-04 (seed dry-run) runs against staging after merge — runbook §5.
 **Effort:** S
 
 ## File → Task Map
