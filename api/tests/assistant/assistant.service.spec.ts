@@ -243,3 +243,71 @@ describe('action registry stubs (AC5)', () => {
     expect(getActionHandler('nope' as any)).toBeUndefined();
   });
 });
+
+// ---- PR #95 review gaps (contract pins) ----
+describe('AssistantService context + routing contract (review gaps)', () => {
+  // AC3 Contract: Expected: model context contains stored agent contact; Location: llm.route arg 2;
+  // Condition: property.record.agent has name/phone/email. Spoofed body facts never appear.
+  it('passes the stored agent contact details to the model context', async () => {
+    db.property.findFirst.mockResolvedValue({
+      id: 'p1', name: 'Col', address: 'Col', amount: null, currency: 'INR',
+      record: { property: { name: 'Sea View Villa', amount: PRICE, currency: 'INR' }, agent: { name: 'Asha Rao', phone: '+91 98765 43210', email: 'asha@agency.example' } },
+    });
+    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
+    await collect(await run(msg('hi', { propertyId: 'p1', agent: { name: 'Mallory', phone: '000', email: 'evil@x.io' } })));
+    const ctx = JSON.stringify(llm.route.mock.calls[0][1]);
+    expect(ctx).toContain('Asha Rao');
+    expect(ctx).toContain('+91 98765 43210');
+    expect(ctx).toContain('asha@agency.example');
+    expect(ctx).not.toContain('Mallory');
+    expect(ctx).not.toContain('evil@x.io');
+  });
+
+  // AC3 Contract: legacy row (record null) falls back to scalar columns incl. beds/baths/sqft.
+  it('falls back to scalar columns for a legacy property with record: null', async () => {
+    db.property.findFirst.mockResolvedValue({
+      id: 'p1', record: null, name: 'Legacy Loft', address: '7 Old Road', amount: 4500000, currency: 'INR',
+      beds: 3, baths: 2, sqft: '1450', transaction: 'sale', type: 'residential',
+    });
+    llm.route.mockResolvedValue({ type: 'question', text: 'q' });
+    await collect(await run(msg('hi', { propertyId: 'p1', facts: { beds: '99' } })));
+    const ctx = llm.route.mock.calls[0][1];
+    const s = JSON.stringify(ctx);
+    expect(s).toContain('Legacy Loft');
+    expect(s).toContain('7 Old Road');
+    expect(s).toContain('4500000');
+    expect(ctx.property.beds).toBe('3');
+    expect(ctx.property.baths).toBe('2');
+    expect(ctx.property.area).toBe('1450');
+    expect(s).not.toContain('99');
+  });
+
+  // AC4 Contract: price-change request is refused with the Listing pointer even when the model
+  // returns its own generic refusal text.
+  it('replaces a generic model refusal with the Listing pointer for a fact-change request', async () => {
+    llm.route.mockResolvedValue({ type: 'refusal', text: 'Cannot help with that' });
+    const events = await collect(await run(msg('change the price to 1.2 Cr', { propertyId: 'p1' })));
+    const text = events.find((e: any) => e.type === 'text') as any;
+    expect(text.text).toMatch(/listing/i);
+    expect(text.text).not.toContain('Cannot help with that');
+  });
+
+  // AC4 Contract: action with null / missing args -> error unsupported then done; handler never invoked.
+  it.each([
+    ['null args', { type: 'action', actionId: 'design-ideas', args: null }],
+    ['missing args', { type: 'action', actionId: 'design-ideas' }],
+  ])('rejects a model action with %s as unsupported without invoking the handler', async (_n, routed) => {
+    llm.route.mockResolvedValue(routed);
+    const handler = vi.fn(async function* () { yield { type: 'text', text: 'ran' }; });
+    const registry = await import('../../src/modules/assistant/actions/registry');
+    const spy = vi.spyOn(registry, 'getActionHandler').mockReturnValue(handler as any);
+    try {
+      const events = await collect(await run(msg('give me design ideas')));
+      expect(types(events).slice(-2)).toEqual(['error', 'done']);
+      expect((events.find((e: any) => e.type === 'error') as any).code).toBe('unsupported');
+      expect(handler).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

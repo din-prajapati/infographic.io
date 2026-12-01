@@ -63,6 +63,7 @@ updated: 2026-12-01
 | `api/src/modules/assistant/actions/generate-background.action.ts` | T3 | new stub |
 | `api/tests/assistant/assistant.controller.spec.ts` | T4 | new |
 | `api/tests/assistant/assistant.service.spec.ts` | T4 | new |
+| `api/tests/assistant/assistant.http.spec.ts` | T4 | new (review follow-up: real HTTP 200/401/429) |
 
 ---
 
