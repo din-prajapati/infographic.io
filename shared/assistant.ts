@@ -73,7 +73,7 @@ export const assistantRunRequestSchema = z.object({
 export type AssistantRunRequest = z.infer<typeof assistantRunRequestSchema>;
 export type AssistantRunRequestInput = z.input<typeof assistantRunRequestSchema>;
 
-export const ASSISTANT_ERROR_CODES = ['unsupported', 'unavailable', 'internal'] as const;
+export const ASSISTANT_ERROR_CODES = ['unsupported', 'unavailable', 'model_unavailable', 'internal'] as const;
 export type AssistantErrorCode = (typeof ASSISTANT_ERROR_CODES)[number];
 
 export const assistantEventSchema = z.discriminatedUnion('type', [

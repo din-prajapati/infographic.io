@@ -38,10 +38,36 @@ const routeResultSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('refusal'), text: z.string().trim().min(1).max(1000) }),
 ]);
 
-type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'aborted' | 'failed';
+type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'model_unavailable' | 'aborted';
 interface RunState { outcome: Outcome; actionId?: AssistantActionId }
 
 const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
+
+const MODEL_UNAVAILABLE: AssistantEvent = {
+  type: 'error',
+  code: 'model_unavailable',
+  message: 'The assistant is not available right now. Please try again in a moment.',
+};
+
+export const MODEL_TIMEOUT_MS = 30_000;
+
+class ModelTimeoutError extends Error {
+  readonly name = 'ModelTimeoutError';
+}
+
+/**
+ * Races the model call against a timer. The caller's AbortSignal is still the one passed to the
+ * model, so a client disconnect keeps aborting the provider request.
+ */
+function withTimeout<T>(call: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new ModelTimeoutError('Model call timed out')), ms);
+  });
+  // The losing call may reject later; that must not surface as an unhandled rejection.
+  call.catch(() => undefined);
+  return Promise.race([call, timeout]).finally(() => clearTimeout(timer));
+}
 
 const isAbort = (err: unknown, signal: AbortSignal) =>
   signal.aborted || (err as { name?: string } | null)?.name === 'AbortError';
@@ -111,11 +137,12 @@ export class AssistantService {
       if (isAbort(err, signal)) {
         state.outcome = 'aborted';
       } else {
-        state.outcome = 'failed';
+        // AC9: provider failure, timeout or misconfiguration. Nothing was dispatched past this point.
+        state.outcome = 'model_unavailable';
         this.logger.error(
-          JSON.stringify({ msg: 'assistant_run_failed', actionId: state.actionId ?? null, userId: user.id, error: (err as Error)?.name ?? 'Error' }),
+          JSON.stringify({ msg: 'assistant_run_failed', actionId: state.actionId ?? null, userId: user.id, outcome: state.outcome }),
         );
-        yield { type: 'error', code: 'internal', message: 'Something went wrong. Please try again.' };
+        yield MODEL_UNAVAILABLE;
       }
     } finally {
       // Only ids, latency and outcome — never prompt text, listing facts or element text (AC8).
@@ -141,7 +168,7 @@ export class AssistantService {
       requested = { actionId: body.request.actionId, args: body.request.args };
     } else {
       const text = body.request.text;
-      const routed = routeResultSchema.safeParse(await this.llm.route(text, context, signal, user.planTier));
+      const routed = routeResultSchema.safeParse(await withTimeout(this.llm.route(text, context, signal, user.planTier), MODEL_TIMEOUT_MS));
       if (signal.aborted) return;
       if (routed.success && routed.data.type === 'refusal') {
         state.outcome = 'refused';
