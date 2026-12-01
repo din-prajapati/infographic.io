@@ -29,8 +29,15 @@ export const LISTING_REFUSAL =
  * Requests that change a listing fact are always refused, even when the model proposes an action
  * (spec "What the assistant will not do").
  */
-const LISTING_FACT_CHANGE =
-  /\b(change|update|set|edit|correct|fix|modify|lower|raise|increase|reduce|replace|drop)\b.*\b(price|pricing|rent|amount|beds?|bedrooms?|baths?|bathrooms?|sq\.?\s?ft|square\s+(feet|foot|metres?|meters?)|area|address|phone|email|contact)\b/i;
+const FACT_VERB_TARGET =
+  /\b(change|update|set|edit|correct|fix|modify|lower|raise|increase|reduce|replace|drop|cut|bump|adjust|round|rewrite|reword|rephrase|make|put|write|say|show|type|enter|use)\b.*\b(price|pricing|cost|rent|amount|phone|mobile|e-?mail|bhk|beds?|bedrooms?|baths?|bathrooms?|sq\.?\s?ft|sqft|square\s+(feet|foot|met(er|re)s?)|sqm|area|address|contact)\b/i;
+/** A price amount: currency symbol + number, or number + Indian/short-scale unit. */
+const PRICE_AMOUNT = /(?:[₹$£€]\s?\d)|(?:\b\d[\d,]*(?:\.\d+)?\s?(?:cr|crores?|lakhs?|lacs?|k|mn|million)\b)/i;
+/** A spec value: N BHK / bed / bath / sq ft / sqm. */
+const SPEC_VALUE =
+  /\b\d+(?:\.\d+)?\s?(?:bhk|bed(?:room)?s?|bath(?:room)?s?|sq\.?\s?ft|sqft|square\s+(?:feet|foot|met(?:er|re)s?)|sqm|sq\.?\s?m)\b/i;
+
+const isListingFactChange = (text: string) => FACT_VERB_TARGET.test(text) || PRICE_AMOUNT.test(text) || SPEC_VALUE.test(text);
 
 const routeResultSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('action'), actionId: z.string(), args: z.unknown() }),
@@ -174,7 +181,7 @@ export class AssistantService {
       const routed = routeResultSchema.safeParse(await withTimeout(this.llm.route(text, context, signal, user.planTier), MODEL_TIMEOUT_MS));
       if (signal.aborted) return;
       const modelRefusal = routed.success && routed.data.type === 'refusal' ? routed.data.text : null;
-      if (LISTING_FACT_CHANGE.test(text)) {
+      if (isListingFactChange(text)) {
         // A fact change always ends with the Listing pointer; a model refusal is kept only if it already gives it.
         state.outcome = 'refused';
         yield { type: 'text', text: modelRefusal && /\blisting\b/i.test(modelRefusal) ? modelRefusal : LISTING_REFUSAL };
@@ -237,27 +244,28 @@ type PropertyRow = {
   features?: string[] | null;
 };
 
-/** Saved record first; legacy rows (record: null) fall back to the Property scalar columns. */
+/** Saved record values are authoritative, explicit nulls included; legacy rows (record: null) use the scalar columns. */
 function propertyFacts(row: PropertyRow): AssistantPropertyFacts {
   const record = (row.record ?? null) as { property?: Record<string, unknown>; agent?: Record<string, unknown> } | null;
-  const p = record?.property ?? {};
   const str = (value: unknown) => (typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value));
-  const amount = p.amount ?? row.amount;
-  const features = Array.isArray(p.features) ? p.features : row.features ?? [];
+  const nullableAmount = (value: unknown) => (value === null || value === undefined || value === '' ? null : str(value));
+  const strings = (value: unknown) => (Array.isArray(value) ? value.filter((f): f is string => typeof f === 'string') : []);
+
+  if (!record) {
+    return {
+      id: row.id, name: str(row.name), address: str(row.address), type: str(row.type), transaction: str(row.transaction),
+      currency: str(row.currency), amount: nullableAmount(row.amount), beds: str(row.beds), baths: str(row.baths),
+      area: str(row.sqft), features: strings(row.features),
+    };
+  }
+
+  const p = record.property ?? {};
   const facts: AssistantPropertyFacts = {
-    id: row.id,
-    name: str(p.name ?? row.name),
-    address: str(p.address ?? row.address),
-    type: str(p.type ?? row.type),
-    transaction: str(p.transaction ?? row.transaction),
-    currency: str(p.currency ?? row.currency),
-    amount: amount === null || amount === undefined || amount === '' ? null : str(amount),
-    beds: str(p.beds ?? row.beds),
-    baths: str(p.baths ?? row.baths),
-    area: str(p.area ?? row.sqft),
-    features: features.filter((f): f is string => typeof f === 'string'),
+    id: row.id, name: str(p.name), address: str(p.address), type: str(p.type), transaction: str(p.transaction),
+    currency: str(p.currency), amount: nullableAmount(p.amount), beds: str(p.beds), baths: str(p.baths),
+    area: str(p.area), features: strings(p.features),
   };
-  if (record?.agent) {
+  if (record.agent) {
     facts.agent = { name: str(record.agent.name), phone: str(record.agent.phone), email: str(record.agent.email) };
   }
   return facts;
