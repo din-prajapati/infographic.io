@@ -63,6 +63,8 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/resolvers/background.ts` | T2 | new stub |
 | `client/src/components/editor/v3/assistant/resolvers/elementPatches.ts` | T2 | new stub |
 | `client/src/components/editor/v3/V3Editor.tsx` | T3 | swap mount |
+| `shared/assistant.ts` | T1 | additive: optional `options: string[]` on the `question` event (AC4 chips; approved 2026-12-01) |
+| `api/tests/assistant/assistant.service.spec.ts` | T4 | question event with options parses (contract) |
 | `client/src/components/editor/v3/v3-responsive.css` | T3 | show the AI Assistant pill on phones so the bottom sheet can open (AC8; approved 2026-12-01) |
 | `client/src/hooks/useV3DesignPreview.ts` | T3 | clear on unmount/design load (AC10) |
 | `client/src/components/editor/v3/V3Canvas.tsx` | T3 | stale → committed document (AC11) |
