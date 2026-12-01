@@ -95,3 +95,4 @@ Rules: touch only mapped files; tests first (another agent writes them); gates; 
 - MLS: intent w 160→100; status x 992→924 w 224→292, h 28→44 (two-line box, ends 604 inside the 608 card).
 - Flyer: `oh-status` removed; intent badge kept. Colours: intent `#0ca0eb`→`#0369a1` on square and MLS (≥5.9:1); others already ≥4.5.
 - Gates: vitest templates + template-version-proven 90/90 green; `npm run check` clean.
+- Codex review fix (PR #97): MLS status now one line on its own row, x 816 y 580 w 400 h 24 left-aligned (357 needed); intent x 816 y 554 w 160 h 22.

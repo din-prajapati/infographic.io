@@ -560,8 +560,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         // US-EDIT-019 — the specs line and the price are separate facts.
         text("ml-specs", "Specs", "[Beds · Baths · Area]", 816, 408, 400, 84, 28, "#0f172a", { slot: "property.specs", weight: 700, lineHeight: 1.5, zIndex: 2 }),
         text("ml-price", "Price", "Price: [Price]", 816, 508, 400, 42, 28, "#0f172a", { slot: "property.price", slotFormat: "Price: {}", weight: 700, zIndex: 2 }),
-        text("ml-intent", "Sale / Rent", "FOR SALE", 816, 560, 100, 28, 18, "#0369a1", { slot: "property.intent", weight: 800, zIndex: 2 }),
-        text("ml-status", "Listing Status", "", 924, 560, 292, 44, 18, "#0f172a", { slot: "property.status", weight: 700, align: "right", zIndex: 2 }),
+        text("ml-intent", "Sale / Rent", "FOR SALE", 816, 554, 160, 22, 18, "#0369a1", { slot: "property.intent", weight: 800, zIndex: 2 }),
+        text("ml-status", "Listing Status", "", 816, 580, 400, 24, 18, "#0f172a", { slot: "property.status", weight: 700, align: "left", zIndex: 2 }),
         text("ml-headline", "Headline", "[Property name]", 32, 632, 1216, 48, 34, "#0f172a", { slot: "property.headline", weight: 800, zIndex: 2 }),
         box("ml-accent", "Accent", 32, 688, 96, 6, { fill: "#0ca0eb", slot: "brand.accentColor", zIndex: 2 }),
         text("ml-desc", "Description", "[Describe the property — what makes this home worth a viewing.]", 32, 712, 1216, 112, 24, "#475569", { slot: "property.description", weight: 500, lineHeight: 1.5, zIndex: 2 }),
