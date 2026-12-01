@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import './v3-assistant-result.css';
 
 export interface ResultCardProps {
@@ -15,7 +15,8 @@ export interface ResultCardProps {
   skipped?: string[];
   applying?: boolean;
   onPick: (index: number) => void;
-  onKeep: () => void | Promise<unknown>;
+  /** Resolve or return `{kept:false}` (or reject) to make Keep available again. */
+  onKeep: () => unknown;
   onDiscard: () => void;
   onRetry: () => void;
 }
@@ -24,21 +25,42 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
   steps, stale, error, skipped = [], applying = false, onPick, onKeep, onDiscard, onRetry }: ResultCardProps) {
   const [accepted, setAccepted] = useState(false);
   const accepting = useRef(false);
+  const attempt = useRef(0);
+  const [result, setResult] = useState({ title, variants });
+  const [announcement, setAnnouncement] = useState('');
+  const [resultToken, setResultToken] = useState(0);
+  if (result.title !== title || result.variants !== variants) {
+    // A new result is a new decision: Keep is available again (AC13).
+    attempt.current++;
+    accepting.current = false;
+    setResult({ title, variants });
+    setAccepted(false);
+    // Empty the live region, then refill it after commit, so a replacement result is announced again (AC12).
+    setAnnouncement('');
+    setResultToken(token => token + 1);
+  }
   const statusId = useId();
   const failed = !!error || variants.length === 0 || !variants[activeIndex];
   const disabled = accepted || applying;
+  const message = failed ? "Couldn't apply this result" : stale ? 'The design changed. Try again to use the latest design.' : `Result ready: ${title}. Preview · not kept yet`;
+  // The live region mounts empty and receives its text afterwards, so screen readers announce it (AC12).
+  useEffect(() => { setAnnouncement(message); }, [message, resultToken]);
   const keep = () => {
     if (accepting.current || disabled || stale || failed) return;
     accepting.current = true;
     setAccepted(true);
-    void onKeep();
+    const current = ++attempt.current;
+    const release = () => { if (attempt.current !== current) return; accepting.current = false; setAccepted(false); };
+    const settle = (value: unknown) => { if (value && typeof value === 'object' && (value as { kept?: unknown }).kept === false) release(); };
+    let outcome: unknown;
+    try { outcome = onKeep(); } catch { release(); return; }
+    if (outcome && typeof (outcome as PromiseLike<unknown>).then === 'function') (outcome as PromiseLike<unknown>).then(settle, release);
+    else settle(outcome);
   };
   return <section className="v3-result-card" aria-label={title} aria-describedby={statusId}
     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDiscard(); } }}>
     <h3>{title}</h3>
-    <p id={statusId} aria-live="polite" aria-atomic="true" className={failed || stale ? 'v3-result-warning' : 'v3-result-status'}>
-      {failed ? "Couldn't apply this result" : stale ? 'The design changed. Try again to use the latest design.' : 'Result ready. Preview · not kept yet'}
-    </p>
+    <p id={statusId} aria-live="polite" aria-atomic="true" className={failed || stale ? 'v3-result-warning' : 'v3-result-status'}>{announcement}</p>
     {!failed && <>
       <div className="v3-result-options" role="group" aria-label="Result options">
         {variants.map((variant, index) => <button key={index} type="button" aria-pressed={index === activeIndex}

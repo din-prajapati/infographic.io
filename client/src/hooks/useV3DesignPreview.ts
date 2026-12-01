@@ -107,6 +107,27 @@ export function pickVariant(index: number): void {
 export function discardPreview(): void { useV3DesignPreview.setState(empty()); }
 export const discard = discardPreview;
 
+/** US-EDIT-023 AC10 — the panel and canvas call this on unmount so no proposal outlives its editor. */
+export function clearDesignPreviewOnUnmount(): void { discardPreview(); }
+
+let previewDesignId: string | null | undefined;
+/** First call records the id; a changed design id clears the preview so the next design never opens under an old proposal. */
+export function syncPreviewDesignId(designId: string | null): void {
+  if (previewDesignId !== undefined && previewDesignId !== designId) discardPreview();
+  previewDesignId = designId;
+}
+
+/** US-EDIT-023 AC11 — what the canvas draws: a live proposal, otherwise (none or stale) the committed document. */
+export function selectRenderedElements(): CanvasElement[] {
+  const preview = useV3DesignPreview.getState();
+  return preview.document && !preview.stale ? preview.document.elements : useCanvasStore.getState().elements;
+}
+
+// Loading a design replaces the document outright; marking the proposal stale is not enough (AC10), so the
+// store action is wrapped once here, where the preview lives, rather than coupling the canvas store to it.
+const loadCanvas = useCanvasStore.getState().loadCanvas;
+useCanvasStore.setState({ loadCanvas: state => { discardPreview(); loadCanvas(state); } });
+
 useCanvasStore.subscribe((state, previous) => {
   if (state.elements === previous.elements && state.backgroundColor === previous.backgroundColor
     && state.backgroundPaint === previous.backgroundPaint && state.canvasWidth === previous.canvasWidth
