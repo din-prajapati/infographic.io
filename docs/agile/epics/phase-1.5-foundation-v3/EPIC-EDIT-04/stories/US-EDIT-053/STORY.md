@@ -87,3 +87,11 @@ Rules: touch only mapped files; tests first (another agent writes them); gates; 
 ---
 
 *Story hardened: 2026-12-01*
+
+## Implementation Update — 2026-12-01
+
+- T1 data only (`premium-templates.data.ts`, version stays 1). IG story: intent w 360→220, status x 448→292 w 576→732 (635 px needed).
+- Square: intent y 760→740; status moved to its own row x 624 y 776 w 432 (397 needed); both clear the agent card at 824.
+- MLS: intent w 160→100; status x 992→924 w 224→292, h 28→44 (two-line box, ends 604 inside the 608 card).
+- Flyer: `oh-status` removed; intent badge kept. Colours: intent `#0ca0eb`→`#0369a1` on square and MLS (≥5.9:1); others already ≥4.5.
+- Gates: vitest templates + template-version-proven 90/90 green; `npm run check` clean.
