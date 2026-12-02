@@ -2,7 +2,7 @@
 title: Tasks — US-EDIT-047
 type: tasks
 tags: [orion, ai-assistant]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Tasks — US-EDIT-047
@@ -24,10 +24,10 @@ updated: 2026-12-01
 - [x] `design-ideas.action.ts`: proven templates for the caller, size match, `assumed` line, `result{kind:'design-ideas'}`.
 **Effort:** S
 ### T2 — Client resolver
-- [ ] `resolvers/designIdeas.ts`: load, build candidates, ResultCard, Keep → apply + `setCanvasOrigin`.
+- [x] `resolvers/designIdeas.ts`: load, build candidates, ResultCard, Keep → apply + `setCanvasOrigin`.
 **Effort:** M
 ### T3 — Verify
-- [ ] TC-01…05.
+- [x] TC-01…05.
 **Effort:** S
 
 ## File → Task Map
@@ -45,6 +45,12 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | await resolvers; render notice results with their actions (Open Listing / Pick a template) (approved 2026-12-02) |
 
 ## Test Commands
+
+### Wave C implementation (2026-12-02)
+
+- [x] T2: async template resolver, ResultCard Keep with listing links and template origin, notice actions, and panel integration.
+- [x] TC-EDIT-047-01 through 05: existing server coverage, 10 client resolver tests, and three mocked story E2E scenarios (Keep/Undo, Open Listing, Pick a template).
+- Gate evidence and environment limitations are recorded in STORY.md. Review/merge and the full editor-module E2E remain pending.
 
 ### Wave B implementation (2026-12-01)
 
