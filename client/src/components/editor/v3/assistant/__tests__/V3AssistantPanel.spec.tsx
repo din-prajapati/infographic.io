@@ -16,7 +16,6 @@ import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { loadTemplateById } from '../../../../../lib/storage';
 import { RESULT_RESOLVERS } from '../resolvers';
-import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { generationsApi } from '../../../../../lib/api';
 
 vi.mock('../../../../../lib/api', async importOriginal => {
