@@ -35,8 +35,11 @@ export const RESULT_RESOLVERS: Readonly<Record<AssistantActionId, ResultResolver
   'photo-adjust': resolveElementPatches,
 };
 
-export async function resolveResult(actionId: string, data: unknown): Promise<ResolvedResult> {
+export function resolveResult(actionId: string, data: unknown): ResolvedResult | Promise<ResolvedResult> {
   const resolver = RESULT_RESOLVERS[actionId as AssistantActionId];
   if (!resolver) return unavailableResult();
-  try { return await resolver(data); } catch { return unavailableResult(); }
+  try {
+    const value = resolver(data);
+    return value instanceof Promise ? value.catch(unavailableResult) : value;
+  } catch { return unavailableResult(); }
 }

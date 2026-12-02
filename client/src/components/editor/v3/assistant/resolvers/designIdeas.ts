@@ -6,6 +6,23 @@ import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { resolveCandidate, useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { keepCandidate } from '../../../../../lib/v3AssistantApply';
 
+// The canvas history stores element-array identities. Track origins for the history
+// branch created by Keep so Undo/Redo restores provenance with the artwork.
+type CanvasState = ReturnType<typeof useCanvasStore.getState>;
+const origins = new WeakMap<CanvasState['elements'], CanvasState['canvasOrigin']>();
+useCanvasStore.subscribe((next, previous) => {
+  if (!origins.has(previous.elements) && !origins.has(next.elements)) return;
+  origins.set(previous.elements, previous.canvasOrigin);
+  const undoing = next.elements === previous.history.past.at(-1)
+    && next.history.past.length === previous.history.past.length - 1;
+  const redoing = next.elements === previous.history.future[0]
+    && next.history.future.length === previous.history.future.length - 1;
+  if ((undoing || redoing) && origins.has(next.elements)) {
+    const origin = origins.get(next.elements)!;
+    if (next.canvasOrigin !== origin) useCanvasStore.getState().setCanvasOrigin(origin);
+  } else origins.set(next.elements, next.canvasOrigin);
+});
+
 const noTemplates = (): ResolvedResult => ({ status: 'notice', message: 'No usable templates could be loaded.',
   actions: [{ label: 'Pick a template', action: 'pick-template' }] });
 
@@ -41,6 +58,8 @@ export const resolveDesignIdeas: ResultResolver = async data => {
       const chosen = usable[preview.variantIndex];
       // An old card must never keep another result's proposal.
       if (!chosen || JSON.stringify(preview.variants) !== JSON.stringify(candidates)) return { kept: false, skipped: [] };
+      const before = useCanvasStore.getState();
+      origins.set(before.elements, before.canvasOrigin);
       const result = keepCandidate();
       if (!result.kept) return result;
       const current = useV3ListingStore.getState().snapshot;

@@ -67,21 +67,29 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
 }
 
 function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
-  const [resolution, setResolution] = useState<{ toolName: string; result: unknown; value: ResolvedResult } | null>(null);
-  const resolved = resolution?.toolName === toolName && resolution.result === result ? resolution.value : null;
+  // Stream snapshots can recreate an equal JSON result. Resolve that payload only once per part.
+  const resultKey = JSON.stringify(result) ?? 'null';
+  const [resolution, setResolution] = useState<{ toolName: string; resultKey: string; value: ResolvedResult | null } | null>(null);
+  const current = resolution?.toolName === toolName && resolution.resultKey === resultKey ? resolution : null;
+  const resolved = current?.value;
   const preview = useV3DesignPreview();
   const runtime = useRuntime();
   const actions = React.useContext(ResultActionsContext);
   useEffect(() => {
     let cancelled = false;
-    void resolveResult(toolName, result).then(value => {
+    const accept = (value: ResolvedResult) => {
       if (cancelled) return;
-      setResolution({ toolName, result, value });
+      setResolution({ toolName, resultKey, value });
       if (value.status === 'ready') startPreview(value.candidates);
-    });
+    };
+    const value = resolveResult(toolName, JSON.parse(resultKey));
+    if (value instanceof Promise) {
+      setResolution({ toolName, resultKey, value: null });
+      void value.then(accept);
+    } else accept(value);
     return () => { cancelled = true; };
-  }, [toolName, result]);
-  if (!resolved) return <p className="v3-assistant-reply" role="status">Loading result…</p>;
+  }, [toolName, resultKey]);
+  if (!resolved) return current ? <p className="v3-assistant-reply" role="status">Loading result…</p> : null;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
     <p><AssistantText text={resolved.message} /></p>
@@ -108,10 +116,11 @@ const textComponent = ({ text }: { text: string }) => <AssistantText text={text}
 function UserMessage() {
   return <MessagePrimitive.Root className="v3-assistant-user"><MessagePrimitive.Parts components={{ Text: textComponent }} /></MessagePrimitive.Root>;
 }
-function AssistantMessage() {
+function AssistantMessage({ emptyDesignIdeas = false }: { emptyDesignIdeas?: boolean }) {
   return <MessagePrimitive.Root className="v3-assistant-message">
     <MessagePrimitive.Parts components={{
-      Text: ({ text }) => <p className="v3-assistant-reply"><AssistantText text={text} /></p>,
+      Text: ({ text }) => emptyDesignIdeas && text === 'No proven templates are available. Pick a template to get started.'
+        ? null : <p className="v3-assistant-reply"><AssistantText text={text} /></p>,
       data: { by_name: { steps: StepsPart, question: QuestionPart, handover: TextNotice, error: ErrorPart } },
       tools: { Fallback: ResultPart },
     }} />
@@ -351,7 +360,11 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
     </section> : <ThreadPrimitive.Root className="v3-assistant-thread">
       <ThreadPrimitive.Viewport className="v3-assistant-viewport">
         <ThreadPrimitive.Messages>{({ message }) => message.role === 'user' ? <UserMessage />
-          : <MessageIdContext.Provider value={message.id}><AssistantMessage /></MessageIdContext.Provider>}</ThreadPrimitive.Messages>
+          : <MessageIdContext.Provider value={message.id}><AssistantMessage emptyDesignIdeas={message.content.some(part => {
+            if (part.type !== 'tool-call' || part.toolName !== 'design-ideas') return false;
+            const data = part.result as { kind?: string; templates?: unknown[] } | undefined;
+            return data?.kind === 'design-ideas' && Array.isArray(data.templates) && data.templates.length === 0;
+          })} /></MessageIdContext.Provider>}</ThreadPrimitive.Messages>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>}
     <ComposerPrimitive.Root className="v3-assistant-composer">
