@@ -7,7 +7,7 @@ export const ASSISTANT_QUOTA_KEY = ['/api/v1/infographics/generations/usage/quot
 export const ASSISTANT_QUOTA_SLOW_MS = 1500;
 
 /** stale: a refetch is in flight; the count is the last known one and must not block anything (AC5). */
-export interface AssistantQuota { remaining: number; limit: number; stale?: true }
+export interface AssistantQuota { remaining: number; limit: number; stale?: true; unlimited?: true }
 
 // Slow-request flag per QueryClient, timed from the request itself: React Query notifies observers on its own
 // scheduler, so a timer started from a render could start late.
@@ -41,7 +41,10 @@ export function useAssistantQuota(): AssistantQuota | null {
   });
   const getSlow = useCallback(() => slowClients.has(queryClient), [queryClient]);
   const slow = useSyncExternalStore(subscribeSlow, getSlow, getSlow);
-  if (isError || slow || !data || !isCount(data.remaining) || !isCount(data.limit)) return null;
+  if (isError || slow || !data) return null;
+  // Unlimited plans: the server reports remaining = limit = -1 (Codex round 3).
+  if (data.remaining === -1 && data.limit === -1) return isFetching ? { remaining: -1, limit: -1, unlimited: true, stale: true } : { remaining: -1, limit: -1, unlimited: true };
+  if (!isCount(data.remaining) || !isCount(data.limit)) return null;
   return isFetching ? { remaining: data.remaining, limit: data.limit, stale: true } : { remaining: data.remaining, limit: data.limit };
 }
 

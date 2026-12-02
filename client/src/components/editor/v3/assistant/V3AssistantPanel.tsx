@@ -131,7 +131,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
     <p><AssistantText text={resolved.message} /></p>
     <div className="v3-assistant-chips">{resolved.actions.map(action => <button type="button" key={action.action}
-      onClick={() => actions[action.action]()}>{action.label}</button>)}</div>
+      onClick={() => actions[action.action]()}>{action.label}{action.action === 'design-ideas' && <span className="v3-cost" aria-hidden="true" style={{ marginLeft: 6, fontSize: 11, color: 'var(--v3-muted)' }}>{costLabelFor('design-ideas')}</span>}</button>)}</div>
   </div>;
   return <>
     <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
@@ -418,7 +418,7 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   return <aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><Sparkles aria-hidden="true" />AI Assistant</h2>
-      {quota && <span className="v3-assistant-quota" style={{ fontSize: 12, color: 'var(--v3-muted)', whiteSpace: 'nowrap' }}>{quota.remaining} of {quota.limit} left this month</span>}
+      {quota && <span className="v3-assistant-quota" style={{ fontSize: 12, color: 'var(--v3-muted)', whiteSpace: 'nowrap' }}>{quota.unlimited ? 'Unlimited this month' : `${quota.remaining} of ${quota.limit} left this month`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
