@@ -26,6 +26,7 @@ Copy-paste steps for each stage. An agent **interrupts only on a decision**, nev
 | D5 | Text effects (gold foil, glass, neon)? | **Deferred.** `TextElement` has no effect/shadow fields (`canvasTypes.ts:63-82`); adding them is renderer + export work, not a menu. |
 | D6 | One history for Quick edit and panel; selection chips; Fixes it noticed | **Deferred** to a follow-up milestone; not needed for the demo. |
 | D7 | Shared-file conflicts between lanes | Foundation stories create **stub files** (backend `actions/*.action.ts`, client `resolvers/*.ts`, Quick edit `menus/*.ts`). Each later story replaces only its own stub; nobody edits a registry after its story merges. |
+| D8 | US-EDIT-051 (Generate a background) in this milestone? | **No — moved out** (owner, 2026-12-02). Codex review proved the existing generation pipeline can't serve it: `photoReference` must be an uploaded-file UUID (path-traversal guard), the pipeline needs address + price and discards mood words, and status exposes no steps. The pill is hidden behind a flag until a server-backed 051 ships. The server half (`generate-background.action.ts`) stays merged and inert. US-EDIT-008 AC3 ("1 credit used · N left" receipt) moves with 051. |
 
 ---
 
@@ -148,6 +149,7 @@ Fix BLOCKING findings, then: `gh pr create --base main --title "[M-EDIT-08] AI A
 
 ## 6 · Follow-ups recorded (not in this milestone)
 
+- **US-EDIT-051 re-plan (D8):** server-side photo bridge (listing photo → upload-photo ID), a mood/style parameter that reaches image generation, progress steps from the generation status, a contrast scrim; branch `feat/edit/us-edit-051-generate-background` keeps the client work and the Codex findings.
 - Text effects (needs `TextElement` effect fields + renderer + export) · one shared history for Quick edit and panel · selection chips · Fixes it noticed · server-persisted Assistant threads · removal of `client/src/components/ai-chat/` once the legacy editor goes · Wave 3 paid image edits · BL-60 compose charge signal.
 
 ---

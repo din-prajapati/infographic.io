@@ -7,7 +7,7 @@ updated: 2026-12-01
 
 # Story Card — US-EDIT-051 — Generate a background: three text-free backdrops, text untouched
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Status:** ⏭️ Moved out of M-EDIT-08 (D8, owner 2026-12-02) — re-plan as BL-66; client work kept on branch `feat/edit/us-edit-051-generate-background`
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
