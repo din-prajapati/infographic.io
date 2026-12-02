@@ -49,6 +49,7 @@ updated: 2026-12-01
 | `e2e/editor/v3-quick-edit-text.spec.ts` | T3 | new |
 | `client/src/components/editor/v3/V3Editor.tsx` | T2 | listen for `v3:open-listing` and open the Listing panel (AC3 Open Listing; approved 2026-12-02) |
 | `api/tests/assistant/assistant.service.spec.ts` | T3 | retire stub-era `unavailable` assertions now that rewrite-text is real (orchestrator, 2026-12-02) |
+| `api/src/modules/assistant/assistant.service.ts` | T1 | pass a quick-edit message's `sourceText` into routed rewrite-text args (AC2; approved 2026-12-02) |
 
 ## Test Commands
 

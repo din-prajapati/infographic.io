@@ -412,3 +412,27 @@ describe('AC7 stalled rewrite', () => {
     expect(useV3ElementPreview.getState().preview).toBeNull();
   });
 });
+
+// Codex r3 Contract:
+//   Expected: typed prompt + Run stays kind 'message' and carries sourceText = element's CURRENT full content (unsaved edits, >500 ok, capped 5000)
+//   Location: POST body request.sourceText; Condition: quick-edit surface, one selected text element
+describe('message carries sourceText', () => {
+  const runTyped = async () => {
+    mount(); await openBox();
+    typeInto('make it punchier'); await flush();
+    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+  };
+  it('sends the current content (edited, over 500 chars) as request.sourceText', async () => {
+    const long = 'Edited long wording. '.repeat(60);
+    element = { ...element, content: long } as typeof element;
+    select([element.id], [element]);
+    await runTyped();
+    expect(bodyOf(0).request).toMatchObject({ kind: 'message', text: 'make it punchier', sourceText: long });
+  });
+  it('caps sourceText at 5000 characters', async () => {
+    element = { ...element, content: 'y'.repeat(6000) } as typeof element;
+    select([element.id], [element]);
+    await runTyped();
+    expect(bodyOf(0).request.sourceText).toBe('y'.repeat(5000));
+  });
+});

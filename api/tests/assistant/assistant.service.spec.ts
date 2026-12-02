@@ -700,3 +700,38 @@ describe('listing-fact guard — direct action instructions', () => {
     expect(types(events).at(-1)).toBe('done');
   });
 });
+
+// Codex r3 Contract: message.sourceText (optional, <=5000) reaches the rewrite-text handler as args.sourceText on quick-edit only.
+describe('message sourceText', () => {
+  const SRC = 'Unsaved current wording of the headline. '.repeat(20);
+  const sel = [{ id: 't1', type: 'text', text: 'stale' }];
+  const body = (surface: string, sourceText?: string) =>
+    msg('make it punchier', { surface, selection: sel, request: { kind: 'message', text: 'make it punchier', ...(sourceText === undefined ? {} : { sourceText }) } });
+  beforeEach(() => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 't1' } });
+    llm.streamText.mockImplementation(() => (async function* () { yield JSON.stringify(['a', 'b', 'c']); })());
+    db.infographic.findFirst.mockResolvedValue({ id: 'd1', canvasData: { elements: [{ id: 't1', type: 'text', content: 'stored' }] } });
+  });
+  it('schema accepts sourceText up to 5000 and rejects more', () => {
+    expect(assistantRunRequestSchema.safeParse(body('quick-edit', 'x'.repeat(5000))).success).toBe(true);
+    expect(assistantRunRequestSchema.safeParse(body('quick-edit', 'x'.repeat(5001))).success).toBe(false);
+  });
+  it('quick-edit: handler rewrites the supplied sourceText', async () => {
+    const events = await collect(await run({ ...body('quick-edit', SRC), designId: 'd1' }));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect(llm.streamText.mock.calls[0][0]).toContain(SRC.trim());
+    expect(events.find((e: any) => e.type === 'error')).toBeUndefined();
+  });
+  it('panel surface ignores sourceText', async () => {
+    await collect(await run({ ...body('panel', SRC), designId: 'd1' }));
+    const prompts = llm.streamText.mock.calls.map(c => String(c[0]));
+    expect(prompts.every(p => !p.includes(SRC.trim()))).toBe(true);
+  });
+  it('sourceText over 5000 is unsupported / 400 and nothing is dispatched', async () => {
+    let events: AssistantEvent[] = []; let thrown: any;
+    try { events = await collect(await run({ ...body('quick-edit', 'x'.repeat(5001)), designId: 'd1' })); } catch (e) { thrown = e; }
+    const rejected = thrown?.getStatus?.() === 400 || events.some((e: any) => e.type === 'error' && e.code === 'unsupported');
+    expect(rejected).toBe(true);
+    expect(registryProbe.calls).not.toContain('rewrite-text');
+  });
+});

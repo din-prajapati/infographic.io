@@ -350,3 +350,21 @@ describe('AC2 current text wins (args.sourceText)', () => {
     expect(results).toHaveLength(1);
   });
 });
+
+// Codex r3 Contract: variants are never silently truncated; >5000 chars rejects that response with an error.
+describe('variant length', () => {
+  it('returns a 1500-character variant complete', async () => {
+    const long = 'w'.repeat(1500);
+    modelReturns([long, 'Two', 'Three']);
+    const { results, thrown } = await run({ targetId: 't1', tone: 'premium' }, [free]);
+    expect(thrown).toBeUndefined();
+    const data = results[0].data as { variants: { patches: { patch: { content: string } }[] }[] };
+    expect(data.variants[0].patches[0].patch.content).toBe(long);
+  });
+  it('rejects a response with a variant over 5000 characters (never cut)', async () => {
+    modelReturns(['v'.repeat(5001), 'Two', 'Three']);
+    const { results, events, thrown } = await run({ targetId: 't1', tone: 'premium' }, [free]);
+    expect(results).toHaveLength(0);
+    expect(Boolean(thrown) || events.some(e => e.type === 'error')).toBe(true);
+  });
+});
