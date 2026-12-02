@@ -1,0 +1,104 @@
+// US-EDIT-048 client contract tests (written before implementation).
+// Required API (resolvers/makeVersion.ts, via resolveResult('make-version', data)):
+//   ready:  { status:'ready', title, candidates:[{kind:'design', elements}], variants, changed, notTouched,
+//             assumed?, note?, commit(): {kept:boolean, skipped?:string[]} }
+//           `note` carries "Button wording left as it was" when ctaText is absent; `commit` is the Keep path
+//           (v3ListingActions.setPending + applyToDesign) and replaces keepCandidate for this result.
+//   notice: { status:'notice', message, actions:[{label}] } (no candidates) for AC3/AC5 - nothing previewed or changed.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatListingPrice, type ListingRecord } from '@shared/listingWorkflow';
+import { resolveResult } from '../resolvers';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
+import { activateV3ListingWorkflow, resetV3ListingWorkflow, useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { listingPendingChanges } from '../../../../../lib/v3ListingWorkflow';
+import { createTextElement } from '../../../../../lib/canvasUtils';
+import type { CanvasElement } from '../../../../../lib/canvasTypes';
+
+const text = (id: string, slot: string | undefined, content: string): CanvasElement =>
+  ({ ...createTextElement(10, 10, content), id, name: id, ...(slot ? { slot } : {}) } as CanvasElement);
+const record = (over: Partial<ListingRecord['property']> = {}): ListingRecord => ({
+  property: { name: 'Lake View Villa', headline: '', address: '1 Lake Road', description: '', type: 'residential', country: 'US', currency: 'USD', amount: '900000', transaction: 'sale', rentalPeriod: 'month', beds: '3', baths: '2', area: '1800', areaUnit: 'sq ft', status: 'Active', features: [], ...over },
+  agent: { name: 'Ann Agent', phone: '555-0100', email: 'ann@example.test', agency: '', license: '', photo: '' },
+  brand: { name: '', logo: '', tagline: 'Call me today', accent: '' }, photos: [],
+});
+const content = (els: CanvasElement[], id: string) => (els.find(e => e.id === id) as any).content;
+const withStatus = () => [text('status', 'property.status', 'Active'), text('price', 'property.price', '$900,000'), text('phone', 'agent.phone', '555-0100'), text('cta', 'agent.cta', 'Call me today')];
+const load = (elements: CanvasElement[], rec = record()) => {
+  useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+  activateV3ListingWorkflow();
+  resetV3ListingWorkflow(rec);
+};
+const ready = (data: unknown) => { const r: any = resolveResult('make-version', data); expect(r.status).toBe('ready'); return r; };
+const candidate = (r: any) => r.candidates[0].elements as CanvasElement[];
+const snap = () => JSON.stringify([useCanvasStore.getState().elements, useV3ListingStore.getState().snapshot]);
+
+let fetchSpy: ReturnType<typeof vi.fn>;
+beforeEach(() => { fetchSpy = vi.fn(); vi.stubGlobal('fetch', fetchSpy); load(withStatus()); });
+
+describe('US-EDIT-048 make-version resolver', () => {
+  // AC1 Contract: Expected exact status text, price/contact identical; Location: candidate elements; Condition: result.status from open-house answer
+  it('TC-01 open house previews the exact status, price/contact identical, no store writes during preview', () => {
+    const before = snap();
+    const r = ready({ kind: 'make-version', status: 'OPEN HOUSE · Sun 15 Nov · 4–6 pm', ctaText: 'Come and see it' });
+    const els = candidate(r);
+    expect(content(els, 'status')).toBe('OPEN HOUSE · Sun 15 Nov · 4–6 pm');
+    for (const id of ['price', 'phone']) expect(els.find(e => e.id === id)).toEqual(useCanvasStore.getState().elements.find(e => e.id === id));
+    expect(snap()).toBe(before);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+  it('TC-02 skipped time: status OPEN HOUSE and the assumed line is carried through', () => {
+    const r = ready({ kind: 'make-version', status: 'OPEN HOUSE', assumed: 'the open house time left off' });
+    expect(content(candidate(r), 'status')).toBe('OPEN HOUSE');
+    expect(r.assumed).toBe('the open house time left off');
+  });
+  it('AC2 applies ctaText to the agent.cta element', () => {
+    expect(content(candidate(ready({ kind: 'make-version', status: 'SOLD', ctaText: 'Thinking of selling?' })), 'cta')).toBe('Thinking of selling?');
+  });
+  // AC7 Contract: status previews, CTA unchanged, note "Button wording left as it was" when ctaText absent
+  it('TC-07 without ctaText the CTA is unchanged and the note is shown (server note or not)', () => {
+    const r = ready({ kind: 'make-version', status: 'SOLD' });
+    expect(content(candidate(r), 'status')).toBe('SOLD');
+    expect(content(candidate(r), 'cta')).toBe('Call me today');
+    expect(r.note).toBe('Button wording left as it was');
+  });
+  // AC4 Contract: Keep = setPending + applyToDesign; one undo step; Listing store pending status; no Property save
+  it('AC4 Keep stages a pending status edit as exactly one undo step and never saves the Property', () => {
+    const r = ready({ kind: 'make-version', status: 'SOLD', ctaText: 'Thinking of selling?' });
+    expect(r.commit()).toMatchObject({ kept: true });
+    const s = useCanvasStore.getState();
+    expect(content(s.elements, 'status')).toBe('SOLD');
+    expect(content(s.elements, 'cta')).toBe('Thinking of selling?');
+    expect(s.history.past).toHaveLength(1);
+    expect(useV3ListingStore.getState().snapshot.pending.property.status).toBe('SOLD');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    s.undo();
+    expect(content(useCanvasStore.getState().elements, 'status')).toBe('Active');
+    expect(content(useCanvasStore.getState().elements, 'cta')).toBe('Call me today');
+  });
+  // AC5
+  it('TC-06 no property.status element: notice with Design ideas next step, nothing changed', () => {
+    load([text('headline', 'property.name', 'Lake View Villa'), text('price', 'property.price', '$900,000')]);
+    const before = snap();
+    const r: any = resolveResult('make-version', { kind: 'make-version', status: 'SOLD', ctaText: 'x' });
+    expect(r.status).toBe('notice');
+    expect(r.message).toContain('This design has no status label');
+    expect(r.actions).toEqual([expect.objectContaining({ label: 'Design ideas' })]);
+    expect(r.candidates).toBeUndefined();
+    expect(snap()).toBe(before);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+  // AC3
+  it('TC-05 price improved with a pending price: candidate shows the new price and PRICE IMPROVED, canvas unchanged', () => {
+    const pending = record({ amount: '850000' });
+    useV3ListingStore.setState({ snapshot: { ...useV3ListingStore.getState().snapshot, pending } });
+    expect(listingPendingChanges(useV3ListingStore.getState().snapshot)).toBeGreaterThan(0);
+    const r = ready({ kind: 'make-version', status: 'PRICE IMPROVED', price: formatListingPrice(pending.property) });
+    expect(content(candidate(r), 'price')).toBe('$850,000');
+    expect(content(candidate(r), 'status')).toBe('PRICE IMPROVED');
+    expect(content(useCanvasStore.getState().elements, 'price')).toBe('$900,000');
+  });
+  it('negative: malformed data is unavailable and never throws or previews', () => {
+    expect((resolveResult('make-version', { kind: 'make-version' }) as any).status).toBe('unavailable');
+    expect((resolveResult('make-version', null) as any).status).toBe('unavailable');
+  });
+});
