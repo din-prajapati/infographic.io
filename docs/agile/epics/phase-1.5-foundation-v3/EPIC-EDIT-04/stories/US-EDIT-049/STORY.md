@@ -33,6 +33,7 @@ updated: 2026-12-01
 - [ ] **AC3 [edge-case]:** Text that does not fit even at 8 px → preview at 8 px with the note "Still longer than the box at the smallest size".
 - [x] **AC4 [contract]:** Measurement uses the same text-layout function the canvas renderer uses (no second wrapping algorithm), so preview and export agree.
 - [ ] **AC6 [error-path]:** If the text cannot be measured (font not loaded yet, zero-width box, or the measure function throws), Fit to box shows "Couldn't measure this text yet" and previews nothing.
+- [ ] **AC7 [edge-case]:** Quick edit wording/language variants (US-AI-015) are measured with the same renderer measure; a variant that overflows its box is still offered and its option shows **"Longer than the box"**, with Fit to box as the suggested next step. *(Moved from US-AI-015 AC5, 2026-12-02.)*
 - [ ] **AC5 [happy-path]:** Linked facts get Fit to box too (it changes how they look, not what they say).
 
 ---
@@ -73,6 +74,7 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 | TC-EDIT-049-02 | Unit | P0 | Already-fitting text → "It already fits" | 🔲 | |
 | TC-EDIT-049-03 | Unit | P1 | Never fits → 8 px + note | 🔲 | |
 | TC-EDIT-049-05 | Unit | P1 | Measure throws / zero width → message, no preview | 🔲 | |
+| TC-EDIT-049-06 | Unit | P1 | Overflowing Quick edit variant → option labelled "Longer than the box"; fitting variant not labelled | 🔲 | |
 | TC-EDIT-049-04 | E2E | P1 | Price (linked) → Size › Fit to box → Keep → Undo | 🔲 | |
 
 ---
