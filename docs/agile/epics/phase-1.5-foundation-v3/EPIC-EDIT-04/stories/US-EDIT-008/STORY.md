@@ -39,6 +39,8 @@ updated: 2026-12-01
 
 ---
 
+> **Note 2026-12-02:** the result-card "1 credit used · N left" line (AC3) is verified with the first paid action in US-EDIT-051; this story owns the label, count and refresh hook.
+
 ## Out of Scope
 
 - Changing prices, plan limits or what counts as a generation (EPIC-PAY-05)

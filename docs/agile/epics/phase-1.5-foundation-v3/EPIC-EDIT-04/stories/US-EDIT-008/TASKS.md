@@ -39,6 +39,8 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx` | T2 | Run label |
 | `client/src/components/editor/v3/assistant/__tests__/assistantCost.spec.ts` | T3 | new |
 | `e2e/editor/v3-assistant-cost.spec.ts` | T3 | new |
+| `client/src/hooks/__tests__/useAssistantQuota.spec.tsx` | T3 | new |
+| `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T3 | extended (quota count, 0-left, typed cost) + QueryClientProvider harness |
 
 ## Test Commands
 

@@ -5,6 +5,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { V3AssistantPanel } from '../V3AssistantPanel';
 import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3Assistant';
 import { createEmptyListing } from '@shared/listingWorkflow';
@@ -36,15 +37,25 @@ const type = (value: string) => act(() => {
 const send = () => act(() => (node.querySelector('.v3-assistant-send') as HTMLButtonElement).click());
 const depthErrors = () => errors.mock.calls.flat().join(' ');
 
+// US-EDIT-008: the panel reads the monthly allowance through React Query, so it renders inside a provider.
+// Default quota is 3 of 3; routed by URL so the run POSTs and the quota GET never collide.
+let quotaResponse: () => Response | Promise<Response>;
+const quotaJson = (remaining: number, limit = 3) => new Response(JSON.stringify({ organizationId: 'o1', planTier: 'FREE', current: limit - remaining, limit, remaining }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const isQuotaUrl = (u: unknown) => String(u).includes('/infographics/generations/usage/quota');
+let queryClient: QueryClient;
+const withQuery = (ui: React.ReactElement) => <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>;
+
 beforeEach(() => {
   resetAssistantSession(); openAssistant();
-  fetchMock = vi.fn(async () => sse([{ type: 'done' }]));
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  quotaResponse = () => quotaJson(3, 3);
+  fetchMock = vi.fn(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([{ type: 'done' }])));
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
   Element.prototype.scrollTo = Element.prototype.scrollTo ?? (() => {});
   errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   node = document.createElement('div'); document.body.append(node); root = createRoot(node);
-  act(() => root.render(<V3AssistantPanel designId="d1" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />));
+  act(() => root.render(withQuery(<V3AssistantPanel designId="d1" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
 });
 afterEach(() => { act(() => root.unmount()); node.remove(); vi.unstubAllGlobals(); errors.mockRestore(); resetAssistantSession(); });
 
@@ -98,7 +109,7 @@ describe('US-EDIT-023 AC4 question options', () => {
 });
 
 // ---- PR #100 Codex re-review additions ----
-const renderPanel = (designId: string) => act(() => root.render(<V3AssistantPanel designId={designId} propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />));
+const renderPanel = (designId: string) => act(() => root.render(withQuery(<V3AssistantPanel designId={designId} propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
 const hang = () => new Response(new ReadableStream({ start() { /* never closes: run stays active */ } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 
 // AC4 Contract:
@@ -334,5 +345,80 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
       expect(node.textContent).toContain('Sync notice here');
       expect(sawLoading).toBe(false);
     } finally { obs.disconnect(); (RESULT_RESOLVERS as any)['design-ideas'] = original; }
+  });
+});
+
+// ---- US-EDIT-008 cost + monthly allowance ----
+// AC2 Contract: header text "N of M left this month" from GET /infographics/generations/usage/quota (location: panel header)
+// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 left this month · See plans" is a link to /pricing; free pills stay enabled
+// AC5 Contract: quota 500 => no "left this month" text anywhere, every pill enabled
+// AC6 Contract: typing "a Diwali backdrop" => Send shows "1 credit", no POST until Send is pressed
+describe('US-EDIT-008 cost labels and monthly allowance', () => {
+  const remount = async (response: () => Response | Promise<Response>) => {
+    act(() => root.unmount()); node.remove();
+    quotaResponse = response;
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    renderPanel('d1'); await flush();
+  };
+  const quotaCalls = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
+
+  it('AC1/AC2: pills carry Free / 1 credit and the header reads "3 of 3 left this month"', async () => {
+    await flush();
+    expect(node.textContent).toContain('3 of 3 left this month');
+    expect(find('Design ideas from my listing')!.textContent).toContain('Free');
+    expect(find('Generate a background')!.textContent).toContain('1 credit');
+    expect(quotaCalls()).toBeGreaterThanOrEqual(1);
+  });
+  it('AC2: shows the server numbers, not constants ("1 of 50 left this month")', async () => {
+    await remount(() => quotaJson(1, 50));
+    expect(node.textContent).toContain('1 of 50 left this month');
+    expect(node.textContent).not.toContain('3 of 3');
+  });
+  it('AC4: 0 left disables the paid pill with a See plans link to /pricing; free pills stay enabled', async () => {
+    await remount(() => quotaJson(0, 3));
+    expect(find('Generate a background')!.disabled).toBe(true);
+    const link = Array.from(node.querySelectorAll('a')).find(a => /0 left this month/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
+    expect(link, 'See plans link').toBeDefined();
+    expect(link!.getAttribute('href')).toBe('/pricing');
+    expect(find('Design ideas from my listing')!.disabled).toBe(false);
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    expect(posts()).toHaveLength(1);
+  });
+  it('AC4: with 0 left a paid typed request cannot be sent, a free typed message still can', async () => {
+    await remount(() => quotaJson(0, 3));
+    type('a Diwali backdrop'); await flush();
+    expect((node.querySelector('.v3-assistant-send') as HTMLButtonElement).disabled).toBe(true);
+    type('shorter headline'); await flush();
+    expect((node.querySelector('.v3-assistant-send') as HTMLButtonElement).disabled).toBe(false);
+  });
+  it('AC4 negative: with 1 left nothing is disabled and no See plans link shows', async () => {
+    await remount(() => quotaJson(1, 3));
+    expect(find('Generate a background')!.disabled).toBe(false);
+    expect(node.textContent).not.toContain('See plans');
+  });
+  it('AC5: quota endpoint 500 => no count text, actions enabled', async () => {
+    await remount(() => new Response('{"message":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
+    expect(node.textContent).not.toMatch(/left this month/);
+    expect(find('Generate a background')!.disabled).toBe(false);
+    expect(find('Design ideas from my listing')!.disabled).toBe(false);
+  });
+  it('AC5: quota request that never answers => no count text, actions enabled', async () => {
+    await remount(() => new Promise<Response>(() => {}));
+    expect(node.textContent).not.toMatch(/left this month/);
+    expect(find('Generate a background')!.disabled).toBe(false);
+  });
+  it('AC6: typing "a Diwali backdrop" puts "1 credit" on Send and starts nothing until Send', async () => {
+    await flush();
+    type('a Diwali backdrop'); await flush();
+    expect(sendLabel()).toContain('1 credit');
+    expect(posts()).toHaveLength(0);
+    send(); await flush();
+    expect(posts()).toHaveLength(1);
+  });
+  it('AC6 negative: free wording keeps "Free" on Send', async () => {
+    type('shorter headline'); await flush();
+    expect(sendLabel()).toContain('Free');
+    expect(sendLabel()).not.toContain('credit');
   });
 });
