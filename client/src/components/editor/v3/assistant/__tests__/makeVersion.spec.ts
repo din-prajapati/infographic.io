@@ -239,6 +239,20 @@ describe('US-EDIT-048 Codex round 4: Keep undo keeps later edits; stale price el
     expect(after.pending.agent.phone).toBe('555-7777');
     expect((after as any).propertyId).toBe(idBefore);
   });
+  // Opus round-4 NB1 (orchestrator, 2026-12-02): a version that did not rewrite the button wording must not roll back a
+  // tagline edit made after Keep.
+  it('AC4 Undo/Redo after a status-only Keep preserve a later pending tagline edit', () => {
+    load(withStatus());
+    expect(ready({ kind: 'make-version', status: 'SOLD' }).commit()).toMatchObject({ kept: true });
+    const s0 = useV3ListingStore.getState().snapshot;
+    useV3ListingStore.setState({ snapshot: { ...s0, pending: { ...s0.pending, brand: { ...s0.pending.brand, tagline: 'Book a viewing now' } } } });
+    useCanvasStore.getState().undo();
+    expect(useV3ListingStore.getState().snapshot.pending.brand.tagline).toBe('Book a viewing now');
+    expect(useV3ListingStore.getState().snapshot.pending.property.status).toBe('Active');
+    useCanvasStore.getState().redo();
+    expect(useV3ListingStore.getState().snapshot.pending.brand.tagline).toBe('Book a viewing now');
+    expect(useV3ListingStore.getState().snapshot.pending.property.status).toBe('SOLD');
+  });
   // (b) AC3 Contract: Expected: notice with Open Listing (action 'open-listing'), no candidates; Condition: price-improved result but pending price == applied
   it('AC3 Price improved result with pending price equal to applied yields an Open Listing notice', () => {
     load(withStatus());
