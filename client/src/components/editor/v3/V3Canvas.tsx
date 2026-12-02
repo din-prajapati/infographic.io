@@ -3,7 +3,7 @@ import { ChevronDown, Eye, Layers, Link2, Minus, Plus, Scan, Sparkles, Settings2
 import { V3LinkOverlay } from './V3LinkOverlay';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { clearElementPreview, useV3ElementPreview } from '../../../hooks/useV3ElementPreview';
-import { useV3DesignPreview } from '../../../hooks/useV3DesignPreview';
+import { clearDesignPreviewOnUnmount, useV3DesignPreview } from '../../../hooks/useV3DesignPreview';
 import { fitCanvasZoomToViewport } from '../../../lib/canvasState';
 import {useV3ColorPanel,openColorPanel} from '../../../hooks/useV3ColorPanel';
 import {paintToCss} from '../../../lib/paint';
@@ -19,7 +19,9 @@ import type { CanvasElement, LineElement as LineElementType, LineType } from '..
 
 export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onEditImage,onEditEffects,onBrowseElements,onOpenLayers,isLayersSidebarOpen=false,onLayerPresentation,onTemplateFields,isTemplateFieldsOpen=false,showLinks=false,onToggleLinks,onLinkField}: {onTemplateFields?:()=>void;isTemplateFieldsOpen?:boolean;showLinks?:boolean;onToggleLinks?:()=>void;onLinkField?:()=>void;isPreviewMode?:boolean;onPreview?:()=>void;onAssistant?:()=>void;onEditImage?:()=>void;onEditEffects?:()=>void;onBrowseElements?:()=>void;onOpenLayers?:()=>void;isLayersSidebarOpen?:boolean;onLayerPresentation?:(id:string,patch:Partial<CanvasElement>|null)=>void}) {
   const store=useCanvasStore();
-  const designPreview=useV3DesignPreview(state=>state.document);
+  // A stale proposal no longer matches the document; draw the committed design and let the card offer Try again (AC11).
+  const designPreview=useV3DesignPreview(state=>state.stale?null:state.document);
+  useEffect(()=>()=>clearDesignPreviewOnUnmount(),[]);
   const isPreviewMode=displayPreviewMode||!!designPreview;
   const stylePreview=useV3ElementPreview(state=>state.preview);
   useEffect(()=>{if(isPreviewMode)clearElementPreview();return()=>clearElementPreview();},[isPreviewMode]);
@@ -69,7 +71,7 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
       onPointerMove={event=>{if(pan.current){event.currentTarget.scrollLeft=pan.current.left-event.clientX+pan.current.x;event.currentTarget.scrollTop=pan.current.top-event.clientY+pan.current.y;}}}
       onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
       <div className="v3-canvas-center"><div className="v3-artboard-wrap" style={{width:canvasWidth*zoom,height:canvasHeight*zoom}}>
-        {designPreview&&<div className="v3-canvas-caption" role="status">Preview · not kept yet</div>}
+        {designPreview&&<div className="v3-canvas-caption">Preview · not kept yet</div>}
         {!isPreviewMode&&<div className="v3-canvas-caption"><span>Design canvas</span><span>{canvasWidth} × {canvasHeight}</span></div>}
         <div ref={artboard} data-canvas-container data-canvas-content="true" data-testid="design-canvas" data-preview={isPreviewMode} role={isPreviewMode?'img':'application'} aria-label="Design canvas"
           className="v3-artboard" style={{width:canvasWidth,height:canvasHeight,background:canvasBackground,transform:`scale(${zoom})`,pointerEvents:isPreviewMode||store.activeTool==='hand'?'none':undefined}}>

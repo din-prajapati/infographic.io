@@ -22,7 +22,8 @@ import { buildV3EditorUrl, resolveUrlTemplate, type V3EditorParams } from '../..
 import { propertiesApi } from '../../../lib/listingApi';
 import { listingRefreshOnReopen } from '../../../lib/v3ListingWorkflow';
 import type { SavedProperty } from '@shared/listingWorkflow';
-import { AIChatBox } from '../../ai-chat/AIChatBox';
+import { V3AssistantPanel } from './assistant/V3AssistantPanel';
+import { closeAssistant, resetAssistantSession, toggleAssistant, useV3Assistant } from '../../../hooks/useV3Assistant';
 import type { Template } from '../../ai-chat/types';
 import { V3Canvas } from './V3Canvas';
 import { V3TextInspector } from './V3TextInspector';
@@ -99,11 +100,15 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
   useEffect(()=>{if(effectsId&&selectedShape?.id!==effectsId){setEffectsId(null);clearElementPreview();}},[effectsId,selectedShape]);
   useEffect(()=>{setEditingBrandFromColor(false);},[colorTarget]);
   useEffect(()=>()=>closeColorPanel(),[]);
+  // Quick edit (US-AI-015) asks for the Listing panel the same way the rail button does.
+  useEffect(()=>{const open=()=>{setLayersOpen(false);beforeLayers.current=null;closeColorPanel();setEffectsId(null);setElementsReplaceId(null);beforeElements.current=null;setEditingBrandFromColor(false);setImageEditing(false);setPanel('Listing');};window.addEventListener('v3:open-listing',open);return()=>window.removeEventListener('v3:open-listing',open);},[]);
 
   const selectedImage=useCanvasStore(state=>state.selectedElementIds.length===1?state.elements.find(element=>element.id===state.selectedElementIds[0]&&element.type==='image'):undefined);
   useEffect(()=>{if(!selectedImage)setImageEditing(false);},[selectedImage]);
   const [cloud,setCloud]=useState(false);
-  const [assistant,setAssistant]=useState(false);
+  const assistant=useV3Assistant(state=>state.open);
+  useEffect(()=>()=>resetAssistantSession(),[]);
+  const emptyCanvas=useCanvasStore(state=>state.elements.length===0);
   const [assistantError,setAssistantError]=useState<string|null>(null);
   const [recoveryNotice,setRecoveryNotice]=useState(false);
   const [exportStatus,setExportStatus]=useState<'idle'|'exporting'|'exported'|'error'>('idle');
@@ -272,7 +277,7 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
       if(template.isAiVariation&&template.composedDesign)success=await loadComposedDesignToCanvas(template.composedDesign);
       else if(template.isAiVariation&&template.previewImage)success=await loadAiVariationToCanvas(template.previewImage,template.name,template.aiOrientation,template.aiComposition,template.aiListing);
       else {const full=await loadTemplateById(template.id);if(full?.canvasData&&(!useCanvasStore.getState().elements.length||window.confirm('Replace the current canvas with this template?'))){restoreCanvasData(full.canvasData);useCanvasStore.getState().setCanvasOrigin({templateId:template.id});success=true;}}
-      if(success){setAssistant(false);scheduleFitCanvasZoomToViewport();}else setAssistantError('Design was not placed. Your canvas is unchanged.');
+      if(success){closeAssistant();scheduleFitCanvasZoomToViewport();}else setAssistantError('Design was not placed. Your canvas is unchanged.');
     }catch{setAssistantError('Unable to place this design. Please try again.');}
   }
   // One sidebar hosts Arrange and Layers; the footer Layers button remains its only entry.
@@ -335,9 +340,9 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
           onDraft={previewColorPaint} onCommit={commitColorPaint} onCancel={clearColorDraft} onClose={closeColorPanel} onEditBrand={()=>{clearColorDraft();beforeBrandColor.current={panel,imageEditing};setEditingBrandFromColor(true);setImageEditing(false);setPanel('Brand');}}/>}
         </div>
       </aside>
-      <div className="v3-stage">{ready&&!isPreviewMode&&<div className="v3-listing-bar" aria-label="Canvas information"><span className="v3-canvas-source">{canvasSource}</span>{listing.pendingChanges>0&&<span className="v3-listing-pending">{listing.pendingChanges} pending {listing.pendingChanges===1?'update':'updates'} · Apply first</span>}<div className="v3-canvas-linking" role="group" aria-label="Canvas linking"><button type="button" aria-label="Template Fields" title="Template Fields" aria-pressed={fieldsOpen} onClick={toggleTemplateFields}><Link2/><span>Template Fields</span></button><button type="button" aria-label="Show links" title="Show links" aria-pressed={showLinks} onClick={()=>setShowLinks(value=>!value)}><Eye/><span>Show links</span></button></div></div>}{ready?<V3Canvas isPreviewMode={isPreviewMode} onTemplateFields={toggleTemplateFields} isTemplateFieldsOpen={fieldsOpen} showLinks={showLinks} onToggleLinks={()=>setShowLinks(value=>!value)} onLinkField={openTemplateFields} onAssistant={()=>setAssistant(!assistant)} onLayerPresentation={layersOpen?onLayerPresentation:undefined} onOpenLayers={()=>{rememberPanelOpener();if(sidebarVisible&&sidebarTab==='layers')closeLayers();else if(sidebarVisible)setSidebarTab('layers');else openLayers();}} isLayersSidebarOpen={sidebarVisible&&sidebarTab==='layers'} onEditImage={()=>{rememberPanelOpener();leaveLayers();setImageEditing(true);}} onEditEffects={()=>{rememberPanelOpener();leaveLayers();if(selectedShape){closeColorPanel();setImageEditing(false);setEffectsId(selectedShape.id);}}} onBrowseElements={()=>{const state=useCanvasStore.getState(),target=state.elements.find(el=>el.id===state.selectedElementIds[0]);if(target?.type==='shape')openElements('shapes',target.id);else if(target?.type==='image'&&target.icon)openElements('icons',target.id);}}/>:<main aria-label="Opening workspace" className="v3-opening"><p>{session.error?'Retry opening to load your design.':'Loading your workspace…'}</p></main>}
+      <div className="v3-stage">{ready&&!isPreviewMode&&<div className="v3-listing-bar" aria-label="Canvas information"><span className="v3-canvas-source">{canvasSource}</span>{listing.pendingChanges>0&&<span className="v3-listing-pending">{listing.pendingChanges} pending {listing.pendingChanges===1?'update':'updates'} · Apply first</span>}<div className="v3-canvas-linking" role="group" aria-label="Canvas linking"><button type="button" aria-label="Template Fields" title="Template Fields" aria-pressed={fieldsOpen} onClick={toggleTemplateFields}><Link2/><span>Template Fields</span></button><button type="button" aria-label="Show links" title="Show links" aria-pressed={showLinks} onClick={()=>setShowLinks(value=>!value)}><Eye/><span>Show links</span></button></div></div>}{ready?<V3Canvas isPreviewMode={isPreviewMode} onTemplateFields={toggleTemplateFields} isTemplateFieldsOpen={fieldsOpen} showLinks={showLinks} onToggleLinks={()=>setShowLinks(value=>!value)} onLinkField={openTemplateFields} onAssistant={toggleAssistant} onLayerPresentation={layersOpen?onLayerPresentation:undefined} onOpenLayers={()=>{rememberPanelOpener();if(sidebarVisible&&sidebarTab==='layers')closeLayers();else if(sidebarVisible)setSidebarTab('layers');else openLayers();}} isLayersSidebarOpen={sidebarVisible&&sidebarTab==='layers'} onEditImage={()=>{rememberPanelOpener();leaveLayers();setImageEditing(true);}} onEditEffects={()=>{rememberPanelOpener();leaveLayers();if(selectedShape){closeColorPanel();setImageEditing(false);setEffectsId(selectedShape.id);}}} onBrowseElements={()=>{const state=useCanvasStore.getState(),target=state.elements.find(el=>el.id===state.selectedElementIds[0]);if(target?.type==='shape')openElements('shapes',target.id);else if(target?.type==='image'&&target.icon)openElements('icons',target.id);}}/>:<main aria-label="Opening workspace" className="v3-opening"><p>{session.error?'Retry opening to load your design.':'Loading your workspace…'}</p></main>}
         {!layersOpen&&!isPreviewMode&&!colorActive&&!effectsActive&&ready&&panel==='Tools'&&<V3Tools onClose={()=>setPanel(null)} onText={addText} onImage={()=>setPanel('Uploads')} onElements={()=>openElements('shapes')}/>}
-        <div hidden={isPreviewMode||!ready||!assistant} className="v3-ai-panel">{assistant&&ready&&<><button aria-label="Close Assistant" className="v3-icon" onClick={()=>setAssistant(false)}><X/></button>{assistantError&&<p role="alert">{assistantError}</p>}<AIChatBox isExpanded={assistant&&!isPreviewMode} onClose={()=>setAssistant(false)} onTemplateLoad={template=>void placeTemplate(template)}/></>}</div>
+        {ready&&<div className="v3-ai-host" hidden={isPreviewMode}>{assistant&&assistantError&&<p role="alert" className="v3-ai-panel">{assistantError}</p>}<V3AssistantPanel designId={designId??null} propertyId={propertyId??listing.appliedListingId??null} listingName={appliedName||undefined} photoCount={listing.applied.photos.length} emptyCanvas={emptyCanvas} onPickTemplate={()=>{closeAssistant();setPanel('Templates');}}/></div>}
       </div>
       {ready&&!isPreviewMode&&fieldsOpen&&<aside className="v3-inspector" aria-label="Template Fields panel"><V3TemplateFields onClose={closeTemplateFields}/></aside>}
     </div>
