@@ -7,6 +7,15 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { V3AssistantPanel } from '../V3AssistantPanel';
 import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3Assistant';
+import { createEmptyListing } from '@shared/listingWorkflow';
+import { createTextElement } from '../../../../../lib/canvasUtils';
+import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
+import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
+import { loadTemplateById } from '../../../../../lib/storage';
+import { RESULT_RESOLVERS } from '../resolvers';
+
+vi.mock('../../../../../lib/storage', async importOriginal => ({ ...(await importOriginal<object>()), loadTemplateById: vi.fn() }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let node: HTMLDivElement, root: Root, fetchMock: ReturnType<typeof vi.fn>, errors: ReturnType<typeof vi.spyOn>;
@@ -267,5 +276,63 @@ describe('US-EDIT-023 duplicate question text', () => {
     const groups = node.querySelectorAll('.v3-assistant-chips');
     expect(groups).toHaveLength(1);
     expect(Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(b => b.textContent?.trim())).toEqual(['Sun', 'Sat', 'Skip']);
+  });
+});
+
+// ---- US-EDIT-047 Opus review (PR #102) panel additions ----
+const ideasDoc = (id: string) => ({ id, name: `Name ${id}`, canvasData: { canvasWidth: 800, canvasHeight: 600, backgroundColor: '#fff',
+  elements: [{ ...createTextElement(10, 10, '[Price]'), id: `${id}-price`, slot: 'property.price' }] } });
+const applyListingForIdeas = () => {
+  const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+  const snap = createListingSnapshot(rec, [], 'L1'); snap.selectedListingVersion = 1;
+  useV3ListingStore.setState({ snapshot: snap });
+};
+const ideasStream = (templates: object[], extra: object[] = []) => sse([...extra, { type: 'result', actionId: 'design-ideas', data: { kind: 'design-ideas', templates, assumed: 'x' } }, { type: 'done' }]);
+const askIdeas = async () => { act(() => find('Design ideas from my listing')!.click()); await flush(); };
+const count = (needle: RegExp) => (node.textContent?.match(new RegExp(needle.source, 'gi')) ?? []).length;
+
+describe('US-EDIT-047 design-ideas panel behaviour', () => {
+  beforeEach(() => {
+    applyListingForIdeas();
+    vi.mocked(loadTemplateById).mockReset();
+    vi.mocked(loadTemplateById).mockImplementation(async id => ideasDoc(id) as never);
+  });
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+
+  // Contract: server zero-template text + empty-templates result => the "no usable template" message renders exactly once
+  it('zero templates shows the no-template message exactly once', async () => {
+    fetchMock.mockImplementationOnce(async () => ideasStream([], [{ type: 'text', text: 'No proven templates are available. Pick a template to get started.' }]));
+    await askIdeas();
+    expect(count(/no (proven|usable) templates?/)).toBe(1);
+  });
+
+  // Contract: an equal-but-new result object for the same message does not re-fetch templates or restart the preview
+  it('re-rendering with an equal result resolves once and does not restart the preview', async () => {
+    fetchMock.mockImplementationOnce(async () => ideasStream([{ id: 't1', name: 'Name t1' }, { id: 't2', name: 'Name t2' }]));
+    const variantRefs = new Set<unknown>();
+    const unsub = useV3DesignPreview.subscribe(s => { if (s.variants.length) variantRefs.add(s.variants); });
+    await askIdeas();
+    expect(vi.mocked(loadTemplateById).mock.calls.length).toBe(2);
+    renderPanel('d1'); await flush();
+    unsub();
+    expect(vi.mocked(loadTemplateById).mock.calls.length).toBe(2);
+    expect(variantRefs.size).toBe(1);
+  });
+
+  // Contract: a synchronous resolver result renders with no transient "Loading result…" status
+  it('a synchronous resolver never flashes the Loading result status', async () => {
+    const original = RESULT_RESOLVERS['design-ideas'];
+    (RESULT_RESOLVERS as any)['design-ideas'] = () => ({ status: 'notice', message: 'Sync notice here', actions: [{ label: 'Pick a template', action: 'pick-template' }] });
+    let sawLoading = false;
+    const obs = new MutationObserver(() => {
+      if (Array.from(node.querySelectorAll('[role="status"]')).some(e => /Loading result/.test(e.textContent ?? ''))) sawLoading = true;
+    });
+    obs.observe(node, { childList: true, subtree: true, characterData: true });
+    try {
+      fetchMock.mockImplementationOnce(async () => ideasStream([{ id: 't1', name: 'Name t1' }]));
+      await askIdeas();
+      expect(node.textContent).toContain('Sync notice here');
+      expect(sawLoading).toBe(false);
+    } finally { obs.disconnect(); (RESULT_RESOLVERS as any)['design-ideas'] = original; }
   });
 });
