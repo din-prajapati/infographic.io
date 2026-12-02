@@ -39,6 +39,10 @@ updated: 2026-12-01
 - [ ] **AC7 [happy-path]:** **History** lists this editor session's conversations (newest first) with **New conversation** at the top; choosing one restores its thread. (Session memory only — see Out of Scope.)
 - [ ] **AC8 [a11y + theme]:** Panel has an accessible name; Escape closes the innermost popover first and never accepts or cancels a paid run implicitly; new messages don't steal focus; a polite live region announces steps; all colours are `--v3-*` tokens; light and dark verified; at ≤ 768 px the panel becomes a bottom sheet using the existing `--v3-sheet-*` tokens.
 - [ ] **AC9 [security]:** Model-written text (`text`, `question`, refusal, step labels) is rendered as plain text only — never as HTML or markdown links — so content injected via selection text cannot become markup or a clickable link. *(US-EDIT-045 security review finding 6, 2026-12-01.)*
+- [ ] **AC10 [edge-case]:** An open design preview is cleared when the panel or canvas unmounts, when a design is loaded (`loadCanvas`), and when the design id changes — the next design never opens read-only under an old proposal. *(US-EDIT-046 review item 1.)*
+- [ ] **AC11 [edge-case]:** Once a preview is stale, the canvas shows the **committed** document (not the outdated proposal) and the card offers Try again. *(US-EDIT-046 review item 2.)*
+- [ ] **AC12 [a11y]:** Result arrival is announced by a live region that is mounted **before** its text is set (not inserted already populated), and the canvas caption and the card do not announce the same thing twice. *(US-EDIT-046 review item 3.)*
+- [ ] **AC13 [error-path]:** If Keep fails or returns `kept:false`, or the card receives a new result, Keep becomes available again — it is never stuck disabled. *(US-EDIT-046 review item 4.)*
 
 ---
 
@@ -97,6 +101,10 @@ Rules: touch only mapped files; tests first; gates; report ≤10 lines.
 | TC-EDIT-023-07 | E2E | P1 | Empty canvas shows the empty-canvas pills | 🔲 | |
 | TC-EDIT-023-08 | E2E | P1 | Dark theme + 390 px width: bottom sheet, no hard-coded colours | 🔲 | |
 | TC-EDIT-023-10 | Unit | P0 | Stream a `text` event containing `<img src=x onerror=…>` and `[link](https://x)` → rendered literally, no element/anchor created | 🔲 | |
+| TC-EDIT-023-11 | Unit | P0 | Preview open → design loaded / unmount → preview cleared | 🔲 | |
+| TC-EDIT-023-12 | Unit | P1 | Stale preview → canvas renders committed elements | 🔲 | |
+| TC-EDIT-023-13 | Unit | P1 | Live region pre-mounted, text set after mount; one announcement | 🔲 | |
+| TC-EDIT-023-14 | Unit | P1 | Keep returns kept:false → Keep enabled again | 🔲 | |
 | TC-EDIT-023-09 | E2E | P2 | Keyboard: Tab through header, pills, composer; Escape closes popover before panel | 🔲 | |
 
 ---

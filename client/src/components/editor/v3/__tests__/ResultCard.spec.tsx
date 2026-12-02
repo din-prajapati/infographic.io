@@ -10,7 +10,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultCard } from '../assistant/ResultCard';
 import { V3Canvas } from '../V3Canvas';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
-import { startPreview, pickVariant, discardPreview } from '../../../../hooks/useV3DesignPreview';
+import { startPreview, pickVariant, discardPreview, useV3DesignPreview } from '../../../../hooks/useV3DesignPreview';
 import { createShapeElement } from '../../../../lib/canvasUtils';
 
 vi.mock('../../../../lib/theme-provider', () => ({ useTheme: () => ({ resolvedTheme: 'light', setTheme: vi.fn() }) }));
@@ -186,5 +186,143 @@ describe('US-EDIT-046 canvas presentation', () => {
     expect(node.querySelector('[data-testid="design-canvas"]')?.getAttribute('data-preview')).toBe('false');
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
     vi.unstubAllGlobals();
+  });
+});
+
+// ---- US-EDIT-023 AC12 / AC13 (written before implementation) ----
+describe('US-EDIT-023 ResultCard live region + Keep reset', () => {
+  const baseProps = () => ({
+    title: 'Warmer palette', variants: [{ name: 'Warm' }], activeIndex: 0, changed: ['Colours'], notTouched: ['Photos'],
+    steps: ['Read'], stale: false, onPick: vi.fn(), onDiscard: vi.fn(), onRetry: vi.fn(),
+  });
+  const keepBtn = () => btn('Keep') as HTMLButtonElement;
+
+  // AC12 Contract: Expected the [aria-live] node is connected to the document EMPTY; text arrives afterwards.
+  it('TC-13 live region is mounted before its text is set', async () => {
+    const connectedText: string[] = [];
+    const rec = (n: Node) => {
+      if (!(n instanceof Element)) return;
+      const live = n.matches('[aria-live]') ? n : n.querySelector('[aria-live]');
+      if (live && live.isConnected) connectedText.push(live.textContent ?? '');
+    };
+    const ia = Node.prototype.appendChild, ib = Node.prototype.insertBefore;
+    Node.prototype.appendChild = function <T extends Node>(this: Node, c: T): T { const r = ia.call(this, c) as T; rec(c); return r; };
+    Node.prototype.insertBefore = function <T extends Node>(this: Node, c: T, ref: Node | null): T { const r = ib.call(this, c, ref) as T; rec(c); return r; };
+    try {
+      act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={vi.fn()} />));
+      await act(async () => { await Promise.resolve(); });
+    } finally { Node.prototype.appendChild = ia; Node.prototype.insertBefore = ib; }
+    expect(connectedText.length).toBeGreaterThan(0);
+    expect(connectedText[0]).toBe('');
+    expect(node.querySelector('[aria-live]')?.textContent).toMatch(/Result ready/);
+  });
+
+  it('TC-13 only one live region announces the result (card does not duplicate the canvas caption)', () => {
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={vi.fn()} />));
+    expect(node.querySelectorAll('[aria-live]').length).toBe(1);
+  });
+
+  // AC13 Contract: Keep returns {kept:false} / rejects -> Keep enabled again
+  it('TC-14 Keep is re-enabled when onKeep resolves {kept:false}', async () => {
+    const onKeep = vi.fn().mockResolvedValue({ kept: false, skipped: [] });
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    act(() => keepBtn().click());
+    expect(onKeep).toHaveBeenCalledTimes(1);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(keepBtn().disabled).toBe(false);
+    act(() => keepBtn().click());
+    expect(onKeep).toHaveBeenCalledTimes(2);
+  });
+
+  it('TC-14 Keep is re-enabled when onKeep returns {kept:false} synchronously', async () => {
+    const onKeep = vi.fn().mockReturnValue({ kept: false, skipped: [] });
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    await act(async () => { keepBtn().click(); });
+    expect(keepBtn().disabled).toBe(false);
+  });
+
+  it('TC-14 Keep is re-enabled when onKeep rejects', async () => {
+    const onKeep = vi.fn().mockRejectedValue(new Error('boom'));
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    await act(async () => { keepBtn().click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(keepBtn().disabled).toBe(false);
+  });
+
+  it('TC-14 Keep stays disabled after a successful keep ({kept:true}) - no double accept', async () => {
+    const onKeep = vi.fn().mockResolvedValue({ kept: true, skipped: [] });
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    await act(async () => { keepBtn().click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(keepBtn().disabled).toBe(true);
+    act(() => keepBtn().click());
+    expect(onKeep).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-14 a new result prop re-enables Keep', async () => {
+    const onKeep = vi.fn().mockReturnValue(new Promise(() => {}));
+    act(() => root.render(<ResultCard {...(baseProps() as any)} onKeep={onKeep} />));
+    act(() => keepBtn().click());
+    expect(keepBtn().disabled).toBe(true);
+    act(() => root.render(<ResultCard {...(baseProps() as any)} title="Bolder palette" variants={[{ name: 'Bold' }]} onKeep={onKeep} />));
+    expect(keepBtn().disabled).toBe(false);
+  });
+});
+
+// ---- PR 100 review: AC12 re-announce, AC10/AC11 at component level ----
+describe('US-EDIT-023 replacement result announcement', () => {
+  // Contract: a ready card receiving a replacement result changes its live-region text (cleared then set, or per-result token).
+  it('re-announces when a new result replaces a ready one', async () => {
+    const props = { variants: [{ name: 'Warm' }], activeIndex: 0, changed: ['Colours'], notTouched: [], steps: [], stale: false,
+      onPick: vi.fn(), onKeep: vi.fn(), onDiscard: vi.fn(), onRetry: vi.fn() };
+    const texts: string[] = [];
+    const live = () => node.querySelector('[aria-live]') as HTMLElement;
+    act(() => root.render(<ResultCard {...(props as any)} title="First" />));
+    await act(async () => { await Promise.resolve(); });
+    const before = live().textContent;
+    expect(before).not.toBe('');
+    const obs = new MutationObserver(() => texts.push(live()?.textContent ?? ''));
+    obs.observe(live(), { childList: true, characterData: true, subtree: true });
+    act(() => root.render(<ResultCard {...(props as any)} title="Second" variants={[{ name: 'Bold' }]} />));
+    await act(async () => { await Promise.resolve(); await new Promise(r => setTimeout(r, 0)); });
+    await new Promise(r => setTimeout(r, 0));
+    obs.disconnect();
+    // Either the final text differs (per-result token) or it was emptied and refilled.
+    expect(live().textContent !== before || texts.includes('')).toBe(true);
+  });
+});
+
+describe('US-EDIT-023 AC10/AC11 V3Canvas component behaviour', () => {
+  const setup = () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+    const committed = { ...createShapeElement('rectangle'), id: 'original', fill: '#abcdef' };
+    const proposal = { ...committed, id: 'proposed', fill: '#ff8800' };
+    useCanvasStore.setState({ elements: [committed], selectedElementIds: [], backgroundColor: '#ffffff', backgroundPaint: undefined,
+      canvasWidth: 1200, canvasHeight: 800, activeTool: 'select', history: { past: [], future: [] } });
+    return { committed, proposal };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  // AC10 Contract: unmounting V3Canvas with a live preview leaves the preview store empty.
+  it('unmounting the canvas clears an open preview', () => {
+    const { proposal } = setup();
+    act(() => { startPreview([{ kind: 'design', elements: [proposal] }]); root.render(<V3Canvas showLinks />); });
+    expect(node.querySelector('[data-element="proposed"]')).not.toBeNull();
+    expect(useV3DesignPreview.getState().variants.length).toBe(1);
+    act(() => root.unmount());
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+    expect(useV3DesignPreview.getState().document).toBeNull();
+    root = createRoot(node);
+  });
+
+  // AC11 Contract: once stale, the canvas renders the COMMITTED elements, not the proposal.
+  it('a stale preview renders the committed elements on the canvas', () => {
+    const { committed, proposal } = setup();
+    act(() => { startPreview([{ kind: 'design', elements: [proposal] }]); root.render(<V3Canvas showLinks />); });
+    expect(node.querySelector('[data-element="proposed"]')).not.toBeNull();
+    act(() => useCanvasStore.setState({ elements: [{ ...committed, fill: '#000001' }] }));
+    expect(useV3DesignPreview.getState().stale).toBe(true);
+    expect(node.querySelector('[data-element="proposed"]')).toBeNull();
+    expect(node.querySelector('[data-element="original"]')?.getAttribute('data-fill')).toBe('#000001');
   });
 });

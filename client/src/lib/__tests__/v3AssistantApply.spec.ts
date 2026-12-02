@@ -227,3 +227,62 @@ describe('US-EDIT-046 document boundaries', () => {
     }
   });
 });
+
+// ---- US-EDIT-023 AC10 / AC11 (written before implementation) ----
+// Required API (hooks/useV3DesignPreview.ts):
+//   - useCanvasStore.loadCanvas(...) clears an open preview (variants=[], candidate=null, document=null, stale=false)
+//   - clearDesignPreviewOnUnmount(): void  -> same clear; called by panel/canvas unmount cleanup
+//   - syncPreviewDesignId(designId: string | null): void -> first call records id; a CHANGED id clears the preview, same id does not
+//   - selectRenderedElements(): CanvasElement[] -> what the canvas must draw:
+//       no preview -> committed elements; live preview -> preview document elements; STALE preview -> committed elements
+import { clearDesignPreviewOnUnmount, syncPreviewDesignId, selectRenderedElements } from '../../hooks/useV3DesignPreview';
+
+describe('US-EDIT-023 AC10 preview cleared on design change/unmount', () => {
+  const open = () => { startPreview([design()]); expect(useV3DesignPreview.getState().candidate).not.toBeNull(); };
+  const cleared = () => {
+    const p = useV3DesignPreview.getState();
+    expect(p.variants).toEqual([]); expect(p.candidate).toBeNull(); expect(p.document).toBeNull(); expect(p.stale).toBe(false);
+  };
+  it('TC-11 loadCanvas clears the open preview (not merely marks it stale)', () => {
+    open();
+    useCanvasStore.getState().loadCanvas({ elements: [{ ...a, id: 'loaded' } as CanvasElement] });
+    cleared();
+  });
+  it('TC-11 clearDesignPreviewOnUnmount clears the open preview', () => {
+    open();
+    clearDesignPreviewOnUnmount();
+    cleared();
+    expect(useCanvasStore.getState().elements).toEqual([a, b]);
+  });
+  it('TC-11 a changed design id clears the preview; the same id does not', () => {
+    syncPreviewDesignId('d1');
+    open();
+    syncPreviewDesignId('d1');
+    expect(useV3DesignPreview.getState().candidate).not.toBeNull();
+    syncPreviewDesignId('d2');
+    cleared();
+  });
+  it('keepCandidate after a design load cannot apply the old proposal', () => {
+    open();
+    useCanvasStore.getState().loadCanvas({ elements: [{ ...a, id: 'loaded' } as CanvasElement] });
+    expect(keepCandidate().kept).toBe(false);
+    expect(useCanvasStore.getState().elements.map(e => e.id)).toEqual(['loaded']);
+  });
+});
+
+describe('US-EDIT-023 AC11 stale preview renders the committed document', () => {
+  it('TC-12 no preview -> committed elements', () => {
+    expect(selectRenderedElements()).toBe(useCanvasStore.getState().elements);
+  });
+  it('TC-12 live preview -> preview document elements', () => {
+    startPreview([design()]);
+    expect(selectRenderedElements().map(e => e.id)).toEqual(['n1']);
+  });
+  it('TC-12 stale preview -> committed (edited) elements, not the outdated proposal', () => {
+    startPreview([design()]);
+    useCanvasStore.setState({ elements: [a, b, { ...a, id: 'c' } as CanvasElement] });
+    expect(useV3DesignPreview.getState().stale).toBe(true);
+    expect(selectRenderedElements().map(e => e.id)).toEqual(['a', 'b', 'c']);
+    expect(selectRenderedElements()).toBe(useCanvasStore.getState().elements);
+  });
+});
