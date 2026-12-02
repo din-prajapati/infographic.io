@@ -20,6 +20,7 @@ export const OPEN_LISTING_EVENT = 'v3:open-listing';
 const TALL_ELEMENT_PX = 200;
 const TOAST_MS = 8000;
 const REQUEST_TIMEOUT_MS = 35_000;
+const MAX_SOURCE_CHARS = 5000;
 
 interface Variant { name: string; content: string }
 type QuickRequest = { kind: 'message'; text: string } | { kind: 'action'; actionId: QuickEditOption['action']['actionId']; args: Record<string, unknown> };
@@ -117,6 +118,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     const handover = parts.find((part): part is Extract<AssistantPart, { type: 'handover' }> => part.type === 'handover');
     const failure = parts.find(part => part.type === 'error');
     const message = parts.find((part): part is Extract<AssistantPart, { type: 'text' | 'question' }> => part.type === 'text' || part.type === 'question');
+    // An error after variants wins: nothing is previewed and Keep is never offered.
+    if (failure) { setError(true); return; }
     if (tool) {
       const found = readVariants(tool.result, element.id);
       if (found.length && previewElementPatch(element.id, { content: found[0].content })) { setResult({ variants: found, index: 0 }); return; }
@@ -129,11 +132,15 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       setToast(QUICK_EDIT_HANDOVER);
       return;
     }
-    if (failure) { setError(true); return; }
     if (message) setNotice(message.text);
   };
 
   const send = async (request: QuickRequest) => {
+    if (element.type === 'text' && element.content.length > MAX_SOURCE_CHARS) {
+      setError(false); setResult(null); setMenuOpen(null);
+      setNotice('Too long to rewrite here. Shorten the text to 5,000 characters or fewer first.');
+      return;
+    }
     run.current?.abort();
     const controller = new AbortController();
     run.current = controller;
