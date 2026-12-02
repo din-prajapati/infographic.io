@@ -25,7 +25,8 @@ async function setup(page: Page, { quota = false, fail = false } = {}) {
   await page.route('**/api/v1/infographics/generations/gen1/status', route => route.fulfill({ json: { id: 'gen1', status: fail ? 'failed' : 'completed' } }));
   await page.route('**/api/v1/infographics/generations/gen1/variations', route => route.fulfill({ json: ['#00ff00', '#0000ff', '#ffff00'].map((c, i) => ({ id: `v${i}`, imageUrl: svg(c), title: '', description: '', composition: 'background' })) }));
   await page.route('**/api/v1/assistant/runs', route => {
-    const data = { kind: 'background', prompt: 'Text-free dusk backdrop', names: ['Warm dusk', 'Diya glow', 'Soft sky'] };
+    // AC6 (2026-12-02): a generation starts only with a usable https listing photo, so the mocked result carries one.
+    const data = { kind: 'background', prompt: 'Text-free dusk backdrop', photoReference: 'https://cdn.example.com/listing.jpg', names: ['Warm dusk', 'Diya glow', 'Soft sky'] };
     return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: [{ type: 'result', actionId: 'generate-background', data }, { type: 'done' }].map(frame).join('') });
   });
   await page.goto(`/editor?editor=v3&designId=${id}`, { waitUntil: 'domcontentloaded' });

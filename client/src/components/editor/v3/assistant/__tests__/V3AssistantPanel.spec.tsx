@@ -404,7 +404,8 @@ describe('US-EDIT-051 generate-background panel path', () => {
     const { ApiError } = await import('../../../../../lib/queryClient');
     g.generate.mockRejectedValue(new ApiError('limit', 402));
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background',
-      data: { kind: 'background', prompt: 'p', names: ['a', 'b', 'c'] } }, { type: 'done' }]));
+      // AC6 (2026-12-02): generation needs a usable https photo, so the result carries one.
+      data: { kind: 'background', prompt: 'p', photoReference: 'https://cdn.example.com/listing.jpg', names: ['a', 'b', 'c'] } }, { type: 'done' }]));
     act(() => find('Generate a background')!.click());
     send();
     await flush();
