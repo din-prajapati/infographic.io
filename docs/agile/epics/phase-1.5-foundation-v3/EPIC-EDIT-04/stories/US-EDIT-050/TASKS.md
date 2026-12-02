@@ -42,6 +42,8 @@ updated: 2026-12-01
 | `e2e/editor/v3-quick-edit-photo.spec.ts` | T3 | new |
 | `shared/assistant.ts` | T1 | photo-adjust args: subject, imageUrl (approved 2026-12-01) |
 | `api/src/modules/assistant/assistant-llm.service.ts` | T1 | add a vision call (image URL + prompt → JSON) with the same tier routing, 8k prompt budget, output cap and timeout signal (approved 2026-12-01) |
+| `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx` | T2 | show Light/Framing for linked images; listing-photo guard copy (approved 2026-12-02) |
+| `client/src/components/editor/v3/assistant/__tests__/QuickEditPhoto.spec.tsx` | T3 | new (menu half + integration) |
 
 ## Test Commands
 
