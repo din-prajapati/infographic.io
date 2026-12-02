@@ -15,8 +15,11 @@ const PAID_WORDING: ReadonlyArray<[RegExp, AssistantActionId]> = [
   [/\b(background|backdrop|diwali|festival|sunset|texture)s?\b/i, 'generate-background'],
 ];
 
-/** Cost shown on Send/Run for typed text (AC6). Display only: the server still routes and charges. */
+// Asking for design ideas is the free design-ideas action, whatever theme it mentions ("design ideas for a sunset").
+const FREE_WORDING = /\bdesign\s+ideas?\b/i;
+
+/** Cost shown on Send/Run for typed text (AC6). Display only: the server still routes, charges and enforces quota. */
 export function detectTypedCost(text: string): { actionId: AssistantActionId | null; label: string } {
-  const match = PAID_WORDING.find(([pattern]) => pattern.test(text));
+  const match = FREE_WORDING.test(text) ? undefined : PAID_WORDING.find(([pattern]) => pattern.test(text));
   return match ? { actionId: match[1], label: costLabelFor(match[1]) } : { actionId: null, label: 'Free' };
 }
