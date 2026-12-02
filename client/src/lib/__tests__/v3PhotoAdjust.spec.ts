@@ -105,3 +105,28 @@ describe('focalPointToCrop', () => {
     expect(focalPointToCrop(f as any, i as any, b as any)).toBeNull();
   });
 });
+
+// Opus review bug 1 Contract: never zoom extremely. Crop height >= 60% of the max crop height for the aspect
+// (width correspondingly), inside the image, and continuous near the edge (focal 0 vs 0.001 within 5%).
+describe('focalPointToCrop never zooms extremely', () => {
+  const box = { width: 400, height: 300 };
+  const maxH = (im: { width: number; height: number }) => Math.min(im.height, im.width / (box.width / box.height));
+  const images = [{ width: 2000, height: 1000 }, { width: 1000, height: 2000 }];
+  const focals: Array<[number, number]> = [[0.02, 0.97], [0, 0], [1, 1], [0.5, 0]];
+  it.each(images.flatMap(im => focals.map(f => [im, f] as const)))('image %j focal %j keeps >=60% of max crop', (im, [x, y]) => {
+    const c = focalPointToCrop({ x, y }, im, box)!;
+    expect(c).not.toBeNull();
+    expect(c.height).toBeGreaterThanOrEqual(0.6 * maxH(im) - 1e-6);
+    expect(c.width).toBeGreaterThanOrEqual(0.6 * maxH(im) * (box.width / box.height) - 1e-6);
+    expect(c.x).toBeGreaterThanOrEqual(-1e-6);
+    expect(c.y).toBeGreaterThanOrEqual(-1e-6);
+    expect(c.x + c.width).toBeLessThanOrEqual(im.width + 1e-6);
+    expect(c.y + c.height).toBeLessThanOrEqual(im.height + 1e-6);
+  });
+  it.each(images)('is continuous: focal 0.0 vs 0.001 heights differ < 5% (%j)', im => {
+    for (const [a, b] of [[{ x: 0, y: 0 }, { x: 0.001, y: 0.001 }], [{ x: 0, y: 0.5 }, { x: 0.001, y: 0.5 }], [{ x: 0.5, y: 0 }, { x: 0.5, y: 0.001 }]]) {
+      const c0 = focalPointToCrop(a, im, box)!, c1 = focalPointToCrop(b, im, box)!;
+      expect(Math.abs(c0.height - c1.height) / c0.height).toBeLessThan(0.05);
+    }
+  });
+});

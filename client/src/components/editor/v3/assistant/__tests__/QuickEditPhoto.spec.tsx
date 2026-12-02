@@ -261,3 +261,32 @@ describe('AC5 failures', () => {
     expect(box()!.textContent).not.toContain("Couldn't find the subject");
   });
 });
+
+// Opus review bug 2 Contract:
+//   Expected: clicking Retry on a failed photo ResultCard re-runs the request (second POST) and Quick edit stays open
+//   Condition: Re-centre failed (model error); Retry = button named /retry|try again/i
+describe('Retry on a failed Re-centre', () => {
+  const retryButton = () => Array.from(box()?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(b => /retry|try again/i.test(b.textContent ?? '') || /retry|try again/i.test(b.getAttribute('aria-label') ?? ''));
+  it('re-runs the request and keeps the box open', async () => {
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'error', code: 'model_unavailable', message: "Couldn't find the subject" }, { type: 'done' }]));
+    fetchMock.mockImplementationOnce(async () => sse([focalResult({ x: 0.7, y: 0.4 }), { type: 'done' }]));
+    mount(); await openBox(); await choose('Framing', 'Re-centre on the home');
+    expect(posts()).toHaveLength(1);
+    const retry = retryButton();
+    expect(retry).toBeTruthy();
+    await click(retry!); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ actionId: 'photo-adjust', args: { subject: 'home', imageUrl: HTTPS } });
+    expect(box()).not.toBeNull();
+    expect(preview()?.patch).toEqual({ crop: expectedCrop({ x: 0.7, y: 0.4 }) });
+  });
+  it('negative: Retry does not close the box even if the second attempt fails too', async () => {
+    fetchMock.mockImplementation(async () => sse([{ type: 'error', code: 'model_unavailable', message: "Couldn't find the subject" }, { type: 'done' }]));
+    mount(); await openBox(); await choose('Framing', 'Re-centre on the home');
+    const retry = retryButton();
+    expect(retry).toBeTruthy();
+    await click(retry!); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(box()).not.toBeNull();
+  });
+});
