@@ -62,21 +62,22 @@ const touchedOf = (snapshot: V3ListingSnapshot, ids: string[]): Touched => {
     overrides: Object.fromEntries(ids.map(id => [id, snapshot.overrides[id]])),
   };
 };
-const withTouched = (snapshot: V3ListingSnapshot, t: Touched, priceTouched: boolean): V3ListingSnapshot => {
+const withTouched = (snapshot: V3ListingSnapshot, t: Touched, priceTouched: boolean, taglineTouched: boolean): V3ListingSnapshot => {
   const next = structuredClone(snapshot);
   next.pending.property.status = t.pendingStatus; next.applied.property.status = t.appliedStatus;
-  next.pending.brand.tagline = t.pendingTagline; next.applied.brand.tagline = t.appliedTagline;
+  // Only a version that rewrote the bound button wording restores it; otherwise a later tagline edit would be rolled back.
+  if (taglineTouched) { next.pending.brand.tagline = t.pendingTagline; next.applied.brand.tagline = t.appliedTagline; }
   if (priceTouched) Object.assign(next.applied.property, t.appliedPrice);
   for (const [id, value] of Object.entries(t.overrides)) { if (value === undefined) delete next.overrides[id]; else next.overrides[id] = value; }
   return next;
 };
-const beforeKeep = new WeakMap<CanvasElement[], { touched: Touched; price: boolean }>();
-const afterKeep = new WeakMap<CanvasElement[], { touched: Touched; price: boolean }>();
+const beforeKeep = new WeakMap<CanvasElement[], { touched: Touched; price: boolean; tagline: boolean }>();
+const afterKeep = new WeakMap<CanvasElement[], { touched: Touched; price: boolean; tagline: boolean }>();
 useCanvasStore.subscribe((next, previous) => {
   const undoing = next.elements === previous.history.past.at(-1) && next.history.past.length === previous.history.past.length - 1;
   const redoing = next.elements === previous.history.future[0] && next.history.future.length === previous.history.future.length - 1;
   const saved = (undoing ? beforeKeep : redoing ? afterKeep : null)?.get(next.elements);
-  if (saved) useV3ListingStore.setState({ snapshot: withTouched(useV3ListingStore.getState().snapshot, saved.touched, saved.price) });
+  if (saved) useV3ListingStore.setState({ snapshot: withTouched(useV3ListingStore.getState().snapshot, saved.touched, saved.price, saved.tagline) });
 });
 
 function preview(p: NonNullable<ReturnType<typeof plan>>, ctaText: string | undefined) {
@@ -100,7 +101,8 @@ export const resolveMakeVersion: ResultResolver = data => {
   const priceImproved = status.toUpperCase().startsWith('PRICE IMPROVED');
   if (priceImproved) {
     const { pending, applied } = useV3ListingStore.getState().snapshot;
-    if (pending.property.amount === applied.property.amount && pending.property.currency === applied.property.currency) {
+    const same = (['amount', 'currency', 'country', 'rentalPeriod'] as const).every(k => pending.property[k] === applied.property[k]);
+    if (same) {
       return { status: 'notice', message: withLocalPrice('Update the price in Listing first. Your listing still says no price.'),
         actions: [{ label: 'Open Listing', action: 'open-listing' }] };
     }
@@ -150,8 +152,9 @@ export const resolveMakeVersion: ResultResolver = data => {
         v3ListingActions.setPending(keepPending);
         // Undo/redo restore what this version changed in the listing along with the artwork.
         const ids = [...current.targets];
-        beforeKeep.set(before, { touched: touchedOf(current.snapshot, ids), price: priceImproved });
-        afterKeep.set(useCanvasStore.getState().elements, { touched: touchedOf(useV3ListingStore.getState().snapshot, ids), price: priceImproved });
+        const tagline = Boolean(ctaText && current.boundCtaCount);
+        beforeKeep.set(before, { touched: touchedOf(current.snapshot, ids), price: priceImproved, tagline });
+        afterKeep.set(useCanvasStore.getState().elements, { touched: touchedOf(useV3ListingStore.getState().snapshot, ids), price: priceImproved, tagline });
         return { kept: true, skipped: [] as string[] };
       } catch { return fail(KEEP_FAILED); }
     },
