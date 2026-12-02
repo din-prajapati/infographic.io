@@ -46,6 +46,7 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | extend notice actions / ResultActionsContext if a new action is needed (approved 2026-12-02) |
 | `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | call the resolver's `commit()` for make-version Keep (approved 2026-12-02) |
 | `api/src/modules/assistant/assistant-llm.service.ts` | T1 | router prompt advertises make-version args (review round 1, 2026-12-02) |
+| `shared/assistant.ts`, `assistant.service.ts`, `assistantAdapter.ts`, `assistantContext.ts` | T1/T2 | question source + typed pendingPrice plumbing (review round 3, 2026-12-02) |
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T3 | integration: open-house answer/Skip as actions; Price improved carries pendingPrice (2026-12-02) |
 
 ## Test Commands
