@@ -23,7 +23,7 @@ vi.mock('../../src/modules/assistant/assistant-llm.service', () => ({
   AssistantLlmService: class { streamText(...a: any[]) { return llmProbe.streamText(...a); } route = vi.fn(); },
 }));
 
-import type { AssistantEvent } from '@shared/assistant';
+import { assistantActionArgsSchemas, type AssistantEvent } from '@shared/assistant';
 import { generateBackgroundAction } from '../../src/modules/assistant/actions/generate-background.action';
 
 // Args: { instruction?: string, photoReference?: string }   (client passes the listing main photo URL)
@@ -125,5 +125,52 @@ describe('generate-background: no charge, no generation (T1 scope)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     for (const model of Object.keys(db)) for (const fn of Object.keys(db[model])) expect(db[model][fn], `${model}.${fn}`).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+});
+
+describe('generate-background: dispatch and safety boundaries', () => {
+  it('preserves instruction and photoReference through the dispatch schema', async () => {
+    const args = assistantActionArgsSchemas['generate-background'].parse({
+      instruction: 'soft pastel sunrise', photoReference: 'https://cdn.example.com/p.jpg',
+    });
+    const d = data(await run(args));
+    expect(d.prompt).toContain('soft pastel sunrise');
+    expect(d.photoReference).toBe('https://cdn.example.com/p.jpg');
+  });
+
+  it('supports the existing router prompt argument', async () => {
+    expect(data(await run({ prompt: 'a Diwali backdrop' })).names).toContain('Diya glow');
+  });
+
+  it('removes listing facts repeated in user words', async () => {
+    const d = data(await run({ instruction: `soft sunrise ${Object.values(SECRETS).join(' ')}` }));
+    expect(d.prompt).toContain('soft sunrise');
+    for (const value of Object.values(SECRETS)) expect(d.prompt).not.toContain(value);
+  });
+
+  it.each(['https://', 'https://user:password@cdn.example.com/p.jpg'])('drops unusable or credential-bearing reference %s', async photoReference => {
+    expect(data(await run({ photoReference })).photoReference).toBeUndefined();
+  });
+
+  it('returns no candidate for invalid arguments', async () => {
+    expect(await run({ instruction: 123 })).toEqual([
+      { type: 'error', code: 'unsupported', message: 'Please describe the backdrop you want.' },
+      { type: 'done' },
+    ]);
+  });
+
+  it('leaves all context and text unchanged and produces deterministic parameters', async () => {
+    const before = structuredClone(context);
+    const args = { instruction: 'soft pastel sunrise' };
+    expect(await run(args)).toEqual(await run(args));
+    expect(context).toEqual(before);
+  });
+
+  it('does not emit a candidate after cancellation', async () => {
+    const controller = new AbortController();
+    const stream = generateBackgroundAction({ args: {}, context, user, signal: controller.signal })[Symbol.asyncIterator]();
+    expect((await stream.next()).value).toEqual({ type: 'step', label: 'Preparing a text-free backdrop' });
+    controller.abort();
+    expect((await stream.next()).done).toBe(true);
   });
 });

@@ -232,15 +232,11 @@ describe('AssistantService.run', () => {
 });
 
 describe('action registry stubs (AC5)', () => {
-  // TC-06 Contract: each of the five ids resolves to a handler that emits error{unavailable} then done.
-  it.each([...ASSISTANT_ACTION_IDS])('%s emits unavailable then done', async id => {
+  // TC-06 Contract: each of the five ids resolves to a handler. The original "stub emits error{unavailable}"
+  // expectation was retired 2026-12-02 (orchestrator) as action stories replace stubs with real handlers.
+  it.each([...ASSISTANT_ACTION_IDS])('%s resolves to a handler', async id => {
     const handler = getActionHandler(id);
     expect(typeof handler).toBe('function');
-    const events = await collect(handler({ args: {}, context: {}, user, signal: new AbortController().signal } as any));
-    const tail = events.filter((e: any) => e.type !== 'step');
-    expect(tail.map((e: any) => e.type)).toEqual(['error', 'done']);
-    expect((tail[0] as any).code).toBe('unavailable');
-    expect(events.find((e: any) => e.type === 'cost')).toBeUndefined();
   });
   it('returns no handler for an unknown id', () => {
     expect(getActionHandler('nope' as any)).toBeUndefined();
@@ -457,7 +453,7 @@ describe('listing-fact guard — action-scoped', () => {
     expect(types(events).at(-1)).toBe('done');
   });
 
-  // Contract: panel dispatches whole-design actions (stub -> unavailable) despite a BHK number in the message.
+  // Contract: panel dispatches whole-design actions despite a BHK number in the message.
   it.each([
     ['make-version', 'make a version for this 3 BHK'],
     ['design-ideas', 'make a version for this 3 BHK'],
@@ -466,7 +462,7 @@ describe('listing-fact guard — action-scoped', () => {
     llm.route.mockResolvedValue({ type: 'action', actionId, args: {} });
     const events = await collect(await run(msg(text)));
     expect(registryProbe.calls).toContain(actionId);
-    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    // Dispatch evidence is the handler call above; the stub-only `unavailable` check was retired 2026-12-02.
     expect(listingText(events)).toEqual([]);
   });
 
@@ -540,7 +536,7 @@ describe('listing-fact guard — explicit change regardless of action', () => {
     llm.route.mockResolvedValue({ type: 'action', actionId, args: {} });
     const events = await collect(await run(msg(text)));
     expect(registryProbe.calls).toContain(actionId);
-    expect((events.find((e: any) => e.type === 'error') as any)?.code).toBe('unavailable');
+    // Dispatch evidence is the handler call above; the stub-only `unavailable` check was retired 2026-12-02.
     expect(listingText(events)).toEqual([]);
     expect(types(events)).not.toContain('handover');
   });
