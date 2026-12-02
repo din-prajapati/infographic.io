@@ -186,10 +186,20 @@ export class AssistantService {
     if (body.designId) {
       const row = await prisma.infographic.findFirst({
         where: { id: body.designId, userId: user.id, aiModel: 'canvas-editor' },
-        select: { id: true },
+        select: { id: true, propertyData: true },
       });
       if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
       context.design = { id: row.id };
+      // Read dimensions from the owned design, never from untrusted action args.
+      const canvas = (row.propertyData as { canvasDesign?: { canvasData?: Record<string, unknown> } } | null)
+        ?.canvasDesign?.canvasData;
+      const width = canvas?.canvasWidth;
+      const height = canvas?.canvasHeight;
+      if (typeof width === 'number' && Number.isFinite(width) && width > 0
+        && typeof height === 'number' && Number.isFinite(height) && height > 0) {
+        context.design.canvasWidth = width;
+        context.design.canvasHeight = height;
+      }
     }
 
     return context;

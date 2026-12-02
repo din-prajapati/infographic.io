@@ -25,7 +25,7 @@ export interface AssistantPropertyFacts {
 export interface AssistantContext {
   surface: AssistantSurface;
   property?: AssistantPropertyFacts;
-  design?: { id: string };
+  design?: { id: string; canvasWidth?: number; canvasHeight?: number };
   selection: AssistantSelectionItem[];
 }
 
