@@ -193,7 +193,8 @@ describe('M-EDIT-08 verify: replacing a cropped AI image', () => {
   });
   it('useLinked() restoring a linked image also clears crop and aiSourceUrl', () => {
     seed();
-    const record = createEmptyListing(); record.property.heroImage = IMG as never;
+    // Type cast only (orchestrator): heroImage is not on the property type; the slot resolves it at runtime.
+    const record = createEmptyListing(); (record.property as unknown as Record<string, unknown>).heroImage = IMG;
     v3ListingActions.setPending(record); v3ListingActions.applyToDesign();
     v3ListingActions.customize('hero', 'https://example.com/custom.jpg');
     useCanvasStore.getState().updateElement('hero', { crop: { x: 1, y: 1, width: 5, height: 5 }, aiSourceUrl: 'https://example.com/ai2.png' } as never);
