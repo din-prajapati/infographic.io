@@ -7,10 +7,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { V3AssistantPanel } from '../V3AssistantPanel';
 import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3Assistant';
-import { createEmptyListing } from '@shared/listingWorkflow';
+import { createEmptyListing, formatListingPrice } from '@shared/listingWorkflow';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
-import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { useV3ListingStore, v3ListingActions } from '../../../../../hooks/useV3ListingWorkflow';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { loadTemplateById } from '../../../../../lib/storage';
 import { RESULT_RESOLVERS } from '../resolvers';
@@ -334,5 +335,221 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
       expect(node.textContent).toContain('Sync notice here');
       expect(sawLoading).toBe(false);
     } finally { obs.disconnect(); (RESULT_RESOLVERS as any)['design-ideas'] = original; }
+  });
+});
+
+// ---- PR #103 Opus review: make-version client/server connection ----
+// Contract: Expected: answering the open-house question posts {kind:'action', actionId:'make-version', args:{kind:'open-house', time}}; Skip posts args {kind:'open-house', skip:true}
+describe('US-EDIT-048 open-house answer is an action request', () => {
+  const TIME = 'Sun 15 Nov · 4–6 pm';
+  const askOpenHouse = async () => {
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME] }, { type: 'done' }]));
+    act(() => find('Make a version')!.click());
+    act(() => find('Open house')!.click());
+    await flush();
+    expect(posts()).toHaveLength(1);
+  };
+  it('a chip answer sends args.kind open-house with the time', async () => {
+    await askOpenHouse();
+    act(() => find(TIME)!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: TIME } });
+  });
+  it('a typed answer sends args.kind open-house with the typed time', async () => {
+    await askOpenHouse();
+    type('Sat 5 pm'); send(); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sat 5 pm' } });
+  });
+  it('Skip sends args {kind:open-house, skip:true}', async () => {
+    await askOpenHouse();
+    act(() => find('Skip')!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    const r = bodyOf(1).request;
+    expect(r).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', skip: true } });
+    expect(r.args.time).toBeUndefined();
+  });
+});
+
+// Contract: Expected: Price improved chip sends args.pendingPrice = staged pending amount; Condition: pending amount differs from applied
+describe('US-EDIT-048 Price improved carries the pending price', () => {
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+  it('includes pendingPrice from the staged listing', async () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const snap = createListingSnapshot(rec, [], 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = '950000';
+    useV3ListingStore.setState({ snapshot: snap });
+    act(() => find('Make a version')!.click());
+    act(() => find('Price improved')!.click());
+    await flush();
+    expect(posts()).toHaveLength(1);
+    expect(bodyOf(0).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { pendingPrice: '950000' } });
+  });
+});
+
+// ---- PR #103 Codex review blockers (added 2026-12-02) ----
+describe('US-EDIT-048 Codex review: Price improved eligibility and failure', () => {
+  const NOTICE = { type: 'result', actionId: 'make-version', data: { kind: 'make-version-notice', message: 'Update the price in Listing first.', action: 'open-listing' } };
+  const el = (id: string, slot: string, content: string) => ({ ...createTextElement(10, 10, content), id, name: id, slot });
+  const setup = (applied: string, pendingAmount: string) => {
+    const rec = createEmptyListing(); rec.property.amount = applied; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const elements = [el('status', 'property.status', 'Active'), el('price', 'property.price', '$900,000')] as any[];
+    const snap = createListingSnapshot(rec, elements, 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = pendingAmount;
+    useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    return elements;
+  };
+  const priceImproved = async () => { act(() => find('Make a version')!.click()); act(() => find('Price improved')!.click()); await flush(); };
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
+
+  // Contract: Expected: no preview, notice with working Open Listing; Condition: pending amount == applied amount
+  it('no pending price change: no preview and an Open Listing notice that works', async () => {
+    setup('900000', '900000');
+    const rail = document.createElement('nav'); rail.setAttribute('aria-label', 'Editor sections');
+    const listing = document.createElement('button'); listing.textContent = 'Listing'; const clicked = vi.fn(); listing.addEventListener('click', clicked);
+    rail.append(listing); document.body.append(rail);
+    try {
+      fetchMock.mockImplementation(async () => sse([NOTICE, { type: 'done' }]));
+      await priceImproved();
+      expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+      const open = find('Open Listing');
+      expect(open).toBeTruthy();
+      act(() => open!.click());
+      expect(clicked).toHaveBeenCalled();
+    } finally { rail.remove(); }
+  });
+
+  // Contract: Expected: pendingPrice sent and preview shown; Condition: pending (== saved Property) differs from applied
+  it('saved-but-unapplied price counts as a pending change', async () => {
+    setup('900000', '950000');
+    fetchMock.mockImplementation(async () => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status: 'PRICE IMPROVED', price: 'US$950,000' } }, { type: 'done' }]));
+    await priceImproved();
+    expect(posts()).toHaveLength(1);
+    expect(bodyOf(0).request.args).toMatchObject({ pendingPrice: '950000' });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+
+  // AC7 Contract: Expected: visible failure message (not the generic "isn't available yet"), canvas unchanged, no history; Condition: invalid pending listing
+  it('AC7 invalid pending listing shows an action-failure message and leaves the canvas alone', async () => {
+    const elements = setup('900000', '900000');
+    const snap = useV3ListingStore.getState().snapshot;
+    useV3ListingStore.setState({ snapshot: { ...snap, pending: { ...snap.pending, property: { ...snap.pending.property, amount: 'not-a-number' } } } });
+    fetchMock.mockImplementation(async () => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status: 'SOLD' } }, { type: 'done' }]));
+    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+    expect(node.textContent).toMatch(/couldn.t|could not/i);
+    expect(node.textContent).not.toContain("This isn't available yet");
+    expect(useCanvasStore.getState().elements).toEqual(elements);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+});
+
+// ---- PR #103 Codex round-3 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 3: routed question, typed price, Keep failure', () => {
+  const el = (id: string, slot: string, content: string) => ({ ...createTextElement(10, 10, content), id, name: id, slot });
+  const setup = (applied: string, pendingAmount: string) => {
+    const rec = createEmptyListing(); rec.property.amount = applied; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const elements = [el('status', 'property.status', 'Active'), el('price', 'property.price', '$900,000')] as any[];
+    const snap = createListingSnapshot(rec, elements, 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = pendingAmount;
+    useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    return elements;
+  };
+  const version = (status: string, extra: object = {}) => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status, ...extra } }, { type: 'done' }]);
+  afterEach(() => { vi.restoreAllMocks(); useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
+
+  // (a) Contract: Expected: the answer/Skip is a make-version open-house action and the version previews;
+  //   Location: POST body.request + useV3DesignPreview.variants; Condition: question text does NOT contain "open house",
+  //   the originating request was the make-version action (pill: instruction 'Open house') or the question carries the source action.
+  const QUESTION = 'What day and time is the viewing?';
+  const askRouted = async () => {
+    setup('900000', '900000');
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Make a version')!.click()); act(() => find('Open house')!.click()); await flush();
+    expect(posts()).toHaveLength(1);
+    fetchMock.mockImplementation(async () => version('OPEN HOUSE · Sun 4 pm', { ctaText: 'Come and see it' }));
+  };
+  it('chip answer to a reworded question from a make-version action sends the open-house action and previews', async () => {
+    await askRouted();
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sun 4 pm' } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('Skip on a reworded question sends the open-house skip action and previews', async () => {
+    await askRouted();
+    act(() => find('Skip')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', skip: true } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('typed message routed to make-version: question carries its source action; the answer is an open-house action', async () => {
+    setup('900000', '900000');
+    const q = { type: 'question', text: QUESTION, options: ['Sun 4 pm'], actionId: 'make-version', args: { kind: 'open-house' } };
+    fetchMock.mockImplementationOnce(async () => sse([q, { type: 'done' }]));
+    type('host a sunday viewing'); send(); await flush();
+    fetchMock.mockImplementation(async () => version('OPEN HOUSE · Sun 4 pm'));
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sun 4 pm' } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('negative: a non-make-version question (design ideas) is still answered as a plain message', async () => {
+    setup('900000', '900000');
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'message', text: 'Sun 4 pm' });
+  });
+
+  // (b) Contract: Expected: request carries pendingPrice '950000' and the new price previews; Condition: typed "price improved", pending != applied
+  it('typed "price improved" carries pendingPrice and previews the new price', async () => {
+    setup('900000', '950000');
+    fetchMock.mockImplementation(async () => version('PRICE IMPROVED', { price: 'US$950,000' }));
+    type('price improved'); send(); await flush();
+    expect(posts()).toHaveLength(1);
+    const request = bodyOf(0).request;
+    expect(JSON.stringify(request)).toContain('pendingPrice');
+    expect(JSON.stringify(request)).toContain('950000');
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('negative: typed "price improved" with no pending change does not claim a pendingPrice', async () => {
+    setup('900000', '900000');
+    type('price improved'); send(); await flush();
+    expect(JSON.stringify(bodyOf(0).request)).not.toContain('pendingPrice');
+  });
+
+  // (c) AC7 Contract: Expected: visible "couldn't/could not" failure on the card, canvas unchanged, no history; Condition: applyToDesign -> {ok:false}
+  it('AC7 Keep with a failing applyToDesign shows a visible failure and leaves the canvas alone', async () => {
+    const elements = setup('900000', '900000');
+    fetchMock.mockImplementation(async () => version('SOLD'));
+    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+    expect(node.textContent).not.toMatch(/couldn.t|could not/i);
+    vi.spyOn(v3ListingActions, 'applyToDesign').mockReturnValue({ ok: false } as any);
+    act(() => (node.querySelector('.v3-result-keep') as HTMLButtonElement).click()); await flush();
+    expect(node.textContent).toMatch(/couldn.t|could not/i);
+    expect(useCanvasStore.getState().elements).toEqual(elements);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+});
+
+// ---- PR #103 Codex round-4 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 4: notice shows the local listing price', () => {
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+  // AC3 Contract: Expected: notice text contains formatListingPrice(local price), not "no price" nor the server's stale amount;
+  //   Condition: populated local listing, no saved Property (no selectedListingVersion), no pending price change
+  it('AC3 notice shows the current design listing price when there is no saved Property', async () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const snap = createListingSnapshot(rec, [], 'L1');
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    const local = formatListingPrice(rec.property);
+    expect(local).not.toBe('');
+    const notice = { type: 'result', actionId: 'make-version', data: { kind: 'make-version-notice', message: 'Update the price in Listing first. Your listing still says no price.', action: 'open-listing' } };
+    fetchMock.mockImplementation(async () => sse([notice, { type: 'done' }]));
+    act(() => find('Make a version')!.click());
+    act(() => find('Price improved')!.click());
+    await flush();
+    expect(node.textContent).toContain(local);
+    expect(node.textContent).not.toMatch(/no price/i);
   });
 });

@@ -25,7 +25,7 @@ Return ONLY a JSON object, one of:
 Allowed action ids: ${ASSISTANT_ACTION_IDS.join(', ')}.
 Always include "args" as an object; use {} when no argument applies.
 - design-ideas args: {"count"?: 1-4}
-- make-version args: {"instruction"?: string}
+- make-version args: {"instruction"?: "Open house"|"Sold"|"Price improved", "kind"?: "open-house"|"sold"|"price-improved", "time"?: string, "skip"?: boolean, "pendingPrice"?: string}
 - rewrite-text args: {"targetId"?: string, "instruction"?: string, "tone"?: string}
 - photo-adjust args: {"elementId"?: string, "adjustment"?: string}
 - generate-background args: {"prompt"?: string}

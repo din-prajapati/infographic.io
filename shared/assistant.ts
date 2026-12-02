@@ -39,7 +39,14 @@ const shortText = (max: number) => z.string().trim().min(1).max(max);
  */
 export const assistantActionArgsSchemas = {
   'design-ideas': z.object({ count: z.number().int().min(1).max(4).optional() }),
-  'make-version': z.object({ instruction: z.string().max(500).optional() }),
+  'make-version': z.object({
+    // Older router responses use instruction (or {}); the handler reports an unavailable version.
+    instruction: z.string().max(500).optional(),
+    kind: z.enum(['open-house', 'sold', 'price-improved']).optional(),
+    time: z.string().trim().max(500).optional(),
+    skip: z.boolean().optional(),
+    pendingPrice: shortText(100).optional(),
+  }),
   'rewrite-text': z.object({
     targetId: z.string().max(200).optional(),
     elementId: z.string().max(200).optional(),
@@ -73,6 +80,8 @@ export const assistantRequestSchema = z.discriminatedUnion('kind', [
     text: shortText(2000),
     /** Quick edit only: the target's current full text, forwarded to rewrite-text. Ignored on the panel. */
     sourceText: z.string().max(5000).optional(),
+    /** Panel only: the local pending price, merged into a routed Price improved request (US-EDIT-048). */
+    pendingPrice: shortText(100).optional(),
   }),
   z.object({ kind: z.literal('action'), actionId: assistantActionIdSchema, args: z.unknown() }),
 ]);
@@ -95,7 +104,7 @@ export type AssistantErrorCode = (typeof ASSISTANT_ERROR_CODES)[number];
 export const assistantEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('step'), label: z.string() }),
   z.object({ type: z.literal('text'), text: z.string() }),
-  z.object({ type: z.literal('question'), text: z.string(), options: z.array(z.string().max(200)).max(6).optional() }),
+  z.object({ type: z.literal('question'), text: z.string(), options: z.array(z.string().max(200)).max(6).optional(), actionId: assistantActionIdSchema.optional(), args: z.record(z.unknown()).optional() }),
   z.object({ type: z.literal('result'), actionId: assistantActionIdSchema, data: z.unknown() }),
   z.object({ type: z.literal('handover'), text: z.string(), actionId: assistantActionIdSchema.optional() }),
   z.object({ type: z.literal('cost'), actionId: assistantActionIdSchema, credits: z.number().int().min(0) }),
