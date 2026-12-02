@@ -14,7 +14,13 @@ import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { loadTemplateById } from '../../../../../lib/storage';
 import { RESULT_RESOLVERS } from '../resolvers';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
+import { generationsApi } from '../../../../../lib/api';
 
+vi.mock('../../../../../lib/api', async importOriginal => {
+  const real = await importOriginal<any>();
+  return { ...real, generationsApi: { ...real.generationsApi, generate: vi.fn(), getStatus: vi.fn(), getVariations: vi.fn(), getUsageQuota: vi.fn() } };
+});
 vi.mock('../../../../../lib/storage', async importOriginal => ({ ...(await importOriginal<object>()), loadTemplateById: vi.fn() }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -334,5 +340,60 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
       expect(node.textContent).toContain('Sync notice here');
       expect(sawLoading).toBe(false);
     } finally { obs.disconnect(); (RESULT_RESOLVERS as any)['design-ideas'] = original; }
+  });
+});
+
+// ---- US-EDIT-051 generate-background full path (pill -> SSE result -> mocked generation -> 3 options -> Keep -> Undo) ----
+describe('US-EDIT-051 generate-background panel path', () => {
+  const g = generationsApi as unknown as Record<'generate' | 'getStatus' | 'getVariations' | 'getUsageQuota', ReturnType<typeof vi.fn>>;
+  const img = (id: string, src: string, extra: object = {}) => ({ ...createTextElement(0, 0, ''), type: 'image', id, name: id, src, isAiImport: true, aiComposition: 'background',
+    aiSourceUrl: src, width: 800, height: 600, zIndex: 0, objectFit: 'cover', cornerRadius: 0, flipHorizontal: false, flipVertical: false, colorOverlay: null,
+    filters: { brightness: 100, contrast: 100, saturation: 100 }, ...extra });
+  const textEls = () => useCanvasStore.getState().elements.filter((e: any) => e.type === 'text');
+  const bgUrl = () => (useCanvasStore.getState().elements.find((e: any) => e.id === 'bg') as any)?.aiSourceUrl;
+  beforeEach(() => {
+    useCanvasStore.setState({ elements: [img('bg', 'https://old.example.com/bg.png'), { ...createTextElement(10, 10, '$900,000'), id: 'price', zIndex: 2 }],
+      canvasWidth: 800, canvasHeight: 600, canvasOrigin: null, history: { past: [], future: [] } } as never);
+    (['generate', 'getStatus', 'getVariations', 'getUsageQuota'] as const).forEach(k => g[k].mockReset());
+    g.generate.mockResolvedValue({ id: 'gen1', status: 'pending' });
+    g.getStatus.mockResolvedValue({ id: 'gen1', status: 'completed' });
+    g.getVariations.mockResolvedValue([0, 1, 2].map(i => ({ id: `v${i}`, imageUrl: `https://img.example.com/bg-${i}.png`, title: '', description: '', composition: 'background' })));
+    g.getUsageQuota.mockResolvedValue({ organizationId: 'o', planTier: 'SOLO', current: 39, limit: 50, remaining: 11 });
+  });
+  it('Generate a background -> 3 named options -> Keep changes only the backdrop -> Undo restores it', async () => {
+    const texts = JSON.stringify(textEls());
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background',
+      data: { kind: 'background', prompt: 'Text-free dusk backdrop', names: ['Warm dusk', 'Diya glow', 'Soft sky'], photoReference: 'https://cdn.example.com/m.jpg' } }, { type: 'done' }]));
+    act(() => find('Generate a background')!.click());
+    send();
+    await flush();
+    expect(g.generate).toHaveBeenCalledTimes(1);
+    const options = Array.from(node.querySelectorAll('[aria-label="Result options"] button')).map(b => b.textContent?.trim());
+    expect(options).toEqual(['Warm dusk', 'Diya glow', 'Soft sky']);
+    expect(node.textContent).toContain('Not touched: photo, wording, facts');
+    expect(node.textContent).toContain('1 credit used · 11 left');
+    expect(bgUrl()).toBe('https://old.example.com/bg.png'); // preview is not committed
+    act(() => find('Diya glow')!.click());
+    act(() => find('Keep')!.click());
+    await flush();
+    expect(bgUrl()).toBe('https://img.example.com/bg-1.png');
+    expect(JSON.stringify(textEls())).toBe(texts);
+    expect(useCanvasStore.getState().history.past).toHaveLength(1);
+    act(() => useCanvasStore.getState().undo());
+    expect(bgUrl()).toBe('https://old.example.com/bg.png');
+    expect(JSON.stringify(textEls())).toBe(texts);
+  });
+  it('quota error from the generation shows "0 left this month" with a See plans button and no options', async () => {
+    const { ApiError } = await import('../../../../../lib/queryClient');
+    g.generate.mockRejectedValue(new ApiError('limit', 402));
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background',
+      data: { kind: 'background', prompt: 'p', names: ['a', 'b', 'c'] } }, { type: 'done' }]));
+    act(() => find('Generate a background')!.click());
+    send();
+    await flush();
+    expect(node.textContent).toContain('0 left this month');
+    expect(find('See plans')).toBeTruthy();
+    expect(node.querySelector('[aria-label="Result options"]')).toBeNull();
+    expect(bgUrl()).toBe('https://old.example.com/bg.png');
   });
 });

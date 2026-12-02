@@ -42,6 +42,8 @@ updated: 2026-12-01
 | `shared/assistant.ts` | T1 | generate-background args: instruction?, photoReference? (approved 2026-12-01; same `instruction` field as US-EDIT-023) |
 | `api/tests/assistant/assistant.service.spec.ts` | T3 | retire stub-era `unavailable` assertions now that the handler is real (orchestrator, 2026-12-02) |
 | `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | render the credit-used line on paid results (approved 2026-12-02) |
+| `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | new notice action `see-plans` → /pricing (approved 2026-12-02) |
+| `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T3 | integration: pill → generation → Keep → Undo; quota error |
 
 ## Test Commands
 
