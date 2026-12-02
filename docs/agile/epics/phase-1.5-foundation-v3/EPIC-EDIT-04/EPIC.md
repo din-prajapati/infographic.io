@@ -118,6 +118,7 @@ facts, generate a background without touching the text, and is stopped at Export
 - **ACs covered:** AC1-AC5, AC7 client side; preview via applyListingSnapshot on a copy, Keep = setPending + applyToDesign (one undo step, no Property write).
 - **Gates:** check, api assistant (176), client vitest and E2E (2) pass except makeVersion TC-05.
 - **Notes:** TC-05 fixture defect: expects '$850,000' but formatListingPrice gives 'US$850,000' for USD/US; not edited. Tests not committed; no commit made.
+- **Review round 1 (2026-12-02):** server maps instruction labels, caps time/CTA, formats price, logs reason code; panel sends open-house answer/Skip as actions and pendingPrice. Two older api tests (raw price text) contradict the pinned formatted-price test.
 
 ## Implementation Update — 2026-10-31
 
