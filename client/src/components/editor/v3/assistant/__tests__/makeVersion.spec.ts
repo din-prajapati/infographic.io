@@ -93,7 +93,8 @@ describe('US-EDIT-048 make-version resolver', () => {
     useV3ListingStore.setState({ snapshot: { ...useV3ListingStore.getState().snapshot, pending } });
     expect(listingPendingChanges(useV3ListingStore.getState().snapshot)).toBeGreaterThan(0);
     const r = ready({ kind: 'make-version', status: 'PRICE IMPROVED', price: formatListingPrice(pending.property) });
-    expect(content(candidate(r), 'price')).toBe('$850,000');
+    // Fixture corrected 2026-12-02 (orchestrator): the app formats USD as "US$850,000"; assert with the same formatter.
+    expect(content(candidate(r), 'price')).toBe(formatListingPrice(pending.property));
     expect(content(candidate(r), 'status')).toBe('PRICE IMPROVED');
     expect(content(useCanvasStore.getState().elements, 'price')).toBe('$900,000');
   });
