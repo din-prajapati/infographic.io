@@ -96,15 +96,18 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     <div className="v3-assistant-chips">{resolved.actions.map(action => <button type="button" key={action.action}
       onClick={() => actions[action.action]()}>{action.label}</button>)}</div>
   </div>;
-  return <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
+  return <>
+    <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
     changed={resolved.changed} notTouched={resolved.notTouched} assumed={resolved.assumed} costLabel={resolved.costLabel}
     steps={[]} stale={preview.stale} error={preview.error} skipped={preview.skipped}
-    onPick={pickVariant} onKeep={resolved.onKeep ?? keepCandidate} onDiscard={discardPreview}
-    onRetry={() => { discardPreview(); const thread = runtime.thread.getState(); const lastUser = [...thread.messages].reverse().find(message => message.role === 'user'); if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] }); }} />;
+    onPick={pickVariant} onKeep={resolved.commit ?? resolved.onKeep ?? keepCandidate} onDiscard={discardPreview}
+    onRetry={() => { discardPreview(); const thread = runtime.thread.getState(); const lastUser = [...thread.messages].reverse().find(message => message.role === 'user'); if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] }); }} />
+    {resolved.note && <p className="v3-assistant-reply">{resolved.note}</p>}
+  </>;
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
-const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {} });
+const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {} });
 const MessageIdContext = React.createContext<string | null>(null);
 function useRuntime() {
   const runtime = React.useContext(RuntimeContext);
@@ -151,6 +154,10 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   return <AssistantRuntimeProvider runtime={runtime}>
     <ResultActionsContext.Provider value={{
       'pick-template': props.onPickTemplate,
+      'design-ideas': () => {
+        runtimeRef.current?.thread.append({ role: 'user', content: [{ type: 'text', text: 'Design ideas from my listing' }],
+          runConfig: { custom: { actionId: 'design-ideas', args: {} } } });
+      },
       'open-listing': () => {
         // Reuse the editor rail's existing navigation without extending this story's file scope.
         const listing = Array.from(document.querySelectorAll<HTMLButtonElement>('nav[aria-label="Editor sections"] button'))

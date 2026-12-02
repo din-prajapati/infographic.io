@@ -10,7 +10,7 @@ export const RESULT_UNAVAILABLE = "This isn't available yet";
 /** What a result renders as: a ResultCard over previewed candidates, or a plain notice. */
 export type ResolvedResult =
   | { status: 'unavailable'; message: string }
-  | { status: 'notice'; message: string; actions: { label: string; action: 'open-listing' | 'pick-template' }[] }
+  | { status: 'notice'; message: string; actions: { label: string; action: 'open-listing' | 'pick-template' | 'design-ideas' }[] }
   | {
     status: 'ready';
     title: string;
@@ -19,7 +19,9 @@ export type ResolvedResult =
     changed: string[];
     notTouched: string[];
     assumed?: string;
+    note?: string;
     costLabel?: string;
+    commit?: () => { kept: boolean; skipped: string[] };
     onKeep?: () => { kept: boolean; skipped: string[] };
   };
 export type ResultResolver = (data: unknown) => ResolvedResult | Promise<ResolvedResult>;
