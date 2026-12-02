@@ -7,7 +7,7 @@ updated: 2026-12-01
 
 # Story Card — US-EDIT-049 — Quick edit: Fit text to its box (no AI)
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Status:** 🟡 In review — PR #104, Opus review: code approved (paperwork only); merge after CI Gate 1
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** S
@@ -28,13 +28,13 @@ updated: 2026-12-01
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** For any text element (free or linked), Quick edit shows **Size › Fit to box** (Free). It runs at once, with no server call, and previews the largest integer font size between 8 px and the current size at which the text's measured height fits the element box at its current width; Keep commits one undo step.
-- [ ] **AC2 [edge-case]:** Text that already fits → message "It already fits", no preview.
-- [ ] **AC3 [edge-case]:** Text that does not fit even at 8 px → preview at 8 px with the note "Still longer than the box at the smallest size".
+- [x] **AC [happy-path]:** For any text element (free or linked), Quick edit shows **Size › Fit to box** (Free). It runs at once, with no server call, and previews the largest integer font size between 8 px and the current size at which the text's measured height fits the element box at its current width; Keep commits one undo step.
+- [x] **AC [edge-case]:** Text that already fits → message "It already fits", no preview.
+- [x] **AC [edge-case]:** Text that does not fit even at 8 px → preview at 8 px with the note "Still longer than the box at the smallest size".
 - [x] **AC4 [contract]:** Measurement uses the same text-layout function the canvas renderer uses (no second wrapping algorithm), so preview and export agree.
-- [ ] **AC6 [error-path]:** If the text cannot be measured (font not loaded yet, zero-width box, or the measure function throws), Fit to box shows "Couldn't measure this text yet" and previews nothing.
-- [ ] **AC7 [edge-case]:** Quick edit wording/language variants (US-AI-015) are measured with the same renderer measure; a variant that overflows its box is still offered and its option shows **"Longer than the box"**, with Fit to box as the suggested next step. *(Moved from US-AI-015 AC5, 2026-12-02.)*
-- [ ] **AC5 [happy-path]:** Linked facts get Fit to box too (it changes how they look, not what they say).
+- [x] **AC [error-path]:** If the text cannot be measured (font not loaded yet, zero-width box, or the measure function throws), Fit to box shows "Couldn't measure this text yet" and previews nothing.
+- [x] **AC [edge-case]:** Quick edit wording/language variants (US-AI-015) are measured with the same renderer measure; a variant that overflows its box is still offered and its option shows **"Longer than the box"**, with Fit to box as the suggested next step. *(Moved from US-AI-015 AC5, 2026-12-02.)*
+- [x] **AC [happy-path]:** Linked facts get Fit to box too (it changes how they look, not what they say).
 
 ---
 
@@ -105,3 +105,9 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 - Existing story unit tests pass without modification. Final `npm run check` exited 0 (root and API TypeScript). Final `npm run test:unit` exited 1: backend Test Files 78 passed (78), Tests 1212 passed (1212); client Test Files 1 failed | 90 passed (91), Tests 1 failed | 1159 passed | 1 skipped (1161). The existing skipped test was unchanged.
 - Blocker: out-of-map `client/src/components/editor/v3/assistant/__tests__/QuickEdit.spec.tsx:377` requires `QUICK_EDIT_MENUS.fit` to equal `[]`, contradicting this story's populated registry contract. Stopped per the user's scope instruction; no existing test was changed, skipped or deleted. Scope decision needed to update that superseded assertion.
 - E2E and visual verification remain pending because implementation stopped at the scope blocker. AC integration checkboxes and DoD remain open pending resolution and E2E. Gates 3/4 are inapplicable: no CSS/token or backend changes. No commit, push, PR, environment-file access, or out-of-map implementation/replay files.
+
+## Orchestrator verification — 2026-12-02
+
+- After retiring the stub-era empty-Fit assertion: `npm run check` exit 0; client unit **1160 passed / 1 skipped**, 0 unhandled errors; backend 1212 passed (Codex run).
+- E2E TC-04 `e2e/editor/v3-quick-edit-fit.spec.ts` → **1 passed** (local Vite via `e2e/editor/playwright.config.ts`, mocked API, `--workers=1`).
+- Opus review (PR #104): canvasExport extraction behaviour-preserving; single measure; no request; one undo step. Non-blocking notes recorded for follow-up (changed-list wording after a variant, 4px pad comment, sub-8px message, local-action kind, overflow-measure comment).

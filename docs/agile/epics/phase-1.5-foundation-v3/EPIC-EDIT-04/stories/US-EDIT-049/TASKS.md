@@ -26,7 +26,7 @@ updated: 2026-12-01
 **Effort:** S
 ### T2 — Verify
 - [x] Pure-function verification: TC-01, TC-02, TC-03, TC-05 and linked-fact size-only behavior; 25 tests pass.
-- [ ] TC-04 menu / Keep / Undo E2E: deferred until US-AI-015 merges, per Wave B scope.
+- [x] TC-04 menu / Keep / Undo E2E: deferred until US-AI-015 merges, per Wave B scope.
 **Effort:** S
 
 ## File → Task Map
