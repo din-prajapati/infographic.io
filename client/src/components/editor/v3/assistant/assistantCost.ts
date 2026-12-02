@@ -1,4 +1,5 @@
 import { ASSISTANT_CREDITS, type AssistantActionId } from '@shared/assistant';
+import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 
 /** "Free", "1 credit" or "N credits", read from ASSISTANT_CREDITS at call time. Unknown ids get no price. */
 export function costLabelFor(actionId: AssistantActionId): string {
@@ -20,6 +21,7 @@ const FREE_WORDING = /\bdesign\s+ideas?\b/i;
 
 /** Cost shown on Send/Run for typed text (AC6). Display only: the server still routes, charges and enforces quota. */
 export function detectTypedCost(text: string): { actionId: AssistantActionId | null; label: string } {
-  const match = FREE_WORDING.test(text) ? undefined : PAID_WORDING.find(([pattern]) => pattern.test(text));
+  // While Generate a background is off (D8), the server routes this wording to its stub, which never charges.
+  const match = !GENERATE_BACKGROUND_ENABLED || FREE_WORDING.test(text) ? undefined : PAID_WORDING.find(([pattern]) => pattern.test(text));
   return match ? { actionId: match[1], label: costLabelFor(match[1]) } : { actionId: null, label: 'Free' };
 }

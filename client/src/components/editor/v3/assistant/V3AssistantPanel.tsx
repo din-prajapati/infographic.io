@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { ASSISTANT_ACTION_IDS, type AssistantActionId } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
+import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
 import { getAssistantContext } from './assistantContext';
@@ -84,7 +85,7 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   const open = last?.role === 'assistant' && last.id === messageId;
   // An answer costs what the asking action costs; answering a routed chat question is free.
   const answerCost = assistantActionIds.has(source ?? '') ? costLabelFor(source as AssistantActionId) : 'Free';
-  const cost = (label: string) => <span className="v3-cost" style={{ marginLeft: 6, fontSize: 11, color: 'var(--v3-muted)' }}>{label}</span>;
+  const cost = (label: string) => <span className="v3-cost" aria-hidden="true" style={{ marginLeft: 6, fontSize: 11, color: 'var(--v3-muted)' }}>{label}</span>;
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
@@ -436,11 +437,11 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
       <div className="v3-assistant-pills">
         {emptyCanvas ? <>
           {pill({ label: 'Design from my listing', actionId: 'design-ideas' }, null)}
-          {pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
+          {GENERATE_BACKGROUND_ENABLED && pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
           <button type="button" className="v3-assistant-pill" onClick={onPickTemplate}><span>Pick a template</span></button>
         </> : <>
           {pill({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, null)}
-          {pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
+          {GENERATE_BACKGROUND_ENABLED && pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
           <button ref={versionsToggle} type="button" className="v3-assistant-pill" aria-expanded={versionsOpen} onClick={() => setVersionsOpen(!versionsOpen)}>
             <span>Make a version…</span><span className="v3-assistant-cost" data-free={!isPaidAction('make-version')}>{costLabelFor('make-version')}</span>{versionsOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
@@ -449,7 +450,7 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
               const { pending, applied } = useV3ListingStore.getState().snapshot;
               const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
               runStarter({ label: version, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } });
-            }}>{version}<span className="v3-assistant-cost v3-cost" data-free={!isPaidAction('make-version')}>{costLabelFor('make-version')}</span></button>)}
+            }}>{version}<span className="v3-assistant-cost v3-cost" aria-hidden="true" data-free={!isPaidAction('make-version')}>{costLabelFor('make-version')}</span></button>)}
           </div>}
         </>}
       </div>
