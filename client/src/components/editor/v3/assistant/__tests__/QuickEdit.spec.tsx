@@ -429,10 +429,61 @@ describe('message carries sourceText', () => {
     await runTyped();
     expect(bodyOf(0).request).toMatchObject({ kind: 'message', text: 'make it punchier', sourceText: long });
   });
-  it('caps sourceText at 5000 characters', async () => {
-    element = { ...element, content: 'y'.repeat(6000) } as typeof element;
-    select([element.id], [element]);
-    await runTyped();
-    expect(bodyOf(0).request.sourceText).toBe('y'.repeat(5000));
+  // Corrected 2026-12-02 per Codex final check: oversized text is rejected visibly, never truncated
+  // Contract: content > 5000 chars (ending TRAILFACT) => no request on menu OR typed Run; box shows "Too long to rewrite"; element + history unchanged
+  describe('oversized text is rejected, never truncated', () => {
+    const OVERSIZE = 'z'.repeat(5001) + 'TRAILFACT';
+    const setup = () => { element = { ...element, content: OVERSIZE } as typeof element; select([element.id], [element]); };
+    const unchanged = () => {
+      expect(posts()).toHaveLength(0);
+      expect(box()!.textContent).toContain('Too long to rewrite');
+      expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: OVERSIZE });
+      expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    };
+    it('typed Run sends no request and shows the message', async () => {
+      setup();
+      await runTyped();
+      unchanged();
+    });
+    it('menu path sends no request and shows the message', async () => {
+      setup();
+      mount(); await openBox();
+      await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+      unchanged();
+    });
+    it('negative: exactly 5000 chars is still sent in full', async () => {
+      element = { ...element, content: 'y'.repeat(5000) } as typeof element;
+      select([element.id], [element]);
+      await runTyped();
+      expect(posts()).toHaveLength(1);
+      expect(bodyOf(0).request.sourceText).toBe('y'.repeat(5000));
+    });
+  });
+});
+
+// Codex final check AC7 Contract: an error (or disconnect) AFTER variants arrived => error copy, no ResultCard/Keep, no preview, empty history
+describe('AC7 error after variants', () => {
+  const ERROR = "Couldn't rewrite this — try again";
+  const runMenu = async () => {
+    mount(); await openBox();
+    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+  };
+  const expectFailed = () => {
+    expect(box()!.textContent).toContain(ERROR);
+    expect(document.querySelector('.v3-result-card')).toBeNull();
+    expect(Array.from(document.querySelectorAll('button')).some(b => b.textContent?.trim() === 'Keep')).toBe(false);
+    expect(useV3ElementPreview.getState().preview).toBeNull();
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: ORIGINAL });
+  };
+  it('result then error event', async () => {
+    fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'error', code: 'model_unavailable', message: 'x' }, { type: 'done' }]));
+    await runMenu();
+    expectFailed();
+  });
+  it('result then disconnect before done', async () => {
+    fetchMock.mockImplementationOnce(async () => sse([RESULT]));
+    await runMenu();
+    expectFailed();
   });
 });
