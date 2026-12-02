@@ -30,16 +30,22 @@ updated: 2026-12-01
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** Every Assistant pill, chip, Quick edit menu option and Run/send button shows its cost label from `ASSISTANT_CREDITS` ("Free" or "1 credit"). No cost number is hard-coded in a component.
-- [ ] **AC2 [happy-path]:** The panel header shows "N of M left this month" from the existing `GET /infographics/generations/usage/quota` (via `client/src/lib/api.ts`). No second quota mechanism is introduced.
+- [x] **AC1 [happy-path]:** Every Assistant pill, chip, Quick edit menu option and Run/send button shows its cost label from `ASSISTANT_CREDITS` ("Free" or "1 credit"). No cost number is hard-coded in a component.
+- [x] **AC2 [happy-path]:** The panel header shows "N of M left this month" from the existing `GET /infographics/generations/usage/quota` (via `client/src/lib/api.ts`). No second quota mechanism is introduced.
 - [ ] **AC3 [happy-path]:** After a paid run completes, the count refreshes from the server (React Query invalidation); the result card shows "1 credit used · N left". A free run does not change it.
-- [ ] **AC4 [edge-case]:** With 0 left, paid pills/buttons are disabled with "0 left this month · See plans" linking to `/pricing`; free actions stay enabled.
-- [ ] **AC5 [error-path]:** If the quota request fails or is slow, the header count is absent (never a wrong number) and actions stay enabled; the server's own quota enforcement decides.
-- [ ] **AC6 [contract]:** A paid action starts only from an explicit press on a control that showed its cost (pill or Run); typing a paid request fills the box and puts the cost on Run (mockup v4 rule "Free runs at once; paid waits for Run").
+- [x] **AC4 [edge-case]:** With 0 left, paid pills/buttons are disabled with "0 left this month · See plans" linking to `/pricing`; free actions stay enabled.
+- [x] **AC5 [error-path]:** If the quota request fails or is slow, the header count is absent (never a wrong number) and actions stay enabled; the server's own quota enforcement decides.
+- [x] **AC6 [contract]:** A paid action starts only from an explicit press on a control that showed its cost (pill or Run); typing a paid request fills the box and puts the cost on Run (mockup v4 rule "Free runs at once; paid waits for Run").
 
 ---
 
 > **Note 2026-12-02:** the result-card "1 credit used · N left" line (AC3) is verified with the first paid action in US-EDIT-051; this story owns the label, count and refresh hook.
+
+## Implementation Update
+
+- **2026-12-02 — implementation complete (pre-PR).** New `client/src/hooks/useAssistantQuota.ts` (React Query on the existing `generationsApi.getUsageQuota`, same key as UsagePane; null on loading/error/malformed) and `assistant/assistantCost.ts` (`costLabelFor` / `detectTypedCost` from `ASSISTANT_CREDITS`). `V3AssistantPanel.tsx`: header "N of M left this month", pill + Send cost labels from the table, typed paid wording puts the cost on Send, 0 left disables paid pills/Send (Enter too) with a "0 left this month · See plans" link to `/pricing`, completed paid runs invalidate the quota. `QuickEdit.tsx`: Run + menu cost labels via `costLabelFor`. AC1/2/4/5/6 covered; AC3 refresh hook is in place, the "1 credit used · N left" result line waits for US-EDIT-051. BL-60 was already in BACKLOG.md. Gates: `npm run check` clean; client vitest 94 files / 1231 passed; `v3-assistant-cost.spec.ts` 3/3.
+
+---
 
 ## Out of Scope
 

@@ -12,21 +12,21 @@ updated: 2026-12-01
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — spec §3.1 Cost row and §4 dividing rule; UX spec §8.4.
-- [ ] **Muscle** — `GET /infographics/generations/usage/quota` returns for a logged-in FREE account locally.
-- [ ] **Map** — `api.ts:385-420`, `V3AssistantPanel.tsx`, `quick-edit/QuickEdit.tsx` Run label.
-- [ ] **Env** — Vite + mocked quota for E2E.
+- [x] **Brain** — spec §3.1 Cost row and §4 dividing rule; UX spec §8.4.
+- [x] **Muscle** — `GET /infographics/generations/usage/quota` returns for a logged-in FREE account locally.
+- [x] **Map** — `api.ts:385-420`, `V3AssistantPanel.tsx`, `quick-edit/QuickEdit.tsx` Run label.
+- [x] **Env** — Vite + mocked quota for E2E.
 
 ## Tasks
 
 ### T1 — Quota hook + labels
-- [ ] `useAssistantQuota.ts` (React Query, absent on error); `assistantCost.ts` (label from `ASSISTANT_CREDITS`; typed-text cost detection mirrors the server's paid-action list).
+- [x] `useAssistantQuota.ts` (React Query, absent on error); `assistantCost.ts` (label from `ASSISTANT_CREDITS`; typed-text cost detection mirrors the server's paid-action list).
 **Effort:** S
 ### T2 — Panel + Quick edit wiring
-- [ ] Header count, pill/button labels and 0-left disabled state in `V3AssistantPanel.tsx`; Run label in `QuickEdit.tsx`.
+- [x] Header count, pill/button labels and 0-left disabled state in `V3AssistantPanel.tsx`; Run label in `QuickEdit.tsx`.
 **Effort:** M
 ### T3 — Backlog + verify
-- [ ] Add BL-60 (compose charge signal for the legacy badge) to `BACKLOG.md`; TC-01…05.
+- [x] Add BL-60 (compose charge signal for the legacy badge) to `BACKLOG.md`; TC-01…05.
 **Effort:** S
 
 ## File → Task Map
