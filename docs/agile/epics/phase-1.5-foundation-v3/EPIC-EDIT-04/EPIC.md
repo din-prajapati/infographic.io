@@ -182,3 +182,4 @@ US-EDIT-022 T7/T8 and AC5–8: Design-mode Save split button and themed naming/c
 - Notes: Open Listing dispatches window event `v3:open-listing` (V3Editor wiring is outside the map); designId read from URL; stored design JSON read from propertyData.canvasDesign.canvasData.
 - Six assistant.service.spec.ts cases (US-EDIT-045) assert the old rewrite-text stub and now fail by design; need updating by their owner.
 - Review round 1 (2026-12-02): rewrite source is the stored full text; `detached` ids are free text on server and client; Quick edit box is clamped inside the viewport and opens above the element when there is no room below.
+- Review round 2 (2026-12-02): server refuses on ANY stored listing binding (element.slot or v3Listing bindings) unless detached; new optional `args.sourceText` (<=5000) carries the live full text; Quick edit requests time out client-side at 35 s with the retry copy. The exact "Longer than the box" note moved to US-EDIT-049.
