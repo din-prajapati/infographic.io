@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyListing, formatListingPrice } from '@shared/listingWorkflow';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
-import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { useV3ListingStore, v3ListingActions } from '../../../../../hooks/useV3ListingWorkflow';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { discardPreview, pickVariant, startPreview, useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import * as workflow from '../../../../../lib/v3TemplateWorkflow';
@@ -29,6 +29,7 @@ const mockedLoad = vi.mocked(loadTemplateById);
 beforeEach(() => {
   vi.restoreAllMocks();
   discardPreview();
+  useV3ListingStore.setState({ active: false });
   mockedLoad.mockReset();
   mockedLoad.mockImplementation(async id => templateDoc(id) as never);
   const prior = { ...createTextElement(0, 0, 'Original design'), id: 'orig' };
@@ -84,6 +85,37 @@ describe('US-EDIT-047 design-ideas resolver', () => {
     expect(s.history.past).toHaveLength(1);
     s.undo();
     expect(useCanvasStore.getState().elements.map(e => e.id)).toEqual(['orig']);
+  });
+
+  it('kept price fields stay linked and receive later applied listing updates', async () => {
+    applyListing();
+    useV3ListingStore.setState({ active: true });
+    const r = await resolve(SERVER(['t1', 't2']));
+    startPreview(r.candidates);
+    pickVariant(1);
+    expect((await r.onKeep()).kept).toBe(true);
+    const snapshot = useV3ListingStore.getState().snapshot;
+    expect(snapshot.bindings['t2-price']).toEqual({ slot: 'property.price' });
+    expect(snapshot.appliedBindings['t2-price']).toEqual({ slot: 'property.price' });
+    expect(snapshot.appliedListingId).toBe('L1');
+    expect(snapshot.pending.property.amount).toBe('111111');
+    v3ListingActions.setPending(record('950000'));
+    expect(v3ListingActions.applyToDesign()).toEqual({ ok: true });
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({
+      id: 't2-price', content: formatListingPrice(record('950000').property),
+    });
+    useV3ListingStore.setState({ active: false });
+  });
+
+  it('a stale preview cannot Keep or change the canvas origin', async () => {
+    applyListing();
+    const r = await resolve(SERVER(['t1']));
+    startPreview(r.candidates);
+    useCanvasStore.setState({ backgroundColor: '#123456' });
+    expect((await r.onKeep()).kept).toBe(false);
+    expect(useCanvasStore.getState().canvasOrigin).toBeNull();
+    expect(useCanvasStore.getState().elements.map(e => e.id)).toEqual(['orig']);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
 
   // AC5: one failing template is dropped.

@@ -8,7 +8,7 @@ const template = (tid: string, marker: string) => ({ id: tid, name: `Option ${ti
 const templates = [template('tpl-1', 'ONE'), template('tpl-2', 'TWO'), template('tpl-3', 'THREE')];
 const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
 
-async function setup(page: Page, { applied = true } = {}) {
+async function setup(page: Page, { applied = true, failTemplates = false } = {}) {
   await page.addInitScript(() => { localStorage.setItem('auth_token', 'assistant-test'); localStorage.setItem('auth_user', JSON.stringify({ id: 'assistant', name: 'Tester', email: 'assistant@example.test', plan: 'SOLO' })); });
   const v3Listing = { version: 1, pending: record, applied: record, bindings: {}, appliedBindings: {}, overrides: {}, detached: [], skipped: [], ...(applied ? { selectedListingId: 'L1', appliedListingId: 'L1' } : {}) };
   const document = { id, name: 'Original', type: 'design', category: 'real-estate', tags: [], canvasData: { canvasWidth: 800, canvasHeight: 600, backgroundColor: '#FFFFFF', elements: [text('orig', 'ORIGINAL DESIGN')], v3Listing } };
@@ -16,7 +16,7 @@ async function setup(page: Page, { applied = true } = {}) {
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     const tpl = templates.find(t => path.endsWith(`/${t.id}`));
-    if (tpl) return route.fulfill({ json: tpl });
+    if (tpl) return failTemplates ? route.fulfill({ status: 503, json: { message: 'Template unavailable' } }) : route.fulfill({ json: tpl });
     if (/\/designs(?:\/[^/]+)?$/.test(path)) return route.fulfill({ json: document });
     if (/\/templates$/.test(path)) return route.fulfill({ json: templates });
     return route.fulfill({ json: [] });
@@ -61,5 +61,18 @@ test('TC-04 no listing applied -> "Which listing?" + Open Listing, no options', 
   await expect(panel.getByText('Which listing?')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Open Listing' })).toBeVisible();
   await expect(panel.getByRole('group', { name: 'Result options' })).toHaveCount(0);
+  await expect(canvas(page)).toContainText('ORIGINAL DESIGN');
+  await panel.getByRole('button', { name: 'Open Listing' }).click();
+  await expect(page.getByRole('complementary', { name: 'Listing panel', exact: true })).toBeVisible();
+});
+
+test('AC5 all template loads fail -> Pick a template opens the template panel without changing the canvas', async ({ page }) => {
+  const { panel } = await setup(page, { failTemplates: true });
+  await panel.getByRole('button', { name: /^Design ideas from my listing/ }).click();
+  await expect(panel.getByText(/No usable templates/i)).toBeVisible();
+  await expect(panel.getByRole('group', { name: 'Result options' })).toHaveCount(0);
+  await expect(canvas(page)).toContainText('ORIGINAL DESIGN');
+  await panel.getByRole('button', { name: 'Pick a template', exact: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Templates panel', exact: true })).toBeVisible();
   await expect(canvas(page)).toContainText('ORIGINAL DESIGN');
 });
