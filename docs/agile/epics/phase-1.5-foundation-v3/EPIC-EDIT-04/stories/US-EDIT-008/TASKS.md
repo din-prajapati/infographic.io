@@ -43,6 +43,7 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T3 | extended (quota count, 0-left, typed cost) + QueryClientProvider harness |
 | `client/src/components/editor/v3/assistant/__tests__/QuickEditFit.spec.tsx` | T3 | menuItem helper ignores the `.v3-cost` span (orchestrator, 2026-12-02) |
 | `client/src/components/editor/v3/assistant/__tests__/QuickEditPhoto.spec.tsx` | T3 | menuItem helper ignores the `.v3-cost` span (orchestrator, 2026-12-02) |
+| `client/src/components/editor/v3/assistant/__tests__/QuickEdit.spec.tsx` | T3 | per-option cost labels; menuItem ignores `.v3-cost` (review round 1, 2026-12-02) |
 
 ## Test Commands
 
