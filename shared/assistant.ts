@@ -44,7 +44,11 @@ export const assistantActionArgsSchemas = {
     elementId: z.string().max(200).optional(),
     adjustment: z.string().max(200).optional(),
   }),
-  'generate-background': z.object({ prompt: z.string().max(1000).optional() }),
+  'generate-background': z.object({
+    prompt: z.string().max(1000).optional(),
+    instruction: z.string().max(1000).optional(),
+    photoReference: z.string().max(2048).optional(),
+  }),
 } satisfies Record<AssistantActionId, z.ZodTypeAny>;
 export type AssistantActionArgs<T extends AssistantActionId> = z.infer<(typeof assistantActionArgsSchemas)[T]>;
 
