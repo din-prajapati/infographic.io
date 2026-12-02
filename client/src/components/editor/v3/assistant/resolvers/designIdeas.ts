@@ -35,7 +35,7 @@ function fitToCanvas(elements: CanvasState['elements'], from: { width: number; h
     if (next.type === 'text') next.fontSize *= scale;
     // Keep shapes true to the template: a circular headshot stays circular (Codex review, PR #108).
     if (typeof (next as { cornerRadius?: unknown }).cornerRadius === 'number') (next as { cornerRadius: number }).cornerRadius *= scale;
-    if (next.type === 'line') { next.start = point(next.start); next.end = point(next.end); next.control = point(next.control); }
+    if (next.type === 'line') { next.start = point(next.start); next.end = point(next.end); next.control = point(next.control); next.elbowOffset *= scale; }
     return next;
   });
 }
