@@ -96,7 +96,7 @@ async function collect(
 interface StoredDesignElement { id?: unknown; type?: unknown; content?: unknown; slot?: unknown }
 interface StoredCanvas {
   elements?: StoredDesignElement[];
-  v3Listing?: { bindings?: Record<string, { slot?: unknown }>; appliedBindings?: Record<string, { slot?: unknown }> };
+  v3Listing?: { detached?: unknown; bindings?: Record<string, { slot?: unknown }>; appliedBindings?: Record<string, { slot?: unknown }> };
 }
 
 export const rewriteTextAction: AssistantActionHandler = async function* (input: AssistantActionInput & { llm?: AssistantLlm }) {
@@ -116,6 +116,7 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
 
   let storedContent: string | undefined;
   let storedSlot: unknown;
+  let detached = false;
   if (context.design) {
     const row = await prisma.infographic.findFirst({
       where: { id: context.design.id, userId: user.id, aiModel: 'canvas-editor' },
@@ -127,16 +128,19 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
     const stored = Array.isArray(canvas.elements) ? canvas.elements.find(el => el?.id === target.id) : undefined;
     const bindings = canvas.v3Listing;
     storedSlot = stored?.slot ?? bindings?.bindings?.[target.id]?.slot ?? bindings?.appliedBindings?.[target.id]?.slot;
+    detached = Array.isArray(bindings?.detached) && bindings.detached.includes(target.id);
     if (typeof stored?.content === 'string') storedContent = stored.content;
   }
 
-  if (isListingSlot(target.slot) || isListingSlot(storedSlot)) {
+  // A detached element is free text again: a stale slot or binding no longer owns its wording.
+  if (!detached && (isListingSlot(target.slot) || isListingSlot(storedSlot))) {
     yield { type: 'text', text: LISTING_REFUSAL };
     yield { type: 'done' };
     return;
   }
 
-  const original = target.text ?? storedContent;
+  // The stored text is complete; the selection summary is cut at 500 characters.
+  const original = storedContent ?? target.text;
   if (!original?.trim()) {
     yield UNSUPPORTED;
     yield { type: 'done' };
