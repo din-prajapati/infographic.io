@@ -39,6 +39,7 @@ updated: 2026-12-01
 | `e2e/editor/v3-quick-edit-fit.spec.ts` | T2 | new |
 | `client/src/lib/canvasExport.ts` | T1 | extract + export the renderer's text-height measure for reuse (AC4, approved 2026-12-01) |
 | `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx` | T1 | overflow note on variants using the shared measure (AC7, after US-AI-015 merges) |
+| `client/src/components/editor/v3/assistant/__tests__/QuickEditFit.spec.tsx` | T2 | new (menu half + integration) |
 
 ## Test Commands
 
