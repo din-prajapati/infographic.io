@@ -44,6 +44,8 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/__tests__/QuickEditFit.spec.tsx` | T3 | menuItem helper ignores the `.v3-cost` span (orchestrator, 2026-12-02) |
 | `client/src/components/editor/v3/assistant/__tests__/QuickEditPhoto.spec.tsx` | T3 | menuItem helper ignores the `.v3-cost` span (orchestrator, 2026-12-02) |
 | `client/src/components/editor/v3/assistant/__tests__/QuickEdit.spec.tsx` | T3 | per-option cost labels; menuItem ignores `.v3-cost` (review round 1, 2026-12-02) |
+| `client/src/components/editor/v3/assistant/assistantFeatures.ts` | T2 | new — `GENERATE_BACKGROUND_ENABLED = false` hides the paid pill until US-EDIT-051 ships (D8, owner 2026-12-02) |
+| `client/src/components/editor/v3/assistant/__tests__/assistantFeatures.spec.tsx` | T3 | new — pill hidden + typed backdrop Free while the flag is off |
 
 ## Test Commands
 
