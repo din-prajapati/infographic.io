@@ -841,7 +841,9 @@ describe('M-EDIT-08 verify: result card ownership and retry', () => {
     const discard = buttons().find(b => b.textContent?.trim() === 'Discard')!;
     act(() => discard.click()); await flush();
     const k = keeps()[0];
-    if (k) act(() => k.click());
+    // Opus review (PR #108): Keep stays on a discarded card; pressing it must not commit.
+    expect(k).toBeDefined();
+    act(() => k.click());
     await flush();
     expect(useCanvasStore.getState().elements).toEqual(elements);
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
