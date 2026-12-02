@@ -198,7 +198,10 @@ export function ImageElement({ element, isSelected, onSelect, onGeometryChange, 
         
         {/* Image with filters and transforms */}
         {!element.src ? <div role="img" aria-label="Add image" className="absolute inset-0 flex items-center justify-center" style={{background:'#e7ebef',color:'#344454',border:'1px dashed #6b7b8a',fontSize:14,textAlign:'center'}}>Add image</div> : hasCrop && element.crop ? (
+          // Distinct keys: cropped and plain <img> must not share a DOM node, or Undo restores the
+          // element but leaves attributes in a different order (US-EDIT-050 TC-05).
           <img
+            key="cropped"
             src={element.src}
             alt={element.name}
             style={{
@@ -211,6 +214,7 @@ export function ImageElement({ element, isSelected, onSelect, onGeometryChange, 
           />
         ) : (
           <img
+            key="plain"
             src={element.src}
             alt={element.name}
             className="absolute inset-0 w-full h-full pointer-events-none"

@@ -4,13 +4,15 @@
 //      Skip => exactly one follow-up POST; question without options => Skip only.
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { V3AssistantPanel } from '../V3AssistantPanel';
 import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3Assistant';
-import { createEmptyListing } from '@shared/listingWorkflow';
+import { createEmptyListing, formatListingPrice } from '@shared/listingWorkflow';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
-import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { useV3ListingStore, v3ListingActions } from '../../../../../hooks/useV3ListingWorkflow';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { loadTemplateById } from '../../../../../lib/storage';
 import { RESULT_RESOLVERS } from '../resolvers';
@@ -19,7 +21,10 @@ import { generationsApi } from '../../../../../lib/api';
 
 vi.mock('../../../../../lib/api', async importOriginal => {
   const real = await importOriginal<any>();
-  return { ...real, generationsApi: { ...real.generationsApi, generate: vi.fn(), getStatus: vi.fn(), getVariations: vi.fn(), getUsageQuota: vi.fn() } };
+  return { ...real, generationsApi: { ...real.generationsApi, generate: vi.fn(), getStatus: vi.fn(), getVariations: vi.fn(),
+    // Falls through to the real fetch-based call so the US-EDIT-008 quota tests (fetchMock) keep working; only the
+    // US-EDIT-051 block overrides it (orchestrator, merge of 008 into 051, 2026-12-02).
+    getUsageQuota: vi.fn(real.generationsApi.getUsageQuota) } };
 });
 vi.mock('../../../../../lib/storage', async importOriginal => ({ ...(await importOriginal<object>()), loadTemplateById: vi.fn() }));
 
@@ -42,15 +47,25 @@ const type = (value: string) => act(() => {
 const send = () => act(() => (node.querySelector('.v3-assistant-send') as HTMLButtonElement).click());
 const depthErrors = () => errors.mock.calls.flat().join(' ');
 
+// US-EDIT-008: the panel reads the monthly allowance through React Query, so it renders inside a provider.
+// Default quota is 3 of 3; routed by URL so the run POSTs and the quota GET never collide.
+let quotaResponse: () => Response | Promise<Response>;
+const quotaJson = (remaining: number, limit = 3) => new Response(JSON.stringify({ organizationId: 'o1', planTier: 'FREE', current: limit - remaining, limit, remaining }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const isQuotaUrl = (u: unknown) => String(u).includes('/infographics/generations/usage/quota');
+let queryClient: QueryClient;
+const withQuery = (ui: React.ReactElement) => <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>;
+
 beforeEach(() => {
   resetAssistantSession(); openAssistant();
-  fetchMock = vi.fn(async () => sse([{ type: 'done' }]));
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  quotaResponse = () => quotaJson(3, 3);
+  fetchMock = vi.fn(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([{ type: 'done' }])));
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
   Element.prototype.scrollTo = Element.prototype.scrollTo ?? (() => {});
   errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   node = document.createElement('div'); document.body.append(node); root = createRoot(node);
-  act(() => root.render(<V3AssistantPanel designId="d1" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />));
+  act(() => root.render(withQuery(<V3AssistantPanel designId="d1" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
 });
 afterEach(() => { act(() => root.unmount()); node.remove(); vi.unstubAllGlobals(); errors.mockRestore(); resetAssistantSession(); });
 
@@ -104,7 +119,7 @@ describe('US-EDIT-023 AC4 question options', () => {
 });
 
 // ---- PR #100 Codex re-review additions ----
-const renderPanel = (designId: string) => act(() => root.render(<V3AssistantPanel designId={designId} propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />));
+const renderPanel = (designId: string) => act(() => root.render(withQuery(<V3AssistantPanel designId={designId} propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
 const hang = () => new Response(new ReadableStream({ start() { /* never closes: run stays active */ } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 
 // AC4 Contract:
@@ -346,6 +361,9 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
 // ---- US-EDIT-051 generate-background full path (pill -> SSE result -> mocked generation -> 3 options -> Keep -> Undo) ----
 describe('US-EDIT-051 generate-background panel path', () => {
   const g = generationsApi as unknown as Record<'generate' | 'getStatus' | 'getVariations' | 'getUsageQuota', ReturnType<typeof vi.fn>>;
+  let realQuota: any;
+  beforeAll(() => { realQuota = g.getUsageQuota.getMockImplementation(); });
+  afterAll(() => { g.getUsageQuota.mockReset(); g.getUsageQuota.mockImplementation(realQuota); });
   const img = (id: string, src: string, extra: object = {}) => ({ ...createTextElement(0, 0, ''), type: 'image', id, name: id, src, isAiImport: true, aiComposition: 'background',
     aiSourceUrl: src, width: 800, height: 600, zIndex: 0, objectFit: 'cover', cornerRadius: 0, flipHorizontal: false, flipVertical: false, colorOverlay: null,
     filters: { brightness: 100, contrast: 100, saturation: 100 }, ...extra });
@@ -395,5 +413,296 @@ describe('US-EDIT-051 generate-background panel path', () => {
     expect(find('See plans')).toBeTruthy();
     expect(node.querySelector('[aria-label="Result options"]')).toBeNull();
     expect(bgUrl()).toBe('https://old.example.com/bg.png');
+  });
+});
+
+// ---- US-EDIT-008 cost + monthly allowance ----
+// AC2 Contract: header text "N of M left this month" from GET /infographics/generations/usage/quota (location: panel header)
+// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 left this month · See plans" is a link to /pricing; free pills stay enabled
+// AC5 Contract: quota 500 => no "left this month" text anywhere, every pill enabled
+// AC6 Contract: typing "a Diwali backdrop" => Send shows "1 credit", no POST until Send is pressed
+describe('US-EDIT-008 cost labels and monthly allowance', () => {
+  const remount = async (response: () => Response | Promise<Response>) => {
+    act(() => root.unmount()); node.remove();
+    quotaResponse = response;
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    renderPanel('d1'); await flush();
+  };
+  const quotaCalls = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
+
+  it('AC1/AC2: pills carry Free / 1 credit and the header reads "3 of 3 left this month"', async () => {
+    await flush();
+    expect(node.textContent).toContain('3 of 3 left this month');
+    expect(find('Design ideas from my listing')!.textContent).toContain('Free');
+    expect(find('Generate a background')!.textContent).toContain('1 credit');
+    expect(quotaCalls()).toBeGreaterThanOrEqual(1);
+  });
+  it('AC2: shows the server numbers, not constants ("1 of 50 left this month")', async () => {
+    await remount(() => quotaJson(1, 50));
+    expect(node.textContent).toContain('1 of 50 left this month');
+    expect(node.textContent).not.toContain('3 of 3');
+  });
+  it('AC4: 0 left disables the paid pill with a See plans link to /pricing; free pills stay enabled', async () => {
+    await remount(() => quotaJson(0, 3));
+    expect(find('Generate a background')!.disabled).toBe(true);
+    const link = Array.from(node.querySelectorAll('a')).find(a => /0 left this month/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
+    expect(link, 'See plans link').toBeDefined();
+    expect(link!.getAttribute('href')).toBe('/pricing');
+    expect(find('Design ideas from my listing')!.disabled).toBe(false);
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    expect(posts()).toHaveLength(1);
+  });
+  it('AC4: with 0 left a paid typed request cannot be sent, a free typed message still can', async () => {
+    await remount(() => quotaJson(0, 3));
+    type('a Diwali backdrop'); await flush();
+    expect((node.querySelector('.v3-assistant-send') as HTMLButtonElement).disabled).toBe(true);
+    type('shorter headline'); await flush();
+    expect((node.querySelector('.v3-assistant-send') as HTMLButtonElement).disabled).toBe(false);
+  });
+  it('AC4 negative: with 1 left nothing is disabled and no See plans link shows', async () => {
+    await remount(() => quotaJson(1, 3));
+    expect(find('Generate a background')!.disabled).toBe(false);
+    expect(node.textContent).not.toContain('See plans');
+  });
+  it('AC5: quota endpoint 500 => no count text, actions enabled', async () => {
+    await remount(() => new Response('{"message":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
+    expect(node.textContent).not.toMatch(/left this month/);
+    expect(find('Generate a background')!.disabled).toBe(false);
+    expect(find('Design ideas from my listing')!.disabled).toBe(false);
+  });
+  it('AC5: quota request that never answers => no count text, actions enabled', async () => {
+    await remount(() => new Promise<Response>(() => {}));
+    expect(node.textContent).not.toMatch(/left this month/);
+    expect(find('Generate a background')!.disabled).toBe(false);
+  });
+  it('AC6: typing "a Diwali backdrop" puts "1 credit" on Send and starts nothing until Send', async () => {
+    await flush();
+    type('a Diwali backdrop'); await flush();
+    expect(sendLabel()).toContain('1 credit');
+    expect(posts()).toHaveLength(0);
+    send(); await flush();
+    expect(posts()).toHaveLength(1);
+  });
+  it('AC6 negative: free wording keeps "Free" on Send', async () => {
+    type('shorter headline'); await flush();
+    expect(sendLabel()).toContain('Free');
+    expect(sendLabel()).not.toContain('credit');
+  });
+});
+
+// ---- PR #103 Opus review: make-version client/server connection ----
+// Contract: Expected: answering the open-house question posts {kind:'action', actionId:'make-version', args:{kind:'open-house', time}}; Skip posts args {kind:'open-house', skip:true}
+describe('US-EDIT-048 open-house answer is an action request', () => {
+  const TIME = 'Sun 15 Nov · 4–6 pm';
+  const askOpenHouse = async () => {
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME] }, { type: 'done' }]));
+    act(() => find('Make a version')!.click());
+    act(() => find('Open house')!.click());
+    await flush();
+    expect(posts()).toHaveLength(1);
+  };
+  it('a chip answer sends args.kind open-house with the time', async () => {
+    await askOpenHouse();
+    act(() => find(TIME)!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: TIME } });
+  });
+  it('a typed answer sends args.kind open-house with the typed time', async () => {
+    await askOpenHouse();
+    type('Sat 5 pm'); send(); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sat 5 pm' } });
+  });
+  it('Skip sends args {kind:open-house, skip:true}', async () => {
+    await askOpenHouse();
+    act(() => find('Skip')!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    const r = bodyOf(1).request;
+    expect(r).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', skip: true } });
+    expect(r.args.time).toBeUndefined();
+  });
+});
+
+// Contract: Expected: Price improved chip sends args.pendingPrice = staged pending amount; Condition: pending amount differs from applied
+describe('US-EDIT-048 Price improved carries the pending price', () => {
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+  it('includes pendingPrice from the staged listing', async () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const snap = createListingSnapshot(rec, [], 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = '950000';
+    useV3ListingStore.setState({ snapshot: snap });
+    act(() => find('Make a version')!.click());
+    act(() => find('Price improved')!.click());
+    await flush();
+    expect(posts()).toHaveLength(1);
+    expect(bodyOf(0).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { pendingPrice: '950000' } });
+  });
+});
+
+// ---- PR #103 Codex review blockers (added 2026-12-02) ----
+describe('US-EDIT-048 Codex review: Price improved eligibility and failure', () => {
+  const NOTICE = { type: 'result', actionId: 'make-version', data: { kind: 'make-version-notice', message: 'Update the price in Listing first.', action: 'open-listing' } };
+  const el = (id: string, slot: string, content: string) => ({ ...createTextElement(10, 10, content), id, name: id, slot });
+  const setup = (applied: string, pendingAmount: string) => {
+    const rec = createEmptyListing(); rec.property.amount = applied; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const elements = [el('status', 'property.status', 'Active'), el('price', 'property.price', '$900,000')] as any[];
+    const snap = createListingSnapshot(rec, elements, 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = pendingAmount;
+    useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    return elements;
+  };
+  const priceImproved = async () => { act(() => find('Make a version')!.click()); act(() => find('Price improved')!.click()); await flush(); };
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
+
+  // Contract: Expected: no preview, notice with working Open Listing; Condition: pending amount == applied amount
+  it('no pending price change: no preview and an Open Listing notice that works', async () => {
+    setup('900000', '900000');
+    const rail = document.createElement('nav'); rail.setAttribute('aria-label', 'Editor sections');
+    const listing = document.createElement('button'); listing.textContent = 'Listing'; const clicked = vi.fn(); listing.addEventListener('click', clicked);
+    rail.append(listing); document.body.append(rail);
+    try {
+      fetchMock.mockImplementation(async () => sse([NOTICE, { type: 'done' }]));
+      await priceImproved();
+      expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+      const open = find('Open Listing');
+      expect(open).toBeTruthy();
+      act(() => open!.click());
+      expect(clicked).toHaveBeenCalled();
+    } finally { rail.remove(); }
+  });
+
+  // Contract: Expected: pendingPrice sent and preview shown; Condition: pending (== saved Property) differs from applied
+  it('saved-but-unapplied price counts as a pending change', async () => {
+    setup('900000', '950000');
+    fetchMock.mockImplementation(async () => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status: 'PRICE IMPROVED', price: 'US$950,000' } }, { type: 'done' }]));
+    await priceImproved();
+    expect(posts()).toHaveLength(1);
+    expect(bodyOf(0).request.args).toMatchObject({ pendingPrice: '950000' });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+
+  // AC7 Contract: Expected: visible failure message (not the generic "isn't available yet"), canvas unchanged, no history; Condition: invalid pending listing
+  it('AC7 invalid pending listing shows an action-failure message and leaves the canvas alone', async () => {
+    const elements = setup('900000', '900000');
+    const snap = useV3ListingStore.getState().snapshot;
+    useV3ListingStore.setState({ snapshot: { ...snap, pending: { ...snap.pending, property: { ...snap.pending.property, amount: 'not-a-number' } } } });
+    fetchMock.mockImplementation(async () => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status: 'SOLD' } }, { type: 'done' }]));
+    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+    expect(node.textContent).toMatch(/couldn.t|could not/i);
+    expect(node.textContent).not.toContain("This isn't available yet");
+    expect(useCanvasStore.getState().elements).toEqual(elements);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+});
+
+// ---- PR #103 Codex round-3 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 3: routed question, typed price, Keep failure', () => {
+  const el = (id: string, slot: string, content: string) => ({ ...createTextElement(10, 10, content), id, name: id, slot });
+  const setup = (applied: string, pendingAmount: string) => {
+    const rec = createEmptyListing(); rec.property.amount = applied; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const elements = [el('status', 'property.status', 'Active'), el('price', 'property.price', '$900,000')] as any[];
+    const snap = createListingSnapshot(rec, elements, 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = pendingAmount;
+    useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    return elements;
+  };
+  const version = (status: string, extra: object = {}) => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status, ...extra } }, { type: 'done' }]);
+  afterEach(() => { vi.restoreAllMocks(); useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
+
+  // (a) Contract: Expected: the answer/Skip is a make-version open-house action and the version previews;
+  //   Location: POST body.request + useV3DesignPreview.variants; Condition: question text does NOT contain "open house",
+  //   the originating request was the make-version action (pill: instruction 'Open house') or the question carries the source action.
+  const QUESTION = 'What day and time is the viewing?';
+  const askRouted = async () => {
+    setup('900000', '900000');
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Make a version')!.click()); act(() => find('Open house')!.click()); await flush();
+    expect(posts()).toHaveLength(1);
+    fetchMock.mockImplementation(async () => version('OPEN HOUSE · Sun 4 pm', { ctaText: 'Come and see it' }));
+  };
+  it('chip answer to a reworded question from a make-version action sends the open-house action and previews', async () => {
+    await askRouted();
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sun 4 pm' } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('Skip on a reworded question sends the open-house skip action and previews', async () => {
+    await askRouted();
+    act(() => find('Skip')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', skip: true } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('typed message routed to make-version: question carries its source action; the answer is an open-house action', async () => {
+    setup('900000', '900000');
+    const q = { type: 'question', text: QUESTION, options: ['Sun 4 pm'], actionId: 'make-version', args: { kind: 'open-house' } };
+    fetchMock.mockImplementationOnce(async () => sse([q, { type: 'done' }]));
+    type('host a sunday viewing'); send(); await flush();
+    fetchMock.mockImplementation(async () => version('OPEN HOUSE · Sun 4 pm'));
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sun 4 pm' } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('negative: a non-make-version question (design ideas) is still answered as a plain message', async () => {
+    setup('900000', '900000');
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'message', text: 'Sun 4 pm' });
+  });
+
+  // (b) Contract: Expected: request carries pendingPrice '950000' and the new price previews; Condition: typed "price improved", pending != applied
+  it('typed "price improved" carries pendingPrice and previews the new price', async () => {
+    setup('900000', '950000');
+    fetchMock.mockImplementation(async () => version('PRICE IMPROVED', { price: 'US$950,000' }));
+    type('price improved'); send(); await flush();
+    expect(posts()).toHaveLength(1);
+    const request = bodyOf(0).request;
+    expect(JSON.stringify(request)).toContain('pendingPrice');
+    expect(JSON.stringify(request)).toContain('950000');
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('negative: typed "price improved" with no pending change does not claim a pendingPrice', async () => {
+    setup('900000', '900000');
+    type('price improved'); send(); await flush();
+    expect(JSON.stringify(bodyOf(0).request)).not.toContain('pendingPrice');
+  });
+
+  // (c) AC7 Contract: Expected: visible "couldn't/could not" failure on the card, canvas unchanged, no history; Condition: applyToDesign -> {ok:false}
+  it('AC7 Keep with a failing applyToDesign shows a visible failure and leaves the canvas alone', async () => {
+    const elements = setup('900000', '900000');
+    fetchMock.mockImplementation(async () => version('SOLD'));
+    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+    expect(node.textContent).not.toMatch(/couldn.t|could not/i);
+    vi.spyOn(v3ListingActions, 'applyToDesign').mockReturnValue({ ok: false } as any);
+    act(() => (node.querySelector('.v3-result-keep') as HTMLButtonElement).click()); await flush();
+    expect(node.textContent).toMatch(/couldn.t|could not/i);
+    expect(useCanvasStore.getState().elements).toEqual(elements);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+});
+
+// ---- PR #103 Codex round-4 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 4: notice shows the local listing price', () => {
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+  // AC3 Contract: Expected: notice text contains formatListingPrice(local price), not "no price" nor the server's stale amount;
+  //   Condition: populated local listing, no saved Property (no selectedListingVersion), no pending price change
+  it('AC3 notice shows the current design listing price when there is no saved Property', async () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const snap = createListingSnapshot(rec, [], 'L1');
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    const local = formatListingPrice(rec.property);
+    expect(local).not.toBe('');
+    const notice = { type: 'result', actionId: 'make-version', data: { kind: 'make-version-notice', message: 'Update the price in Listing first. Your listing still says no price.', action: 'open-listing' } };
+    fetchMock.mockImplementation(async () => sse([notice, { type: 'done' }]));
+    act(() => find('Make a version')!.click());
+    act(() => find('Price improved')!.click());
+    await flush();
+    expect(node.textContent).toContain(local);
+    expect(node.textContent).not.toMatch(/no price/i);
   });
 });

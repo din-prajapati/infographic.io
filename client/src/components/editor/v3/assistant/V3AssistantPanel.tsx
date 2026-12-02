@@ -4,7 +4,11 @@ import {
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { ArrowUp, ChevronDown, ChevronUp, History, House, PanelRightClose, Plus, Sparkles, Square } from 'lucide-react';
-import { ASSISTANT_CREDITS, type AssistantActionId } from '@shared/assistant';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'wouter';
+import type { AssistantActionId } from '@shared/assistant';
+import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
+import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
 import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
@@ -14,6 +18,7 @@ import { closeAssistant, getConversationThread, newConversation, saveConversatio
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
+import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
 import { keepCandidate } from '../../../../lib/v3AssistantApply';
 import './v3-assistant.css';
 
@@ -26,7 +31,19 @@ export interface V3AssistantPanelProps {
   onPickTemplate: () => void;
 }
 
-export const creditLabel = (credits: number) => credits ? `${credits} credit${credits > 1 ? 's' : ''}` : 'Free';
+const openHouseAnswer = (args: Record<string, unknown>) => ({ role: 'user' as const, runConfig: { custom: { actionId: 'make-version', args: { kind: 'open-house', ...args } } } });
+// Which action produced a question: the event's own source, else the pill/chip whose run it answers (never its wording).
+type StarterOrigin = { actionId: AssistantActionId; userCount: number } | null;
+const StarterOriginContext = React.createContext<React.MutableRefObject<StarterOrigin>>({ current: null });
+type ThreadMessage = { role: string; content: readonly { type: string; name?: string; data?: unknown; text?: string }[] };
+function questionSource(messages: readonly ThreadMessage[], index: number, origin: StarterOrigin): string | undefined {
+  const question = messages[index]?.content.find(part => part.type === 'data' && part.name === 'question');
+  if (!question) return undefined;
+  const own = (question.data as { actionId?: string } | undefined)?.actionId;
+  if (own) return own;
+  const before = messages.slice(0, index).filter(message => message.role === 'user').length;
+  return origin && origin.userCount === before ? origin.actionId : undefined;
+}
 const VERSIONS = ['Open house', 'Sold', 'Price improved'] as const;
 // Errors after which the user's request text goes back into the composer (AC6: request kept, draft kept on network loss).
 const KEEP_REQUEST = new Set(['unavailable', 'network', 'ended_early', 'http', 'model_unavailable', 'internal']);
@@ -54,14 +71,20 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   const runtime = useRuntime();
   const thread = useThreadState(runtime);
   const last = thread.messages[thread.messages.length - 1];
-  const reply = (text: string) => runtime.thread.append({ role: 'user', content: [{ type: 'text', text }] });
+  const messageId = React.useContext(MessageIdContext);
+  const origin = React.useContext(StarterOriginContext);
+  const askingTime = questionSource(thread.messages, thread.messages.findIndex(message => message.id === messageId), origin.current) === 'make-version';
+  // The open-house answer is an action request, not a chat message to be re-routed.
+  const reply = (text: string, args?: Record<string, unknown>) => runtime.thread.append(askingTime && args
+    ? { ...openHouseAnswer(args), content: [{ type: 'text', text }] }
+    : { role: 'user', content: [{ type: 'text', text }] });
   // Only the latest message's question is answerable; earlier (even identical) questions show no chips.
-  const open = last?.role === 'assistant' && last.id === React.useContext(MessageIdContext);
+  const open = last?.role === 'assistant' && last.id === messageId;
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
-      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option)}><AssistantText text={option} /></button>)}
-      <button type="button" onClick={() => reply('Skip this question')}>Skip</button>
+      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} /></button>)}
+      <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip</button>
     </div>}
   </div>;
 }
@@ -75,6 +98,8 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   const preview = useV3DesignPreview();
   const runtime = useRuntime();
   const actions = React.useContext(ResultActionsContext);
+  const [keepNotice, setKeepNotice] = useState<string | null>(null);
+  useEffect(() => { setKeepNotice(null); }, [toolName, resultKey]);
   useEffect(() => {
     let cancelled = false;
     const accept = (value: ResolvedResult) => {
@@ -89,6 +114,12 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     } else accept(value);
     return () => { cancelled = true; };
   }, [toolName, resultKey]);
+  const retry = () => {
+    discardPreview();
+    const thread = runtime.thread.getState();
+    const lastUser = [...thread.messages].reverse().find(message => message.role === 'user');
+    if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] });
+  };
   if (!resolved) return current ? <p className="v3-assistant-reply" role="status">Loading result…</p> : null;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
@@ -96,15 +127,23 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     <div className="v3-assistant-chips">{resolved.actions.map(action => <button type="button" key={action.action}
       onClick={() => actions[action.action]()}>{action.label}</button>)}</div>
   </div>;
-  return <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
+  return <>
+    <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
     changed={resolved.changed} notTouched={resolved.notTouched} assumed={resolved.assumed} costLabel={resolved.costLabel}
     steps={[]} stale={preview.stale} error={preview.error} skipped={preview.skipped}
-    onPick={pickVariant} onKeep={resolved.onKeep ?? keepCandidate} onDiscard={discardPreview}
-    onRetry={() => { discardPreview(); const thread = runtime.thread.getState(); const lastUser = [...thread.messages].reverse().find(message => message.role === 'user'); if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] }); }} />;
+    onPick={pickVariant} onKeep={() => {
+      const outcome = (resolved.commit ?? resolved.onKeep ?? keepCandidate)();
+      setKeepNotice((outcome as { message?: string }).message ?? null);
+      return outcome;
+    }} onDiscard={discardPreview}
+    onRetry={retry} />
+    {keepNotice && <div className="v3-assistant-error" role="alert"><p>{keepNotice}</p>{resolved.status === 'ready' && <button type="button" onClick={retry}>Try again</button>}</div>}
+    {resolved.note && <p className="v3-assistant-reply">{resolved.note}</p>}
+  </>;
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
-const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {} });
+const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {} });
 const MessageIdContext = React.createContext<string | null>(null);
 function useRuntime() {
   const runtime = React.useContext(RuntimeContext);
@@ -131,11 +170,18 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const latest = useRef(props);
   latest.current = props;
   const runtimeRef = useRef<AssistantRuntime | null>(null);
+  const starterOrigin = useRef<StarterOrigin>(null);
   const recoverRef = useRef<((text: string, custom?: AssistantRunConfigCustom) => void) | null>(null);
+  const queryClient = useQueryClient();
+  const queryClientRef = useRef(queryClient);
+  queryClientRef.current = queryClient;
   const [adapter] = useState(() => toChatModelAdapter(
     createAssistantAdapter({ getContext: () => getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId }) }),
     (parts, options, aborted) => {
       const error = parts.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
+      // AC3: a completed paid run refreshes the allowance from the server; free runs leave it alone.
+      const ranPaid = parts.some(part => part.type === 'tool-call' && isPaidAction(part.toolName));
+      if (!aborted && !error && ranPaid) void invalidateAssistantQuota(queryClientRef.current).catch(() => {});
       const composer = runtimeRef.current?.thread.composer;
       if (!aborted && (!error || !KEEP_REQUEST.has(error.code)) || !composer || composer.getState().text) return;
       const lastUser = [...options.messages].reverse().find(message => message.role === 'user');
@@ -151,6 +197,10 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   return <AssistantRuntimeProvider runtime={runtime}>
     <ResultActionsContext.Provider value={{
       'pick-template': props.onPickTemplate,
+      'design-ideas': () => {
+        runtimeRef.current?.thread.append({ role: 'user', content: [{ type: 'text', text: 'Design ideas from my listing' }],
+          runConfig: { custom: { actionId: 'design-ideas', args: {} } } });
+      },
       'open-listing': () => {
         // Reuse the editor rail's existing navigation without extending this story's file scope.
         const listing = Array.from(document.querySelectorAll<HTMLButtonElement>('nav[aria-label="Editor sections"] button'))
@@ -160,7 +210,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
         if (listing.getAttribute('aria-pressed') !== 'true') listing.click();
         listing.focus();
       },
-    }}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider></ResultActionsContext.Provider>
+    }}><StarterOriginContext.Provider value={starterOrigin}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
   </AssistantRuntimeProvider>;
 }
 
@@ -172,6 +222,8 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   const conversations = useV3Assistant(state => state.conversations);
   const activeId = useV3Assistant(state => state.activeId);
   const thread = useThreadState(runtime);
+  const quota = useAssistantQuota();
+  const outOfCredits = quota?.remaining === 0;
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [pending, setPending] = useState<Starter | null>(null);
@@ -275,6 +327,26 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
 
   useEffect(() => { if (open) inputRef.current?.focus({ preventScroll: true }); }, [open]);
 
+  // While the open-house question is the latest message, typed text is the answer (time), sent as an action.
+  const starterOrigin = React.useContext(StarterOriginContext);
+  const awaitingTime = !thread.isRunning && thread.messages.at(-1)?.role === 'assistant'
+    && questionSource(thread.messages, thread.messages.length - 1, starterOrigin.current) === 'make-version';
+  useEffect(() => {
+    if (!awaitingTime) return;
+    const composer = runtime.thread.composer;
+    let last: string | null = null;
+    // setRunConfig notifies subscribers synchronously, so only write on a real change.
+    const sync = () => {
+      const text = composer.getState().text.trim();
+      if (text === last) return;
+      last = text;
+      composer.setRunConfig(text ? { custom: { actionId: 'make-version', args: { kind: 'open-house', time: text.slice(0, 100) } } } : {});
+    };
+    sync();
+    const unsubscribe = composer.subscribe(sync);
+    return () => { unsubscribe(); composer.setRunConfig({}); };
+  }, [awaitingTime, runtime]);
+
   const lastAssistant = [...thread.messages].reverse().find(message => message.role === 'assistant');
   const latestParts = lastAssistant?.content ?? [];
   const latestSteps = latestParts.find(part => part.type === 'data' && part.name === 'steps') as { data?: { steps?: string[] } } | undefined;
@@ -291,7 +363,8 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   };
   const runStarter = (starter: Starter) => {
     setVersionsOpen(false);
-    if (ASSISTANT_CREDITS[starter.actionId] > 0) {
+    if (isPaidAction(starter.actionId)) {
+      if (outOfCredits) return;
       // Paid starters fill the composer and wait for an explicit Send that shows the cost.
       const composer = runtime.thread.composer;
       composer.setText(starter.label);
@@ -300,6 +373,7 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
       inputRef.current?.focus();
       return;
     }
+    starterOrigin.current = { actionId: starter.actionId, userCount: thread.messages.filter(message => message.role === 'user').length + 1 };
     runtime.thread.append({ role: 'user', content: [{ type: 'text', text: starter.label }], runConfig: { custom: { actionId: starter.actionId, args: starter.args ?? {} } } });
   };
   const startNew = async () => {
@@ -320,18 +394,26 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
     if (view === 'history') { setView('chat'); return; }
     collapse();
   };
-  const pill = (starter: Starter, icon: React.ReactNode) => <button type="button" className="v3-assistant-pill" onClick={() => runStarter(starter)}>
-    {icon}<span>{starter.label}</span><span className="v3-assistant-cost" data-free={ASSISTANT_CREDITS[starter.actionId] === 0}>{creditLabel(ASSISTANT_CREDITS[starter.actionId])}</span>
+  // Free actions are never blocked; paid ones only when the server says 0 are left (AC4). Unknown quota blocks nothing (AC5).
+  const pill = (starter: Starter, icon: React.ReactNode) => <button type="button" className="v3-assistant-pill" onClick={() => runStarter(starter)}
+    disabled={outOfCredits && isPaidAction(starter.actionId)}>
+    {icon}<span>{starter.label}</span><span className="v3-assistant-cost" data-free={!isPaidAction(starter.actionId)}>{costLabelFor(starter.actionId)}</span>
   </button>;
-  // Static cost: routing a typed message is free; a paid step carries its own cost and explicit press later.
-  const sendCost = pending ? creditLabel(ASSISTANT_CREDITS[pending.actionId]) : creditLabel(0);
+  // A pill-started request carries its action's cost; typed text shows the cost of the paid wording it contains (AC6).
+  const sendActionId = pending ? pending.actionId : detectTypedCost(draft).actionId;
+  const sendCost = sendActionId ? costLabelFor(sendActionId) : 'Free';
+  const sendBlocked = outOfCredits && isPaidAction(sendActionId);
 
   return <aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><Sparkles aria-hidden="true" />AI Assistant</h2>
+      {quota && <span className="v3-assistant-quota" style={{ fontSize: 12, color: 'var(--v3-muted)', whiteSpace: 'nowrap' }}>{quota.remaining} of {quota.limit} left this month</span>}
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
+    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans"
+      style={{ display: 'block', margin: '8px 14px 0', padding: '6px 10px', borderRadius: 8, fontSize: 12, background: 'var(--v3-warn-bg)', color: 'var(--v3-warn-ink)' }}>
+      0 left this month · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
       <button type="button" className="v3-assistant-new" onClick={() => void startNew()}><Plus aria-hidden="true" />New conversation</button>
@@ -350,10 +432,14 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
           {pill({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, null)}
           {pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
           <button ref={versionsToggle} type="button" className="v3-assistant-pill" aria-expanded={versionsOpen} onClick={() => setVersionsOpen(!versionsOpen)}>
-            <span>Make a version…</span><span className="v3-assistant-cost" data-free="true">{creditLabel(ASSISTANT_CREDITS['make-version'])}</span>{versionsOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+            <span>Make a version…</span><span className="v3-assistant-cost" data-free={!isPaidAction('make-version')}>{costLabelFor('make-version')}</span>{versionsOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
           {versionsOpen && <div className="v3-assistant-versions" role="group" aria-label="Make a version">
-            {VERSIONS.map(version => <button type="button" key={version} onClick={() => runStarter({ label: version, actionId: 'make-version', args: { instruction: version } })}>{version}</button>)}
+            {VERSIONS.map(version => <button type="button" key={version} onClick={() => {
+              const { pending, applied } = useV3ListingStore.getState().snapshot;
+              const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
+              runStarter({ label: version, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } });
+            }}>{version}</button>)}
           </div>}
         </>}
       </div>
@@ -369,10 +455,11 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
     </ThreadPrimitive.Root>}
     <ComposerPrimitive.Root className="v3-assistant-composer">
       <ComposerPrimitive.Input ref={inputRef} aria-label="Ask the Assistant" placeholder="Ask for an Open house version, new ideas…" rows={1} maxRows={6}
+        onKeyDown={event => { if (sendBlocked && event.key === 'Enter' && !event.shiftKey) event.preventDefault(); }}
         cancelOnEscape={false} unstable_focusOnRunStart={false} unstable_focusOnScrollToBottom={false} unstable_focusOnThreadSwitched={false} submitMode="enter" />
       {thread.isRunning
         ? <ComposerPrimitive.Cancel className="v3-assistant-stop" aria-label="Stop"><Square aria-hidden="true" /><span>Stop</span></ComposerPrimitive.Cancel>
-        : <ComposerPrimitive.Send className="v3-assistant-send" aria-label={sendCost ? `Send · ${sendCost}` : 'Send'}>
+        : <ComposerPrimitive.Send className="v3-assistant-send" disabled={sendBlocked} aria-label={`Send · ${sendCost}`}>
           {sendCost && <span className="v3-assistant-send-cost">{sendCost}</span>}<ArrowUp aria-hidden="true" />
         </ComposerPrimitive.Send>}
     </ComposerPrimitive.Root>
