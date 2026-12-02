@@ -24,7 +24,7 @@ updated: 2026-12-01
 - [x] `photo-adjust.action.ts`: subject `home | face`; vision call returns `{x,y}` in 0–1; refusals for fabrication requests.
 **Effort:** S
 ### T2 — Client
-- [ ] `v3PhotoAdjust.ts` (light patches, focal-point → crop); `menus/photo.ts` (Framing, Light, guard copy).
+- [x] `v3PhotoAdjust.ts` (light patches, focal-point → crop); `menus/photo.ts` (Framing, Light, guard copy).
 **Effort:** M
 ### T3 — Verify
 - [ ] TC-01…05.
@@ -44,6 +44,7 @@ updated: 2026-12-01
 | `api/src/modules/assistant/assistant-llm.service.ts` | T1 | add a vision call (image URL + prompt → JSON) with the same tier routing, 8k prompt budget, output cap and timeout signal (approved 2026-12-01) |
 | `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx` | T2 | show Light/Framing for linked images; listing-photo guard copy (approved 2026-12-02) |
 | `client/src/components/editor/v3/assistant/__tests__/QuickEditPhoto.spec.tsx` | T3 | new (menu half + integration) |
+| `client/src/components/editor/v3/assistant/__tests__/QuickEdit.spec.tsx` | T3 | retire the stub-era empty Photo menu assertion (orchestrator, 2026-12-02) |
 
 ## Test Commands
 
@@ -66,7 +67,12 @@ npm run test:module -- editor --e2e
 - [x] T1: server action, shared subject/imageUrl arguments and capped, cancellable vision call.
 - [x] T2 (pure helper portion): `v3PhotoAdjust.ts` light patches and focal-point crop conversion.
 - [x] T3 (unit portion): existing action/helper contracts plus provider routing, budget, timeout/cancellation and icon tests.
-- [ ] T2 menu integration / preview / Keep: deferred until US-AI-015 merges, as required above.
+- [x] T2 menu integration / preview / Keep: completed 2026-12-02 after US-AI-015 merged.
 - [ ] T3 TC-01 Keep/Undo and TC-04 menu assertions, TC-05 E2E: deferred with the menu.
 
 Verification evidence and cache-permission gate failures are recorded in STORY.md Implementation Update (log). Parent T2/T3 remain unchecked because their UI/E2E portions are deferred.
+## Wave E implementation ? 2026-12-02
+
+- T2 complete: Light/Framing menus, linked-image guard, local Light preview, HTTPS vision framing, crop preview and single-step Keep/Undo.
+- T3 remains unchecked: focused photo unit contracts pass (38 tests), but the full unit suite conflicts with the out-of-scope empty-menu assertion in `QuickEdit.spec.tsx:379`; TC-05 could not start because Vite cannot write linked node_modules/.vite-temp (EPERM).
+- Pre-flight Env/manual verification remains unchecked: no environment files read or created; no live provider calls.
