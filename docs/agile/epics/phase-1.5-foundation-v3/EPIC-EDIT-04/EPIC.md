@@ -174,3 +174,10 @@ US-EDIT-022 T6, US-EDIT-025 T7, US-EDIT-033 T8 and US-EDIT-044 T14: Details tabs
 ## Save-flow implementation — 2026-11-14
 
 US-EDIT-022 T7/T8 and AC5–8: Design-mode Save split button and themed naming/copy/reusable-Template dialogs delivered with optional Design Tags, acknowledged identity, source-save consent, recovery and late-response guards. Type checks, 1718 unit tests (one existing skip), build and 206 distinct mocked browser cases pass across broad/reconciled runs. Evidence: docs/research/2026-11-14-V3-SAVE-FLOW-IMPLEMENTATION.md. Explicit Template authoring, user/device acceptance and milestone merge remain pending.
+
+## Implementation Update — 2026-12-02
+
+- US-AI-015 implemented (pre-PR, uncommitted), model claude-sonnet-5-5. Files: rewrite-text.action.ts, shared/assistant.ts (tone refine + REWRITE_TEXT_* consts), quick-edit/{QuickEdit.tsx,v3-quick-edit.css,menus/*}, V3ElementToolbar.tsx (one icon-only group, priority 45), e2e/editor/v3-quick-edit-text.spec.ts.
+- ACs covered in unit tests: AC1-AC4, AC6, AC7, AC9-AC11 (QuickEdit 23/23, rewrite-text 25/25). AC5 note is a heuristic; AC8 toolbar unit spec unchanged and green.
+- Notes: Open Listing dispatches window event `v3:open-listing` (V3Editor wiring is outside the map); designId read from URL; stored design JSON read from propertyData.canvasDesign.canvasData.
+- Six assistant.service.spec.ts cases (US-EDIT-045) assert the old rewrite-text stub and now fail by design; need updating by their owner.
