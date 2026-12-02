@@ -714,3 +714,63 @@ describe('US-EDIT-008 PR #106 review', () => {
     expect(quotaCount()).toBe(before);
   });
 });
+
+// Codex round 2 (orchestrator, 2026-12-02)
+// Contract 1: Expected: with 0 left and an Open house question pending, typing a theme word ("sunset") shows Send "Free", enabled; Send posts the make-version open-house action.
+//   (a pending answer is priced by the action that asked it.)
+// Contract 2: Expected: header count hides only when a refetch takes longer than 1500 ms; paid controls stay enabled during any refetch.
+describe('US-EDIT-008 Codex round 2', () => {
+  const remountWith = async (response: () => Response | Promise<Response>) => {
+    act(() => root.unmount()); node.remove();
+    quotaResponse = response;
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    renderPanel('d1'); await flush();
+  };
+  const sendBtn = () => node.querySelector('.v3-assistant-send') as HTMLButtonElement;
+  const KEY = ['/api/v1/infographics/generations/usage/quota'];
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('0 left + pending Open house question: typing "sunset" is Free, enabled, and posts the open-house action', async () => {
+    await remountWith(() => quotaJson(0, 3));
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Make a version')!.click());
+    act(() => find('Open house')!.click());
+    await flush();
+    expect(posts()).toHaveLength(1);
+    type('sunset'); await flush();
+    expect(sendLabel()).toContain('Free');
+    expect(sendLabel()).not.toContain('credit');
+    expect(sendBtn().disabled).toBe(false);
+    send(); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'sunset' } });
+  });
+
+  it('AC5: a refetch stalled past 1500 ms hides the header count; paid controls stay enabled', async () => {
+    await remountWith(() => quotaJson(1, 3));
+    expect(node.textContent).toContain('1 of 3 left this month');
+    vi.useFakeTimers();
+    quotaResponse = () => new Promise<Response>(() => {});
+    act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
+    expect(node.textContent).not.toMatch(/left this month/);
+    expect(find('Generate a background')!.disabled).toBe(false);
+    type('a Diwali backdrop');
+    expect(sendBtn().disabled).toBe(false);
+  });
+
+  it('AC5 negative: a refetch answering within 1500 ms never hides the count (no flicker)', async () => {
+    await remountWith(() => quotaJson(1, 3));
+    vi.useFakeTimers();
+    let release!: () => void;
+    quotaResponse = () => new Promise<Response>(r => { release = () => r(quotaJson(1, 3)); });
+    act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(node.textContent).toContain('1 of 3 left this month');
+    expect(find('Generate a background')!.disabled).toBe(false);
+    release();
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(node.textContent).toContain('1 of 3 left this month');
+  });
+});

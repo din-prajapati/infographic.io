@@ -38,9 +38,14 @@ describe('costLabelFor (AC1)', () => {
 });
 
 describe('detectTypedCost (AC6)', () => {
-  it.each(['background', 'backdrop', 'diwali', 'festival', 'sunset', 'texture'])('"%s" wording is paid generate-background', word => {
+  it.each(['background', 'backdrop'])('"%s" wording is paid generate-background', word => {
     expect(detectTypedCost(`make me a ${word} please`)).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
     expect(detectTypedCost(word.toUpperCase())).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
+  });
+  // Re-scoped 2026-12-02 (orchestrator, Codex round 2): theme words alone are free; only an explicit background/backdrop request is paid.
+  it.each(['diwali', 'festival', 'sunset', 'texture'])('"%s" theme word alone is free', word => {
+    expect(detectTypedCost(`make me a ${word} please`)).toEqual({ actionId: null, label: 'Free' });
+    expect(detectTypedCost(word.toUpperCase())).toEqual({ actionId: null, label: 'Free' });
   });
   it('"a Diwali backdrop" is paid', () => {
     expect(detectTypedCost('a Diwali backdrop')).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
@@ -56,6 +61,16 @@ describe('detectTypedCost: design-ideas wording is not paid (PR #106 review)', (
     expect(detectTypedCost(text)).toEqual({ actionId: null, label: 'Free' });
   });
   it.each(['a Diwali backdrop', 'generate a background', 'a sunset background', 'Generate a Background'])('"%s" stays paid', text => {
+    expect(detectTypedCost(text)).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
+  });
+});
+
+// Codex round 2 (orchestrator, 2026-12-02)
+describe('detectTypedCost: theme words are free, explicit background/backdrop is paid', () => {
+  it.each(['Rewrite headline to Golden sunset', 'sunset', 'design ideas with a sunset background'])('"%s" is free', text => {
+    expect(detectTypedCost(text)).toEqual({ actionId: null, label: 'Free' });
+  });
+  it.each(['a Diwali backdrop', 'generate a background'])('"%s" is paid', text => {
     expect(detectTypedCost(text)).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
   });
 });
