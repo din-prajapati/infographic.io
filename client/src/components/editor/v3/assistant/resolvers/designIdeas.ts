@@ -23,6 +23,21 @@ useCanvasStore.subscribe((next, previous) => {
   } else origins.set(next.elements, next.canvasOrigin);
 });
 
+// Keep never resizes the artboard, so a template drawn for another size is scaled (uniformly, centred) to fit the current one.
+function fitToCanvas(elements: CanvasState['elements'], from: { width: number; height: number }): CanvasState['elements'] {
+  const { canvasWidth: width, canvasHeight: height } = useCanvasStore.getState();
+  if (!(from.width > 0 && from.height > 0) || (from.width === width && from.height === height)) return elements;
+  const scale = Math.min(width / from.width, height / from.height);
+  const dx = (width - from.width * scale) / 2, dy = (height - from.height * scale) / 2;
+  const point = (p: { x: number; y: number }) => ({ x: p.x * scale, y: p.y * scale });
+  return elements.map(element => {
+    const next = { ...element, x: element.x * scale + dx, y: element.y * scale + dy, width: element.width * scale, height: element.height * scale };
+    if (next.type === 'text') next.fontSize *= scale;
+    if (next.type === 'line') { next.start = point(next.start); next.end = point(next.end); next.control = point(next.control); }
+    return next;
+  });
+}
+
 const noTemplates = (): ResolvedResult => ({ status: 'notice', message: 'No usable templates could be loaded.',
   actions: [{ label: 'Pick a template', action: 'pick-template' }] });
 
@@ -40,7 +55,8 @@ export const resolveDesignIdeas: ResultResolver = async data => {
       if (!source?.canvasData) return null;
       const document = createDesignFromTemplate(source.canvasData as ListingCanvasDocument,
         snapshot.applied, snapshot.appliedListingId, snapshot.selectedListingVersion);
-      const candidate = { kind: 'design' as const, elements: document.elements, backgroundColor: document.backgroundColor };
+      const elements = fitToCanvas(document.elements, { width: document.canvasWidth, height: document.canvasHeight });
+      const candidate = { kind: 'design' as const, elements, backgroundColor: document.backgroundColor };
       if (!resolveCandidate(candidate).document) return null;
       return { template, document, candidate };
     } catch { return null; }
