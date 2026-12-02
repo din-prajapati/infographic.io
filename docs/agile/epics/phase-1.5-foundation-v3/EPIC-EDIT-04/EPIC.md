@@ -113,6 +113,12 @@ facts, generate a background without touching the text, and is stopped at Export
 
 *Epic created: 2026-10-29*
 
+### 2026-12-02 — US-EDIT-048 T2 client resolver (pre-PR)
+- **Files:** `resolvers/makeVersion.ts`, `resolvers/index.ts` (+`design-ideas` notice action, `note`, `commit`), `V3AssistantPanel.tsx` (commit as Keep, note line, Design ideas handler).
+- **ACs covered:** AC1-AC5, AC7 client side; preview via applyListingSnapshot on a copy, Keep = setPending + applyToDesign (one undo step, no Property write).
+- **Gates:** check, api assistant (176), client vitest and E2E (2) pass except makeVersion TC-05.
+- **Notes:** TC-05 fixture defect: expects '$850,000' but formatListingPrice gives 'US$850,000' for USD/US; not edited. Tests not committed; no commit made.
+
 ## Implementation Update — 2026-10-31
 
 US-EDIT-031 / M-EDIT-11 implemented in an isolated branch, with fresh V3 shell and reused canvas/backend. Local gates and authenticated save/reload/export passed; Opus code/security review approved. [Evidence](stories/US-EDIT-031/VERIFICATION.md). Not formally Done: milestone verification, PR and human merge approval remain pending. This pilot does not close the broader V3 shell/panel stories.

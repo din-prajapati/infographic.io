@@ -25,7 +25,7 @@ updated: 2026-12-01
   - Verified 2026-12-02: 22 action tests pass, including the 14 existing tests plus validation, zero-credit, cancellation and timeout coverage. Shared args extended and existing timeout helper exported as approved. T2 and full-story T3 remain deferred under Wave B′ scope.
 **Effort:** M
 ### T2 — Client resolver
-- [ ] `resolvers/makeVersion.ts`: build preview via `applyListingSnapshot` on a copied snapshot; Keep → `setPending` + `applyToDesign`; no-status-element and price-first paths.
+- [x] `resolvers/makeVersion.ts`: build preview via `applyListingSnapshot` on a copied snapshot; Keep → `setPending` + `applyToDesign`; no-status-element and price-first paths.
 **Effort:** M
 ### T3 — Verify
 - [ ] TC-01…06.
