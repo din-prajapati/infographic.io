@@ -213,3 +213,40 @@ describe('US-EDIT-048 Codex round 3: stale Keep and one-step Undo', () => {
     expect(after.applied).toEqual(snapBefore.applied);
   });
 });
+
+// ---- PR #103 Codex round-4 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 4: Keep undo keeps later edits; stale price eligibility', () => {
+  // (a) AC4 Contract: Expected: Undo restores version artwork + version-touched metadata (status/cta) but a LATER unrelated pending
+  //   contact edit survives Undo and Redo; property id unchanged. Condition: Keep, then set pending phone, then undo/redo.
+  it('AC4 Undo/Redo after Keep preserve a later unrelated pending contact edit', () => {
+    load(withStatus());
+    const idBefore = (useV3ListingStore.getState().snapshot as any).propertyId;
+    const elementsBefore = JSON.stringify(useCanvasStore.getState().elements);
+    expect(ready({ kind: 'make-version', status: 'SOLD', ctaText: 'Thinking of selling?' }).commit()).toMatchObject({ kept: true });
+    const s0 = useV3ListingStore.getState().snapshot;
+    useV3ListingStore.setState({ snapshot: { ...s0, pending: { ...s0.pending, agent: { ...s0.pending.agent, phone: '555-7777' } } } });
+    useCanvasStore.getState().undo();
+    let after = useV3ListingStore.getState().snapshot;
+    expect(JSON.stringify(useCanvasStore.getState().elements)).toBe(elementsBefore);
+    expect(after.pending.property.status).toBe('Active');
+    expect(after.applied.property.status).toBe('Active');
+    expect(after.pending.agent.phone).toBe('555-7777');
+    expect((after as any).propertyId).toBe(idBefore);
+    useCanvasStore.getState().redo();
+    after = useV3ListingStore.getState().snapshot;
+    expect(content(useCanvasStore.getState().elements, 'status')).toBe('SOLD');
+    expect(after.pending.property.status).toBe('SOLD');
+    expect(after.pending.agent.phone).toBe('555-7777');
+    expect((after as any).propertyId).toBe(idBefore);
+  });
+  // (b) AC3 Contract: Expected: notice with Open Listing (action 'open-listing'), no candidates; Condition: price-improved result but pending price == applied
+  it('AC3 Price improved result with pending price equal to applied yields an Open Listing notice', () => {
+    load(withStatus());
+    const before = snap();
+    const r: any = resolveResult('make-version', { kind: 'make-version', status: 'PRICE IMPROVED', price: 'US$850,000' });
+    expect(r.status).toBe('notice');
+    expect(r.candidates).toBeUndefined();
+    expect(r.actions).toEqual([expect.objectContaining({ label: 'Open Listing', action: 'open-listing' })]);
+    expect(snap()).toBe(before);
+  });
+});

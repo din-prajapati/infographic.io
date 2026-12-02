@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { V3AssistantPanel } from '../V3AssistantPanel';
 import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3Assistant';
-import { createEmptyListing } from '@shared/listingWorkflow';
+import { createEmptyListing, formatListingPrice } from '@shared/listingWorkflow';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
 import { useV3ListingStore, v3ListingActions } from '../../../../../hooks/useV3ListingWorkflow';
@@ -530,5 +530,26 @@ describe('US-EDIT-048 Codex round 3: routed question, typed price, Keep failure'
     expect(node.textContent).toMatch(/couldn.t|could not/i);
     expect(useCanvasStore.getState().elements).toEqual(elements);
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+});
+
+// ---- PR #103 Codex round-4 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 4: notice shows the local listing price', () => {
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+  // AC3 Contract: Expected: notice text contains formatListingPrice(local price), not "no price" nor the server's stale amount;
+  //   Condition: populated local listing, no saved Property (no selectedListingVersion), no pending price change
+  it('AC3 notice shows the current design listing price when there is no saved Property', async () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const snap = createListingSnapshot(rec, [], 'L1');
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    const local = formatListingPrice(rec.property);
+    expect(local).not.toBe('');
+    const notice = { type: 'result', actionId: 'make-version', data: { kind: 'make-version-notice', message: 'Update the price in Listing first. Your listing still says no price.', action: 'open-listing' } };
+    fetchMock.mockImplementation(async () => sse([notice, { type: 'done' }]));
+    act(() => find('Make a version')!.click());
+    act(() => find('Price improved')!.click());
+    await flush();
+    expect(node.textContent).toContain(local);
+    expect(node.textContent).not.toMatch(/no price/i);
   });
 });
