@@ -41,7 +41,9 @@ const flush = async () => { for (let i = 0; i < 12; i++) await act(async () => {
 const box = () => document.querySelector<HTMLElement>('[data-v3-quick-edit]');
 const labelled = (scope: ParentNode, label: string) => Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(b => b.getAttribute('aria-label') === label || b.textContent?.trim() === label);
 const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
-const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => i.textContent?.trim() === label);
+// US-EDIT-008 AC1 (orchestrator, 2026-12-02): options carry their cost in a `.v3-cost` span; match the label without it.
+const labelText = (i: Element) => { const c = i.cloneNode(true) as Element; c.querySelectorAll('.v3-cost').forEach(e => e.remove()); return c.textContent?.trim(); };
+const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => labelText(i) === label);
 const mount = () => act(() => root.render(<V3ElementToolbar element={element} onEditImage={() => {}} />));
 const select = () => useCanvasStore.setState({ elements: [element], selectedElementIds: [element.id], history: { past: [], future: [] } });
 const openBox = async () => { await click(document.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Quick edit"]')!); expect(box()).not.toBeNull(); };

@@ -4,7 +4,12 @@ import {
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { ArrowUp, ChevronDown, ChevronUp, History, House, PanelRightClose, Plus, Sparkles, Square } from 'lucide-react';
-import { ASSISTANT_CREDITS, type AssistantActionId } from '@shared/assistant';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'wouter';
+import { ASSISTANT_ACTION_IDS, type AssistantActionId } from '@shared/assistant';
+import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
+import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
+import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
 import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
@@ -27,7 +32,6 @@ export interface V3AssistantPanelProps {
   onPickTemplate: () => void;
 }
 
-export const creditLabel = (credits: number) => credits ? `${credits} credit${credits > 1 ? 's' : ''}` : 'Free';
 const openHouseAnswer = (args: Record<string, unknown>) => ({ role: 'user' as const, runConfig: { custom: { actionId: 'make-version', args: { kind: 'open-house', ...args } } } });
 // Which action produced a question: the event's own source, else the pill/chip whose run it answers (never its wording).
 type StarterOrigin = { actionId: AssistantActionId; userCount: number } | null;
@@ -41,6 +45,7 @@ function questionSource(messages: readonly ThreadMessage[], index: number, origi
   const before = messages.slice(0, index).filter(message => message.role === 'user').length;
   return origin && origin.userCount === before ? origin.actionId : undefined;
 }
+const assistantActionIds: ReadonlySet<string> = new Set(ASSISTANT_ACTION_IDS);
 const VERSIONS = ['Open house', 'Sold', 'Price improved'] as const;
 // Errors after which the user's request text goes back into the composer (AC6: request kept, draft kept on network loss).
 const KEEP_REQUEST = new Set(['unavailable', 'network', 'ended_early', 'http', 'model_unavailable', 'internal']);
@@ -70,18 +75,22 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   const last = thread.messages[thread.messages.length - 1];
   const messageId = React.useContext(MessageIdContext);
   const origin = React.useContext(StarterOriginContext);
-  const askingTime = questionSource(thread.messages, thread.messages.findIndex(message => message.id === messageId), origin.current) === 'make-version';
+  const source = questionSource(thread.messages, thread.messages.findIndex(message => message.id === messageId), origin.current);
+  const askingTime = source === 'make-version';
   // The open-house answer is an action request, not a chat message to be re-routed.
   const reply = (text: string, args?: Record<string, unknown>) => runtime.thread.append(askingTime && args
     ? { ...openHouseAnswer(args), content: [{ type: 'text', text }] }
     : { role: 'user', content: [{ type: 'text', text }] });
   // Only the latest message's question is answerable; earlier (even identical) questions show no chips.
   const open = last?.role === 'assistant' && last.id === messageId;
+  // An answer costs what the asking action costs; answering a routed chat question is free.
+  const answerCost = assistantActionIds.has(source ?? '') ? costLabelFor(source as AssistantActionId) : 'Free';
+  const cost = (label: string) => <span className="v3-cost" aria-hidden="true" style={{ marginLeft: 6, fontSize: 11, color: 'var(--v3-muted)' }}>{label}</span>;
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
-      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} /></button>)}
-      <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip</button>
+      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} />{cost(answerCost)}</button>)}
+      <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip{cost('Free')}</button>
     </div>}
   </div>;
 }
@@ -122,7 +131,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
     <p><AssistantText text={resolved.message} /></p>
     <div className="v3-assistant-chips">{resolved.actions.map(action => <button type="button" key={action.action}
-      onClick={() => actions[action.action]()}>{action.label}</button>)}</div>
+      onClick={() => actions[action.action]()}>{action.label}{action.action === 'design-ideas' && <span className="v3-cost" aria-hidden="true" style={{ marginLeft: 6, fontSize: 11, color: 'var(--v3-muted)' }}>{costLabelFor('design-ideas')}</span>}</button>)}</div>
   </div>;
   return <>
     <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
@@ -169,10 +178,16 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const runtimeRef = useRef<AssistantRuntime | null>(null);
   const starterOrigin = useRef<StarterOrigin>(null);
   const recoverRef = useRef<((text: string, custom?: AssistantRunConfigCustom) => void) | null>(null);
+  const queryClient = useQueryClient();
+  const queryClientRef = useRef(queryClient);
+  queryClientRef.current = queryClient;
   const [adapter] = useState(() => toChatModelAdapter(
     createAssistantAdapter({ getContext: () => getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId }) }),
     (parts, options, aborted) => {
       const error = parts.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
+      // AC3: a completed paid run refreshes the allowance from the server; free runs leave it alone.
+      const ranPaid = parts.some(part => part.type === 'tool-call' && isPaidAction(part.toolName));
+      if (!aborted && !error && ranPaid) void invalidateAssistantQuota(queryClientRef.current).catch(() => {});
       const composer = runtimeRef.current?.thread.composer;
       if (!aborted && (!error || !KEEP_REQUEST.has(error.code)) || !composer || composer.getState().text) return;
       const lastUser = [...options.messages].reverse().find(message => message.role === 'user');
@@ -213,6 +228,9 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   const conversations = useV3Assistant(state => state.conversations);
   const activeId = useV3Assistant(state => state.activeId);
   const thread = useThreadState(runtime);
+  const quota = useAssistantQuota();
+  // Only a settled server answer of 0 blocks paid actions; a refetch in flight unblocks them (AC5).
+  const outOfCredits = quota?.remaining === 0 && !quota.stale;
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [pending, setPending] = useState<Starter | null>(null);
@@ -352,7 +370,8 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   };
   const runStarter = (starter: Starter) => {
     setVersionsOpen(false);
-    if (ASSISTANT_CREDITS[starter.actionId] > 0) {
+    if (isPaidAction(starter.actionId)) {
+      if (outOfCredits) return;
       // Paid starters fill the composer and wait for an explicit Send that shows the cost.
       const composer = runtime.thread.composer;
       composer.setText(starter.label);
@@ -382,18 +401,30 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
     if (view === 'history') { setView('chat'); return; }
     collapse();
   };
-  const pill = (starter: Starter, icon: React.ReactNode) => <button type="button" className="v3-assistant-pill" onClick={() => runStarter(starter)}>
-    {icon}<span>{starter.label}</span><span className="v3-assistant-cost" data-free={ASSISTANT_CREDITS[starter.actionId] === 0}>{creditLabel(ASSISTANT_CREDITS[starter.actionId])}</span>
+  // Free actions are never blocked; paid ones only when the server says 0 are left (AC4). Unknown quota blocks nothing (AC5).
+  const pill = (starter: Starter, icon: React.ReactNode) => <button type="button" className="v3-assistant-pill" onClick={() => runStarter(starter)}
+    disabled={outOfCredits && isPaidAction(starter.actionId)}>
+    {icon}<span>{starter.label}</span><span className="v3-assistant-cost" data-free={!isPaidAction(starter.actionId)}>{costLabelFor(starter.actionId)}</span>
   </button>;
-  // Static cost: routing a typed message is free; a paid step carries its own cost and explicit press later.
-  const sendCost = pending ? creditLabel(ASSISTANT_CREDITS[pending.actionId]) : creditLabel(0);
+  // A pill-started request carries its action's cost; typed text shows the cost of the paid wording it contains (AC6).
+  // A pending question prices its answer by the action that asked it (an open-house answer is make-version, free).
+  const questionAction = !thread.isRunning && thread.messages.at(-1)?.role === 'assistant'
+    ? questionSource(thread.messages, thread.messages.length - 1, starterOrigin.current) : undefined;
+  const answeringAction = assistantActionIds.has(questionAction ?? '') ? questionAction as AssistantActionId : null;
+  const sendActionId = pending ? pending.actionId : answeringAction ?? detectTypedCost(draft).actionId;
+  const sendCost = sendActionId ? costLabelFor(sendActionId) : 'Free';
+  const sendBlocked = outOfCredits && isPaidAction(sendActionId);
 
   return <aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><Sparkles aria-hidden="true" />AI Assistant</h2>
+      {quota && <span className="v3-assistant-quota" style={{ fontSize: 12, color: 'var(--v3-muted)', whiteSpace: 'nowrap' }}>{quota.unlimited ? 'Unlimited this month' : `${quota.remaining} of ${quota.limit} left this month`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
+    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans"
+      style={{ display: 'block', margin: '8px 14px 0', padding: '6px 10px', borderRadius: 8, fontSize: 12, background: 'var(--v3-warn-bg)', color: 'var(--v3-warn-ink)' }}>
+      0 left this month · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
       <button type="button" className="v3-assistant-new" onClick={() => void startNew()}><Plus aria-hidden="true" />New conversation</button>
@@ -406,20 +437,20 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
       <div className="v3-assistant-pills">
         {emptyCanvas ? <>
           {pill({ label: 'Design from my listing', actionId: 'design-ideas' }, null)}
-          {pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
+          {GENERATE_BACKGROUND_ENABLED && pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
           <button type="button" className="v3-assistant-pill" onClick={onPickTemplate}><span>Pick a template</span></button>
         </> : <>
           {pill({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, null)}
-          {pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
+          {GENERATE_BACKGROUND_ENABLED && pill({ label: 'Generate a background', actionId: 'generate-background' }, null)}
           <button ref={versionsToggle} type="button" className="v3-assistant-pill" aria-expanded={versionsOpen} onClick={() => setVersionsOpen(!versionsOpen)}>
-            <span>Make a version…</span><span className="v3-assistant-cost" data-free="true">{creditLabel(ASSISTANT_CREDITS['make-version'])}</span>{versionsOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+            <span>Make a version…</span><span className="v3-assistant-cost" data-free={!isPaidAction('make-version')}>{costLabelFor('make-version')}</span>{versionsOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
           {versionsOpen && <div className="v3-assistant-versions" role="group" aria-label="Make a version">
             {VERSIONS.map(version => <button type="button" key={version} onClick={() => {
               const { pending, applied } = useV3ListingStore.getState().snapshot;
               const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
               runStarter({ label: version, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } });
-            }}>{version}</button>)}
+            }}>{version}<span className="v3-assistant-cost v3-cost" aria-hidden="true" data-free={!isPaidAction('make-version')}>{costLabelFor('make-version')}</span></button>)}
           </div>}
         </>}
       </div>
@@ -435,10 +466,11 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
     </ThreadPrimitive.Root>}
     <ComposerPrimitive.Root className="v3-assistant-composer">
       <ComposerPrimitive.Input ref={inputRef} aria-label="Ask the Assistant" placeholder="Ask for an Open house version, new ideas…" rows={1} maxRows={6}
+        onKeyDown={event => { if (sendBlocked && event.key === 'Enter' && !event.shiftKey) event.preventDefault(); }}
         cancelOnEscape={false} unstable_focusOnRunStart={false} unstable_focusOnScrollToBottom={false} unstable_focusOnThreadSwitched={false} submitMode="enter" />
       {thread.isRunning
         ? <ComposerPrimitive.Cancel className="v3-assistant-stop" aria-label="Stop"><Square aria-hidden="true" /><span>Stop</span></ComposerPrimitive.Cancel>
-        : <ComposerPrimitive.Send className="v3-assistant-send" aria-label={sendCost ? `Send · ${sendCost}` : 'Send'}>
+        : <ComposerPrimitive.Send className="v3-assistant-send" disabled={sendBlocked} aria-label={`Send · ${sendCost}`}>
           {sendCost && <span className="v3-assistant-send-cost">{sendCost}</span>}<ArrowUp aria-hidden="true" />
         </ComposerPrimitive.Send>}
     </ComposerPrimitive.Root>

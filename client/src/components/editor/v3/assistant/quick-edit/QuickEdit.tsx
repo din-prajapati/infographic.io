@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
-import { ASSISTANT_CREDITS } from '@shared/assistant';
 import type { CanvasElement, TextElement, ImageElement } from '../../../../../lib/canvasTypes';
 import { brightenPatch, warmerPatch, focalPointToCrop } from '../../../../../lib/v3PhotoAdjust';
 import { measureTextElementHeight } from '../../../../../lib/canvasExport';
@@ -14,6 +13,7 @@ import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
 import { streamAssistantRun, type AssistantPart } from '../assistantAdapter';
 import { getAssistantContext } from '../assistantContext';
 import { ResultCard } from '../ResultCard';
+import { costLabelFor } from '../assistantCost';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
 import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
@@ -57,7 +57,9 @@ function menusFor(element: CanvasElement): QuickEditMenu[] {
   return [];
 }
 
-const costLabel = (credits: number) => (credits === 0 ? 'Free' : credits === 1 ? '1 credit' : `${credits} credits`);
+// Fit to box and the Light adjustments run locally and never reach the Assistant, so they are always free.
+const optionCost = (option: QuickEditOption) =>
+  isFitOption(option) || (isPhotoOption(option) && option.action.args.subject === undefined) ? 'Free' : costLabelFor(option.action.actionId);
 
 export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; onOpenListing?: () => void }) {
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
@@ -297,7 +299,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   };
 
   const menus = element.type === 'image' ? menusFor(element) : linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
-  const credits = element.type === 'image' ? 'Free' : costLabel(ASSISTANT_CREDITS['rewrite-text']);
+  const credits = costLabelFor(element.type === 'image' ? 'photo-adjust' : 'rewrite-text');
   const linkedValue = element.type === 'text' ? element.content : '';
   const current = result?.variants[result.index];
 
@@ -321,10 +323,9 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
           {menus.map(menu => <div key={menu.label} className="v3-quick-edit-menu">
             <button type="button" aria-label={menu.label} aria-haspopup="menu" aria-expanded={menuOpen === menu.label} disabled={busy}
               onClick={() => setMenuOpen(menuOpen === menu.label ? null : menu.label)}>{menu.label}</button>
-            {menu.options.some(isFitOption) && <span>Free</span>}
             {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
               {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
-                onClick={() => isPhotoOption(option) ? void adjustPhoto(option.label) : isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{isPhotoOption(option) && menu.label === 'Framing' && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label}</button>)}
+                onClick={() => isPhotoOption(option) ? void adjustPhoto(option.label) : isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{isPhotoOption(option) && menu.label === 'Framing' && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label}<span className="v3-cost" aria-hidden="true">{optionCost(option)}</span></button>)}
             </div>}
           </div>)}
         </div>}
