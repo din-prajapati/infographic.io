@@ -216,8 +216,17 @@ describe('M-EDIT-08 verify: template with a different artboard size', () => {
     applyListing();
     mockedLoad.mockImplementation(async id => portrait(id) as never);
     const r = await resolve(SERVER(['t1']));
+    const committedBefore = JSON.stringify(useCanvasStore.getState().elements);
     startPreview(r.candidates);
     const previewSize = { w: useCanvasStore.getState().canvasWidth, h: useCanvasStore.getState().canvasHeight };
+    // Codex review (PR #108): the RENDERED preview document must fit the artboard, and the committed design is untouched.
+    const previewDoc = useV3DesignPreview.getState().document!;
+    expect(previewDoc.elements.length).toBeGreaterThan(0);
+    for (const e of previewDoc.elements) {
+      expect(e.x + (e.width ?? 0), `preview ${e.id} right edge`).toBeLessThanOrEqual(previewSize.w);
+      expect(e.y + (e.height ?? 0), `preview ${e.id} bottom edge`).toBeLessThanOrEqual(previewSize.h);
+    }
+    expect(JSON.stringify(useCanvasStore.getState().elements)).toBe(committedBefore);
     inside();
     expect((await r.onKeep()).kept).toBe(true);
     const s = useCanvasStore.getState();
