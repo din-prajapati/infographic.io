@@ -181,3 +181,4 @@ US-EDIT-022 T7/T8 and AC5–8: Design-mode Save split button and themed naming/c
 - ACs covered in unit tests: AC1-AC4, AC6, AC7, AC9-AC11 (QuickEdit 23/23, rewrite-text 25/25). AC5 note is a heuristic; AC8 toolbar unit spec unchanged and green.
 - Notes: Open Listing dispatches window event `v3:open-listing` (V3Editor wiring is outside the map); designId read from URL; stored design JSON read from propertyData.canvasDesign.canvasData.
 - Six assistant.service.spec.ts cases (US-EDIT-045) assert the old rewrite-text stub and now fail by design; need updating by their owner.
+- Review round 1 (2026-12-02): rewrite source is the stored full text; `detached` ids are free text on server and client; Quick edit box is clamped inside the viewport and opens above the element when there is no room below.
