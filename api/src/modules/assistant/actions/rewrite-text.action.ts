@@ -9,7 +9,7 @@ import type { AssistantActionHandler, AssistantActionInput } from './registry';
  * Never logs element text or the model output (PII).
  */
 const MODEL_TIMEOUT_MS = 30_000;
-const MAX_VARIANT_CHARS = 1000;
+const MAX_VARIANT_CHARS = 5000;
 const MAX_SOURCE_CHARS = 5000;
 
 const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
@@ -57,8 +57,9 @@ function parseVariants(raw: string): string[] | null {
   let parsed: unknown;
   try { parsed = JSON.parse(body); } catch { return null; }
   if (!Array.isArray(parsed) || parsed.length !== 3) return null;
-  const variants = parsed.map(item => (typeof item === 'string' ? item.trim().slice(0, MAX_VARIANT_CHARS) : ''));
-  return variants.every(item => item.length > 0) ? variants : null;
+  const variants = parsed.map(item => (typeof item === 'string' ? item.trim() : ''));
+  // A variant is returned whole or the response is rejected; it is never cut.
+  return variants.every(item => item.length > 0 && item.length <= MAX_VARIANT_CHARS) ? variants : null;
 }
 
 class ModelTimeoutError extends Error {

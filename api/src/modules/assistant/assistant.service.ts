@@ -12,7 +12,7 @@ import {
 } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
-import { getActionHandler, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
+import { getActionHandler, type AssistantActionInput, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
 
 export interface AssistantRunInput {
   user: AssistantActionUser;
@@ -280,6 +280,12 @@ export class AssistantService {
       }
       const action = routed.data as { actionId: string; args: unknown };
       requested = { actionId: action.actionId, args: action.args };
+      // Quick edit sends the live text of its target; the panel has no target, so it never forwards one.
+      const sourceText = body.request.kind === 'message' ? body.request.sourceText : undefined;
+      if (body.surface === 'quick-edit' && action.actionId === 'rewrite-text' && sourceText !== undefined) {
+        const routedArgs: Record<string, unknown> = action.args && typeof action.args === 'object' && !Array.isArray(action.args) ? (action.args as Record<string, unknown>) : {};
+        requested = { actionId: action.actionId, args: { ...routedArgs, ...(routedArgs.instruction === undefined && routedArgs.tone === undefined ? { instruction: text.slice(0, 1000) } : {}), sourceText } };
+      }
     }
 
     // Rule 0: only an allowlisted id with schema-valid args goes any further.
@@ -316,7 +322,7 @@ export class AssistantService {
       return;
     }
 
-    for await (const event of handler({ args: args.data, context, user, signal })) {
+    for await (const event of handler({ args: args.data, context, user, signal, llm: this.llm } as AssistantActionInput)) {
       if (event.type === 'error') state.outcome = event.code;
       yield event;
     }

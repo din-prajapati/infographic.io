@@ -68,7 +68,12 @@ export const assistantSelectionItemSchema = z.object({
 export type AssistantSelectionItem = z.infer<typeof assistantSelectionItemSchema>;
 
 export const assistantRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('message'), text: shortText(2000) }),
+  z.object({
+    kind: z.literal('message'),
+    text: shortText(2000),
+    /** Quick edit only: the target's current full text, forwarded to rewrite-text. Ignored on the panel. */
+    sourceText: z.string().max(5000).optional(),
+  }),
   z.object({ kind: z.literal('action'), actionId: assistantActionIdSchema, args: z.unknown() }),
 ]);
 
