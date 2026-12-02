@@ -3,6 +3,7 @@ import { generationsApi } from '../../../../../lib/api';
 import { ApiError } from '../../../../../lib/queryClient';
 import { createImageElement } from '../../../../../lib/canvasUtils';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
+import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { useV3DesignPreview, type AssistantCandidate } from '../../../../../hooks/useV3DesignPreview';
 import { keepCandidate } from '../../../../../lib/v3AssistantApply';
 import type { CanvasElement, ImageElement } from '../../../../../lib/canvasTypes';
@@ -16,6 +17,9 @@ const MAX_CANDIDATES = 3;
 const failed = (): ResolvedResult => ({ status: 'notice', message: FAILED, actions: [] });
 const outOfQuota = (): ResolvedResult => ({ status: 'notice', message: '0 left this month',
   actions: [{ label: 'See plans', action: 'see-plans' }] });
+// Without a photo the pipeline bakes text into the image, so no paid start happens (AC6).
+const needsPhoto = (): ResolvedResult => ({ status: 'notice', message: 'Add a listing photo first so the backdrop can match it.',
+  actions: [{ label: 'Open Listing', action: 'open-listing' }] });
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const isQuotaError = (error: unknown) => error instanceof ApiError && (error.status === 402 || error.status === 403);
 
@@ -25,11 +29,20 @@ function httpsOnly(value: unknown): string | undefined {
   try { return new URL(value.trim()).protocol === 'https:' ? value.trim() : undefined; } catch { return undefined; }
 }
 
-async function followGeneration(id: string): Promise<boolean> {
+function listingPhoto(): string | undefined {
+  const photos = useV3ListingStore.getState().snapshot.applied.photos ?? [];
+  for (const photo of photos) { const url = httpsOnly(photo?.src); if (url) return url; }
+  return undefined;
+}
+
+async function followGeneration(id: string, onProgress?: (step: string) => void): Promise<boolean> {
   let errors = 0;
+  let lastStep = '';
   for (let poll = 0; poll < MAX_POLLS; poll++) {
     try {
       const status = await generationsApi.getStatus(id);
+      const step = typeof status.currentStep === 'string' ? status.currentStep.trim() : '';
+      if (step && step !== lastStep) { lastStep = step; onProgress?.(step); }
       if (status.status === 'completed') return true;
       if (status.status === 'failed') return false;
     } catch {
@@ -54,24 +67,25 @@ function withBackdrop(elements: CanvasElement[], url: string, name: string): Can
   return [backdrop, ...elements];
 }
 
-export const resolveBackground: ResultResolver = async data => {
+export const resolveBackground: ResultResolver = async (data, onProgress) => {
   const payload = data as { kind?: unknown; prompt?: unknown; names?: unknown; photoReference?: unknown } | null;
   if (payload?.kind !== 'background' || typeof payload.prompt !== 'string' || !payload.prompt.trim()) return unavailableResult();
   const prompt = payload.prompt.trim();
   const names = Array.isArray(payload.names) ? payload.names.filter((n): n is string => typeof n === 'string' && Boolean(n.trim())) : [];
-  const photoReference = httpsOnly(payload.photoReference);
+  const photoReference = httpsOnly(payload.photoReference) ?? listingPhoto();
+  if (!photoReference) return needsPhoto();
 
   // AC4: the endpoint has no idempotency (BL-63), so a failed paid start is never retried here.
   let id: string;
   try {
-    const started = await generationsApi.generate({ prompt, ...(photoReference ? { photoReference } : {}) });
+    const started = await generationsApi.generate({ prompt, photoReference });
     if (!started?.id) return failed();
     id = started.id;
   } catch (error) {
     return isQuotaError(error) ? outOfQuota() : failed();
   }
 
-  if (!await followGeneration(id)) return failed();
+  if (!await followGeneration(id, onProgress)) return failed();
   let urls: string[];
   try {
     const variations = await generationsApi.getVariations(id);

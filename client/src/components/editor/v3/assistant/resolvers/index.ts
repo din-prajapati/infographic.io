@@ -24,7 +24,7 @@ export type ResolvedResult =
     commit?: () => { kept: boolean; skipped: string[]; message?: string; stale?: boolean };
     onKeep?: () => { kept: boolean; skipped: string[] };
   };
-export type ResultResolver = (data: unknown) => ResolvedResult | Promise<ResolvedResult>;
+export type ResultResolver = (data: unknown, onProgress?: (step: string) => void) => ResolvedResult | Promise<ResolvedResult>;
 
 export const unavailableResult = (): ResolvedResult => ({ status: 'unavailable', message: RESULT_UNAVAILABLE });
 
@@ -37,11 +37,11 @@ export const RESULT_RESOLVERS: Readonly<Record<AssistantActionId, ResultResolver
   'photo-adjust': resolveElementPatches,
 };
 
-export function resolveResult(actionId: string, data: unknown): ResolvedResult | Promise<ResolvedResult> {
+export function resolveResult(actionId: string, data: unknown, onProgress?: (step: string) => void): ResolvedResult | Promise<ResolvedResult> {
   const resolver = RESULT_RESOLVERS[actionId as AssistantActionId];
   if (!resolver) return unavailableResult();
   try {
-    const value = resolver(data);
+    const value = resolver(data, onProgress);
     return value instanceof Promise ? value.catch(unavailableResult) : value;
   } catch { return unavailableResult(); }
 }

@@ -13,7 +13,7 @@ import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type As
 import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
-import { resolveResult, type ResolvedResult } from './resolvers';
+import { resolveResult, unavailableResult, type ResolvedResult } from './resolvers';
 import { closeAssistant, getConversationThread, newConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
@@ -89,7 +89,16 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   </div>;
 }
 
-function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
+// A paid result starts a charged generation: one resolution per run, reused when its card remounts (History, panel remount).
+type ResultRun = { value: ResolvedResult | Promise<ResolvedResult>; step: string; listeners: Set<(step: string) => void> };
+const paidRuns = new Map<string, ResultRun>();
+function startRun(toolName: string, data: unknown): ResultRun {
+  const run: ResultRun = { value: unavailableResult(), step: '', listeners: new Set() };
+  run.value = resolveResult(toolName, data, step => { run.step = step; run.listeners.forEach(listener => listener(step)); });
+  return run;
+}
+
+function ResultPart({ toolName, toolCallId, result }: ToolCallMessagePartProps) {
   // Stream snapshots can recreate an equal JSON result. Resolve that payload only once per part.
   const resultKey = JSON.stringify(result) ?? 'null';
   const [resolution, setResolution] = useState<{ toolName: string; resultKey: string; value: ResolvedResult | null } | null>(null);
@@ -101,6 +110,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   const queryClient = useQueryClient();
   const refuseQuota = React.useContext(QuotaRefusedContext);
   const [keepNotice, setKeepNotice] = useState<string | null>(null);
+  const [step, setStep] = useState('');
   useEffect(() => { setKeepNotice(null); }, [toolName, resultKey]);
   useEffect(() => {
     let cancelled = false;
@@ -112,13 +122,20 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       if (value.status === 'notice' && value.actions.some(action => action.action === 'see-plans')) refuseQuota(true);
       if (isPaidAction(toolName as AssistantActionId)) void invalidateAssistantQuota(queryClient).catch(() => {});
     };
-    const value = resolveResult(toolName, JSON.parse(resultKey));
+    const runKey = `${toolName}:${toolCallId}:${resultKey}`;
+    const paid = isPaidAction(toolName as AssistantActionId);
+    let run = paid ? paidRuns.get(runKey) : undefined;
+    if (!run) { run = startRun(toolName, JSON.parse(resultKey)); if (paid) paidRuns.set(runKey, run); }
+    setStep(run.step);
+    run.listeners.add(setStep);
+    const owned = run;
+    const value = run.value;
     if (value instanceof Promise) {
       setResolution({ toolName, resultKey, value: null });
       void value.then(accept);
     } else accept(value);
-    return () => { cancelled = true; };
-  }, [toolName, resultKey]);
+    return () => { cancelled = true; owned.listeners.delete(setStep); };
+  }, [toolName, toolCallId, resultKey]);
   const retry = () => {
     discardPreview();
     const thread = runtime.thread.getState();
@@ -127,7 +144,8 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   };
   // AC1 (US-EDIT-051): the server streams its own steps; while a generation is followed client-side, say what is happening.
   const pendingLabel = toolName === 'generate-background' ? 'Making 3 backdrops… this takes about 20 seconds' : 'Loading result…';
-  if (!resolved) return current ? <p className="v3-assistant-reply" role="status">{pendingLabel}</p> : null;
+  // The latest generation step replaces the static sentence once one arrives.
+  if (!resolved) return current ? <p className="v3-assistant-reply" role="status">{step ? <AssistantText text={step} /> : pendingLabel}</p> : null;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
     <p><AssistantText text={resolved.message} /></p>
