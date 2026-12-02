@@ -32,7 +32,7 @@ export function focalPointToCrop(focal: FocalPoint, image: Size, box: Size): Ima
   // Prefer exact centring. At a boundary, retain the largest crop and shift it inside.
   const centredHeight = Math.min(maxHeight, 2 * Math.min(cx, image.width - cx) / aspect,
     2 * Math.min(cy, image.height - cy));
-  const height = centredHeight > 0 ? centredHeight : maxHeight;
+  const height = Math.max(centredHeight, 0.6 * maxHeight);
   const width = height * aspect;
   if (![width, height].every(v => Number.isFinite(v) && v > 0)) return null;
   return {

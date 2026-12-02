@@ -74,6 +74,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const [result, setResult] = useState<{ variants: Variant[]; index: number } | null>(null);
   const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
   const [photoResult, setPhotoResult] = useState<{ patch: Partial<ImageElement>; title: string } | null>(null);
+  const [photoRetry, setPhotoRetry] = useState<string | null>(null);
   const photoCards = useMemo(() => [{ name: photoResult?.title ?? 'Photo adjustment' }], [photoResult]);
   const [toast, setToast] = useState<string | null>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
@@ -86,7 +87,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const reset = useCallback(() => {
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
-    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null); setPhotoRetry(null);
   }, [element.id]);
 
   useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
@@ -203,7 +204,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     const controller = new AbortController();
     run.current = controller;
     clearElementPreview(element.id);
-    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setPhotoResult(null); setMenuOpen(null);
+    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setPhotoResult(null); setMenuOpen(null); setPhotoRetry(null);
     const show = (patch: Partial<ImageElement>) => {
       if (!controller.signal.aborted && useCanvasStore.getState().elements.find(item => item.id === element.id) === element
         && previewElementPatch(element.id, patch)) setPhotoResult({ patch, title });
@@ -222,7 +223,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     setBusy(true);
     const timer = setTimeout(() => {
       controller.abort();
-      if (run.current === controller) { run.current = null; setBusy(false); setNotice(PHOTO_ERROR); }
+      if (run.current === controller) { run.current = null; setBusy(false); setNotice(PHOTO_ERROR); setPhotoRetry(title); }
     }, REQUEST_TIMEOUT_MS);
     try {
       // Measure the same original image that vision receives, in original-image pixels.
@@ -250,10 +251,10 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       const tool = last.find(part => part.type === 'tool-call' && part.toolName === 'photo-adjust');
       const data = tool?.type === 'tool-call' ? tool.result as { kind?: unknown; focalPoint?: { x: number; y: number } } | null : null;
       const crop = data?.kind === 'photo-adjust' && data.focalPoint ? focalPointToCrop(data.focalPoint, natural, element) : null;
-      if (last.some(part => part.type === 'error') || !crop) { setNotice(PHOTO_ERROR); return; }
+      if (last.some(part => part.type === 'error') || !crop) { setNotice(PHOTO_ERROR); setPhotoRetry(title); return; }
       show({ crop });
     } catch {
-      if (!controller.signal.aborted) setNotice(PHOTO_ERROR);
+      if (!controller.signal.aborted) { setNotice(PHOTO_ERROR); setPhotoRetry(title); }
     } finally {
       clearTimeout(timer);
       if (run.current === controller) { run.current = null; setBusy(false); }
@@ -334,8 +335,9 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
         </form>
         {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
         {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
+        {photoRetry && notice === PHOTO_ERROR && !busy && <button type="button" onClick={() => void adjustPhoto(photoRetry)}>Try again</button>}
         {photoResult && <ResultCard title={photoResult.title} variants={photoCards} activeIndex={0} changed={[photoResult.patch.crop ? 'Framing' : 'Light']} notTouched={['Photo content', 'Box size']}
-          costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={reset} />}
+          costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={() => void adjustPhoto(photoResult.title)} />}
         {result && current && <>
           {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button> · Free</p>}
           <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
