@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
-import { ASSISTANT_CREDITS } from '@shared/assistant';
 import type { CanvasElement, TextElement } from '../../../../../lib/canvasTypes';
 import { measureTextElementHeight } from '../../../../../lib/canvasExport';
 import { fitTextToBox } from '../../../../../lib/v3FitText';
@@ -13,6 +12,7 @@ import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
 import { streamAssistantRun, type AssistantPart } from '../assistantAdapter';
 import { getAssistantContext } from '../assistantContext';
 import { ResultCard } from '../ResultCard';
+import { costLabelFor } from '../assistantCost';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
 import './v3-quick-edit.css';
@@ -54,8 +54,6 @@ function menusFor(element: CanvasElement): QuickEditMenu[] {
   if (element.type === 'image') return QUICK_EDIT_MENUS.photo;
   return [];
 }
-
-const costLabel = (credits: number) => (credits === 0 ? 'Free' : credits === 1 ? '1 credit' : `${credits} credits`);
 
 export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; onOpenListing?: () => void }) {
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
@@ -213,7 +211,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   };
 
   const menus = linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
-  const credits = costLabel(ASSISTANT_CREDITS['rewrite-text']);
+  const credits = costLabelFor('rewrite-text');
   const linkedValue = element.type === 'text' ? element.content : '';
   const current = result?.variants[result.index];
 
@@ -237,7 +235,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
           {menus.map(menu => <div key={menu.label} className="v3-quick-edit-menu">
             <button type="button" aria-label={menu.label} aria-haspopup="menu" aria-expanded={menuOpen === menu.label} disabled={busy}
               onClick={() => setMenuOpen(menuOpen === menu.label ? null : menu.label)}>{menu.label}</button>
-            {menu.options.some(isFitOption) && <span>Free</span>}
+            {/* Fit to box runs locally and never reaches the Assistant, so it is always free. */}
+            <span>{menu.options.some(isFitOption) || !menu.options[0] ? 'Free' : costLabelFor(menu.options[0].action.actionId)}</span>
             {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
               {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
                 onClick={() => isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{option.label}</button>)}
