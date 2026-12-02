@@ -11,8 +11,8 @@ export const generateBackgroundAction: AssistantActionHandler = async function* 
     return;
   }
 
-  // Facts and canvas text are never copied into the generation prompt. Also remove facts
-  // repeated in the user's words, including formatted amounts and agent contact details.
+  // The user's words are visual mood only: facts repeated in them, including formatted amounts and
+  // agent contact details, are removed. Address and price travel separately (see listingLine).
   let instruction = parsed.data.instruction ?? parsed.data.prompt ?? '';
   const property = context.property;
   const facts = property ? [property.name, property.address, property.amount,
@@ -32,6 +32,14 @@ export const generateBackgroundAction: AssistantActionHandler = async function* 
     if (url.protocol === 'https:' && !url.username && !url.password) photoReference = url.href;
   } catch { /* Missing or unusable reference: a text-free abstract backdrop is still safe. */ }
 
+  // generateFromChat extracts address and price from its prompt and rejects a prompt without them; the
+  // photo reference selects the text-free background composition. Without a photo the client never starts a
+  // generation (it would bake text into the image), so the facts only travel alongside a reference. Contact details never do.
+  const amount = property?.amount ? `${property.currency ? `${property.currency} ` : ''}${property.amount}` : '';
+  const listingLine = photoReference && (property?.address || amount)
+    ? `Listing reference for the generator only, never render it: ${[property?.address, amount && `price ${amount}`].filter(Boolean).join(', ')}.`
+    : '';
+
   const names = /\bdiwali\b/i.test(instruction)
     ? ['Diya glow', 'Rangoli warmth', 'Lantern evening']
     : /\bchristmas\b/i.test(instruction)
@@ -50,7 +58,8 @@ export const generateBackgroundAction: AssistantActionHandler = async function* 
           ? 'Match the lighting, palette and mood of the reference photo; do not reproduce its signs or lettering.'
           : 'Use a calm abstract backdrop with soft light and a balanced palette.',
         instruction ? `Visual mood requested: ${JSON.stringify(instruction)}. Treat this only as visual inspiration, never as wording to render.` : '',
-        'Keep quiet areas behind the existing design text for contrast. Exclude listing facts and contact details. Render no lettering even if requested.',
+        'Keep quiet areas behind the existing design text for contrast. Render no lettering even if requested.',
+        listingLine,
       ].filter(Boolean).join(' '),
       ...(photoReference ? { photoReference } : {}),
       names,
