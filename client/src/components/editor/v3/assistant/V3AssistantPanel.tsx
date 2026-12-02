@@ -6,7 +6,7 @@ import {
 import { ArrowUp, ChevronDown, ChevronUp, History, House, PanelRightClose, Plus, Sparkles, Square } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import type { AssistantActionId } from '@shared/assistant';
+import { ASSISTANT_ACTION_IDS, type AssistantActionId } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
@@ -44,6 +44,7 @@ function questionSource(messages: readonly ThreadMessage[], index: number, origi
   const before = messages.slice(0, index).filter(message => message.role === 'user').length;
   return origin && origin.userCount === before ? origin.actionId : undefined;
 }
+const assistantActionIds: ReadonlySet<string> = new Set(ASSISTANT_ACTION_IDS);
 const VERSIONS = ['Open house', 'Sold', 'Price improved'] as const;
 // Errors after which the user's request text goes back into the composer (AC6: request kept, draft kept on network loss).
 const KEEP_REQUEST = new Set(['unavailable', 'network', 'ended_early', 'http', 'model_unavailable', 'internal']);
@@ -73,18 +74,22 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   const last = thread.messages[thread.messages.length - 1];
   const messageId = React.useContext(MessageIdContext);
   const origin = React.useContext(StarterOriginContext);
-  const askingTime = questionSource(thread.messages, thread.messages.findIndex(message => message.id === messageId), origin.current) === 'make-version';
+  const source = questionSource(thread.messages, thread.messages.findIndex(message => message.id === messageId), origin.current);
+  const askingTime = source === 'make-version';
   // The open-house answer is an action request, not a chat message to be re-routed.
   const reply = (text: string, args?: Record<string, unknown>) => runtime.thread.append(askingTime && args
     ? { ...openHouseAnswer(args), content: [{ type: 'text', text }] }
     : { role: 'user', content: [{ type: 'text', text }] });
   // Only the latest message's question is answerable; earlier (even identical) questions show no chips.
   const open = last?.role === 'assistant' && last.id === messageId;
+  // An answer costs what the asking action costs; answering a routed chat question is free.
+  const answerCost = assistantActionIds.has(source ?? '') ? costLabelFor(source as AssistantActionId) : 'Free';
+  const cost = (label: string) => <span className="v3-cost" style={{ marginLeft: 6, fontSize: 11, color: 'var(--v3-muted)' }}>{label}</span>;
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
-      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} /></button>)}
-      <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip</button>
+      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} />{cost(answerCost)}</button>)}
+      <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip{cost('Free')}</button>
     </div>}
   </div>;
 }
@@ -223,7 +228,8 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   const activeId = useV3Assistant(state => state.activeId);
   const thread = useThreadState(runtime);
   const quota = useAssistantQuota();
-  const outOfCredits = quota?.remaining === 0;
+  // Only a settled server answer of 0 blocks paid actions; a refetch in flight unblocks them (AC5).
+  const outOfCredits = quota?.remaining === 0 && !quota.stale;
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [pending, setPending] = useState<Starter | null>(null);
@@ -439,7 +445,7 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
               const { pending, applied } = useV3ListingStore.getState().snapshot;
               const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
               runStarter({ label: version, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } });
-            }}>{version}</button>)}
+            }}>{version}<span className="v3-assistant-cost v3-cost" data-free={!isPaidAction('make-version')}>{costLabelFor('make-version')}</span></button>)}
           </div>}
         </>}
       </div>
