@@ -216,6 +216,60 @@ describe('AC3 linked fact guard', () => {
   });
 });
 
+// Review gap Contract: detached element is free text (menus + free selection even with stale binding)
+describe('detached element is free text', () => {
+  it('shows Wording + Language and sends no slot', async () => {
+    fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
+    bindElement('property.price');
+    useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, detached: [element.id] } }));
+    mount(); await openBox();
+    expect(labelled(box()!, 'Wording')).toBeTruthy();
+    expect(labelled(box()!, 'Language')).toBeTruthy();
+    expect(labelled(box()!, 'Open Listing')).toBeUndefined();
+    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    expect(bodyOf(0).selection).toEqual([{ id: element.id, type: 'text', text: ORIGINAL }]);
+    expect(bodyOf(0).selection[0].slot).toBeUndefined();
+  });
+});
+
+// Review gap Contract: style request on linked fact shows the server's non-refusal response, no refusal copy
+describe('linked style request renders the server response', () => {
+  it('"make the price bigger" with a server question shows the question and no Listing refusal', async () => {
+    const QUESTION = 'How much bigger should the price be?';
+    element = { ...element, content: '₹1.45 Cr' }; select([element.id], [element]); bindElement('property.price');
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'text', text: QUESTION }, { type: 'done' }]));
+    mount(); await openBox();
+    typeInto('make the price bigger');
+    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    expect(box()!.textContent).toContain(QUESTION);
+    expect(document.body.textContent).not.toMatch(/come from Listing\. Change them/);
+    expect(box()!.textContent).not.toMatch(/Change them in Listing/);
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: '₹1.45 Cr' });
+  });
+});
+
+// Review gap Contract: box stays inside the viewport when the element is near the bottom
+describe('positioning', () => {
+  it('top + height <= window.innerHeight for an element near the viewport bottom', async () => {
+    const H = 600, BOX_H = 220;
+    vi.stubGlobal('innerHeight', H);
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const isBox = this.hasAttribute('data-v3-quick-edit');
+      const h = isBox ? BOX_H : 30;
+      const top = isBox ? 0 : H - 40;
+      return { x: 100, y: top, left: 100, top, width: 300, height: h, right: 400, bottom: top + h, toJSON() {} } as DOMRect;
+    });
+    try {
+      mount(); await openBox();
+      const el = box()!;
+      const top = parseFloat(el.style.top);
+      expect(Number.isFinite(top)).toBe(true);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top + BOX_H).toBeLessThanOrEqual(H);
+    } finally { spy.mockRestore(); }
+  });
+});
+
 // AC4 / TC-03 Contract:
 //   Expected: server `handover` => openAssistant draft filled, Quick edit closed, toast shown, nothing auto-runs (no 2nd POST)
 describe('AC4 hand-over to the Assistant panel', () => {

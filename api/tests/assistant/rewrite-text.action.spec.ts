@@ -175,6 +175,66 @@ describe('AC11 slot resolved from the stored design, not the client', () => {
   });
 });
 
+// Review gap 1 Contract: server uses stored FULL text; summary truncated at 500
+describe('long text (>500 chars) uses the stored full text', () => {
+  it('prompt contains the tail of the stored 800-char text; selection summary is truncated', async () => {
+    const full = 'a'.repeat(792) + 'TAILMARK';
+    storedDesign({ elements: [{ id: 't1', type: 'text', content: full }] });
+    const summary = { id: 't1', type: 'text', text: full.slice(0, 500) };
+    expect(summary.text).not.toContain('TAILMARK');
+    const { results } = await run({ targetId: 't1', tone: 'shorter' }, [summary]);
+    expect(results).toHaveLength(1);
+    expect(h.streamText.mock.calls[0][0]).toContain('TAILMARK');
+  });
+});
+
+// Review gap 2 Contract: binding under propertyData.canvasDesign.canvasData is honoured (AC11)
+describe('AC11 binding under propertyData.canvasDesign.canvasData', () => {
+  const nested = (cd: unknown) => {
+    const row = { id: 'd1', canvasData: null, propertyData: { canvasDesign: { canvasData: cd } } };
+    h.db.infographic.findFirst.mockResolvedValue(row);
+    h.db.infographic.findUnique.mockResolvedValue(row);
+  };
+  const refused = (events: AssistantEvent[], results: unknown[]) => {
+    expect(results).toHaveLength(0);
+    expect(events.some(e => e.type === 'text' && /listing/i.test(e.text))).toBe(true);
+    expect(h.streamText).not.toHaveBeenCalled();
+  };
+  it('elements[].slot nested => refused', async () => {
+    nested({ elements: [{ id: 't1', type: 'text', content: 'x', slot: 'property.price' }] });
+    const { events, results } = await run({ targetId: 't1', tone: 'shorter' }, [free]);
+    refused(events, results);
+  });
+  it('v3Listing.bindings nested => refused', async () => {
+    nested({ elements: [{ id: 't1', type: 'text', content: 'x' }], v3Listing: { bindings: { t1: { slot: 'agent.phone' } } } });
+    const { events, results } = await run({ targetId: 't1', tone: 'shorter' }, [free]);
+    refused(events, results);
+  });
+});
+
+// Review gap 3 Contract: a detached element is free text
+describe('detached element is free text', () => {
+  it('v3Listing.detached containing the id (stale binding + slot present) => rewrite proceeds', async () => {
+    storedDesign({
+      elements: [{ id: 't1', type: 'text', content: ORIGINAL, slot: 'property.price' }],
+      v3Listing: { bindings: { t1: { slot: 'property.price' } }, detached: ['t1'] },
+    });
+    const { results } = await run({ targetId: 't1', tone: 'shorter' }, [free]);
+    expect(h.streamText).toHaveBeenCalledTimes(1);
+    expect(results).toHaveLength(1);
+    expect((results[0].data as { variants: unknown[] }).variants).toHaveLength(3);
+  });
+  it('negative: detached lists a different id => still refused', async () => {
+    storedDesign({
+      elements: [{ id: 't1', type: 'text', content: 'x' }],
+      v3Listing: { bindings: { t1: { slot: 'property.price' } }, detached: ['other'] },
+    });
+    const { results } = await run({ targetId: 't1', tone: 'shorter' }, [free]);
+    expect(results).toHaveLength(0);
+    expect(h.streamText).not.toHaveBeenCalled();
+  });
+});
+
 // AC3/AC10 Contract: a slot-bound selection item (client-reported) is also refused, no model call.
 describe('AC10 client-reported linked target', () => {
   it('selection item with slot property.price => refused, no model call', async () => {
