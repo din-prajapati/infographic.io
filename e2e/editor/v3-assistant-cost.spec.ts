@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 // US-EDIT-008 TC-01/02/03. Vite only: every /api call is mocked, including GET /infographics/generations/usage/quota.
+// D8 (owner, 2026-12-02): Generate a background ships hidden (GENERATE_BACKGROUND_ENABLED = false, BL-66), so these
+// assert the shipped behaviour: no paid pill. The enabled-pill cost / 0-left cases are covered in V3AssistantPanel.spec.tsx.
 const id = 'c' + '8'.repeat(24);
 const base = { rotation: 0, opacity: 1, locked: false, visible: true };
 const headline = { ...base, id: 'headline', type: 'text', name: 'Headline', x: 60, y: 60, width: 500, height: 60, zIndex: 1, content: 'Lake View Villa', fontFamily: 'Arial', fontSize: 28, fontWeight: 400, bold: false, italic: false, underline: false, strikethrough: false, color: '#123E62', align: 'left', lineHeight: 1.2, textTransform: 'none', listStyle: 'none' };
@@ -26,17 +28,19 @@ async function setup(page: Page, quota: Quota) {
   return panel;
 }
 
-test('TC-EDIT-008-01 pills show Free / 1 credit and the header shows "3 of 3 left this month"', async ({ page }) => {
+test('TC-EDIT-008-01 pills show Free and the header shows "3 of 3 left this month"; no Generate a background pill (D8)', async ({ page }) => {
   const p = await setup(page, { remaining: 3, limit: 3 });
   await expect(p.getByText('3 of 3 left this month')).toBeVisible();
   await expect(p.getByRole('button', { name: /^Design ideas from my listing\s*Free$/ })).toBeVisible();
-  await expect(p.getByRole('button', { name: /^Generate a background\s*1 credit$/ })).toBeVisible();
-  await expect(p.getByRole('button', { name: /^Generate a background/ })).toBeEnabled();
+  await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
 });
 
-test('TC-EDIT-008-02 quota 0 disables Generate a background with See plans; Design ideas stays enabled', async ({ page }) => {
+test('TC-EDIT-008-02 quota 0 shows See plans; Design ideas and a typed backdrop request stay enabled (D8)', async ({ page }) => {
   const p = await setup(page, { remaining: 0, limit: 3 });
-  await expect(p.getByRole('button', { name: /^Generate a background/ })).toBeDisabled();
+  await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
+  await p.getByRole('textbox', { name: 'Ask the Assistant' }).fill('a Diwali backdrop');
+  await expect(p.locator('.v3-assistant-send')).toContainText('Free');
+  await expect(p.locator('.v3-assistant-send')).toBeEnabled();
   const plans = p.getByRole('link', { name: /0 left this month.*See plans/ });
   await expect(plans).toBeVisible();
   await expect(plans).toHaveAttribute('href', '/pricing');
@@ -45,7 +49,6 @@ test('TC-EDIT-008-02 quota 0 disables Generate a background with See plans; Desi
 
 test('TC-EDIT-008-03 quota endpoint 500 hides the count and leaves actions enabled', async ({ page }) => {
   const p = await setup(page, 'error');
-  await expect(p.getByRole('button', { name: /^Generate a background/ })).toBeEnabled();
   await expect(p.getByRole('button', { name: /^Design ideas from my listing/ })).toBeEnabled();
   await expect(p.getByText(/left this month/)).toHaveCount(0);
 });

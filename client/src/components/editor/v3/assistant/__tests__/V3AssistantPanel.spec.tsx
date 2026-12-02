@@ -17,6 +17,8 @@ import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { loadTemplateById } from '../../../../../lib/storage';
 import { RESULT_RESOLVERS } from '../resolvers';
 
+// D8: Generate a background ships off; these tests cover the enabled path.
+vi.mock('../assistantFeatures', () => ({ GENERATE_BACKGROUND_ENABLED: true }));
 vi.mock('../../../../../lib/storage', async importOriginal => ({ ...(await importOriginal<object>()), loadTemplateById: vi.fn() }));
 
 // US-EDIT-008 AC1 (orchestrator, 2026-12-02): chips carry their cost in a `.v3-cost` span; label assertions read the

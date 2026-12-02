@@ -9,6 +9,8 @@ import { ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS } from '@shared/assistant';
 import { costLabelFor, detectTypedCost } from '../assistantCost';
 
 const mockCredits = vi.hoisted(() => ({ value: undefined as undefined | Record<string, number> }));
+// D8: Generate a background ships off; these tests cover the enabled path.
+vi.mock('../assistantFeatures', () => ({ GENERATE_BACKGROUND_ENABLED: true }));
 vi.mock('@shared/assistant', async importOriginal => {
   const actual = await importOriginal<typeof import('@shared/assistant')>();
   return { ...actual, ASSISTANT_CREDITS: new Proxy(actual.ASSISTANT_CREDITS, { get: (t, k) => (mockCredits.value && k in mockCredits.value ? mockCredits.value[k as string] : (t as any)[k]) }) };
