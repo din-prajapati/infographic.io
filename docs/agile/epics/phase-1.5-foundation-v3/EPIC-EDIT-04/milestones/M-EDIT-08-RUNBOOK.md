@@ -130,6 +130,8 @@ ORION agents are pinned to Sonnet: Opus runs need an explicit `model: opus` over
 
 ## 4 · Before the milestone PR
 
+> **2026-12-02:** the Gemini CLI no longer works for individual accounts (`IneligibleTierError` — Google moved it to Antigravity). Whole-milestone verification uses **`codex verify`** instead (same command, `codex` engine); Gemini reviews are replaced by Codex or a Claude Opus reviewer-agent, keeping author ≠ reviewer.
+
 ```bash
 scripts/agents/run-engine.sh gemini verify M-EDIT-08 --branch feat/edit/m-08-ai-assistant --base main
 ```

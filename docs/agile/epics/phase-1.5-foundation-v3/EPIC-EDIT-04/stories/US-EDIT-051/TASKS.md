@@ -10,7 +10,7 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-051](./STORY.md) · **Branch:** `feat/edit/us-edit-051-generate-background` · **PR:** #_____
 > **PR scope:** Fill the `generate-background` action and `background` resolver; reuse the existing generation endpoints.
 
-> **Wave B′ scope (2026-12-01, engine swap): Codex implements T1 ONLY** — `generate-background.action.ts` (text-free prompt builder; NO charging, NO generation call) + `api/tests/assistant/generate-background.action.spec.ts`. Do NOT touch `resolvers/background.ts` — Claude Opus does T2 (generation start, quota, preview) after 023 merges.
+> **Wave E (2026-12-02): T1 done by Codex; Claude Opus implements T2** — `resolvers/background.ts` (stub from US-EDIT-023): start the existing generation, follow status/variations, background-only candidates, Keep, quota error mapping, and the result-card "1 credit used · N left" line (moved here from US-EDIT-008 AC3).
 
 
 - [ ] **Brain** — spec §4 calls 13–14; UX spec §7 (Partial/failed, Quota unavailable rows).
@@ -41,6 +41,7 @@ updated: 2026-12-01
 | `e2e/editor/v3-assistant-background.spec.ts` | T3 | new |
 | `shared/assistant.ts` | T1 | generate-background args: instruction?, photoReference? (approved 2026-12-01; same `instruction` field as US-EDIT-023) |
 | `api/tests/assistant/assistant.service.spec.ts` | T3 | retire stub-era `unavailable` assertions now that the handler is real (orchestrator, 2026-12-02) |
+| `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | render the credit-used line on paid results (approved 2026-12-02) |
 
 ## Test Commands
 
