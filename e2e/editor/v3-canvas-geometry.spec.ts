@@ -51,4 +51,11 @@ test('a kept Re-centre crop fills its frame when the photo is larger than the bo
     const img = await art(page).locator('img').boundingBox();
     return !!img && img.x <= frame!.x + 1 && img.y <= frame!.y + 1 && img.x + img.width >= frame!.x + frame!.width - 1 && img.y + img.height >= frame!.y + frame!.height - 1;
   }).toBe(true);
+  // Codex review (PR #107): coverage alone does not prove centring. The mocked photo is 2000x1000 with a red square
+  // centred at (1400, 400) = the focal point (0.7, 0.4); with this box the crop centres it exactly, so the square's
+  // centre must land at the frame's centre.
+  const img = (await art(page).locator('img').boundingBox())!;
+  const subjectX = img.x + img.width * 0.7, subjectY = img.y + img.height * 0.4;
+  expect(Math.abs(subjectX - (frame!.x + frame!.width / 2))).toBeLessThan(frame!.width * 0.03);
+  expect(Math.abs(subjectY - (frame!.y + frame!.height / 2))).toBeLessThan(frame!.height * 0.03);
 });
