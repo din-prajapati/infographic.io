@@ -119,6 +119,7 @@ facts, generate a background without touching the text, and is stopped at Export
 - **Gates:** check, api assistant (176), client vitest and E2E (2) pass except makeVersion TC-05.
 - **Notes:** TC-05 fixture defect: expects '$850,000' but formatListingPrice gives 'US$850,000' for USD/US; not edited. Tests not committed; no commit made.
 - **Review round 1 (2026-12-02):** server maps instruction labels, caps time/CTA, formats price, logs reason code; panel sends open-house answer/Skip as actions and pendingPrice. Two older api tests (raw price text) contradict the pinned formatted-price test.
+- **Review round 2 (2026-12-02):** version built from applied record plus target changes only (status, CTA, price for Price improved incl. overridden price); price-first is a make-version-notice with Open Listing; client sends pendingPrice only when pending differs from applied; invalid listing shows a couldn't-make-version failure.
 
 ## Implementation Update — 2026-10-31
 
