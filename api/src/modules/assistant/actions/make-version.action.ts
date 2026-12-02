@@ -1,18 +1,29 @@
+import { Logger } from '@nestjs/common';
 import { assistantActionArgsSchemas } from '@shared/assistant';
+import { formatListingPrice } from '@shared/listingWorkflow';
 import { AssistantLlmService } from '../assistant-llm.service';
 import type { AssistantActionHandler } from './registry';
+
+const logger = new Logger('MakeVersionAction');
+const LABEL_KINDS = { 'open house': 'open-house', sold: 'sold', 'price improved': 'price-improved' } as const;
+const MAX_TIME = 22;
+const MAX_CTA = 40;
 
 /** Produces a proposal only. The client stages it through Listing when the user chooses Keep. */
 export const makeVersionAction: AssistantActionHandler = async function* ({ args, context, user, signal }) {
   if (signal.aborted) return;
   const parsed = assistantActionArgsSchemas['make-version'].safeParse(args);
-  if (!parsed.success || !parsed.data.kind) {
+  const labelKind = parsed.success && !parsed.data.kind && parsed.data.instruction
+    ? LABEL_KINDS[parsed.data.instruction.trim().toLowerCase() as keyof typeof LABEL_KINDS] : undefined;
+  const kind = parsed.success ? parsed.data.kind ?? labelKind : undefined;
+  if (!parsed.success || !kind) {
     yield { type: 'error', code: 'unavailable', message: 'Choose Open house, Sold, or Price improved to make a version.' };
     yield { type: 'done' };
     return;
   }
 
-  const { kind, time, skip, pendingPrice } = parsed.data;
+  const { time: rawTime, skip, pendingPrice } = parsed.data;
+  const time = rawTime?.trim() || undefined;
   if (kind === 'open-house' && !time && !skip) {
     yield { type: 'question', text: 'When is the open house?' };
     yield { type: 'done' };
@@ -22,7 +33,7 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
   if (kind === 'price-improved' && (!pendingPrice || pendingPrice === context.property?.amount)) {
     yield {
       type: 'text',
-      text: `Update the price in Listing first. Your listing still says ${context.property?.amount ?? 'no price'}.`,
+      text: `Update the price in Listing first. Your listing still says ${(context.property && formatListingPrice({ ...context.property } as unknown as Parameters<typeof formatListingPrice>[0])) || 'no price'}.`,
     };
     yield { type: 'done' };
     return;
@@ -30,8 +41,14 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
 
   const data: { kind: 'make-version'; status: string; ctaText?: string; assumed?: string; price?: string; note?: string } = {
     kind: 'make-version',
-    status: kind === 'sold' ? 'SOLD' : kind === 'price-improved' ? 'PRICE IMPROVED' : `OPEN HOUSE${!skip && time ? ` · ${time}` : ''}`,
+    status: kind === 'sold' ? 'SOLD' : kind === 'price-improved' ? 'PRICE IMPROVED' : 'OPEN HOUSE',
   };
+  if (kind === 'open-house' && !skip && time) {
+    // Statuses must fit one line on the narrowest template (35 characters).
+    const shown = time.length > MAX_TIME ? `${time.slice(0, MAX_TIME - 1).trimEnd()}…` : time;
+    data.status = `OPEN HOUSE · ${shown}`;
+    if (shown !== time) data.assumed = 'The open house time was shortened to fit.';
+  }
   if (kind === 'open-house' && skip) data.assumed = 'The open house time was left off.';
   if (kind === 'price-improved') {
     data.price = pendingPrice;
@@ -51,12 +68,14 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
           text += chunk;
           if (text.length > 500) throw new Error('CTA reply too long');
         }
-        return text.trim();
+        return text.trim().replace(/^["'“‘]+|["'”’]+$/g, '').trim();
       }, MODEL_TIMEOUT_MS, signal);
       if (!ctaText) throw new Error('Empty CTA reply');
-      data.ctaText = ctaText;
-    } catch {
+      data.ctaText = ctaText.length > MAX_CTA ? `${ctaText.slice(0, MAX_CTA - 1).trimEnd()}…` : ctaText;
+    } catch (error) {
       if (signal.aborted) return;
+      // Reason code only: an error message could echo listing text.
+      logger.warn(`make-version CTA failed: ${error instanceof Error && error.name === 'ModelTimeoutError' ? 'timeout' : 'model_error'}`);
       // No CTA replacement means the client retains the original text, including on timeout.
       data.note = 'Button wording left as it was';
     }
