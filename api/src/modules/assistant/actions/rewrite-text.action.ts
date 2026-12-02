@@ -29,12 +29,23 @@ const MODE_BRIEF: Record<string, string> = {
   warmer: 'Make it warmer and friendlier, like a welcoming home. Keep every fact.',
 };
 
+/**
+ * The language label alone ("हिन्दी") is not enough: for short phrases the model answered in romanized Hindi.
+ * Name the language in English and the script it must be written in (found in manual TC-06, 2026-12-02).
+ */
+const LANGUAGE_BRIEF: Record<string, string> = {
+  'हिन्दी': 'Hindi (हिन्दी), written in Devanagari script — not in Latin letters',
+  'मराठी': 'Marathi (मराठी), written in Devanagari script — not in Latin letters',
+  'ગુજરાતી': 'Gujarati (ગુજરાતી), written in Gujarati script — not in Latin letters',
+  Hinglish: 'Hinglish: Hindi written in Latin letters',
+};
+
 function buildBrief(args: RewriteArgs): string | null {
   if (args.tone) {
     if (!isRewriteTone(args.tone)) return null;
     if (args.tone.startsWith('translate:')) {
       const language = args.tone.slice('translate:'.length);
-      return `Translate it into ${language}. Keep numbers, currency and names unchanged. For Hinglish, write Hindi in Latin letters.`;
+      return `Translate it into ${LANGUAGE_BRIEF[language] ?? language}. Keep numbers, currency and names unchanged.`;
     }
     return MODE_BRIEF[args.tone];
   }
