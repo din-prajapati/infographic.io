@@ -53,7 +53,10 @@ const typeInto = (value: string) => act(() => {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 });
 const escape = (target: Element) => act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
-const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => i.textContent?.trim() === label);
+// US-EDIT-008 AC1 (orchestrator, 2026-12-02): each option carries its cost in a `.v3-cost` span; options are found by
+// their label without it.
+const labelText = (i: Element) => { const c = i.cloneNode(true) as Element; c.querySelectorAll('.v3-cost').forEach(e => e.remove()); return c.textContent?.trim(); };
+const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => labelText(i) === label);
 
 let element: ReturnType<typeof createTextElement>;
 const mount = (el = element) => act(() => root.render(<V3ElementToolbar element={el} onEditImage={() => {}} />));
