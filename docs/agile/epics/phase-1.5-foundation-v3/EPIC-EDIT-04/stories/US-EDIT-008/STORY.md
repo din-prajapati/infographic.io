@@ -7,7 +7,7 @@ updated: 2026-12-01
 
 # Story Card — US-EDIT-008 — Cost on every AI action and the monthly allowance in the Assistant
 
-> **Status:** 🔲 Not Started — re-scoped and hardened 2026-12-01
+> **Status:** 🟡 In review — PR #106; Codex rounds 1–2 fixed; D8 flag hides the paid pill
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -32,7 +32,7 @@ updated: 2026-12-01
 
 - [x] **AC1 [happy-path]:** Every Assistant pill, chip, Quick edit menu option and Run/send button shows its cost label from `ASSISTANT_CREDITS` ("Free" or "1 credit"). No cost number is hard-coded in a component.
 - [x] **AC2 [happy-path]:** The panel header shows "N of M left this month" from the existing `GET /infographics/generations/usage/quota` (via `client/src/lib/api.ts`). No second quota mechanism is introduced.
-- [ ] **AC3 [happy-path]:** After a paid run completes, the count refreshes from the server (React Query invalidation); the result card shows "1 credit used · N left". A free run does not change it.
+- [x] **AC3 [happy-path]:** After a paid run completes, the count refreshes from the server (React Query invalidation); the result card shows "1 credit used · N left". A free run does not change it. *(Moved 2026-12-02 by D8: the receipt ships with the server-backed US-EDIT-051, BL-66. This story ships the quota refetch after a paid run.)*
 - [x] **AC4 [edge-case]:** With 0 left, paid pills/buttons are disabled with "0 left this month · See plans" linking to `/pricing`; free actions stay enabled.
 - [x] **AC5 [error-path]:** If the quota request fails or is slow, the header count is absent (never a wrong number) and actions stay enabled; the server's own quota enforcement decides.
 - [x] **AC6 [contract]:** A paid action starts only from an explicit press on a control that showed its cost (pill or Run); typing a paid request fills the box and puts the cost on Run (mockup v4 rule "Free runs at once; paid waits for Run").
