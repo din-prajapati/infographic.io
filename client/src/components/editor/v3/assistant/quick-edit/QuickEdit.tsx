@@ -148,7 +148,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       ...(context.designId ? { designId: context.designId } : {}),
       ...(context.propertyId ? { propertyId: context.propertyId } : {}),
       surface: 'quick-edit',
-      request: request.kind === 'message' ? request : { kind: 'action', actionId: request.actionId, args: { targetId: element.id, ...(element.type === 'text' ? { sourceText: element.content.slice(0, 5000) } : {}), ...request.args } },
+      request: request.kind === 'message' ? { ...request, ...(element.type === 'text' && !linkedSlot ? { sourceText: element.content.slice(0, 5000) } : {}) } : { kind: 'action', actionId: request.actionId, args: { targetId: element.id, ...(element.type === 'text' ? { sourceText: element.content.slice(0, 5000) } : {}), ...request.args } },
       selection: detached
         ? (context.selection ?? []).map(({ slot: _slot, ...item }) => item.id === element.id && element.type === 'text' ? { ...item, text: element.content.slice(0, 500) } : item)
         : context.selection ?? [],
