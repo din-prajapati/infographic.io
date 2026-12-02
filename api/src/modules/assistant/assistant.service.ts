@@ -290,6 +290,11 @@ export class AssistantService {
       }
       const action = routed.data as { actionId: string; args: unknown };
       requested = { actionId: action.actionId, args: action.args };
+      // The client knows its pending price; a typed Price improved request carries it to the handler.
+      const pendingPrice = body.request.pendingPrice;
+      if (pendingPrice && action.actionId === 'make-version' && action.args && typeof action.args === 'object' && !('pendingPrice' in action.args)) {
+        requested = { actionId: action.actionId, args: { ...action.args, pendingPrice } };
+      }
     }
 
     // Rule 0: only an allowlisted id with schema-valid args goes any further.
@@ -328,7 +333,8 @@ export class AssistantService {
 
     for await (const event of handler({ args: args.data, context, user, signal })) {
       if (event.type === 'error') state.outcome = event.code;
-      yield event;
+      // The client answers a make-version question as that action, whatever the question's wording.
+      yield event.type === 'question' && id.data === 'make-version' ? { ...event, actionId: id.data, args: { kind: 'open-house' } } : event;
     }
   }
 }
