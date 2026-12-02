@@ -10,7 +10,7 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-048](./STORY.md) · **Branch:** `feat/edit/us-edit-048-make-a-version` · **PR:** #_____
 > **PR scope:** Fill the `make-version` action and resolver stubs.
 
-> **Wave B′ scope (2026-12-01, engine swap): Codex implements T1 ONLY** — `make-version.action.ts` + `api/tests/assistant/make-version.action.spec.ts`. Do NOT create or edit `resolvers/makeVersion.ts` (US-EDIT-023 creates it); Claude does T2 after 023 merges. Use the shared timeout/child-signal helper for the CTA model call (runbook note).
+> **Wave C (2026-12-02): T1 done by Codex; Claude implements T2 now** — client resolver `resolvers/makeVersion.ts` (stub from US-EDIT-023), notice results via the panel (shape lands with US-EDIT-047; if absent, render a ResultCard error/notice).
 
 
 - [ ] **Brain** — spec §4 call 15, §7 (one question at most); mockup v4 scene 5.
