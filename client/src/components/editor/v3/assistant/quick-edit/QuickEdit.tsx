@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { ASSISTANT_CREDITS } from '@shared/assistant';
-import type { CanvasElement, TextElement } from '../../../../../lib/canvasTypes';
+import type { CanvasElement, TextElement, ImageElement } from '../../../../../lib/canvasTypes';
+import { brightenPatch, warmerPatch, focalPointToCrop } from '../../../../../lib/v3PhotoAdjust';
 import { measureTextElementHeight } from '../../../../../lib/canvasExport';
 import { fitTextToBox } from '../../../../../lib/v3FitText';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
@@ -15,6 +16,7 @@ import { getAssistantContext } from '../assistantContext';
 import { ResultCard } from '../ResultCard';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
+import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
 import './v3-quick-edit.css';
 
 export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
@@ -51,7 +53,7 @@ function overflowsBox(element: CanvasElement, content: string): boolean {
 
 function menusFor(element: CanvasElement): QuickEditMenu[] {
   if (element.type === 'text') return [...QUICK_EDIT_MENUS.text, ...QUICK_EDIT_MENUS.fit];
-  if (element.type === 'image') return QUICK_EDIT_MENUS.photo;
+  if (element.type === 'image' && !element.icon) return QUICK_EDIT_MENUS.photo;
   return [];
 }
 
@@ -71,6 +73,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [result, setResult] = useState<{ variants: Variant[]; index: number } | null>(null);
   const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
+  const [photoResult, setPhotoResult] = useState<{ patch: Partial<ImageElement>; title: string } | null>(null);
+  const photoCards = useMemo(() => [{ name: photoResult?.title ?? 'Photo adjustment' }], [photoResult]);
   const [toast, setToast] = useState<string | null>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -82,7 +86,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const reset = useCallback(() => {
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
-    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null);
   }, [element.id]);
 
   useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
@@ -110,7 +114,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     measure();
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
-  }, [open, host, element.id, result, fitResult, error, notice, linkedSlot]);
+  }, [open, host, element.id, result, fitResult, photoResult, error, notice, linkedSlot]);
 
   const variants = result?.variants;
   const cards = useMemo(() => variants?.map(({ name, content }) => ({
@@ -193,14 +197,93 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     if (fitted.status === 'too-long') setNotice('Still longer than the box at the smallest size');
   };
 
-  const submit = () => { const text = prompt.trim(); if (text && !busy) void send({ kind: 'message', text }); };
+  const adjustPhoto = async (title: string) => {
+    if (element.type !== 'image' || element.icon) return;
+    run.current?.abort();
+    const controller = new AbortController();
+    run.current = controller;
+    clearElementPreview(element.id);
+    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setPhotoResult(null); setMenuOpen(null);
+    const show = (patch: Partial<ImageElement>) => {
+      if (!controller.signal.aborted && useCanvasStore.getState().elements.find(item => item.id === element.id) === element
+        && previewElementPatch(element.id, patch)) setPhotoResult({ patch, title });
+    };
+    if (title === 'Brighten' || title === 'Warmer tone') {
+      show(title === 'Brighten' ? brightenPatch(element) : warmerPatch(element));
+      run.current = null;
+      return;
+    }
+    let imageUrl: string | undefined;
+    for (const source of [element.aiSourceUrl, element.src]) {
+      try { const url = new URL(source ?? ''); if (url.protocol === 'https:' && !url.username && !url.password) { imageUrl = source; break; } }
+      catch { /* Local sources stay in the browser. */ }
+    }
+    if (!imageUrl) { setNotice(PHOTO_UPLOAD); run.current = null; return; }
+    setBusy(true);
+    const timer = setTimeout(() => {
+      controller.abort();
+      if (run.current === controller) { run.current = null; setBusy(false); setNotice(PHOTO_ERROR); }
+    }, REQUEST_TIMEOUT_MS);
+    try {
+      // Measure the same original image that vision receives, in original-image pixels.
+      const natural = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+        const image = new Image();
+        const cleanup = () => { image.onload = null; image.onerror = null; controller.signal.removeEventListener('abort', abort); };
+        const abort = () => { cleanup(); reject(new Error('Aborted')); };
+        image.onload = () => { cleanup(); resolve({ width: image.naturalWidth, height: image.naturalHeight }); };
+        image.onerror = () => { cleanup(); reject(new Error('Image unavailable')); };
+        controller.signal.addEventListener('abort', abort, { once: true });
+        image.src = imageUrl!;
+      });
+      if (controller.signal.aborted) return;
+      const params = new URLSearchParams(window.location.search);
+      const context = getAssistantContext({ designId: params.get('designId') });
+      const subject = linkedSlot === 'agent.photo' ? 'face' : 'home';
+      let last: AssistantPart[] = [];
+      for await (const parts of streamAssistantRun({
+        ...(context.designId ? { designId: context.designId } : {}),
+        ...(context.propertyId ? { propertyId: context.propertyId } : {}),
+        surface: 'quick-edit', request: { kind: 'action', actionId: 'photo-adjust', args: { elementId: element.id, subject, imageUrl } },
+        selection: context.selection ?? [], idempotencyKey: newKey(),
+      }, { signal: controller.signal })) last = parts;
+      if (controller.signal.aborted) return;
+      const tool = last.find(part => part.type === 'tool-call' && part.toolName === 'photo-adjust');
+      const data = tool?.type === 'tool-call' ? tool.result as { kind?: unknown; focalPoint?: { x: number; y: number } } | null : null;
+      const crop = data?.kind === 'photo-adjust' && data.focalPoint ? focalPointToCrop(data.focalPoint, natural, element) : null;
+      if (last.some(part => part.type === 'error') || !crop) { setNotice(PHOTO_ERROR); return; }
+      show({ crop });
+    } catch {
+      if (!controller.signal.aborted) setNotice(PHOTO_ERROR);
+    } finally {
+      clearTimeout(timer);
+      if (run.current === controller) { run.current = null; setBusy(false); }
+    }
+  };
+
+  const submit = () => {
+    const text = prompt.trim();
+    if (!text || busy) return;
+    if (element.type === 'image') {
+      if (element.icon) return;
+      // Photo typing never reaches the general image/model router.
+      if (/\b(add|remove|erase|delete|replace|stage|furnish|re-?angle)\b|\b(angle|perspective|viewpoint|furniture)\b/i.test(text)) {
+        run.current?.abort(); run.current = null; clearElementPreview(element.id); setPhotoResult(null); setNotice(PHOTO_GUARD); return;
+      }
+      if (/\bbrighten\b/i.test(text)) void adjustPhoto('Brighten');
+      else if (/\bwarm(?:er)?\b/i.test(text)) void adjustPhoto('Warmer tone');
+      else if (/\b(re-?cent(?:re|er)|cent(?:re|er)|fram(?:e|ing))\b/i.test(text)) void adjustPhoto('Re-centre');
+      else setNotice(PHOTO_GUARD);
+      return;
+    }
+    void send({ kind: 'message', text });
+  };
   const pick = (index: number) => {
     if (!result) return;
     previewElementPatch(element.id, { content: result.variants[index].content });
     setResult({ ...result, index });
   };
   const keep = () => {
-    const patch = fitResult ?? (result ? { content: result.variants[result.index].content } : null);
+    const patch = photoResult?.patch ?? fitResult ?? (result ? { content: result.variants[result.index].content } : null);
     if (!patch) return { kept: false };
     const kept = commitElementPatch(element.id, patch);
     if (kept) reset();
@@ -212,8 +295,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     else window.dispatchEvent(new CustomEvent(OPEN_LISTING_EVENT));
   };
 
-  const menus = linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
-  const credits = costLabel(ASSISTANT_CREDITS['rewrite-text']);
+  const menus = element.type === 'image' ? menusFor(element) : linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
+  const credits = element.type === 'image' ? 'Free' : costLabel(ASSISTANT_CREDITS['rewrite-text']);
   const linkedValue = element.type === 'text' ? element.content : '';
   const current = result?.variants[result.index];
 
@@ -229,7 +312,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
           if (menuOpen) { setMenuOpen(null); return; }
           reset(); trigger.current?.focus();
         }}>
-        {linkedSlot ? <div className="v3-quick-edit-guard">
+        {linkedSlot && element.type === 'image' && !element.icon ? <div className="v3-quick-edit-guard"><p>{PHOTO_GUARD}</p></div> : linkedSlot && element.type === 'text' ? <div className="v3-quick-edit-guard">
           <p>{linkedValue || 'This'} comes from your listing. I can change how it looks, not what it says.</p>
           <button type="button" onClick={openListing}>Open Listing</button>
         </div> : null}
@@ -240,7 +323,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
             {menu.options.some(isFitOption) && <span>Free</span>}
             {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
               {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
-                onClick={() => isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{option.label}</button>)}
+                onClick={() => isPhotoOption(option) ? void adjustPhoto(option.label) : isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{isPhotoOption(option) && menu.label === 'Framing' && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label}</button>)}
             </div>}
           </div>)}
         </div>}
@@ -251,6 +334,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
         </form>
         {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
         {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
+        {photoResult && <ResultCard title={photoResult.title} variants={photoCards} activeIndex={0} changed={[photoResult.patch.crop ? 'Framing' : 'Light']} notTouched={['Photo content', 'Box size']}
+          costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={reset} />}
         {result && current && <>
           {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button> · Free</p>}
           <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
