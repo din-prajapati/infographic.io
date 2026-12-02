@@ -378,3 +378,37 @@ describe('menus registry', () => {
     expect(QUICK_EDIT_MENUS.photo).toEqual([]);
   });
 });
+
+// Codex round-2 AC2 Contract: rewrite request sends args.sourceText = CURRENT full canvas content, not the truncated summary.
+describe('AC2 sends current full content as args.sourceText', () => {
+  it('unsaved >500-char edit in the canvas store is sent in full', async () => {
+    const live = 'NEW UNSAVED WORDING ' + 'n'.repeat(700) + 'TAILMARK2';
+    element = { ...element, content: live };
+    select([element.id], [element]);
+    mount(); await openBox();
+    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    expect(posts()).toHaveLength(1);
+    expect(bodyOf(0).request.args.sourceText).toBe(live);
+    expect(bodyOf(0).selection[0].text.length).toBeLessThanOrEqual(500);
+  });
+});
+
+// Codex round-2 AC7 Contract: a stream that never answers times out client-side (<= 35 s) with the same error copy.
+describe('AC7 stalled rewrite', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  it('after the client timeout shows the error, keeps the prompt, element and history untouched', async () => {
+    mount(); await openBox();
+    typeInto('make it shorter please');
+    fetchMock.mockImplementationOnce(async () => new Response(new ReadableStream({ start() { /* never enqueues, never closes */ } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+    vi.useFakeTimers();
+    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(35_000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(posts()).toHaveLength(1);
+    expect(box()!.textContent).toContain("Couldn't rewrite this — try again");
+    expect(promptInput().value).toBe('make it shorter please');
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: ORIGINAL });
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+    expect(useV3ElementPreview.getState().preview).toBeNull();
+  });
+});

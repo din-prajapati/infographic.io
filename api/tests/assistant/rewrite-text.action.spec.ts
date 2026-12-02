@@ -300,3 +300,53 @@ describe('AC7 model failure', () => {
     if (!results.length) expect(thrown !== undefined || events.some(e => e.type === 'error')).toBe(true);
   });
 });
+
+// Codex round-2 AC11 Contract: ANY stored source binding (element.slot OR v3Listing.bindings) refuses, even if they conflict.
+describe('AC11 conflicting stored sources', () => {
+  const refused = (events: AssistantEvent[], results: unknown[]) => {
+    expect(results).toHaveLength(0);
+    expect(events.some(e => e.type === 'text' && /listing/i.test(e.text))).toBe(true);
+    expect(h.streamText).not.toHaveBeenCalled();
+  };
+  for (const [label, elSlot] of [['non-listing slot brand.accentColor', 'brand.accentColor'], ['no element slot', undefined]] as const) {
+    it(`element has ${label} but v3Listing.bindings says property.price => refused`, async () => {
+      storedDesign({
+        elements: [{ id: 't1', type: 'text', content: 'x', ...(elSlot ? { slot: elSlot } : {}) }],
+        v3Listing: { bindings: { t1: { slot: 'property.price' } } },
+      });
+      const { events, results } = await run({ targetId: 't1', tone: 'shorter' }, [free]);
+      refused(events, results);
+    });
+  }
+  it('reverse: element.slot = property.price with empty bindings => refused', async () => {
+    storedDesign({ elements: [{ id: 't1', type: 'text', content: 'x', slot: 'property.price' }], v3Listing: { bindings: {} } });
+    const { events, results } = await run({ targetId: 't1', tone: 'shorter' }, [free]);
+    refused(events, results);
+  });
+});
+
+// Codex round-2 AC2 Contract: args.sourceText (current unsaved text) wins over stored text; capped at 5000.
+describe('AC2 current text wins (args.sourceText)', () => {
+  it('prompt uses the unsaved sourceText incl. its tail, not the stored old wording', async () => {
+    storedDesign({ elements: [{ id: 't1', type: 'text', content: 'OLD WORDING ' + 'o'.repeat(600) }] });
+    const sourceText = 'NEW UNSAVED WORDING ' + 'n'.repeat(600) + 'TAILMARK2';
+    const { results } = await run({ targetId: 't1', tone: 'shorter', sourceText }, [{ id: 't1', type: 'text', text: sourceText.slice(0, 500) }]);
+    expect(results).toHaveLength(1);
+    const prompt = h.streamText.mock.calls[0][0] as string;
+    expect(prompt).toContain('NEW UNSAVED WORDING');
+    expect(prompt).toContain('TAILMARK2');
+    expect(prompt).not.toContain('OLD WORDING');
+  });
+
+  it('negative: sourceText over 5000 chars is unsupported, no model call', async () => {
+    const { events, results } = await run({ targetId: 't1', tone: 'shorter', sourceText: 'z'.repeat(5001) }, [free]);
+    expect(results).toHaveLength(0);
+    expect(events.find(e => e.type === 'error')).toMatchObject({ code: 'unsupported' });
+    expect(h.streamText).not.toHaveBeenCalled();
+  });
+
+  it('sourceText of exactly 5000 chars is accepted', async () => {
+    const { results } = await run({ targetId: 't1', tone: 'shorter', sourceText: 'z'.repeat(5000) }, [free]);
+    expect(results).toHaveLength(1);
+  });
+});
