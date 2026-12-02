@@ -114,14 +114,14 @@ describe('make-version: Price improved (AC3)', () => {
     noWrites();
   });
 
-  // AC3 Contract: Expected: one text event "Update the price in Listing first..." with current price, no result; Condition: no pendingPrice
-  it('without a pending price sends the price-first message with the current price and no result', async () => {
+  // AC3 Contract (updated 2026-12-02, orchestrator, per Codex review of #103): without pendingPrice the action returns a
+  // structured notice the client renders with Open Listing (not plain text); the message shows the FORMATTED price.
+  it('without a pending price returns the price-first notice with the formatted current price', async () => {
     const events = await run({ kind: 'price-improved' });
-    expect(events.some(e => e.type === 'result')).toBe(false);
-    const text = events.filter(e => e.type === 'text').map((e: any) => e.text).join(' ');
-    expect(text).toContain('Update the price in Listing first');
-    // Updated 2026-12-02 (orchestrator): the message shows the FORMATTED price (review contract, see the formatted-price test).
-    expect(text).toContain(formatListingPrice({ ...context.property } as any));
+    const data: any = (events.find(e => e.type === 'result') as any)?.data;
+    expect(data).toMatchObject({ kind: 'make-version-notice', action: 'open-listing' });
+    expect(data.message).toContain('Update the price in Listing first');
+    expect(data.message).toContain(formatListingPrice({ ...context.property } as any));
     expect(types(events).at(-1)).toBe('done');
     noWrites();
   });
@@ -195,13 +195,9 @@ describe('make-version: validation and cancellation', () => {
     });
   });
 
-  it('does not offer a price change when the pending amount equals the current price', async () => {
-    expect(await run({ kind: 'price-improved', pendingPrice: PRICE })).toEqual([
-      // Updated 2026-12-02 (orchestrator): formatted price, per the review contract.
-      { type: 'text', text: `Update the price in Listing first. Your listing still says ${formatListingPrice({ ...context.property } as any)}.` }, { type: 'done' },
-    ]);
-    expect(llmProbe.streamText).not.toHaveBeenCalled();
-  });
+  // Retired 2026-12-02 (orchestrator): 'does not offer a price change when the pending amount equals the current price'.
+  // Per the Codex review of #103 the CLIENT decides eligibility (pending vs applied); the server no longer compares
+  // pendingPrice with the saved Property. See the 'pendingPrice equal to context amount' test.
 
   it('returns a price proposal without calling the CTA model or mutating the context', async () => {
     const before = structuredClone(context);
@@ -324,5 +320,28 @@ describe('make-version: router to handler through AssistantService (review e)', 
     const events = await collect(await service.run({ user, body, signal: new AbortController().signal }));
     expect(result(events)).toMatchObject({ kind: 'make-version', status: 'SOLD' });
     expect(types(events)).not.toContain('error');
+  });
+});
+
+// ---- PR #103 Codex review blockers (added 2026-12-02) ----
+// Shape chosen: price-improved without pendingPrice => { type:'result', actionId:'make-version',
+//   data:{ kind:'make-version-notice', message:'Update the price in Listing first. ...', action:'open-listing' } } then done (no 'text' event).
+describe('make-version: client decides price eligibility (Codex review)', () => {
+  // Contract: Expected: a pendingPrice equal to context.property.amount is still a price proposal; Location: result; Condition: pendingPrice present
+  it('does not compare pendingPrice against context.property.amount', async () => {
+    expect(result(await run({ kind: 'price-improved', pendingPrice: PRICE }))).toEqual({ kind: 'make-version', status: 'PRICE IMPROVED', price: PRICE });
+  });
+  it('still works when the context property has a different (stale) amount', async () => {
+    expect(result(await run({ kind: 'price-improved', pendingPrice: '11500000' }))).toMatchObject({ status: 'PRICE IMPROVED', price: '11500000' });
+  });
+  // Contract: Expected: structured notice result with Open Listing action, no model call; Condition: no pendingPrice
+  it('without pendingPrice returns a structured make-version-notice with the open-listing action', async () => {
+    const events = await run({ kind: 'price-improved' });
+    expect(events).toEqual([
+      { type: 'result', actionId: 'make-version', data: { kind: 'make-version-notice', message: expect.stringContaining('Update the price in Listing first'), action: 'open-listing' } },
+      { type: 'done' },
+    ]);
+    expect(llmProbe.streamText).not.toHaveBeenCalled();
+    noWrites();
   });
 });

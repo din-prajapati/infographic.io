@@ -103,3 +103,71 @@ describe('US-EDIT-048 make-version resolver', () => {
     expect((resolveResult('make-version', null) as any).status).toBe('unavailable');
   });
 });
+
+// ---- PR #103 Codex review blockers (added 2026-12-02) ----
+describe('US-EDIT-048 Codex review: unrelated pending edits are not applied', () => {
+  const stage = (over: Partial<ListingRecord['property']>, agentPhone?: string) => {
+    const pending = record(over);
+    if (agentPhone) pending.agent.phone = agentPhone;
+    useV3ListingStore.setState({ snapshot: { ...useV3ListingStore.getState().snapshot, pending } });
+    return pending;
+  };
+  const untouched = ['price', 'phone'];
+  // Contract: Expected: Sold/Open house preview changes ONLY status (+CTA when ctaText); price/contact identical to committed design; Condition: pending price+contact+beds edits exist
+  for (const [name, data] of [['Sold', { kind: 'make-version', status: 'SOLD', ctaText: 'Thinking of selling?' }], ['Open house', { kind: 'make-version', status: 'OPEN HOUSE · Sun 4 pm', ctaText: 'Come and see it' }]] as const) {
+    it(`TC-09 ${name} preview ignores pending price/contact/specs edits`, () => {
+      load([...withStatus(), text('specs', 'property.specs', '3 bd · 2 ba · 1,800 sq ft')]);
+      stage({ amount: '700000', beds: '9' }, '555-9999');
+      const r = ready(data);
+      const els = candidate(r);
+      for (const id of [...untouched, 'specs']) expect(els.find(e => e.id === id)).toEqual(useCanvasStore.getState().elements.find(e => e.id === id));
+      expect(content(els, 'status')).toBe(data.status);
+      expect(content(els, 'cta')).toBe(data.ctaText);
+    });
+    it(`TC-09 ${name} Keep changes only status/CTA and leaves other pending edits pending`, () => {
+      load([...withStatus(), text('specs', 'property.specs', '3 bd · 2 ba · 1,800 sq ft')]);
+      const pending = stage({ amount: '700000', beds: '9' }, '555-9999');
+      const committed = useCanvasStore.getState().elements;
+      expect(ready(data).commit()).toMatchObject({ kept: true });
+      const now = useCanvasStore.getState().elements;
+      for (const id of [...untouched, 'specs']) expect(now.find(e => e.id === id)).toEqual(committed.find(e => e.id === id));
+      expect(content(now, 'status')).toBe(data.status);
+      const s = useV3ListingStore.getState().snapshot;
+      // other edits stay pending, not applied
+      expect(s.pending.property.amount).toBe(pending.property.amount);
+      expect(s.pending.property.beds).toBe('9');
+      expect(s.pending.agent.phone).toBe('555-9999');
+      expect(s.applied.property.amount).toBe('900000');
+      expect(s.applied.property.beds).toBe('3');
+      expect(s.applied.agent.phone).toBe('555-0100');
+      expect(s.applied.property.status).toBe(data.status);
+      expect(listingPendingChanges(s)).toBeGreaterThan(0);
+    });
+  }
+  // Contract: Expected: overridden price element shows the new pending price (preview and after Keep); Condition: snapshot.overrides has the price element id
+  it('TC-05b Price improved updates an OVERRIDDEN price element in preview and after Keep', () => {
+    load(withStatus());
+    useV3ListingStore.setState({ snapshot: { ...useV3ListingStore.getState().snapshot, overrides: { price: 'Custom $900k' } } });
+    const pending = stage({ amount: '850000' });
+    const price = formatListingPrice(pending.property);
+    const r = ready({ kind: 'make-version', status: 'PRICE IMPROVED', price });
+    expect(content(candidate(r), 'price')).toBe(price);
+    expect(r.commit()).toMatchObject({ kept: true });
+    expect(content(useCanvasStore.getState().elements, 'price')).toBe(price);
+    expect(content(useCanvasStore.getState().elements, 'status')).toBe('PRICE IMPROVED');
+  });
+  it('negative: non-price versions keep an overridden price element as drawn', () => {
+    load(withStatus());
+    useV3ListingStore.setState({ snapshot: { ...useV3ListingStore.getState().snapshot, overrides: { price: 'Custom $900k' } } });
+    stage({ amount: '850000' });
+    expect(candidate(ready({ kind: 'make-version', status: 'SOLD' })).find(e => e.id === 'price')).toEqual(useCanvasStore.getState().elements.find(e => e.id === 'price'));
+  });
+  // Notice payload from the server (shape: {kind:'make-version-notice', message, action:'open-listing'})
+  it('server make-version-notice renders as a notice with an Open Listing action and no candidates', () => {
+    const r: any = resolveResult('make-version', { kind: 'make-version-notice', message: 'Update the price in Listing first.', action: 'open-listing' });
+    expect(r.status).toBe('notice');
+    expect(r.message).toContain('Update the price in Listing first');
+    expect(r.actions).toEqual([expect.objectContaining({ label: 'Open Listing', action: 'open-listing' })]);
+    expect(r.candidates).toBeUndefined();
+  });
+});
