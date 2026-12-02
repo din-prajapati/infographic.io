@@ -49,6 +49,8 @@ updated: 2026-12-02
 
 ### Wave C implementation (2026-12-02)
 
+- [x] Review follow-up: restore template origin on Undo/Redo; resolve equal result payloads once; avoid synchronous loading flashes; show one empty-template notice. Existing review tests pass unchanged.
+- [x] Final gate rerun (2026-12-02): `npm run check` exit 0; `npm run test:unit` exit 0 (backend 1170 passed; client 1085 passed, 1 existing skipped; zero failures).
 - [x] T2: async template resolver, ResultCard Keep with listing links and template origin, notice actions, and panel integration.
 - [x] TC-EDIT-047-01 through 05: existing server coverage, 10 client resolver tests, and three mocked story E2E scenarios (Keep/Undo, Open Listing, Pick a template).
 - Gate evidence and environment limitations are recorded in STORY.md. Review/merge and the full editor-module E2E remain pending.
