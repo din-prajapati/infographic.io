@@ -18,6 +18,8 @@ updated: 2026-12-01
 - [ ] **Map** — `canvasTypes.ts:106-150`, `v3ElementEditing.ts`, crop handling in the V3 image editor.
 - [ ] **Env** — `npm run dev` with `GEMINI_API_KEY` for a manual check; tests mock the model.
 
+> **Open item (2026-12-02, orchestrator): TC-05 fails.** `e2e/editor/v3-quick-edit-photo.spec.ts` — after Framing › Re-centre on the home → Keep, one **Undo** does not return the artwork to its exact pre-edit state (`innerHTML` differs at line 47). Make Keep a single history step that captures the full prior crop/position (object-position, focal point, any derived style) so Undo restores it exactly. Do not edit the E2E. Unit tests and the other E2E pass. Re-run: `timeout 420 npx playwright test e2e/editor/v3-quick-edit-photo.spec.ts --config e2e/editor/playwright.config.ts --workers=1 --reporter=line`.
+
 ## Tasks
 
 ### T1 — Server action
