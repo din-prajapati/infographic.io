@@ -1,0 +1,264 @@
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Sparkles } from 'lucide-react';
+import { ASSISTANT_CREDITS } from '@shared/assistant';
+import type { CanvasElement, TextElement } from '../../../../../lib/canvasTypes';
+import { measureTextElementHeight } from '../../../../../lib/canvasExport';
+import { fitTextToBox } from '../../../../../lib/v3FitText';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
+import { clearElementPreview, previewElementPatch } from '../../../../../hooks/useV3ElementPreview';
+import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { openAssistant } from '../../../../../hooks/useV3Assistant';
+import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
+import { streamAssistantRun, type AssistantPart } from '../assistantAdapter';
+import { getAssistantContext } from '../assistantContext';
+import { ResultCard } from '../ResultCard';
+import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
+import { isFitOption } from './menus/fit';
+import './v3-quick-edit.css';
+
+export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
+export const QUICK_EDIT_HANDOVER = 'That changes the whole design, so it is in the Assistant now. Press Enter to run it.';
+export const OPEN_LISTING_EVENT = 'v3:open-listing';
+const TALL_ELEMENT_PX = 200;
+const TOAST_MS = 8000;
+const REQUEST_TIMEOUT_MS = 35_000;
+const MAX_SOURCE_CHARS = 5000;
+
+interface Variant { name: string; content: string }
+type QuickRequest = { kind: 'message'; text: string } | { kind: 'action'; actionId: QuickEditOption['action']['actionId']; args: Record<string, unknown> };
+
+const newKey = () => `quick-${typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+
+/** Defensive read of the server's element-patches result: only `content` patches for this element. */
+function readVariants(data: unknown, elementId: string): Variant[] {
+  const list = (data as { variants?: unknown } | null)?.variants;
+  if ((data as { kind?: unknown } | null)?.kind !== 'element-patches' || !Array.isArray(list)) return [];
+  return list.flatMap((variant, index): Variant[] => {
+    const patch = (variant as { patches?: { id?: unknown; patch?: { content?: unknown } }[] } | null)?.patches?.find(item => item?.id === elementId);
+    const content = patch?.patch?.content;
+    if (typeof content !== 'string' || !content.trim()) return [];
+    const name = (variant as { name?: unknown }).name;
+    return [{ name: typeof name === 'string' && name ? name : `Option ${index + 1}`, content }];
+  });
+}
+
+function overflowsBox(element: CanvasElement, content: string): boolean {
+  if (element.type !== 'text') return false;
+  try { return measureTextElementHeight({ ...element, content }) > element.height; }
+  catch { return false; }
+}
+
+function menusFor(element: CanvasElement): QuickEditMenu[] {
+  if (element.type === 'text') return [...QUICK_EDIT_MENUS.text, ...QUICK_EDIT_MENUS.fit];
+  if (element.type === 'image') return QUICK_EDIT_MENUS.photo;
+  return [];
+}
+
+const costLabel = (credits: number) => (credits === 0 ? 'Free' : credits === 1 ? '1 credit' : `${credits} credits`);
+
+export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; onOpenListing?: () => void }) {
+  const selectedIds = useCanvasStore(state => state.selectedElementIds);
+  const detached = useV3ListingStore(state => !!state.snapshot.detached?.includes(element.id));
+  // A detached element is free text again, whatever stale slot or binding it still carries.
+  const linkedSlot = useV3ListingStore(state => detached ? '' : element.slot || state.snapshot.bindings?.[element.id]?.slot || '');
+  const active = selectedIds.length === 1 && selectedIds[0] === element.id;
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState<string | null>(null);
+  const [result, setResult] = useState<{ variants: Variant[]; index: number } | null>(null);
+  const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const run = useRef<AbortController | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  const reset = useCallback(() => {
+    run.current?.abort(); run.current = null;
+    clearElementPreview(element.id);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null);
+  }, [element.id]);
+
+  useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
+  useEffect(() => { if (!active) reset(); }, [active, reset]);
+  useEffect(() => () => { run.current?.abort(); clearElementPreview(element.id); }, [element.id]);
+  useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
+  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+
+  // Under the element (or the artboard when the element is tall); above it when there is no room; always inside the viewport.
+  useLayoutEffect(() => {
+    if (!open || !host) return;
+    const measure = () => {
+      const node = Array.from(document.querySelectorAll<HTMLElement>('[data-element-id]')).find(item => item.dataset.elementId === element.id);
+      const artboard = document.querySelector<HTMLElement>('[data-canvas-container]');
+      const rect = node?.getBoundingClientRect();
+      const anchor = rect && rect.height <= TALL_ELEMENT_PX ? rect : artboard?.getBoundingClientRect() ?? rect ?? trigger.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const height = boxRef.current?.getBoundingClientRect().height ?? 0;
+      const below = anchor.bottom + 10;
+      const wanted = below + height <= window.innerHeight - 8 ? below : anchor.top - 10 - height;
+      const top = Math.max(0, Math.min(wanted, window.innerHeight - height));
+      const left = Math.max(12, Math.min(anchor.left, window.innerWidth - 372));
+      setPlace(previous => previous && previous.top === top && previous.left === left ? previous : { left, top });
+    };
+    measure();
+    window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
+    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
+  }, [open, host, element.id, result, fitResult, error, notice, linkedSlot]);
+
+  const variants = result?.variants;
+  const cards = useMemo(() => variants?.map(({ name, content }) => ({
+    name: overflowsBox(element, content) ? `${name} · Longer than the box` : name,
+  })) ?? [], [variants, element]);
+  const fitCards = useMemo(() => [{ name: 'Fitted text' }], []);
+
+  const settle = (parts: AssistantPart[], typed: string) => {
+    const tool = parts.find((part): part is Extract<AssistantPart, { type: 'tool-call' }> => part.type === 'tool-call' && part.toolName === 'rewrite-text');
+    const handover = parts.find((part): part is Extract<AssistantPart, { type: 'handover' }> => part.type === 'handover');
+    const failure = parts.find(part => part.type === 'error');
+    const message = parts.find((part): part is Extract<AssistantPart, { type: 'text' | 'question' }> => part.type === 'text' || part.type === 'question');
+    // An error after variants wins: nothing is previewed and Keep is never offered.
+    if (failure) { setError(true); return; }
+    if (tool) {
+      const found = readVariants(tool.result, element.id);
+      if (found.length && previewElementPatch(element.id, { content: found[0].content })) { setResult({ variants: found, index: 0 }); return; }
+      setError(true);
+      return;
+    }
+    if (handover) {
+      reset();
+      openAssistant({ draft: handover.text || typed });
+      setToast(QUICK_EDIT_HANDOVER);
+      return;
+    }
+    if (message) setNotice(message.text);
+  };
+
+  const send = async (request: QuickRequest) => {
+    if (element.type === 'text' && element.content.length > MAX_SOURCE_CHARS) {
+      clearElementPreview(element.id);
+      setError(false); setResult(null); setFitResult(null); setMenuOpen(null);
+      setNotice('Too long to rewrite here. Shorten the text to 5,000 characters or fewer first.');
+      return;
+    }
+    run.current?.abort();
+    const controller = new AbortController();
+    run.current = controller;
+    clearElementPreview(element.id);
+    setBusy(true); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null); input.current?.focus();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_TIMEOUT_MS);
+    const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+    const context = getAssistantContext({ designId: params.get('designId') });
+    let last: AssistantPart[] = [];
+    for await (const parts of streamAssistantRun({
+      ...(context.designId ? { designId: context.designId } : {}),
+      ...(context.propertyId ? { propertyId: context.propertyId } : {}),
+      surface: 'quick-edit',
+      request: request.kind === 'message' ? { ...request, ...(element.type === 'text' && !linkedSlot ? { sourceText: element.content.slice(0, 5000) } : {}) } : { kind: 'action', actionId: request.actionId, args: { targetId: element.id, ...(element.type === 'text' ? { sourceText: element.content.slice(0, 5000) } : {}), ...request.args } },
+      selection: detached
+        ? (context.selection ?? []).map(({ slot: _slot, ...item }) => item.id === element.id && element.type === 'text' ? { ...item, text: element.content.slice(0, 500) } : item)
+        : context.selection ?? [],
+      idempotencyKey: newKey(),
+    }, { signal: controller.signal })) last = parts;
+    clearTimeout(timer);
+    if (controller.signal.aborted) {
+      if (timedOut && run.current === controller) { run.current = null; setBusy(false); setError(true); }
+      return;
+    }
+    run.current = null;
+    setBusy(false);
+    settle(last, request.kind === 'message' ? request.text : '');
+  };
+
+  const fit = () => {
+    if (element.type !== 'text') return;
+    const content = result?.variants[result.index].content;
+    const source = content === undefined ? element : { ...element, content };
+    run.current?.abort(); run.current = null;
+    clearElementPreview(element.id);
+    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null);
+    const fitted = fitTextToBox(source);
+    if (fitted.status === 'error') { setNotice("Couldn't measure this text yet"); return; }
+    if (fitted.status === 'already-fits') { setNotice('It already fits'); return; }
+    const patch = { fontSize: fitted.fontSize, ...(content === undefined ? {} : { content }) };
+    if (!previewElementPatch(element.id, patch)) { setNotice("Couldn't measure this text yet"); return; }
+    setFitResult(patch);
+    if (fitted.status === 'too-long') setNotice('Still longer than the box at the smallest size');
+  };
+
+  const submit = () => { const text = prompt.trim(); if (text && !busy) void send({ kind: 'message', text }); };
+  const pick = (index: number) => {
+    if (!result) return;
+    previewElementPatch(element.id, { content: result.variants[index].content });
+    setResult({ ...result, index });
+  };
+  const keep = () => {
+    const patch = fitResult ?? (result ? { content: result.variants[result.index].content } : null);
+    if (!patch) return { kept: false };
+    const kept = commitElementPatch(element.id, patch);
+    if (kept) reset();
+    return { kept };
+  };
+  const openListing = () => {
+    reset();
+    if (onOpenListing) onOpenListing();
+    else window.dispatchEvent(new CustomEvent(OPEN_LISTING_EVENT));
+  };
+
+  const menus = linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
+  const credits = costLabel(ASSISTANT_CREDITS['rewrite-text']);
+  const linkedValue = element.type === 'text' ? element.content : '';
+  const current = result?.variants[result.index];
+
+  return <>
+    <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
+    {open && host && createPortal(
+      <div ref={boxRef} className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
+        onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+        onKeyDown={event => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault(); event.stopPropagation();
+          if (menuOpen) { setMenuOpen(null); return; }
+          reset(); trigger.current?.focus();
+        }}>
+        {linkedSlot ? <div className="v3-quick-edit-guard">
+          <p>{linkedValue || 'This'} comes from your listing. I can change how it looks, not what it says.</p>
+          <button type="button" onClick={openListing}>Open Listing</button>
+        </div> : null}
+        {menus.length > 0 && <div className="v3-quick-edit-menus">
+          {menus.map(menu => <div key={menu.label} className="v3-quick-edit-menu">
+            <button type="button" aria-label={menu.label} aria-haspopup="menu" aria-expanded={menuOpen === menu.label} disabled={busy}
+              onClick={() => setMenuOpen(menuOpen === menu.label ? null : menu.label)}>{menu.label}</button>
+            {menu.options.some(isFitOption) && <span>Free</span>}
+            {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
+              {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
+                onClick={() => isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{option.label}</button>)}
+            </div>}
+          </div>)}
+        </div>}
+        <form className="v3-quick-edit-prompt" onSubmit={event => { event.preventDefault(); submit(); }}>
+          <input ref={input} type="text" aria-label="Quick edit request" placeholder={linkedSlot ? 'Describe how it should look' : 'Describe the change'}
+            value={prompt} maxLength={500} onChange={event => setPrompt(event.target.value)} />
+          <button type="submit" className="v3-quick-edit-run" disabled={busy || !prompt.trim()}>{busy ? 'Working…' : `Run · ${credits}`}</button>
+        </form>
+        {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
+        {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
+        {result && current && <>
+          {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button> · Free</p>}
+          <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
+            costLabel={credits} steps={[]} stale={false} onPick={pick} onKeep={keep} onDiscard={reset} onRetry={reset} />
+        </>}
+        {fitResult && <ResultCard title="Fit to box" variants={fitCards} activeIndex={0} changed={['Text size']} notTouched={['Box size', 'Everything else']}
+          costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={fit} />}
+      </div>, host)}
+    {toast && host && createPortal(<p className="v3-quick-edit-toast" role="status">{toast}</p>, host)}
+  </>;
+}

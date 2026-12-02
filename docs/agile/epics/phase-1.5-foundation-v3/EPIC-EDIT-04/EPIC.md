@@ -183,3 +183,14 @@ US-EDIT-022 T6, US-EDIT-025 T7, US-EDIT-033 T8 and US-EDIT-044 T14: Details tabs
 ## Save-flow implementation — 2026-11-14
 
 US-EDIT-022 T7/T8 and AC5–8: Design-mode Save split button and themed naming/copy/reusable-Template dialogs delivered with optional Design Tags, acknowledged identity, source-save consent, recovery and late-response guards. Type checks, 1718 unit tests (one existing skip), build and 206 distinct mocked browser cases pass across broad/reconciled runs. Evidence: docs/research/2026-11-14-V3-SAVE-FLOW-IMPLEMENTATION.md. Explicit Template authoring, user/device acceptance and milestone merge remain pending.
+
+## Implementation Update — 2026-12-02
+
+- US-AI-015 implemented (pre-PR, uncommitted), model claude-sonnet-5-5. Files: rewrite-text.action.ts, shared/assistant.ts (tone refine + REWRITE_TEXT_* consts), quick-edit/{QuickEdit.tsx,v3-quick-edit.css,menus/*}, V3ElementToolbar.tsx (one icon-only group, priority 45), e2e/editor/v3-quick-edit-text.spec.ts.
+- ACs covered in unit tests: AC1-AC4, AC6, AC7, AC9-AC11 (QuickEdit 23/23, rewrite-text 25/25). AC5 note is a heuristic; AC8 toolbar unit spec unchanged and green.
+- Notes: Open Listing dispatches window event `v3:open-listing` (V3Editor wiring is outside the map); designId read from URL; stored design JSON read from propertyData.canvasDesign.canvasData.
+- Six assistant.service.spec.ts cases (US-EDIT-045) assert the old rewrite-text stub and now fail by design; need updating by their owner.
+- Review round 1 (2026-12-02): rewrite source is the stored full text; `detached` ids are free text on server and client; Quick edit box is clamped inside the viewport and opens above the element when there is no room below.
+- Review round 2 (2026-12-02): server refuses on ANY stored listing binding (element.slot or v3Listing bindings) unless detached; new optional `args.sourceText` (<=5000) carries the live full text; Quick edit requests time out client-side at 35 s with the retry copy. The exact "Longer than the box" note moved to US-EDIT-049.
+- Review round 3 (2026-12-02): message requests may carry `sourceText` (<=5000); the service forwards it to rewrite-text on quick-edit only; variants up to 5000 chars are returned whole, longer ones reject the response.
+- Final round (2026-12-02): text over 5000 chars sends nothing and shows "Too long to rewrite"; an error or early stream end after variants wins over the preview (no ResultCard, no Keep).

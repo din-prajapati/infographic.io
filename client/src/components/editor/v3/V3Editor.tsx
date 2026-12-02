@@ -100,6 +100,8 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
   useEffect(()=>{if(effectsId&&selectedShape?.id!==effectsId){setEffectsId(null);clearElementPreview();}},[effectsId,selectedShape]);
   useEffect(()=>{setEditingBrandFromColor(false);},[colorTarget]);
   useEffect(()=>()=>closeColorPanel(),[]);
+  // Quick edit (US-AI-015) asks for the Listing panel the same way the rail button does.
+  useEffect(()=>{const open=()=>{setLayersOpen(false);beforeLayers.current=null;closeColorPanel();setEffectsId(null);setElementsReplaceId(null);beforeElements.current=null;setEditingBrandFromColor(false);setImageEditing(false);setPanel('Listing');};window.addEventListener('v3:open-listing',open);return()=>window.removeEventListener('v3:open-listing',open);},[]);
 
   const selectedImage=useCanvasStore(state=>state.selectedElementIds.length===1?state.elements.find(element=>element.id===state.selectedElementIds[0]&&element.type==='image'):undefined);
   useEffect(()=>{if(!selectedImage)setImageEditing(false);},[selectedImage]);
