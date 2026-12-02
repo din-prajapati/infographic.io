@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { ASSISTANT_CREDITS } from '@shared/assistant';
-import type { CanvasElement } from '../../../../../lib/canvasTypes';
+import type { CanvasElement, TextElement } from '../../../../../lib/canvasTypes';
+import { measureTextElementHeight } from '../../../../../lib/canvasExport';
+import { fitTextToBox } from '../../../../../lib/v3FitText';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { clearElementPreview, previewElementPatch } from '../../../../../hooks/useV3ElementPreview';
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
@@ -12,6 +14,7 @@ import { streamAssistantRun, type AssistantPart } from '../assistantAdapter';
 import { getAssistantContext } from '../assistantContext';
 import { ResultCard } from '../ResultCard';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
+import { isFitOption } from './menus/fit';
 import './v3-quick-edit.css';
 
 export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
@@ -40,12 +43,10 @@ function readVariants(data: unknown, elementId: string): Variant[] {
   });
 }
 
-/** Rough check that text would not fit the fixed text box. */
 function overflowsBox(element: CanvasElement, content: string): boolean {
   if (element.type !== 'text') return false;
-  const perLine = Math.max(1, Math.floor(element.width / (element.fontSize * 0.55)));
-  const lines = content.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
-  return lines * element.fontSize * (element.lineHeight || 1.2) > element.height;
+  try { return measureTextElementHeight({ ...element, content }) > element.height; }
+  catch { return false; }
 }
 
 function menusFor(element: CanvasElement): QuickEditMenu[] {
@@ -69,6 +70,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const [notice, setNotice] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [result, setResult] = useState<{ variants: Variant[]; index: number } | null>(null);
+  const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -80,7 +82,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const reset = useCallback(() => {
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
-    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null);
   }, [element.id]);
 
   useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
@@ -108,10 +110,13 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     measure();
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
-  }, [open, host, element.id, result, error, notice, linkedSlot]);
+  }, [open, host, element.id, result, fitResult, error, notice, linkedSlot]);
 
   const variants = result?.variants;
-  const cards = useMemo(() => variants?.map(({ name }) => ({ name })) ?? [], [variants]);
+  const cards = useMemo(() => variants?.map(({ name, content }) => ({
+    name: overflowsBox(element, content) ? `${name} · Longer than the box` : name,
+  })) ?? [], [variants, element]);
+  const fitCards = useMemo(() => [{ name: 'Fitted text' }], []);
 
   const settle = (parts: AssistantPart[], typed: string) => {
     const tool = parts.find((part): part is Extract<AssistantPart, { type: 'tool-call' }> => part.type === 'tool-call' && part.toolName === 'rewrite-text');
@@ -137,7 +142,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
 
   const send = async (request: QuickRequest) => {
     if (element.type === 'text' && element.content.length > MAX_SOURCE_CHARS) {
-      setError(false); setResult(null); setMenuOpen(null);
+      clearElementPreview(element.id);
+      setError(false); setResult(null); setFitResult(null); setMenuOpen(null);
       setNotice('Too long to rewrite here. Shorten the text to 5,000 characters or fewer first.');
       return;
     }
@@ -145,7 +151,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     const controller = new AbortController();
     run.current = controller;
     clearElementPreview(element.id);
-    setBusy(true); setError(false); setNotice(null); setResult(null); setMenuOpen(null); input.current?.focus();
+    setBusy(true); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null); input.current?.focus();
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_TIMEOUT_MS);
     const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
@@ -171,6 +177,22 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     settle(last, request.kind === 'message' ? request.text : '');
   };
 
+  const fit = () => {
+    if (element.type !== 'text') return;
+    const content = result?.variants[result.index].content;
+    const source = content === undefined ? element : { ...element, content };
+    run.current?.abort(); run.current = null;
+    clearElementPreview(element.id);
+    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null);
+    const fitted = fitTextToBox(source);
+    if (fitted.status === 'error') { setNotice("Couldn't measure this text yet"); return; }
+    if (fitted.status === 'already-fits') { setNotice('It already fits'); return; }
+    const patch = { fontSize: fitted.fontSize, ...(content === undefined ? {} : { content }) };
+    if (!previewElementPatch(element.id, patch)) { setNotice("Couldn't measure this text yet"); return; }
+    setFitResult(patch);
+    if (fitted.status === 'too-long') setNotice('Still longer than the box at the smallest size');
+  };
+
   const submit = () => { const text = prompt.trim(); if (text && !busy) void send({ kind: 'message', text }); };
   const pick = (index: number) => {
     if (!result) return;
@@ -178,8 +200,9 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     setResult({ ...result, index });
   };
   const keep = () => {
-    if (!result) return { kept: false };
-    const kept = commitElementPatch(element.id, { content: result.variants[result.index].content });
+    const patch = fitResult ?? (result ? { content: result.variants[result.index].content } : null);
+    if (!patch) return { kept: false };
+    const kept = commitElementPatch(element.id, patch);
     if (kept) reset();
     return { kept };
   };
@@ -189,7 +212,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     else window.dispatchEvent(new CustomEvent(OPEN_LISTING_EVENT));
   };
 
-  const menus = linkedSlot ? [] : menusFor(element);
+  const menus = linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
   const credits = costLabel(ASSISTANT_CREDITS['rewrite-text']);
   const linkedValue = element.type === 'text' ? element.content : '';
   const current = result?.variants[result.index];
@@ -214,9 +237,10 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
           {menus.map(menu => <div key={menu.label} className="v3-quick-edit-menu">
             <button type="button" aria-label={menu.label} aria-haspopup="menu" aria-expanded={menuOpen === menu.label} disabled={busy}
               onClick={() => setMenuOpen(menuOpen === menu.label ? null : menu.label)}>{menu.label}</button>
+            {menu.options.some(isFitOption) && <span>Free</span>}
             {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
               {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
-                onClick={() => void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{option.label}</button>)}
+                onClick={() => isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{option.label}</button>)}
             </div>}
           </div>)}
         </div>}
@@ -228,10 +252,12 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
         {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
         {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
         {result && current && <>
-          {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box</p>}
+          {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button> · Free</p>}
           <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
             costLabel={credits} steps={[]} stale={false} onPick={pick} onKeep={keep} onDiscard={reset} onRetry={reset} />
         </>}
+        {fitResult && <ResultCard title="Fit to box" variants={fitCards} activeIndex={0} changed={['Text size']} notTouched={['Box size', 'Everything else']}
+          costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={fit} />}
       </div>, host)}
     {toast && host && createPortal(<p className="v3-quick-edit-toast" role="status">{toast}</p>, host)}
   </>;
