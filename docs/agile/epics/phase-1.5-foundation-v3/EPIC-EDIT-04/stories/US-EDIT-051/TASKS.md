@@ -21,7 +21,7 @@ updated: 2026-12-01
 ## Tasks
 
 ### T1 — Server action
-- [ ] `generate-background.action.ts`: mood from listing photo + user words → text-free prompt; `result{kind:'background', prompt, photoReference?, names}`.
+- [x] `generate-background.action.ts`: mood from listing photo + user words → text-free prompt; `result{kind:'background', prompt, photoReference?, names}`.
 **Effort:** S
 ### T2 — Client resolver
 - [ ] `resolvers/background.ts`: start generation (request id reused on retry), stream steps from status, build candidates swapping only the background layer, ResultCard, Keep, quota error mapping.
@@ -40,6 +40,7 @@ updated: 2026-12-01
 | `client/src/components/editor/v3/assistant/__tests__/background.spec.ts` | T3 | new |
 | `e2e/editor/v3-assistant-background.spec.ts` | T3 | new |
 | `shared/assistant.ts` | T1 | generate-background args: instruction?, photoReference? (approved 2026-12-01; same `instruction` field as US-EDIT-023) |
+| `api/tests/assistant/assistant.service.spec.ts` | T3 | retire stub-era `unavailable` assertions now that the handler is real (orchestrator, 2026-12-02) |
 
 ## Test Commands
 
