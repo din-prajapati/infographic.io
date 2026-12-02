@@ -24,7 +24,7 @@ updated: 2026-12-01
 - [x] `generate-background.action.ts`: mood from listing photo + user words → text-free prompt; `result{kind:'background', prompt, photoReference?, names}`.
 **Effort:** S
 ### T2 — Client resolver
-- [ ] `resolvers/background.ts`: start generation (request id reused on retry), stream steps from status, build candidates swapping only the background layer, ResultCard, Keep, quota error mapping.
+- [x] `resolvers/background.ts`: start generation (request id reused on retry), stream steps from status, build candidates swapping only the background layer, ResultCard, Keep, quota error mapping.
 **Effort:** M
 ### T3 — Verify
 - [ ] TC-01…07.
