@@ -120,7 +120,8 @@ describe('make-version: Price improved (AC3)', () => {
     expect(events.some(e => e.type === 'result')).toBe(false);
     const text = events.filter(e => e.type === 'text').map((e: any) => e.text).join(' ');
     expect(text).toContain('Update the price in Listing first');
-    expect(text.replace(/[,\s]/g, '')).toContain(PRICE);
+    // Updated 2026-12-02 (orchestrator): the message shows the FORMATTED price (review contract, see the formatted-price test).
+    expect(text).toContain(formatListingPrice({ ...context.property } as any));
     expect(types(events).at(-1)).toBe('done');
     noWrites();
   });
@@ -196,7 +197,8 @@ describe('make-version: validation and cancellation', () => {
 
   it('does not offer a price change when the pending amount equals the current price', async () => {
     expect(await run({ kind: 'price-improved', pendingPrice: PRICE })).toEqual([
-      { type: 'text', text: `Update the price in Listing first. Your listing still says ${PRICE}.` }, { type: 'done' },
+      // Updated 2026-12-02 (orchestrator): formatted price, per the review contract.
+      { type: 'text', text: `Update the price in Listing first. Your listing still says ${formatListingPrice({ ...context.property } as any)}.` }, { type: 'done' },
     ]);
     expect(llmProbe.streamText).not.toHaveBeenCalled();
   });
