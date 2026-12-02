@@ -30,10 +30,13 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
     return;
   }
 
-  if (kind === 'price-improved' && (!pendingPrice || pendingPrice === context.property?.amount)) {
+  if (kind === 'price-improved' && !pendingPrice) {
+    // The client decides eligibility (pending vs applied price); without one it gets a notice to act on.
+    const current = (context.property && formatListingPrice({ ...context.property } as unknown as Parameters<typeof formatListingPrice>[0])) || 'no price';
     yield {
-      type: 'text',
-      text: `Update the price in Listing first. Your listing still says ${(context.property && formatListingPrice({ ...context.property } as unknown as Parameters<typeof formatListingPrice>[0])) || 'no price'}.`,
+      type: 'result',
+      actionId: 'make-version',
+      data: { kind: 'make-version-notice', message: `Update the price in Listing first. Your listing still says ${current}.`, action: 'open-listing' },
     };
     yield { type: 'done' };
     return;
