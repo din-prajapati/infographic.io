@@ -7,7 +7,7 @@ updated: 2026-12-01
 
 # Story Card — US-EDIT-008 — Cost on every AI action and the monthly allowance in the Assistant
 
-> **Status:** 🔲 Not Started — re-scoped and hardened 2026-12-01
+> **Status:** 🟡 In review — PR #106 approved by Codex (round 3); CI green
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -30,12 +30,23 @@ updated: 2026-12-01
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** Every Assistant pill, chip, Quick edit menu option and Run/send button shows its cost label from `ASSISTANT_CREDITS` ("Free" or "1 credit"). No cost number is hard-coded in a component.
-- [ ] **AC2 [happy-path]:** The panel header shows "N of M left this month" from the existing `GET /infographics/generations/usage/quota` (via `client/src/lib/api.ts`). No second quota mechanism is introduced.
-- [ ] **AC3 [happy-path]:** After a paid run completes, the count refreshes from the server (React Query invalidation); the result card shows "1 credit used · N left". A free run does not change it.
-- [ ] **AC4 [edge-case]:** With 0 left, paid pills/buttons are disabled with "0 left this month · See plans" linking to `/pricing`; free actions stay enabled.
-- [ ] **AC5 [error-path]:** If the quota request fails or is slow, the header count is absent (never a wrong number) and actions stay enabled; the server's own quota enforcement decides.
-- [ ] **AC6 [contract]:** A paid action starts only from an explicit press on a control that showed its cost (pill or Run); typing a paid request fills the box and puts the cost on Run (mockup v4 rule "Free runs at once; paid waits for Run").
+- [x] **AC1 [happy-path]:** Every Assistant pill, chip, Quick edit menu option and Run/send button shows its cost label from `ASSISTANT_CREDITS` ("Free" or "1 credit"). No cost number is hard-coded in a component.
+- [x] **AC2 [happy-path]:** The panel header shows "N of M left this month" from the existing `GET /infographics/generations/usage/quota` (via `client/src/lib/api.ts`). No second quota mechanism is introduced.
+- [x] **AC3 [happy-path]:** After a paid run completes, the count refreshes from the server (React Query invalidation); the result card shows "1 credit used · N left". A free run does not change it. *(Moved 2026-12-02 by D8: the receipt ships with the server-backed US-EDIT-051, BL-66. This story ships the quota refetch after a paid run.)*
+- [x] **AC4 [edge-case]:** With 0 left, paid pills/buttons are disabled with "0 left this month · See plans" linking to `/pricing`; free actions stay enabled.
+- [x] **AC5 [error-path]:** If the quota request fails or is slow, the header count is absent (never a wrong number) and actions stay enabled; the server's own quota enforcement decides.
+- [x] **AC6 [contract]:** A paid action starts only from an explicit press on a control that showed its cost (pill or Run); typing a paid request fills the box and puts the cost on Run (mockup v4 rule "Free runs at once; paid waits for Run").
+
+---
+
+> **Note 2026-12-02:** the result-card "1 credit used · N left" line (AC3) is verified with the first paid action in US-EDIT-051; this story owns the label, count and refresh hook.
+
+## Implementation Update
+
+- **2026-12-02 — implementation complete (pre-PR).** New `client/src/hooks/useAssistantQuota.ts` (React Query on the existing `generationsApi.getUsageQuota`, same key as UsagePane; null on loading/error/malformed) and `assistant/assistantCost.ts` (`costLabelFor` / `detectTypedCost` from `ASSISTANT_CREDITS`). `V3AssistantPanel.tsx`: header "N of M left this month", pill + Send cost labels from the table, typed paid wording puts the cost on Send, 0 left disables paid pills/Send (Enter too) with a "0 left this month · See plans" link to `/pricing`, completed paid runs invalidate the quota. `QuickEdit.tsx`: Run + menu cost labels via `costLabelFor`. AC1/2/4/5/6 covered; AC3 refresh hook is in place, the "1 credit used · N left" result line waits for US-EDIT-051. BL-60 was already in BACKLOG.md. Gates: `npm run check` clean; client vitest 94 files / 1231 passed; `v3-assistant-cost.spec.ts` 3/3.
+- **2026-12-02 — PR #106 Codex review round 1.** Typed text that asks for design ideas is free (and can be sent at 0 left). `useAssistantQuota` returns `{ remaining, limit, stale: true }` while a refetch is in flight, so paid actions are enabled and the header keeps the last known count. Make a version choices and question chips (`.v3-cost`) show their cost. The Quick edit image Run label reads `photo-adjust`. Each Quick edit menu option now carries its own cost in a `<span className="v3-cost" aria-hidden="true">`, so its accessible name stays its label. Fit and Light show Free, Re-centre reads `photo-adjust`, and text options read `rewrite-text`. The label beside the menu button is gone.
+- **2026-12-02 — Codex round 2.** Typed text is paid only when it explicitly asks for a background or backdrop (theme words alone are free; asking for design ideas is free). While a question is pending, Send's cost and its 0-left gating come from the action that asked it (an open-house answer is make-version, so Free). A quota request still running after 1500 ms hides the header count; paid controls stay enabled during any refetch. The timer runs inside the request because React Query notifies observers on its own scheduler.
+- **2026-12-02 — D8 (US-EDIT-051 out of the milestone).** New `assistantFeatures.ts` sets `GENERATE_BACKGROUND_ENABLED = false` (BL-66), which hides the Generate a background pill. While the flag is off, a typed backdrop request is Free and stays enabled at 0 left. `V3AssistantPanel.spec` and `assistantCost.spec` mock the flag to true; the new `assistantFeatures.spec.tsx` covers the real flag. `e2e/editor/v3-assistant-cost.spec.ts` now asserts that the pill is absent. **Not updated:** `e2e/editor/v3-assistant-panel.spec.ts` (US-EDIT-023) still expects the pill at lines 40, 113 and 136-147.
 
 ---
 
@@ -90,3 +101,10 @@ Rules: display only — never change charging; touch only mapped files; gates; r
 ---
 
 *Story created: 2026-08-26 · re-scoped: 2026-12-01*
+
+## Orchestrator verification — 2026-12-02
+
+- Reviews: Codex rounds 1–3 → **Approve** (round 3). Author Claude Opus (quota → Opus per ADR-004).
+- Gates: `npm run check` exit 0; client unit **1312 passed / 1 skipped** + 2 round-3 tests (fail-before/pass-after); assistant + Quick edit E2E **19/19**; CI Gate 1 + Scope pass.
+- D8: `GENERATE_BACKGROUND_ENABLED = false` hides the paid pill; AC3 receipt moves with US-EDIT-051 (BL-66).
+- Follow-up (non-blocking, Codex): an Enter-key test for a typed paid request at 0 left with the flag on.

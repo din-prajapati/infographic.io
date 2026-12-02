@@ -37,7 +37,8 @@ test('TC-03 pill opens the panel home with listing, three pills and cost labels;
   await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toBeVisible();
   await expect(p.getByText('Lake View Villa · 0 photos')).toBeVisible();
   await expect(p.getByRole('button', { name: /^Design ideas from my listing\s*Free$/ })).toBeVisible();
-  await expect(p.getByRole('button', { name: /^Generate a background\s*1 credit$/ })).toBeVisible();
+  // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
+  await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
   await p.getByRole('button', { name: /^Make a version…/ }).click();
   for (const version of ['Open house', 'Sold', 'Price improved']) await expect(p.getByRole('button', { name: version, exact: true })).toBeVisible();
   await expect(page.locator('.ai-chat-box, [data-testid="ai-chat-box"]')).toHaveCount(0);
@@ -110,7 +111,8 @@ test('TC-07 empty canvas shows the empty-canvas pills; Pick a template opens Tem
   await openPanel(page);
   const p = panel(page);
   await expect(p.getByRole('button', { name: /^Design from my listing\s*Free$/ })).toBeVisible();
-  await expect(p.getByRole('button', { name: /^Generate a background\s*1 credit$/ })).toBeVisible();
+  // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
+  await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
   await p.getByRole('button', { name: 'Pick a template' }).click();
   await expect(page.getByRole('complementary', { name: 'Templates panel', exact: true })).toBeVisible();
 });
@@ -133,8 +135,8 @@ test('TC-09 keyboard: Escape closes the version popover before the panel, never 
   const api = await setup(page);
   await openPanel(page);
   const p = panel(page);
-  await p.getByRole('button', { name: /^Generate a background/ }).click();
-  await expect(p.getByRole('button', { name: 'Send · 1 credit' })).toBeVisible();
+  // D8: the paid pill is hidden, so the draft is typed; the keyboard contract (popover first, draft kept, nothing runs) is unchanged.
+  await p.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Generate a background');
   await p.getByRole('button', { name: /^Make a version…/ }).click();
   await p.getByRole('button', { name: 'Open house', exact: true }).focus();
   await page.keyboard.press('Escape');
