@@ -10,7 +10,7 @@ export const RESULT_UNAVAILABLE = "This isn't available yet";
 /** What a result renders as: a ResultCard over previewed candidates, or a plain notice. */
 export type ResolvedResult =
   | { status: 'unavailable'; message: string }
-  | { status: 'notice'; message: string; actions: { label: string; action: 'open-listing' | 'pick-template' | 'design-ideas' }[] }
+  | { status: 'notice'; message: string; actions: { label: string; action: 'open-listing' | 'pick-template' | 'design-ideas' | 'see-plans' }[] }
   | {
     status: 'ready';
     title: string;

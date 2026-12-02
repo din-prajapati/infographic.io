@@ -5,7 +5,7 @@ import {
 } from '@assistant-ui/react';
 import { ArrowUp, ChevronDown, ChevronUp, History, House, PanelRightClose, Plus, Sparkles, Square } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import type { AssistantActionId } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
@@ -98,6 +98,8 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   const preview = useV3DesignPreview();
   const runtime = useRuntime();
   const actions = React.useContext(ResultActionsContext);
+  const queryClient = useQueryClient();
+  const refuseQuota = React.useContext(QuotaRefusedContext);
   const [keepNotice, setKeepNotice] = useState<string | null>(null);
   useEffect(() => { setKeepNotice(null); }, [toolName, resultKey]);
   useEffect(() => {
@@ -106,6 +108,9 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       if (cancelled) return;
       setResolution({ toolName, resultKey, value });
       if (value.status === 'ready') startPreview(value.candidates);
+      // A paid result may finish after the stream ended; refresh the allowance once it has settled.
+      if (value.status === 'notice' && value.actions.some(action => action.action === 'see-plans')) refuseQuota(true);
+      if (isPaidAction(toolName as AssistantActionId)) void invalidateAssistantQuota(queryClient).catch(() => {});
     };
     const value = resolveResult(toolName, JSON.parse(resultKey));
     if (value instanceof Promise) {
@@ -120,7 +125,9 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     const lastUser = [...thread.messages].reverse().find(message => message.role === 'user');
     if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] });
   };
-  if (!resolved) return current ? <p className="v3-assistant-reply" role="status">Loading result…</p> : null;
+  // AC1 (US-EDIT-051): the server streams its own steps; while a generation is followed client-side, say what is happening.
+  const pendingLabel = toolName === 'generate-background' ? 'Making 3 backdrops… this takes about 20 seconds' : 'Loading result…';
+  if (!resolved) return current ? <p className="v3-assistant-reply" role="status">{pendingLabel}</p> : null;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
     <p><AssistantText text={resolved.message} /></p>
@@ -143,8 +150,10 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
-const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {} });
+const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {}, 'see-plans': () => {} });
 const MessageIdContext = React.createContext<string | null>(null);
+// The server refused a paid start for quota: the cached allowance count is contradicted until the next run.
+const QuotaRefusedContext = React.createContext<(refused: boolean) => void>(() => {});
 function useRuntime() {
   const runtime = React.useContext(RuntimeContext);
   if (!runtime) throw new Error('V3AssistantPanel runtime missing');
@@ -175,6 +184,8 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const queryClient = useQueryClient();
   const queryClientRef = useRef(queryClient);
   queryClientRef.current = queryClient;
+  const [, navigate] = useLocation();
+  const [quotaRefused, setQuotaRefused] = useState(false);
   const [adapter] = useState(() => toChatModelAdapter(
     createAssistantAdapter({ getContext: () => getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId }) }),
     (parts, options, aborted) => {
@@ -197,6 +208,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   return <AssistantRuntimeProvider runtime={runtime}>
     <ResultActionsContext.Provider value={{
       'pick-template': props.onPickTemplate,
+      'see-plans': () => navigate('/pricing'),
       'design-ideas': () => {
         runtimeRef.current?.thread.append({ role: 'user', content: [{ type: 'text', text: 'Design ideas from my listing' }],
           runConfig: { custom: { actionId: 'design-ideas', args: {} } } });
@@ -210,12 +222,12 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
         if (listing.getAttribute('aria-pressed') !== 'true') listing.click();
         listing.focus();
       },
-    }}><StarterOriginContext.Provider value={starterOrigin}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
+    }}><StarterOriginContext.Provider value={starterOrigin}><RuntimeContext.Provider value={runtime}><QuotaRefusedContext.Provider value={setQuotaRefused}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} quotaRefused={quotaRefused} /></QuotaRefusedContext.Provider></RuntimeContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
   </AssistantRuntimeProvider>;
 }
 
-function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emptyCanvas, onPickTemplate }: V3AssistantPanelProps & {
-  runtime: AssistantRuntime; recoverRef: React.MutableRefObject<((text: string, custom?: AssistantRunConfigCustom) => void) | null>;
+function PanelBody({ runtime, recoverRef, quotaRefused, designId, listingName, photoCount, emptyCanvas, onPickTemplate }: V3AssistantPanelProps & {
+  runtime: AssistantRuntime; quotaRefused: boolean; recoverRef: React.MutableRefObject<((text: string, custom?: AssistantRunConfigCustom) => void) | null>;
 }) {
   const open = useV3Assistant(state => state.open);
   const draft = useV3Assistant(state => state.draft);
@@ -223,6 +235,8 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   const activeId = useV3Assistant(state => state.activeId);
   const thread = useThreadState(runtime);
   const quota = useAssistantQuota();
+  const refuseQuota = React.useContext(QuotaRefusedContext);
+  useEffect(() => { if (thread.isRunning) refuseQuota(false); }, [thread.isRunning, refuseQuota]);
   const outOfCredits = quota?.remaining === 0;
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -407,7 +421,7 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
   return <aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><Sparkles aria-hidden="true" />AI Assistant</h2>
-      {quota && <span className="v3-assistant-quota" style={{ fontSize: 12, color: 'var(--v3-muted)', whiteSpace: 'nowrap' }}>{quota.remaining} of {quota.limit} left this month</span>}
+      {quota && !quotaRefused && <span className="v3-assistant-quota" style={{ fontSize: 12, color: 'var(--v3-muted)', whiteSpace: 'nowrap' }}>{quota.remaining} of {quota.limit} left this month</span>}
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
