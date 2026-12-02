@@ -19,6 +19,7 @@ export const QUICK_EDIT_HANDOVER = 'That changes the whole design, so it is in t
 export const OPEN_LISTING_EVENT = 'v3:open-listing';
 const TALL_ELEMENT_PX = 200;
 const TOAST_MS = 8000;
+const REQUEST_TIMEOUT_MS = 35_000;
 
 interface Variant { name: string; content: string }
 type QuickRequest = { kind: 'message'; text: string } | { kind: 'action'; actionId: QuickEditOption['action']['actionId']; args: Record<string, unknown> };
@@ -138,6 +139,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     run.current = controller;
     clearElementPreview(element.id);
     setBusy(true); setError(false); setNotice(null); setResult(null); setMenuOpen(null); input.current?.focus();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_TIMEOUT_MS);
     const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
     const context = getAssistantContext({ designId: params.get('designId') });
     let last: AssistantPart[] = [];
@@ -145,13 +148,17 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       ...(context.designId ? { designId: context.designId } : {}),
       ...(context.propertyId ? { propertyId: context.propertyId } : {}),
       surface: 'quick-edit',
-      request: request.kind === 'message' ? request : { kind: 'action', actionId: request.actionId, args: { targetId: element.id, ...request.args } },
+      request: request.kind === 'message' ? request : { kind: 'action', actionId: request.actionId, args: { targetId: element.id, ...(element.type === 'text' ? { sourceText: element.content.slice(0, 5000) } : {}), ...request.args } },
       selection: detached
         ? (context.selection ?? []).map(({ slot: _slot, ...item }) => item.id === element.id && element.type === 'text' ? { ...item, text: element.content.slice(0, 500) } : item)
         : context.selection ?? [],
       idempotencyKey: newKey(),
     }, { signal: controller.signal })) last = parts;
-    if (controller.signal.aborted) return;
+    clearTimeout(timer);
+    if (controller.signal.aborted) {
+      if (timedOut && run.current === controller) { run.current = null; setBusy(false); setError(true); }
+      return;
+    }
     run.current = null;
     setBusy(false);
     settle(last, request.kind === 'message' ? request.text : '');
