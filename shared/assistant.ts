@@ -24,6 +24,13 @@ export const ASSISTANT_WHOLE_DESIGN_ACTIONS: ReadonlySet<AssistantActionId> = ne
 export const ASSISTANT_SURFACES = ['panel', 'quick-edit'] as const;
 export type AssistantSurface = (typeof ASSISTANT_SURFACES)[number];
 
+/** Quick edit wording modes for rewrite-text; `translate:<language>` takes one of REWRITE_TEXT_LANGUAGES. */
+export const REWRITE_TEXT_LANGUAGES = ['हिन्दी', 'मराठी', 'ગુજરાતી', 'Hinglish'] as const;
+export const REWRITE_TEXT_TONES = ['shorter', 'premium', 'warmer'] as const;
+export const isRewriteTone = (tone: string): boolean =>
+  (REWRITE_TEXT_TONES as readonly string[]).includes(tone)
+  || (tone.startsWith('translate:') && (REWRITE_TEXT_LANGUAGES as readonly string[]).includes(tone.slice('translate:'.length)));
+
 const shortText = (max: number) => z.string().trim().min(1).max(max);
 
 /**
@@ -38,7 +45,9 @@ export const assistantActionArgsSchemas = {
     elementId: z.string().max(200).optional(),
     instruction: z.string().max(1000).optional(),
     text: z.string().max(2000).optional(),
-    tone: z.string().max(50).optional(),
+    /** Current full text of the target, including unsaved edits (Quick edit). */
+    sourceText: z.string().max(5000).optional(),
+    tone: z.string().max(50).refine(isRewriteTone, 'Unsupported tone').optional(),
   }),
   'photo-adjust': z.object({
     elementId: z.string().max(200).optional(),
@@ -59,7 +68,12 @@ export const assistantSelectionItemSchema = z.object({
 export type AssistantSelectionItem = z.infer<typeof assistantSelectionItemSchema>;
 
 export const assistantRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('message'), text: shortText(2000) }),
+  z.object({
+    kind: z.literal('message'),
+    text: shortText(2000),
+    /** Quick edit only: the target's current full text, forwarded to rewrite-text. Ignored on the panel. */
+    sourceText: z.string().max(5000).optional(),
+  }),
   z.object({ kind: z.literal('action'), actionId: assistantActionIdSchema, args: z.unknown() }),
 ]);
 
