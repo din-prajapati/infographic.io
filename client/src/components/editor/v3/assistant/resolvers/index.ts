@@ -10,6 +10,7 @@ export const RESULT_UNAVAILABLE = "This isn't available yet";
 /** What a result renders as: a ResultCard over previewed candidates, or a plain notice. */
 export type ResolvedResult =
   | { status: 'unavailable'; message: string }
+  | { status: 'notice'; message: string; actions: { label: string; action: 'open-listing' | 'pick-template' }[] }
   | {
     status: 'ready';
     title: string;
@@ -19,8 +20,9 @@ export type ResolvedResult =
     notTouched: string[];
     assumed?: string;
     costLabel?: string;
+    onKeep?: () => { kept: boolean; skipped: string[] };
   };
-export type ResultResolver = (data: unknown) => ResolvedResult;
+export type ResultResolver = (data: unknown) => ResolvedResult | Promise<ResolvedResult>;
 
 export const unavailableResult = (): ResolvedResult => ({ status: 'unavailable', message: RESULT_UNAVAILABLE });
 
@@ -33,8 +35,8 @@ export const RESULT_RESOLVERS: Readonly<Record<AssistantActionId, ResultResolver
   'photo-adjust': resolveElementPatches,
 };
 
-export function resolveResult(actionId: string, data: unknown): ResolvedResult {
+export async function resolveResult(actionId: string, data: unknown): Promise<ResolvedResult> {
   const resolver = RESULT_RESOLVERS[actionId as AssistantActionId];
   if (!resolver) return unavailableResult();
-  try { return resolver(data); } catch { return unavailableResult(); }
+  try { return await resolver(data); } catch { return unavailableResult(); }
 }

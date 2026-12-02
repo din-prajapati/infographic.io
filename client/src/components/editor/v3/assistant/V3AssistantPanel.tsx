@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
@@ -9,7 +9,7 @@ import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type As
 import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
-import { resolveResult } from './resolvers';
+import { resolveResult, type ResolvedResult } from './resolvers';
 import { closeAssistant, getConversationThread, newConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
@@ -67,24 +67,36 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
 }
 
 function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
-  const resolved = useMemo(() => resolveResult(toolName, result), [toolName, result]);
+  const [resolution, setResolution] = useState<{ toolName: string; result: unknown; value: ResolvedResult } | null>(null);
+  const resolved = resolution?.toolName === toolName && resolution.result === result ? resolution.value : null;
   const preview = useV3DesignPreview();
   const runtime = useRuntime();
-  const started = useRef(false);
+  const actions = React.useContext(ResultActionsContext);
   useEffect(() => {
-    if (resolved.status !== 'ready' || started.current) return;
-    started.current = true;
-    startPreview(resolved.candidates);
-  }, [resolved]);
+    let cancelled = false;
+    void resolveResult(toolName, result).then(value => {
+      if (cancelled) return;
+      setResolution({ toolName, result, value });
+      if (value.status === 'ready') startPreview(value.candidates);
+    });
+    return () => { cancelled = true; };
+  }, [toolName, result]);
+  if (!resolved) return <p className="v3-assistant-reply" role="status">Loading result…</p>;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
+  if (resolved.status === 'notice') return <div className="v3-assistant-question">
+    <p><AssistantText text={resolved.message} /></p>
+    <div className="v3-assistant-chips">{resolved.actions.map(action => <button type="button" key={action.action}
+      onClick={() => actions[action.action]()}>{action.label}</button>)}</div>
+  </div>;
   return <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex}
     changed={resolved.changed} notTouched={resolved.notTouched} assumed={resolved.assumed} costLabel={resolved.costLabel}
     steps={[]} stale={preview.stale} error={preview.error} skipped={preview.skipped}
-    onPick={pickVariant} onKeep={keepCandidate} onDiscard={discardPreview}
+    onPick={pickVariant} onKeep={resolved.onKeep ?? keepCandidate} onDiscard={discardPreview}
     onRetry={() => { discardPreview(); const thread = runtime.thread.getState(); const lastUser = [...thread.messages].reverse().find(message => message.role === 'user'); if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] }); }} />;
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
+const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {} });
 const MessageIdContext = React.createContext<string | null>(null);
 function useRuntime() {
   const runtime = React.useContext(RuntimeContext);
@@ -128,7 +140,18 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   useEffect(() => { syncPreviewDesignId(props.designId ?? null); }, [props.designId]);
   useEffect(() => () => clearDesignPreviewOnUnmount(), []);
   return <AssistantRuntimeProvider runtime={runtime}>
-    <RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider>
+    <ResultActionsContext.Provider value={{
+      'pick-template': props.onPickTemplate,
+      'open-listing': () => {
+        // Reuse the editor rail's existing navigation without extending this story's file scope.
+        const listing = Array.from(document.querySelectorAll<HTMLButtonElement>('nav[aria-label="Editor sections"] button'))
+          .find(button => button.textContent?.trim() === 'Listing');
+        if (!listing) return;
+        closeAssistant();
+        if (listing.getAttribute('aria-pressed') !== 'true') listing.click();
+        listing.focus();
+      },
+    }}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider></ResultActionsContext.Provider>
   </AssistantRuntimeProvider>;
 }
 
