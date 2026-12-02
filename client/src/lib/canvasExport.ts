@@ -187,25 +187,13 @@ export const TEXT_PAD_H = 8;
  */
 export const TEXT_PAD_TOP = 4;
 
-/**
- * Render text element to canvas.
- *
- * Padding convention (must stay in sync with TextElement.tsx:185):
- *   - horizontal: 8px left + 8px right  (Tailwind px-2)
- *   - vertical:   4px top               (Tailwind py-1; bottom is visual margin only)
- *   - list indent: paddingLeft jumps to 24px (Tailwind pl-6 / 1.5rem), overriding the base 8px
- */
-function renderTextElement(ctx: CanvasRenderingContext2D, element: TextElement): void {
-  ctx.save();
+function textElementFont(element: TextElement): string {
+  return `${element.italic ? 'italic' : 'normal'} ${element.bold ? 'bold' : element.fontWeight} ${element.fontSize}px ${element.fontFamily}`;
+}
 
+function layoutTextElement(ctx: CanvasRenderingContext2D, element: TextElement) {
   // Set text properties
-  const fontWeight = element.bold ? 'bold' : element.fontWeight;
-  const fontStyle = element.italic ? 'italic' : 'normal';
-
-  ctx.font = `${fontStyle} ${fontWeight} ${element.fontSize}px ${element.fontFamily}`;
-  ctx.fillStyle = paintToCanvas(ctx, getElementPaint(element, 'color'), element.color, element);
-  ctx.textAlign = element.align;
-  ctx.textBaseline = 'top';
+  ctx.font = textElementFont(element);
 
   const content = formatTextContent(element);
   const spacing = textLetterSpacingPx(element.fontSize, element.letterSpacing);
@@ -244,6 +232,38 @@ function renderTextElement(ctx: CanvasRenderingContext2D, element: TextElement):
   }
 
   const lineHeight = element.fontSize * element.lineHeight;
+
+  return { lines, lineHeight, spacing, nativeSpacing, measure, padH, padTop, padLeft, insetWidth };
+}
+
+/** Synchronous height using exactly the layout drawn by the export renderer. */
+export function measureTextElementHeight(element: TextElement): number {
+  const font = textElementFont(element);
+  if (typeof document === 'undefined' || !document.fonts?.check(font, formatTextContent(element))) {
+    throw new Error('Text font is not ready');
+  }
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) throw new Error('Text measurement context is unavailable');
+  const { lines, lineHeight } = layoutTextElement(ctx, element);
+  return lines.length * lineHeight + TEXT_PAD_TOP * 2;
+}
+
+/**
+ * Render text element to canvas.
+ *
+ * Padding convention (must stay in sync with TextElement.tsx:185):
+ *   - horizontal: 8px left + 8px right  (Tailwind px-2)
+ *   - vertical:   4px top               (Tailwind py-1; bottom is visual margin only)
+ *   - list indent: paddingLeft jumps to 24px (Tailwind pl-6 / 1.5rem), overriding the base 8px
+ */
+function renderTextElement(ctx: CanvasRenderingContext2D, element: TextElement): void {
+  ctx.save();
+
+  const { lines, lineHeight, spacing, nativeSpacing, measure, padH, padTop, padLeft, insetWidth } =
+    layoutTextElement(ctx, element);
+  ctx.fillStyle = paintToCanvas(ctx, getElementPaint(element, 'color'), element.color, element);
+  ctx.textAlign = element.align;
+  ctx.textBaseline = 'top';
 
   // Calculate text X position, applying horizontal padding.
   // List items override paddingLeft to 1.5rem = 24px (matching TextElement.tsx:196).

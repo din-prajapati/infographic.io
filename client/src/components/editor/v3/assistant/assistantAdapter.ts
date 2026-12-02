@@ -8,7 +8,7 @@ import { getApiUrl } from '../../../../lib/api';
 export type AssistantPart =
   | { type: 'steps'; steps: string[] }
   | { type: 'text'; text: string }
-  | { type: 'question'; text: string; options?: string[] }
+  | { type: 'question'; text: string; options?: string[]; actionId?: AssistantActionId; args?: Record<string, unknown> }
   | { type: 'handover'; text: string; actionId?: AssistantActionId }
   | { type: 'error'; code: string; message: string }
   | { type: 'tool-call'; toolCallId: string; toolName: AssistantActionId; args: Record<string, never>; argsText: string; result: unknown };
@@ -47,7 +47,9 @@ class PartsBuilder {
     const current = this.parts.get('text');
     this.set('text', { type: 'text', text: current?.type === 'text' && current.text ? `${current.text}\n\n${text}` : text });
   }
-  question(text: string, options?: string[]) { this.set('question', { type: 'question', text, ...(options?.length ? { options: [...options] } : {}) }); }
+  question(text: string, options?: string[], source?: { actionId?: AssistantActionId; args?: Record<string, unknown> }) {
+    this.set('question', { type: 'question', text, ...(options?.length ? { options: [...options] } : {}), ...(source?.actionId ? { actionId: source.actionId, args: { ...source.args } } : {}) });
+  }
   handover(text: string, actionId?: AssistantActionId) { this.set('handover', { type: 'handover', text, ...(actionId ? { actionId } : {}) }); }
   error(code: string, message: string) { this.set('error', { type: 'error', code, message }); }
   result(actionId: AssistantActionId, data: unknown) {
@@ -146,7 +148,7 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
         if (event.type === 'cost') continue; // Quota display belongs to US-EDIT-008.
         if (event.type === 'step') parts.step(event.label);
         else if (event.type === 'text') parts.text(event.text);
-        else if (event.type === 'question') parts.question(event.text, event.options);
+        else if (event.type === 'question') parts.question(event.text, event.options, event);
         else if (event.type === 'handover') parts.handover(event.text, event.actionId);
         else if (event.type === 'result') parts.result(event.actionId, event.data);
         else if (event.type === 'error') parts.error(event.code, event.code === 'unavailable' ? ASSISTANT_MESSAGES.unavailable : event.message || ASSISTANT_MESSAGES.failed);
@@ -166,6 +168,7 @@ export interface AssistantRunContext {
   designId?: string;
   propertyId?: string;
   selection?: AssistantSelectionItem[];
+  pendingPrice?: string;
 }
 export interface AssistantRunConfigCustom { actionId?: AssistantActionId; args?: Record<string, unknown> }
 
@@ -191,7 +194,7 @@ export function createAssistantAdapter({ getContext, fetch: doFetch }: { getCont
         ...(context.designId ? { designId: context.designId } : {}),
         ...(context.propertyId ? { propertyId: context.propertyId } : {}),
         surface: 'panel',
-        request: action.success ? { kind: 'action', actionId: action.data, args: custom?.args ?? {} } : { kind: 'message', text },
+        request: action.success ? { kind: 'action', actionId: action.data, args: custom?.args ?? {} } : { kind: 'message', text, ...(context.pendingPrice ? { pendingPrice: context.pendingPrice } : {}) },
         selection: pickSelection(context.selection),
         idempotencyKey: newId('run'),
       };

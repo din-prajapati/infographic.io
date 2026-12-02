@@ -130,7 +130,7 @@ class ModelTimeoutError extends Error {
  * caller's signal aborts (client disconnect) or when the timer fires, so a timeout also cancels
  * the provider request instead of leaving it running and billing.
  */
-function withTimeout<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, parent: AbortSignal): Promise<T> {
+export function withTimeout<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, parent: AbortSignal): Promise<T> {
   const child = new AbortController();
   // Not removed on settle: it lives only as long as the per-request caller signal, and keeps
   // aborting anything still holding the child signal if the client disconnects later.
@@ -290,6 +290,11 @@ export class AssistantService {
       }
       const action = routed.data as { actionId: string; args: unknown };
       requested = { actionId: action.actionId, args: action.args };
+      // The client knows its pending price; a typed Price improved request carries it to the handler.
+      const pendingPrice = body.request.pendingPrice;
+      if (pendingPrice && action.actionId === 'make-version' && action.args && typeof action.args === 'object' && !('pendingPrice' in action.args)) {
+        requested = { actionId: action.actionId, args: { ...action.args, pendingPrice } };
+      }
       // Quick edit sends the live text of its target; the panel has no target, so it never forwards one.
       const sourceText = body.request.kind === 'message' ? body.request.sourceText : undefined;
       if (body.surface === 'quick-edit' && action.actionId === 'rewrite-text' && sourceText !== undefined) {
@@ -334,7 +339,8 @@ export class AssistantService {
 
     for await (const event of handler({ args: args.data, context, user, signal, llm: this.llm } as AssistantActionInput)) {
       if (event.type === 'error') state.outcome = event.code;
-      yield event;
+      // The client answers a make-version question as that action, whatever the question's wording.
+      yield event.type === 'question' && id.data === 'make-version' ? { ...event, actionId: id.data, args: { kind: 'open-house' } } : event;
     }
   }
 }
