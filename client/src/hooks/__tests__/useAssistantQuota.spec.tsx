@@ -73,4 +73,15 @@ describe('useAssistantQuota', () => {
     await flush();
     expect(seen).toBeNull();
   });
+  // PR #106 review AC5: a stalled refetch must not keep a cached 0 blocking paid actions.
+  // Guessed shape: during an in-flight refetch the hook returns null, or { remaining, limit, stale: true }.
+  it('cached 0 left + a refetch that never resolves: the 0 is not reported as a current block', async () => {
+    mockApi().mockResolvedValueOnce(payload(0)).mockReturnValueOnce(new Promise(() => {}));
+    mount(); await flush();
+    expect(seen).toEqual({ remaining: 0, limit: 3 });
+    act(() => { void invalidateAssistantQuota(qc); });
+    await flush();
+    expect(mockApi()).toHaveBeenCalledTimes(2);
+    expect(seen === null || (seen as { stale?: boolean }).stale === true).toBe(true);
+  });
 });

@@ -24,6 +24,7 @@ import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { resetAssistantSession, useV3Assistant } from '../../../../../hooks/useV3Assistant';
 import { createTextElement, createImageElement } from '../../../../../lib/canvasUtils';
 import { QUICK_EDIT_MENUS } from '../quick-edit/menus';
+import { ASSISTANT_CREDITS } from '@shared/assistant';
 
 vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image: vi.fn() }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -483,5 +484,35 @@ describe('AC7 error after variants', () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT]));
     await runMenu();
     expectFailed();
+  });
+});
+
+// PR #106 review AC1 Contract:
+//   Expected: every menuitem inside an open Quick edit menu carries its own cost label derived from ASSISTANT_CREDITS ("Free" / "1 credit")
+//   Location: [role=menuitem] textContent; Condition: text menu (rewrite-text) and photo menu (photo-adjust, Brighten)
+describe('AC1 per-option cost labels in Quick edit menus', () => {
+  const withCredits = async (id: 'rewrite-text' | 'photo-adjust', value: number, body: () => Promise<void>) => {
+    const table = ASSISTANT_CREDITS as unknown as Record<string, number>;
+    const old = table[id]; table[id] = value;
+    try { await body(); } finally { table[id] = old; }
+  };
+  const openMenu = async (label: string) => { await openBox(); await click(labelled(box()!, label)!); };
+
+  it('text menu option shows Free', async () => {
+    mount(); await openMenu('Wording');
+    expect(menuItem('Shorter')!.textContent).toContain('Free');
+  });
+  it('text menu option follows ASSISTANT_CREDITS (rewrite-text = 1 => "1 credit")', async () => {
+    await withCredits('rewrite-text', 1, async () => {
+      mount(); await openMenu('Wording');
+      expect(menuItem('Shorter')!.textContent).toContain('1 credit');
+      expect(menuItem('Shorter')!.textContent).not.toContain('Free');
+    });
+  });
+  it('photo option Brighten is Free', async () => {
+    const image = { ...createImageElement('https://example.com/p.jpg'), width: 300, height: 200 };
+    select([image.id], [image as never]); mount(image as never);
+    await openMenu('Light');
+    expect(menuItem('Brighten')!.textContent).toContain('Free');
   });
 });

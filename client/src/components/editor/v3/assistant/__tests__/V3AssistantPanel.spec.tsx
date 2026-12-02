@@ -19,6 +19,10 @@ import { RESULT_RESOLVERS } from '../resolvers';
 
 vi.mock('../../../../../lib/storage', async importOriginal => ({ ...(await importOriginal<object>()), loadTemplateById: vi.fn() }));
 
+// US-EDIT-008 AC1 (orchestrator, 2026-12-02): chips carry their cost in a `.v3-cost` span; label assertions read the
+// option text without it.
+const chipText = (b: Element) => { const c = b.cloneNode(true) as Element; c.querySelectorAll('.v3-cost').forEach(e => e.remove()); return c.textContent?.trim(); };
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let node: HTMLDivElement, root: Root, fetchMock: ReturnType<typeof vi.fn>, errors: ReturnType<typeof vi.spyOn>;
 
@@ -84,7 +88,7 @@ describe('US-EDIT-023 AC4 question options', () => {
     act(() => find('Design ideas from my listing')!.click()); // free starter: sends immediately, no composer typing
     await flush();
   };
-  const chipLabels = () => Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(b => b.textContent?.trim());
+  const chipLabels = () => Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(chipText);
 
   it('renders one chip per option plus Skip', async () => {
     await ask({ type: 'question', text: 'When is the open house?', options: OPTIONS });
@@ -287,7 +291,7 @@ describe('US-EDIT-023 duplicate question text', () => {
     expect(posts()).toHaveLength(2);
     const groups = node.querySelectorAll('.v3-assistant-chips');
     expect(groups).toHaveLength(1);
-    expect(Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(b => b.textContent?.trim())).toEqual(['Sun', 'Sat', 'Skip']);
+    expect(Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(chipText)).toEqual(['Sun', 'Sat', 'Skip']);
   });
 });
 
@@ -637,5 +641,76 @@ describe('US-EDIT-048 Codex round 4: notice shows the local listing price', () =
     await flush();
     expect(node.textContent).toContain(local);
     expect(node.textContent).not.toMatch(/no price/i);
+  });
+});
+
+// ---- PR #106 Codex review ----
+// AC1: each Make a version choice shows "Free"; question-answer chips show their cost label.
+// AC4/AC6: with 0 left, "design ideas for a sunset" is free (Send enabled, no paid label); "a Diwali backdrop" / "generate a background" stay paid and disabled.
+// AC5: cached 0 left + stalled refetch => paid actions enabled.
+// AC3 wiring: paid completion refetches quota (header "2 of 3"); free completion does not.
+describe('US-EDIT-008 PR #106 review', () => {
+  const quotaCount = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
+  const remountWith = async (response: () => Response | Promise<Response>) => {
+    act(() => root.unmount()); node.remove();
+    quotaResponse = response;
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    renderPanel('d1'); await flush();
+  };
+  const sendBtn = () => node.querySelector('.v3-assistant-send') as HTMLButtonElement;
+
+  it('AC1: Open house / Sold / Price improved each show "Free"', async () => {
+    await flush();
+    act(() => find('Make a version')!.click());
+    for (const label of ['Open house', 'Sold', 'Price improved']) expect(find(label)!.textContent, label).toContain('Free');
+  });
+  it('AC1: question-answer chips show their cost label', async () => {
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When?', options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    const chip = Array.from(node.querySelectorAll('.v3-assistant-chips button')).find(b => b.textContent?.includes('Sun 4 pm'))!;
+    expect(chip.textContent).toContain('Free');
+  });
+  it('AC4/AC6: 0 left, "design ideas for a sunset" is free and sendable', async () => {
+    await remountWith(() => quotaJson(0, 3));
+    type('design ideas for a sunset'); await flush();
+    expect(sendBtn().disabled).toBe(false);
+    expect(sendLabel()).not.toContain('credit');
+  });
+  it.each(['a Diwali backdrop', 'generate a background'])('AC4/AC6: 0 left, "%s" is paid and disabled', async text => {
+    await remountWith(() => quotaJson(0, 3));
+    type(text); await flush();
+    expect(sendLabel()).toContain('1 credit');
+    expect(sendBtn().disabled).toBe(true);
+  });
+  it('AC5: cached 0 left + a refetch that stalls => paid pill and paid typed Send are enabled', async () => {
+    await remountWith(() => quotaJson(0, 3));
+    expect(find('Generate a background')!.disabled).toBe(true);
+    quotaResponse = () => new Promise<Response>(() => {});
+    act(() => { void queryClient.invalidateQueries({ queryKey: ['/api/v1/infographics/generations/usage/quota'] }); });
+    await flush();
+    expect(find('Generate a background')!.disabled).toBe(false);
+    type('a Diwali backdrop'); await flush();
+    expect(sendBtn().disabled).toBe(false);
+  });
+  it('AC3: a completed paid run refetches quota and the header reads "2 of 3"', async () => {
+    await flush();
+    expect(node.textContent).toContain('3 of 3 left this month');
+    const before = quotaCount();
+    quotaResponse = () => quotaJson(2, 3);
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background', data: { kind: 'background' } }, { type: 'done' }]));
+    act(() => find('Generate a background')!.click());
+    send(); await flush();
+    expect(posts()).toHaveLength(1);
+    expect(quotaCount()).toBeGreaterThan(before);
+    expect(node.textContent).toContain('2 of 3 left this month');
+  });
+  it('AC3 negative: a free completion (design-ideas) causes no extra quota fetch', async () => {
+    await flush();
+    const before = quotaCount();
+    fetchMock.mockImplementationOnce(async () => ideasStream([{ id: 't1', name: 'Name t1' }]));
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    expect(posts()).toHaveLength(1);
+    expect(quotaCount()).toBe(before);
   });
 });

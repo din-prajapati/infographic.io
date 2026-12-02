@@ -49,3 +49,13 @@ describe('detectTypedCost (AC6)', () => {
     expect(detectTypedCost(text)).toEqual({ actionId: null, label: 'Free' });
   });
 });
+
+// Codex review PR #106 (AC4/AC6): only text that clearly asks for a background/backdrop and does NOT ask for design ideas is paid.
+describe('detectTypedCost: design-ideas wording is not paid (PR #106 review)', () => {
+  it.each(['design ideas for a sunset', 'Design Ideas for a festival', 'give me design ideas with a diwali theme'])('"%s" is free', text => {
+    expect(detectTypedCost(text)).toEqual({ actionId: null, label: 'Free' });
+  });
+  it.each(['a Diwali backdrop', 'generate a background', 'a sunset background', 'Generate a Background'])('"%s" stays paid', text => {
+    expect(detectTypedCost(text)).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
+  });
+});
