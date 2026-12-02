@@ -43,6 +43,7 @@ updated: 2026-12-02
 | `api/src/modules/assistant/actions/registry.ts` | T1 | context type: design canvas size |
 | `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | make resolvers awaitable; add the `notice` result kind (approved 2026-12-02) |
 | `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | await resolvers; render notice results with their actions (Open Listing / Pick a template) (approved 2026-12-02) |
+| `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T3 | review cases: single zero-template message, no loading flash for sync results, resolve-once guard (2026-12-02) |
 
 ## Test Commands
 

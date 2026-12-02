@@ -160,6 +160,37 @@ describe('US-EDIT-047 design-ideas resolver', () => {
     expect(build).not.toHaveBeenCalled();
     expect(r.candidates).toBeUndefined();
   });
+  // AC3 (Opus review PR #102, BLOCKING) Contract:
+  //   Expected: ONE undo restores elements AND listing bindings/appliedBindings AND canvasOrigin; later listing update still hits orig-price
+  //   Location: useCanvasStore.undo(), listing snapshot, canvasOrigin
+  //   Condition: orig-price bound (property.price), origin {templateId:'orig'}, Keep variant t2
+  it('one undo after Keep restores elements, listing bindings and the previous origin', async () => {
+    applyListing();
+    const origPrice = { ...createTextElement(0, 0, 'old price'), id: 'orig-price', slot: 'property.price' };
+    useCanvasStore.setState({ elements: [origPrice], canvasOrigin: { templateId: 'orig' }, history: { past: [], future: [] } } as never);
+    const snap = useV3ListingStore.getState().snapshot;
+    useV3ListingStore.setState({
+      active: true,
+      snapshot: { ...snap, bindings: { 'orig-price': { slot: 'property.price' } }, appliedBindings: { 'orig-price': { slot: 'property.price' } } },
+    });
+    const r = await resolve(SERVER(['t1', 't2']));
+    startPreview(r.candidates);
+    pickVariant(1);
+    expect((await r.onKeep()).kept).toBe(true);
+    expect(useV3ListingStore.getState().snapshot.bindings['t2-price']).toBeDefined();
+    useCanvasStore.getState().undo();
+    expect(useCanvasStore.getState().elements.map(e => e.id)).toEqual(['orig-price']);
+    expect(useCanvasStore.getState().canvasOrigin).toEqual({ templateId: 'orig' });
+    const after = useV3ListingStore.getState().snapshot;
+    expect(after.bindings['orig-price']).toEqual({ slot: 'property.price' });
+    expect(after.appliedBindings['orig-price']).toEqual({ slot: 'property.price' });
+    expect(after.bindings['t2-price']).toBeUndefined();
+    expect(after.appliedBindings['t2-price']).toBeUndefined();
+    v3ListingActions.setPending(record('950000'));
+    expect(v3ListingActions.applyToDesign()).toEqual({ ok: true });
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ id: 'orig-price', content: formatListingPrice(record('950000').property) });
+    useV3ListingStore.setState({ active: false });
+  });
   it('a malformed server payload is not a ready result', async () => {
     applyListing();
     const r = await resolve({ kind: 'design-ideas' });
