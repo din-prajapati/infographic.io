@@ -56,7 +56,9 @@ const costLabel = (credits: number) => (credits === 0 ? 'Free' : credits === 1 ?
 
 export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; onOpenListing?: () => void }) {
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
-  const linkedSlot = useV3ListingStore(state => element.slot || state.snapshot.bindings?.[element.id]?.slot || '');
+  const detached = useV3ListingStore(state => !!state.snapshot.detached?.includes(element.id));
+  // A detached element is free text again, whatever stale slot or binding it still carries.
+  const linkedSlot = useV3ListingStore(state => detached ? '' : element.slot || state.snapshot.bindings?.[element.id]?.slot || '');
   const active = selectedIds.length === 1 && selectedIds[0] === element.id;
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
@@ -71,6 +73,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const run = useRef<AbortController | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   const reset = useCallback(() => {
     run.current?.abort(); run.current = null;
@@ -84,21 +87,26 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
 
-  // Under the element, or under the artboard when the element is tall.
+  // Under the element (or the artboard when the element is tall); above it when there is no room; always inside the viewport.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || !host) return;
     const measure = () => {
       const node = Array.from(document.querySelectorAll<HTMLElement>('[data-element-id]')).find(item => item.dataset.elementId === element.id);
       const artboard = document.querySelector<HTMLElement>('[data-canvas-container]');
       const rect = node?.getBoundingClientRect();
-      const anchor = rect && rect.height <= TALL_ELEMENT_PX ? rect : artboard?.getBoundingClientRect() ?? rect;
+      const anchor = rect && rect.height <= TALL_ELEMENT_PX ? rect : artboard?.getBoundingClientRect() ?? rect ?? trigger.current?.getBoundingClientRect();
       if (!anchor) return;
-      setPlace({ left: Math.max(12, Math.min(anchor.left, window.innerWidth - 372)), top: anchor.bottom + 10 });
+      const height = boxRef.current?.getBoundingClientRect().height ?? 0;
+      const below = anchor.bottom + 10;
+      const wanted = below + height <= window.innerHeight - 8 ? below : anchor.top - 10 - height;
+      const top = Math.max(0, Math.min(wanted, window.innerHeight - height));
+      const left = Math.max(12, Math.min(anchor.left, window.innerWidth - 372));
+      setPlace(previous => previous && previous.top === top && previous.left === left ? previous : { left, top });
     };
     measure();
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
-  }, [open, element.id]);
+  }, [open, host, element.id, result, error, notice, linkedSlot]);
 
   const variants = result?.variants;
   const cards = useMemo(() => variants?.map(({ name }) => ({ name })) ?? [], [variants]);
@@ -138,7 +146,9 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       ...(context.propertyId ? { propertyId: context.propertyId } : {}),
       surface: 'quick-edit',
       request: request.kind === 'message' ? request : { kind: 'action', actionId: request.actionId, args: { targetId: element.id, ...request.args } },
-      selection: context.selection ?? [],
+      selection: detached
+        ? (context.selection ?? []).map(({ slot: _slot, ...item }) => item.id === element.id && element.type === 'text' ? { ...item, text: element.content.slice(0, 500) } : item)
+        : context.selection ?? [],
       idempotencyKey: newKey(),
     }, { signal: controller.signal })) last = parts;
     if (controller.signal.aborted) return;
@@ -174,7 +184,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
       onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
     {open && host && createPortal(
-      <div className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
+      <div ref={boxRef} className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
         onKeyDown={event => {
           if (event.key !== 'Escape') return;
