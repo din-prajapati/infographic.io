@@ -21,7 +21,7 @@ export type ResolvedResult =
     assumed?: string;
     note?: string;
     costLabel?: string;
-    commit?: () => { kept: boolean; skipped: string[] };
+    commit?: () => { kept: boolean; skipped: string[]; message?: string; stale?: boolean };
     onKeep?: () => { kept: boolean; skipped: string[] };
   };
 export type ResultResolver = (data: unknown) => ResolvedResult | Promise<ResolvedResult>;

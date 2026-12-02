@@ -24,10 +24,14 @@ export function selectionSummary(): AssistantSelectionItem[] {
 
 /** Ids + selection only — never listing facts (US-EDIT-045 AC3). The applied listing wins over the URL/handoff id. */
 export function getAssistantContext(ids: { designId?: string | null; propertyId?: string | null }): AssistantRunContext {
-  const propertyId = useV3ListingStore.getState().snapshot.appliedListingId || ids.propertyId;
+  const { snapshot } = useV3ListingStore.getState();
+  const propertyId = snapshot.appliedListingId || ids.propertyId;
+  const pending = snapshot.pending?.property.amount;
+  const pendingPrice = pending && pending !== snapshot.applied?.property.amount ? pending : undefined;
   return {
     ...(ids.designId ? { designId: ids.designId } : {}),
     ...(propertyId ? { propertyId } : {}),
     selection: selectionSummary(),
+    ...(pendingPrice ? { pendingPrice } : {}),
   };
 }

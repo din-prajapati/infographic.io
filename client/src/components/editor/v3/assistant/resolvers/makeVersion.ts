@@ -5,6 +5,8 @@ import { applyListingSnapshot, validateListingSnapshot, type V3ListingSnapshot }
 import type { CanvasElement } from '../../../../../lib/canvasTypes';
 
 const NO_CTA_NOTE = 'Button wording left as it was';
+const KEEP_FAILED = "I couldn't keep this version. Your design was not changed.";
+const KEEP_STALE = 'Your listing changed since this preview, so it was not applied. Try again.';
 const FAILED: ResolvedResult = { status: 'unavailable', message: "I couldn't make this version. Check the listing details and try again." };
 
 const slotElements = (snapshot: V3ListingSnapshot, elements: CanvasElement[], slot: string) =>
@@ -36,6 +38,18 @@ function plan(status: string, ctaText: string | undefined, priceImproved: boolea
   return { snapshot, elements, target, targets, boundCtaCount: boundCta.length, freeCtaIds: freeCta.map(el => el.id) };
 }
 
+const planKey = (p: NonNullable<ReturnType<typeof plan>>) => JSON.stringify([p.target.pending, p.target.overrides, [...p.targets], p.freeCtaIds]);
+
+// The listing hook restores only artwork-side metadata on Undo; this keeps pending status and overrides with the design too.
+const beforeKeep = new WeakMap<CanvasElement[], V3ListingSnapshot>();
+const afterKeep = new WeakMap<CanvasElement[], V3ListingSnapshot>();
+useCanvasStore.subscribe((next, previous) => {
+  const undoing = next.elements === previous.history.past.at(-1) && next.history.past.length === previous.history.past.length - 1;
+  const redoing = next.elements === previous.history.future[0] && next.history.future.length === previous.history.future.length - 1;
+  const saved = (undoing ? beforeKeep : redoing ? afterKeep : null)?.get(next.elements);
+  if (saved) useV3ListingStore.setState({ snapshot: structuredClone(saved) });
+});
+
 function preview(p: NonNullable<ReturnType<typeof plan>>, ctaText: string | undefined) {
   const applied = applyListingSnapshot(p.target, structuredClone(p.elements)).elements;
   return applied.map((el, i) => {
@@ -55,12 +69,13 @@ export const resolveMakeVersion: ResultResolver = data => {
   const status = payload.status.trim();
   const ctaText = typeof payload.ctaText === 'string' && payload.ctaText.trim() ? payload.ctaText.trim() : undefined;
   const priceImproved = status.toUpperCase().startsWith('PRICE IMPROVED');
+  let previewedKey = '';
   let built: ReturnType<typeof plan>;
   let elements: CanvasElement[] = [];
   try {
     if (validateListingSnapshot(useV3ListingStore.getState().snapshot).length) return FAILED;
     built = plan(status, ctaText, priceImproved);
-    if (built) elements = preview(built, ctaText);
+    if (built) { elements = preview(built, ctaText); previewedKey = planKey(built); }
   } catch { return FAILED; }
   if (!built) return { status: 'notice', message: 'This design has no status label',
     actions: [{ label: 'Design ideas', action: 'design-ideas' }] };
@@ -76,10 +91,12 @@ export const resolveMakeVersion: ResultResolver = data => {
     note: ctaText ? undefined : NO_CTA_NOTE,
     costLabel: 'Free',
     commit: () => {
-      const failed = { kept: false, skipped: [] as string[] };
+      const fail = (message: string, stale = false) => ({ kept: false, skipped: [] as string[], message, stale });
       try {
         const current = plan(status, ctaText, priceImproved);
-        if (!current) return failed;
+        if (!current) return fail(KEEP_FAILED);
+        // Keep applies exactly what was previewed: changed inputs mean this card is out of date.
+        if (planKey(current) !== previewedKey) return fail(KEEP_STALE, true);
         const before = current.elements;
         const keepPending = structuredClone(current.snapshot.pending);
         keepPending.property.status = status;
@@ -87,7 +104,7 @@ export const resolveMakeVersion: ResultResolver = data => {
         // Apply the version's record to the design, then put the user's real pending edits back.
         useV3ListingStore.setState({ snapshot: current.target });
         const result = v3ListingActions.applyToDesign();
-        if (!result.ok) { useV3ListingStore.setState({ snapshot: current.snapshot }); return failed; }
+        if (!result.ok) { useV3ListingStore.setState({ snapshot: current.snapshot }); return fail(KEEP_FAILED); }
         const applied = useCanvasStore.getState().elements;
         const overrides = useV3ListingStore.getState().snapshot.overrides;
         // Same history step: every other element stays exactly as drawn.
@@ -95,8 +112,11 @@ export const resolveMakeVersion: ResultResolver = data => {
           ? { ...el, content: ctaText! } : current.targets.has(el.id) ? el : before[i]) });
         useV3ListingStore.setState({ snapshot: { ...useV3ListingStore.getState().snapshot, overrides }, lastApply: null });
         v3ListingActions.setPending(keepPending);
+        // Undo/redo restore the whole listing snapshot with the artwork, not just the elements.
+        beforeKeep.set(before, structuredClone(current.snapshot));
+        afterKeep.set(useCanvasStore.getState().elements, structuredClone(useV3ListingStore.getState().snapshot));
         return { kept: true, skipped: [] as string[] };
-      } catch { return failed; }
+      } catch { return fail(KEEP_FAILED); }
     },
   };
 };
