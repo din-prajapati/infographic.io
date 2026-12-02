@@ -395,7 +395,8 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
           </button>
           {versionsOpen && <div className="v3-assistant-versions" role="group" aria-label="Make a version">
             {VERSIONS.map(version => <button type="button" key={version} onClick={() => {
-              const amount = useV3ListingStore.getState().snapshot.pending.property.amount;
+              const { pending, applied } = useV3ListingStore.getState().snapshot;
+              const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
               runStarter({ label: version, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } });
             }}>{version}</button>)}
           </div>}
