@@ -49,6 +49,7 @@ updated: 2026-12-01
 | `shared/assistant.ts`, `assistant.service.ts`, `assistantAdapter.ts`, `assistantContext.ts` | T1/T2 | question source + typed pendingPrice plumbing (review round 3, 2026-12-02) |
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T3 | integration: open-house answer/Skip as actions; Price improved carries pendingPrice (2026-12-02) |
 | `client/src/components/editor/v3/assistant/assistantContext.ts` | T2 | pass question source / pendingPrice through the context (round 3, 2026-12-02) |
+| `client/src/components/editor/v3/assistant/assistantAdapter.ts` | T2 | carry question source through the stream adapter (round 3, 2026-12-02) |
 
 ## Test Commands
 
