@@ -10,6 +10,7 @@ import type { AssistantActionHandler, AssistantActionInput } from './registry';
  */
 const MODEL_TIMEOUT_MS = 30_000;
 const MAX_VARIANT_CHARS = 1000;
+const MAX_SOURCE_CHARS = 5000;
 
 const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
 // Kept local: importing assistant.service here would create an import cycle through the action registry.
@@ -20,7 +21,7 @@ const LISTING_REFUSAL =
 const isListingSlot = (slot: unknown): boolean =>
   typeof slot === 'string' && (/^(property|agent)\./.test(slot) || slot === 'brand.name' || slot === 'brand.tagline');
 
-interface RewriteArgs { targetId?: string; elementId?: string; instruction?: string; text?: string; tone?: string }
+interface RewriteArgs { targetId?: string; elementId?: string; instruction?: string; text?: string; tone?: string; sourceText?: string }
 
 const MODE_BRIEF: Record<string, string> = {
   shorter: 'Make it clearly shorter while keeping the meaning and every fact.',
@@ -108,14 +109,14 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
   const selection = context.selection;
   const target: AssistantSelectionItem | undefined =
     requestedId !== undefined ? selection.find(item => item.id === requestedId) : selection.length === 1 ? selection[0] : undefined;
-  if (!brief || !target || target.type !== 'text') {
+  if (!brief || !target || target.type !== 'text' || (args.sourceText !== undefined && args.sourceText.length > MAX_SOURCE_CHARS)) {
     yield UNSUPPORTED;
     yield { type: 'done' };
     return;
   }
 
   let storedContent: string | undefined;
-  let storedSlot: unknown;
+  let storedLinked = false;
   let detached = false;
   if (context.design) {
     const row = await prisma.infographic.findFirst({
@@ -127,20 +128,21 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
     const canvas = (saved?.propertyData?.canvasDesign?.canvasData ?? saved?.canvasData ?? {}) as StoredCanvas;
     const stored = Array.isArray(canvas.elements) ? canvas.elements.find(el => el?.id === target.id) : undefined;
     const bindings = canvas.v3Listing;
-    storedSlot = stored?.slot ?? bindings?.bindings?.[target.id]?.slot ?? bindings?.appliedBindings?.[target.id]?.slot;
+    // Each stored source is checked on its own: one listing binding is enough, whatever the others say.
+    storedLinked = [stored?.slot, bindings?.bindings?.[target.id]?.slot, bindings?.appliedBindings?.[target.id]?.slot].some(isListingSlot);
     detached = Array.isArray(bindings?.detached) && bindings.detached.includes(target.id);
     if (typeof stored?.content === 'string') storedContent = stored.content;
   }
 
   // A detached element is free text again: a stale slot or binding no longer owns its wording.
-  if (!detached && (isListingSlot(target.slot) || isListingSlot(storedSlot))) {
+  if (!detached && (isListingSlot(target.slot) || storedLinked)) {
     yield { type: 'text', text: LISTING_REFUSAL };
     yield { type: 'done' };
     return;
   }
 
-  // The stored text is complete; the selection summary is cut at 500 characters.
-  const original = storedContent ?? target.text;
+  // The client text is the live content (unsaved edits included); the stored text is complete; the selection summary is cut at 500 characters.
+  const original = args.sourceText ?? storedContent ?? target.text;
   if (!original?.trim()) {
     yield UNSUPPORTED;
     yield { type: 'done' };

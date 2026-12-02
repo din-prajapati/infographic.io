@@ -45,6 +45,8 @@ export const assistantActionArgsSchemas = {
     elementId: z.string().max(200).optional(),
     instruction: z.string().max(1000).optional(),
     text: z.string().max(2000).optional(),
+    /** Current full text of the target, including unsaved edits (Quick edit). */
+    sourceText: z.string().max(5000).optional(),
     tone: z.string().max(50).refine(isRewriteTone, 'Unsupported tone').optional(),
   }),
   'photo-adjust': z.object({
