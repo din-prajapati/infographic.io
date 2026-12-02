@@ -88,6 +88,8 @@ function LineArtwork({ element, id }: { element: LineElement; id: string }) {
 
 function ImagePreview({ element, id }: { element: ImageElement; id: string }) {
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  // crop is in natural-image pixels (export contract); size the full image from its natural size.
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const overlay = getElementPaint(element, 'overlay'), stroke = getElementPaint(element, 'stroke');
   const borderWidth = finiteClamp(element.borderWidth, 0, 20);
   const crop = !element.isAiImport ? element.crop : undefined;
@@ -96,9 +98,9 @@ function ImagePreview({ element, id }: { element: ImageElement; id: string }) {
     {status !== 'failed' && <div data-preview-image-orientation="true" style={{ position: 'absolute', inset: 0, borderRadius: element.cornerRadius,
       transform: `scaleX(${element.flipHorizontal ? -1 : 1}) scaleY(${element.flipVertical ? -1 : 1})` }}>
       <div style={{ position: 'absolute', inset: 0, borderRadius: element.cornerRadius, overflow: 'hidden' }}>
-        <img alt="" src={element.src} draggable={false} onLoad={() => setStatus('loaded')} onError={() => setStatus('failed')}
-          style={{ width: hasCrop && crop ? element.width*element.width/crop.width : '100%', height: hasCrop && crop ? element.height*element.height/crop.height : '100%',
-            position: 'absolute', inset: 0, objectFit: hasCrop ? 'cover' : element.objectFit ?? 'contain', objectPosition: 'center',
+        <img alt="" src={element.src} draggable={false} onLoad={event => { setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight }); setStatus('loaded'); }} onError={() => setStatus('failed')}
+          style={{ width: hasCrop && crop ? (natural?.width ?? element.width)*element.width/crop.width : '100%', height: hasCrop && crop ? (natural?.height ?? element.height)*element.height/crop.height : '100%',
+            position: 'absolute', inset: 0, maxWidth: hasCrop ? 'none' : undefined, maxHeight: hasCrop ? 'none' : undefined, objectFit: hasCrop ? 'cover' : element.objectFit ?? 'contain', objectPosition: 'center',
             ...(hasCrop && crop ? { transform: `translate(${-crop.x*element.width/crop.width}px, ${-crop.y*element.height/crop.height}px)` } : {}),
             filter: `brightness(${element.filters.brightness}%) contrast(${element.filters.contrast}%) saturate(${element.filters.saturation}%)` }}/>
         {overlay.type !== 'none' && <span data-preview-overlay="true" style={{ position: 'absolute', inset: 0, borderRadius: element.cornerRadius,

@@ -19,6 +19,9 @@ interface ImageElementProps {
 
 export function ImageElement({ element, isSelected, onSelect, onGeometryChange, allowFrameResize = false }: ImageElementProps) {
   const [sideResize,setSideResize]=useState(false);
+  // crop is in natural-image pixels (the export contract, canvasExport.ts computeCropSourceRect); the full image is
+  // drawn at its natural size scaled by box/crop, so the preview needs the natural size (manual test 2026-12-02).
+  const [natural,setNatural]=useState<{width:number;height:number}|null>(null);
   const updateElement = useCanvasStore((state) => state.updateElement);
   const zoom = useCanvasStore((state) => state.zoom);
   const borderPaint = getElementPaint(element, 'stroke'), overlayPaint = getElementPaint(element, 'overlay');
@@ -100,7 +103,7 @@ export function ImageElement({ element, isSelected, onSelect, onGeometryChange, 
     if (!element.crop) return {};
     
     const crop = element.crop;
-    // Scale factor: how much bigger the original image is compared to crop
+    // Natural-image pixels -> box pixels.
     const scaleX = element.width / crop.width;
     const scaleY = element.height / crop.height;
     
@@ -109,8 +112,12 @@ export function ImageElement({ element, isSelected, onSelect, onGeometryChange, 
     const offsetY = -(crop.y * scaleY);
     
     return {
-      width: element.width * scaleX,
-      height: element.height * scaleY,
+      width: (natural?.width ?? element.width) * scaleX,
+      height: (natural?.height ?? element.height) * scaleY,
+      visibility: natural ? undefined : 'hidden' as const,
+      // Tailwind preflight caps img at max-width:100%, which would squash the full-size image back into the box.
+      maxWidth: 'none',
+      maxHeight: 'none',
       transform: `translate(${offsetX}px, ${offsetY}px)`,
       position: 'absolute' as const,
       top: 0,
@@ -202,6 +209,7 @@ export function ImageElement({ element, isSelected, onSelect, onGeometryChange, 
           // element but leaves attributes in a different order (US-EDIT-050 TC-05).
           <img
             key="cropped"
+            onLoad={event=>setNatural({width:event.currentTarget.naturalWidth,height:event.currentTarget.naturalHeight})}
             src={element.src}
             alt={element.name}
             style={{
