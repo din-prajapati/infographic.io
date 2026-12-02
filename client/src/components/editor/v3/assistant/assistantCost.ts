@@ -10,9 +10,9 @@ export function costLabelFor(actionId: AssistantActionId): string {
 export const isPaidAction = (actionId: AssistantActionId | null | undefined): actionId is AssistantActionId =>
   !!actionId && (ASSISTANT_CREDITS[actionId] ?? 0) > 0;
 
-// Wording the router sends to the paid generate-background action (assistant-llm.service.ts fallback, plus its usual phrasings).
+// Only an explicit background/backdrop request is paid; theme words alone (sunset, Diwali) are free.
 const PAID_WORDING: ReadonlyArray<[RegExp, AssistantActionId]> = [
-  [/\b(background|backdrop|diwali|festival|sunset|texture)s?\b/i, 'generate-background'],
+  [/\b(background|backdrop)s?\b/i, 'generate-background'],
 ];
 
 // Asking for design ideas is the free design-ideas action, whatever theme it mentions ("design ideas for a sunset").

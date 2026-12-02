@@ -406,7 +406,11 @@ function PanelBody({ runtime, recoverRef, designId, listingName, photoCount, emp
     {icon}<span>{starter.label}</span><span className="v3-assistant-cost" data-free={!isPaidAction(starter.actionId)}>{costLabelFor(starter.actionId)}</span>
   </button>;
   // A pill-started request carries its action's cost; typed text shows the cost of the paid wording it contains (AC6).
-  const sendActionId = pending ? pending.actionId : detectTypedCost(draft).actionId;
+  // A pending question prices its answer by the action that asked it (an open-house answer is make-version, free).
+  const questionAction = !thread.isRunning && thread.messages.at(-1)?.role === 'assistant'
+    ? questionSource(thread.messages, thread.messages.length - 1, starterOrigin.current) : undefined;
+  const answeringAction = assistantActionIds.has(questionAction ?? '') ? questionAction as AssistantActionId : null;
+  const sendActionId = pending ? pending.actionId : answeringAction ?? detectTypedCost(draft).actionId;
   const sendCost = sendActionId ? costLabelFor(sendActionId) : 'Free';
   const sendBlocked = outOfCredits && isPaidAction(sendActionId);
 
