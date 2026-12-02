@@ -65,6 +65,13 @@ describe('shared contract (AC1)', () => {
     expect(assistantEventSchema.safeParse({ type: 'error', code: 'unavailable', message: 'x' }).success).toBe(true);
     expect(assistantEventSchema.safeParse({ type: 'explode' }).success).toBe(false);
   });
+  // AC4 contract: question may carry string options; options are optional; non-strings rejected.
+  it('event schema accepts question with string options, without options, and rejects non-string options', () => {
+    expect(assistantEventSchema.safeParse({ type: 'question', text: 'When?', options: ['Sun 15 Nov · 4–6 pm', 'Sat 21 Nov · 11 am–1 pm'] }).success).toBe(true);
+    expect(assistantEventSchema.safeParse({ type: 'question', text: 'When?' }).success).toBe(true);
+    expect(assistantEventSchema.safeParse({ type: 'question', text: 'When?', options: [1, 2] }).success).toBe(false);
+    expect(assistantEventSchema.safeParse({ type: 'question', text: 'When?', options: 'Sun' }).success).toBe(false);
+  });
 });
 
 describe('AssistantService.run', () => {

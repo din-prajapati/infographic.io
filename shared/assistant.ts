@@ -51,7 +51,7 @@ export const assistantActionArgsSchemas = {
     elementId: z.string().max(200).optional(),
     adjustment: z.string().max(200).optional(),
   }),
-  'generate-background': z.object({ prompt: z.string().max(1000).optional() }),
+  'generate-background': z.object({ prompt: z.string().max(1000).optional(), instruction: z.string().max(500).optional() }),
 } satisfies Record<AssistantActionId, z.ZodTypeAny>;
 export type AssistantActionArgs<T extends AssistantActionId> = z.infer<(typeof assistantActionArgsSchemas)[T]>;
 
@@ -88,7 +88,7 @@ export type AssistantErrorCode = (typeof ASSISTANT_ERROR_CODES)[number];
 export const assistantEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('step'), label: z.string() }),
   z.object({ type: z.literal('text'), text: z.string() }),
-  z.object({ type: z.literal('question'), text: z.string() }),
+  z.object({ type: z.literal('question'), text: z.string(), options: z.array(z.string().max(200)).max(6).optional() }),
   z.object({ type: z.literal('result'), actionId: assistantActionIdSchema, data: z.unknown() }),
   z.object({ type: z.literal('handover'), text: z.string(), actionId: assistantActionIdSchema.optional() }),
   z.object({ type: z.literal('cost'), actionId: assistantActionIdSchema, credits: z.number().int().min(0) }),
