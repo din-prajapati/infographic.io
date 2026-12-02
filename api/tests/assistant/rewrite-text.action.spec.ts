@@ -114,6 +114,22 @@ describe('AC2 language modes', () => {
     });
   }
 
+  // Found in manual TC-06 (2026-12-02): "Translate it into हिन्दी" came back romanized ("Do bar click karke edit
+  // karein"). The prompt must name the language in English AND its script, and forbid Latin letters.
+  for (const [lang, name, script] of [['हिन्दी', 'Hindi', 'Devanagari'], ['मराठी', 'Marathi', 'Devanagari'], ['ગુજરાતી', 'Gujarati', 'Gujarati script']] as const) {
+    it(`translate:${lang} asks for ${name} written in ${script}, not Latin letters`, async () => {
+      await run({ targetId: 't1', tone: `translate:${lang}` }, [free]);
+      const prompt = String(h.streamText.mock.calls[0][0]);
+      expect(prompt).toContain(name);
+      expect(prompt).toContain(script);
+      expect(prompt).toMatch(/not .*Latin|no Latin/i);
+    });
+  }
+  it('translate:Hinglish still asks for Hindi in Latin letters', async () => {
+    await run({ targetId: 't1', tone: 'translate:Hinglish' }, [free]);
+    expect(String(h.streamText.mock.calls[0][0])).toMatch(/Latin letters/);
+  });
+
   it('negative: an unsupported language is refused as unsupported, no model call, no result', async () => {
     const { events, results } = await run({ targetId: 't1', tone: 'translate:Klingon' }, [free]);
     expect(results).toHaveLength(0);

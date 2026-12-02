@@ -75,7 +75,8 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
         {!isPreviewMode&&<div className="v3-canvas-caption"><span>Design canvas</span><span>{canvasWidth} × {canvasHeight}</span></div>}
         <div ref={artboard} data-canvas-container data-canvas-content="true" data-testid="design-canvas" data-preview={isPreviewMode} role={isPreviewMode?'img':'application'} aria-label="Design canvas"
           className="v3-artboard" style={{width:canvasWidth,height:canvasHeight,background:canvasBackground,transform:`scale(${zoom})`,pointerEvents:isPreviewMode||store.activeTool==='hand'?'none':undefined}}>
-          <div key={designPreview?'assistant-preview':'committed'} style={{display:'contents'}} ref={node=>{if(node)node.inert=!!designPreview;}}>
+          {/* A real box, not display:contents: react-rnd positions elements from its parent's rect, and a contents box has none, so every element was drawn shifted by the artboard's screen offset (found in manual testing 2026-12-02). */}
+          <div key={designPreview?'assistant-preview':'committed'} style={{position:'absolute',inset:0}} ref={node=>{if(node)node.inert=!!designPreview;}}>
           {[...elements].sort((a,b)=>a.zIndex-b.zIndex).map(committed=>{
             const element=!isPreviewMode&&stylePreview?.id===committed.id&&stylePreview.baseElement===committed
               ? {...committed,...stylePreview.patch,type:committed.type} as typeof committed:committed;
