@@ -171,3 +171,45 @@ describe('US-EDIT-048 Codex review: unrelated pending edits are not applied', ()
     expect(r.candidates).toBeUndefined();
   });
 });
+
+// ---- PR #103 Codex round-3 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 3: stale Keep and one-step Undo', () => {
+  const setPendingAmount = (amount: string) => {
+    const s = useV3ListingStore.getState().snapshot;
+    useV3ListingStore.setState({ snapshot: { ...s, pending: record({ amount }) } });
+  };
+  // (a) Contract: Expected: Keep never draws the unpreviewed price (reject as stale, or apply exactly the previewed price);
+  //   Location: canvas price element; Condition: pending price changes between preview and Keep
+  it('Keep after the pending price changed never shows the unpreviewed price', () => {
+    load(withStatus());
+    setPendingAmount('850000');
+    const previewed = formatListingPrice(record({ amount: '850000' }).property);
+    const unpreviewed = formatListingPrice(record({ amount: '700000' }).property);
+    const r = ready({ kind: 'make-version', status: 'PRICE IMPROVED', price: previewed });
+    setPendingAmount('700000');
+    const seen: string[] = [];
+    const unsub = useCanvasStore.subscribe(s => { seen.push(content(s.elements, 'price')); });
+    let result: any;
+    try { result = r.commit(); } finally { unsub(); }
+    expect(seen).not.toContain(unpreviewed);
+    expect(content(useCanvasStore.getState().elements, 'price')).not.toBe(unpreviewed);
+    if (result.kept) expect(content(useCanvasStore.getState().elements, 'price')).toBe(previewed);
+    else expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+  // (b) AC4 Contract: Expected: Keep then ONE undo restores artwork AND listing snapshot metadata; Condition: existing status/CTA overrides
+  it('AC4 Keep then one Undo restores the artwork and the listing snapshot (overrides/bindings/pending)', () => {
+    load(withStatus());
+    useV3ListingStore.setState({ snapshot: { ...useV3ListingStore.getState().snapshot, overrides: { status: 'Custom status', cta: 'Custom call' } } });
+    const elementsBefore = JSON.stringify(useCanvasStore.getState().elements);
+    const snapBefore = structuredClone(useV3ListingStore.getState().snapshot);
+    expect(ready({ kind: 'make-version', status: 'SOLD', ctaText: 'Thinking of selling?' }).commit()).toMatchObject({ kept: true });
+    expect(useCanvasStore.getState().history.past).toHaveLength(1);
+    useCanvasStore.getState().undo();
+    const after = useV3ListingStore.getState().snapshot;
+    expect(JSON.stringify(useCanvasStore.getState().elements)).toBe(elementsBefore);
+    expect(after.overrides).toEqual(snapBefore.overrides);
+    expect(after.bindings).toEqual(snapBefore.bindings);
+    expect(after.pending).toEqual(snapBefore.pending);
+    expect(after.applied).toEqual(snapBefore.applied);
+  });
+});

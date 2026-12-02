@@ -10,7 +10,7 @@ import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3
 import { createEmptyListing } from '@shared/listingWorkflow';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
-import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { useV3ListingStore, v3ListingActions } from '../../../../../hooks/useV3ListingWorkflow';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { loadTemplateById } from '../../../../../lib/storage';
@@ -440,6 +440,94 @@ describe('US-EDIT-048 Codex review: Price improved eligibility and failure', () 
     expect(useV3DesignPreview.getState().variants).toHaveLength(0);
     expect(node.textContent).toMatch(/couldn.t|could not/i);
     expect(node.textContent).not.toContain("This isn't available yet");
+    expect(useCanvasStore.getState().elements).toEqual(elements);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+});
+
+// ---- PR #103 Codex round-3 review (added 2026-12-02) ----
+describe('US-EDIT-048 Codex round 3: routed question, typed price, Keep failure', () => {
+  const el = (id: string, slot: string, content: string) => ({ ...createTextElement(10, 10, content), id, name: id, slot });
+  const setup = (applied: string, pendingAmount: string) => {
+    const rec = createEmptyListing(); rec.property.amount = applied; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const elements = [el('status', 'property.status', 'Active'), el('price', 'property.price', '$900,000')] as any[];
+    const snap = createListingSnapshot(rec, elements, 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = pendingAmount;
+    useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    return elements;
+  };
+  const version = (status: string, extra: object = {}) => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status, ...extra } }, { type: 'done' }]);
+  afterEach(() => { vi.restoreAllMocks(); useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
+
+  // (a) Contract: Expected: the answer/Skip is a make-version open-house action and the version previews;
+  //   Location: POST body.request + useV3DesignPreview.variants; Condition: question text does NOT contain "open house",
+  //   the originating request was the make-version action (pill: instruction 'Open house') or the question carries the source action.
+  const QUESTION = 'What day and time is the viewing?';
+  const askRouted = async () => {
+    setup('900000', '900000');
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Make a version')!.click()); act(() => find('Open house')!.click()); await flush();
+    expect(posts()).toHaveLength(1);
+    fetchMock.mockImplementation(async () => version('OPEN HOUSE · Sun 4 pm', { ctaText: 'Come and see it' }));
+  };
+  it('chip answer to a reworded question from a make-version action sends the open-house action and previews', async () => {
+    await askRouted();
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sun 4 pm' } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('Skip on a reworded question sends the open-house skip action and previews', async () => {
+    await askRouted();
+    act(() => find('Skip')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', skip: true } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('typed message routed to make-version: question carries its source action; the answer is an open-house action', async () => {
+    setup('900000', '900000');
+    const q = { type: 'question', text: QUESTION, options: ['Sun 4 pm'], actionId: 'make-version', args: { kind: 'open-house' } };
+    fetchMock.mockImplementationOnce(async () => sse([q, { type: 'done' }]));
+    type('host a sunday viewing'); send(); await flush();
+    fetchMock.mockImplementation(async () => version('OPEN HOUSE · Sun 4 pm'));
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sun 4 pm' } });
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('negative: a non-make-version question (design ideas) is still answered as a plain message', async () => {
+    setup('900000', '900000');
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));
+    act(() => find('Design ideas from my listing')!.click()); await flush();
+    act(() => find('Sun 4 pm')!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'message', text: 'Sun 4 pm' });
+  });
+
+  // (b) Contract: Expected: request carries pendingPrice '950000' and the new price previews; Condition: typed "price improved", pending != applied
+  it('typed "price improved" carries pendingPrice and previews the new price', async () => {
+    setup('900000', '950000');
+    fetchMock.mockImplementation(async () => version('PRICE IMPROVED', { price: 'US$950,000' }));
+    type('price improved'); send(); await flush();
+    expect(posts()).toHaveLength(1);
+    const request = bodyOf(0).request;
+    expect(JSON.stringify(request)).toContain('pendingPrice');
+    expect(JSON.stringify(request)).toContain('950000');
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  });
+  it('negative: typed "price improved" with no pending change does not claim a pendingPrice', async () => {
+    setup('900000', '900000');
+    type('price improved'); send(); await flush();
+    expect(JSON.stringify(bodyOf(0).request)).not.toContain('pendingPrice');
+  });
+
+  // (c) AC7 Contract: Expected: visible "couldn't/could not" failure on the card, canvas unchanged, no history; Condition: applyToDesign -> {ok:false}
+  it('AC7 Keep with a failing applyToDesign shows a visible failure and leaves the canvas alone', async () => {
+    const elements = setup('900000', '900000');
+    fetchMock.mockImplementation(async () => version('SOLD'));
+    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+    expect(node.textContent).not.toMatch(/couldn.t|could not/i);
+    vi.spyOn(v3ListingActions, 'applyToDesign').mockReturnValue({ ok: false } as any);
+    act(() => (node.querySelector('.v3-result-keep') as HTMLButtonElement).click()); await flush();
+    expect(node.textContent).toMatch(/couldn.t|could not/i);
     expect(useCanvasStore.getState().elements).toEqual(elements);
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
