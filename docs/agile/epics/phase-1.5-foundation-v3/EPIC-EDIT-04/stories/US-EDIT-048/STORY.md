@@ -7,7 +7,7 @@ updated: 2026-12-01
 
 # Story Card — US-EDIT-048 — Make a version: Open house, Sold, Price improved
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Status:** 🟡 In review — PR #103 approved (Codex rounds 1–3, Opus round 4); CI green
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -28,13 +28,13 @@ updated: 2026-12-01
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** **Open house** — asks exactly one `question` — "When is the open house?" — with a free-text answer and **Skip**. The result previews the design with `property.status` = `OPEN HOUSE · <answer>` (Skip → `OPEN HOUSE`, and the card's "I assumed" line says the time was left off). A free-text CTA element (`agent.cta` or name "CTA") is reworded to an invitation by the text model. Price, specs, contact and photos are listed under "Not touched".
-- [ ] **AC2 [happy-path]:** **Sold** — no question; preview sets status to `SOLD` and rewords the CTA to invite sellers (e.g. "Thinking of selling?").
-- [ ] **AC3 [happy-path]:** **Price improved** — if the listing has a pending price change (`listingPendingChanges` includes the price), the preview applies the new price and sets status to `PRICE IMPROVED`. If not, no preview: a message "Update the price in Listing first. Your listing still says <price>." with **Open Listing**.
-- [ ] **AC4 [contract]:** **Keep** stages the status through the listing workflow (`v3ListingActions.setPending` + `applyToDesign`) as one undo step, so the change shows in the Listing panel as a pending listing edit and is saved to the Property only through the existing **Save property** flow. The Assistant never writes the Property itself.
-- [ ] **AC5 [edge-case]:** A design with no element bound to `property.status` gets a result card that says "This design has no status label" with **Design ideas** as the next step; nothing is changed.
-- [ ] **AC7 [error-path]:** If the text model fails while rewording the CTA, the version still previews with the status change and the CTA unchanged, and the card notes "Button wording left as it was"; if the action itself fails, the card says so and the canvas is unchanged.
-- [ ] **AC6 [cost]:** All three are Free (`ASSISTANT_CREDITS['make-version'] = 0`); CTA rewording uses the text model only.
+- [x] **AC [happy-path]:** **Open house** — asks exactly one `question` — "When is the open house?" — with a free-text answer and **Skip**. The result previews the design with `property.status` = `OPEN HOUSE · <answer>` (Skip → `OPEN HOUSE`, and the card's "I assumed" line says the time was left off). A free-text CTA element (`agent.cta` or name "CTA") is reworded to an invitation by the text model. Price, specs, contact and photos are listed under "Not touched".
+- [x] **AC [happy-path]:** **Sold** — no question; preview sets status to `SOLD` and rewords the CTA to invite sellers (e.g. "Thinking of selling?").
+- [x] **AC [happy-path]:** **Price improved** — if the listing has a pending price change (`listingPendingChanges` includes the price), the preview applies the new price and sets status to `PRICE IMPROVED`. If not, no preview: a message "Update the price in Listing first. Your listing still says <price>." with **Open Listing**.
+- [x] **AC [contract]:** **Keep** stages the status through the listing workflow (`v3ListingActions.setPending` + `applyToDesign`) as one undo step, so the change shows in the Listing panel as a pending listing edit and is saved to the Property only through the existing **Save property** flow. The Assistant never writes the Property itself.
+- [x] **AC [edge-case]:** A design with no element bound to `property.status` gets a result card that says "This design has no status label" with **Design ideas** as the next step; nothing is changed.
+- [x] **AC [error-path]:** If the text model fails while rewording the CTA, the version still previews with the status change and the CTA unchanged, and the card notes "Button wording left as it was"; if the action itself fails, the card says so and the canvas is unchanged.
+- [x] **AC [cost]:** All three are Free (`ASSISTANT_CREDITS['make-version'] = 0`); CTA rewording uses the text model only.
 
 ---
 
@@ -106,3 +106,9 @@ existing actions, STOP and ask — do not edit useV3ListingWorkflow.ts.
 - **2026-12-02 — T1 implemented (Wave B′ server-only scope).** Replaced the server stub with Open house's single time question, answered/Skip statuses and assumption, Sold's seller CTA, and Price improved's pending-price proposal or price-first message. CTA text uses `AssistantLlmService.streamText` with the exported shared timeout/child-signal helper; failures keep the status proposal, omit CTA replacement and note "Button wording left as it was". No Property writes or context mutations. Extended shared args; retained optional `kind` and legacy `instruction` so existing router/quick-edit contracts still dispatch, while missing/invalid versions receive an unavailable error. All 14 existing action tests preserved; eight added (22 passing).
 - **Verification:** `npm run check` exited 0 (`tsc && npm run check:api`; `tsc --noEmit -p api/tsconfig.json`). `npm run test:unit` exited 0: backend `Test Files 77 passed (77)`, `Tests 1169 passed (1169)`; client `Test Files 82 passed (82)`, `Tests 1010 passed | 1 skipped (1011)` (existing skip unchanged). Focused action run with `--no-cache`: `Test Files 1 passed (1)`, `Tests 22 passed (22)`. An earlier direct focused invocation passed its assertions but exited 1 on a junction cache-write EPERM; a piped gate retry hit npm-path EPERM. The subsequent unpiped required gates above exited 0.
 - **Remaining scope:** T2/client previews, Skip/Open Listing/Design ideas controls, Keep/undo integration (AC4), missing-status handling (AC5), E2E and the KIT note remain deferred per TASKS.md's T1-only instruction. AC1/AC2/AC3/AC7 server portions are covered; full ACs and DoD stay unchecked. Gates 2/3 are inapplicable to this server-only change; live API smoke/integration were not run (no DI/schema changes and no environment files, per task constraints). No commits, pushes, PRs or out-of-scope replay files created.
+
+## Orchestrator verification — 2026-12-02
+
+- Four review rounds (Codex 1–3, Claude Opus 4 — Codex out of quota). Round-4 Opus NB1/NB2 fixed with a fail-before/pass-after test.
+- Gates: `npm run check` exit 0; assistant client tests **134/134**; API `tests/assistant` **228/228**; E2E `v3-assistant-make-version` **2/2**; CI Gate 1 + Scope **pass**.
+- Follow-up (not blocking): when the design has no applied price, the no-change notice keeps the server's wording (Opus NB3).

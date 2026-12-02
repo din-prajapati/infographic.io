@@ -13,10 +13,10 @@ updated: 2026-12-01
 > **Wave C (2026-12-02): T1 done by Codex; Claude implements T2 now** — client resolver `resolvers/makeVersion.ts` (stub from US-EDIT-023), notice results via the panel (shape lands with US-EDIT-047; if absent, render a ResultCard error/notice).
 
 
-- [ ] **Brain** — spec §4 call 15, §7 (one question at most); mockup v4 scene 5.
-- [ ] **Muscle** — US-EDIT-052 merged; a curated template on the canvas shows a status element.
-- [ ] **Map** — `useV3ListingWorkflow.ts:68-210`, `v3ListingWorkflow.ts:62-100`.
-- [ ] **Env** — `npm run dev` (text model for CTA); Vite + mocked SSE for E2E.
+- [x] **Brain** — spec §4 call 15, §7 (one question at most); mockup v4 scene 5.
+- [x] **Muscle** — US-EDIT-052 merged; a curated template on the canvas shows a status element.
+- [x] **Map** — `useV3ListingWorkflow.ts:68-210`, `v3ListingWorkflow.ts:62-100`.
+- [x] **Env** — `npm run dev` (text model for CTA); Vite + mocked SSE for E2E.
 
 ## Tasks
 
@@ -28,7 +28,7 @@ updated: 2026-12-01
 - [x] `resolvers/makeVersion.ts`: build preview via `applyListingSnapshot` on a copied snapshot; Keep → `setPending` + `applyToDesign`; no-status-element and price-first paths.
 **Effort:** M
 ### T3 — Verify
-- [ ] TC-01…06.
+- [x] TC-01…06.
 **Effort:** S
 
 ## File → Task Map
