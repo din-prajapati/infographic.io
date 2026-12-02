@@ -353,6 +353,18 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
       expect(sawLoading).toBe(false);
     } finally { obs.disconnect(); (RESULT_RESOLVERS as any)['design-ideas'] = original; }
   });
+
+  // US-EDIT-008 AC1 (Codex round 3): a notice chip that starts Design ideas shows its cost before it runs.
+  it('a notice chip that starts Design ideas shows its Free cost label', async () => {
+    const original = RESULT_RESOLVERS['design-ideas'];
+    (RESULT_RESOLVERS as any)['design-ideas'] = () => ({ status: 'notice', message: 'No status label here', actions: [{ label: 'Design ideas', action: 'design-ideas' }] });
+    try {
+      fetchMock.mockImplementationOnce(async () => ideasStream([{ id: 't1', name: 'Name t1' }]));
+      await askIdeas();
+      const chip = Array.from(node.querySelectorAll('.v3-assistant-chips button')).find(b => b.textContent?.startsWith('Design ideas'))!;
+      expect(chip.querySelector('.v3-cost')?.textContent).toBe('Free');
+    } finally { (RESULT_RESOLVERS as any)['design-ideas'] = original; }
+  });
 });
 
 // ---- US-EDIT-008 cost + monthly allowance ----
@@ -403,6 +415,13 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
     await remount(() => quotaJson(1, 3));
     expect(find('Generate a background')!.disabled).toBe(false);
     expect(node.textContent).not.toContain('See plans');
+  });
+  // AC2 (Codex round 3): unlimited plans report remaining = limit = -1.
+  it('AC2: an unlimited plan shows "Unlimited this month" and keeps paid actions enabled', async () => {
+    await remount(() => quotaJson(-1, -1));
+    expect(node.textContent).toContain('Unlimited this month');
+    expect(node.textContent).not.toMatch(/-1 of -1/);
+    expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC5: quota endpoint 500 => no count text, actions enabled', async () => {
     await remount(() => new Response('{"message":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
