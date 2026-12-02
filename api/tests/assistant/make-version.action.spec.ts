@@ -290,7 +290,8 @@ describe('make-version: time cap (review b)', () => {
 describe('make-version: formatted price message (review c)', () => {
   // Contract: Expected: message contains formatListingPrice(property), not the raw amount; Condition: no pendingPrice
   it('shows the formatted current price', async () => {
-    const text = (await run({ kind: 'price-improved' })).filter(e => e.type === 'text').map((e: any) => e.text).join(' ');
+    // Updated 2026-12-02 (orchestrator): the price-first message now arrives as the make-version-notice result (round 2).
+    const text = String(((await run({ kind: 'price-improved' })).find(e => e.type === 'result') as any)?.data?.message ?? '');
     const formatted = formatListingPrice({ ...context.property } as any);
     expect(formatted).not.toBe('');
     expect(text).toContain(formatted);
