@@ -55,13 +55,14 @@ describe('generate-background: text-free prompt (AC1, TC-01)', () => {
     expect(events.at(-1)).toEqual({ type: 'done' });
   });
 
-  // Contract: no listing fact string appears in the prompt
-  it.each([['no instruction', {}], ['with instruction', { instruction: 'a Diwali backdrop' }]])('never leaks price, phone, email, address or agent name (%s)', async (_n, args) => {
+  // Re-scoped 2026-12-02 (orchestrator, Codex review of 051): the existing generation endpoint extracts address + price
+  // from its prompt and rejects it without them, so those two now travel (the photoReference keeps the image text-free).
+  // Contact facts still never do.
+  it.each([['no instruction', {}], ['with instruction', { instruction: 'a Diwali backdrop' }]])('never leaks phone, email or agent name (%s)', async (_n, args) => {
     const p: string = data(await run({ ...args, photoReference: 'https://cdn.example.com/p.jpg' })).prompt;
-    for (const v of [SECRETS.price, SECRETS.priceFmt, SECRETS.phone, SECRETS.email, SECRETS.address, SECRETS.agent, 'Secret Lane', 'Priya']) {
+    for (const v of [SECRETS.phone, SECRETS.email, SECRETS.agent, 'Priya']) {
       expect(p, `prompt must not contain ${v}`).not.toContain(v);
     }
-    expect(p).not.toMatch(/\d{5,}/);
   });
 
   it('does not feed listing facts to the mood model either', async () => {
@@ -173,4 +174,39 @@ describe('generate-background: dispatch and safety boundaries', () => {
     controller.abort();
     expect((await stream.next()).done).toBe(true);
   });
+});
+
+// ---- Codex follow-up (2026-12-02): the prompt must survive GenerationsService.generateFromChat extraction ----
+// CONTRADICTS the existing "never leaks price, phone, email, address or agent name" and "does not feed listing facts"
+// tests above (left unchanged): generateFromChat rejects a prompt lacking address and price, so the prompt must carry them.
+describe('generate-background: prompt is accepted by generateFromChat (AC1)', () => {
+  const photoReference = 'https://cdn.example.com/p.jpg';
+  const prompt = async (instruction = 'a warm Diwali glow') => data(await run({ instruction, photoReference })).prompt as string;
+
+  it('contains the listing address and price plus the text-free instruction and the mood words', async () => {
+    const p = await prompt('a warm Diwali glow');
+    expect(p).toContain(SECRETS.address);
+    expect(p).toMatch(/12,000,000|12000000/);
+    expect(p).toMatch(/no (text|words|letters|typography)|text-free|without (any )?text/i);
+    expect(p).toMatch(/warm Diwali glow/i);
+  });
+
+  // Approach: real GenerationsService (unmocked copy via vi.importActual), extractor mocked to parse address/price from the text.
+  it('real generateFromChat does not throw BadRequest for the produced prompt', async () => {
+    const { GenerationsService } = await vi.importActual<any>('../../src/modules/infographics/services/generations.service');
+    const p = await prompt();
+    const extractor = { extractPropertyData: vi.fn(async (text: string) => {
+      const address = text.includes(SECRETS.address) ? SECRETS.address : undefined;
+      const price = /12,?000,?000/.test(text) ? 12000000 : undefined;
+      return { extractedData: { address, price, agent: {}, features: [] } };
+    }) };
+    const prisma = { infographic: { create: vi.fn(async () => ({ id: 'g1' })), update: vi.fn(), findUnique: vi.fn() } };
+    const svc = new GenerationsService(
+      extractor as any, {} as any, { generateInfographic: vi.fn(async () => undefined) } as any,
+      { selectBestTemplate: vi.fn(async () => 't1') } as any, {} as any,
+      { assertCanGenerateForUser: vi.fn(async () => 'org-1') } as any,
+      { emitProgress: vi.fn(), emitError: vi.fn(), emitComplete: vi.fn() } as any, prisma as any,
+    );
+    await expect(svc.generateFromChat({ prompt: p, photoReference } as any, 'u1', 'org-1')).resolves.toMatchObject({ id: 'g1' });
+  }, 60000);
 });

@@ -13,6 +13,8 @@ import { discardPreview, pickVariant, startPreview, useV3DesignPreview } from '.
 import { ApiError } from '../../../../../lib/queryClient';
 import { generationsApi } from '../../../../../lib/api';
 import { resolveResult } from '../resolvers';
+import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
 
 vi.mock('../../../../../lib/api', async importOriginal => {
   const real = await importOriginal<any>();
@@ -215,12 +217,60 @@ describe('US-EDIT-051 generate-background resolver', () => {
     expect(api.generate).not.toHaveBeenCalled();
   });
 
-  // AC6: no photo -> still one generation, no photoReference field value.
-  it('without a photoReference it still runs a single generation and omits the reference', async () => {
+  // Retired 2026-12-02 (orchestrator, Codex review): without a photo the pipeline picks the text-baked poster
+  // composition, so AC6 asks for a photo instead — pinned by the "no usable photo" tests below.
+});
+
+// ---- Codex follow-up (2026-12-02): photo fallback from the applied listing, no-photo notice, progress steps ----
+// Shape guessed: resolveResult(actionId, data, onProgress?: (step: string) => void) passes onProgress to the resolver.
+const setApplied = (srcs: string[]) => {
+  const snap = createListingSnapshot();
+  snap.applied.photos = srcs.map((src, i) => ({ id: `ph${i}`, name: `p${i}`, src }));
+  useV3ListingStore.setState({ snapshot: snap });
+};
+const runWith = async (data: unknown, onProgress?: (s: string) => void) => {
+  const p = (resolveResult as unknown as (a: string, d: unknown, o?: unknown) => unknown)('generate-background', data, onProgress) as Promise<any>;
+  await vi.runAllTimersAsync();
+  return await p;
+};
+
+describe('US-EDIT-051 photo fallback, no-photo notice, progress', () => {
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+
+  // AC1/AC6 Contract: Expected generate() gets the applied main https photo; Condition: payload has no photoReference
+  it('falls back to the applied listing main https photo when the payload has none', async () => {
+    setApplied([PHOTO, 'https://cdn.example.com/second.jpg']);
     const data: any = SERVER(); delete data.photoReference;
-    const r = await run(data);
+    await runWith(data);
     expect(api.generate).toHaveBeenCalledTimes(1);
-    expect(api.generate.mock.calls[0][0].photoReference).toBeUndefined();
+    expect(api.generate.mock.calls[0][0].photoReference).toBe(PHOTO);
+  });
+
+  // AC6 Contract: Expected no generate call + notice asking for a photo with Open Listing; Condition: no usable photo anywhere
+  it.each([
+    ['no photos', []],
+    ['only a data: photo', ['data:image/png;base64,AAAA']],
+    ['only an http photo', ['http://insecure.example.com/a.jpg']],
+  ])('does not generate and asks for a photo (%s)', async (_n, photos) => {
+    setApplied(photos as string[]);
+    const data: any = SERVER(); delete data.photoReference;
+    const r = await runWith(data);
+    expect(api.generate).not.toHaveBeenCalled();
+    expect(r.status).toBe('notice');
+    expect(String(r.message)).toMatch(/photo/i);
+    expect(r.actions.find((a: any) => a.label === 'Open Listing')?.action).toBe('open-listing');
+  });
+
+  // AC1 Contract: Expected onProgress gets 'Generating image' then 'Finishing', in order, before completion
+  it('reports getStatus currentStep values in order through the progress callback', async () => {
+    api.getStatus.mockReset();
+    api.getStatus
+      .mockResolvedValueOnce({ id: 'gen1', status: 'processing', currentStep: 'Generating image', progress: 30 })
+      .mockResolvedValueOnce({ id: 'gen1', status: 'processing', currentStep: 'Finishing', progress: 90 })
+      .mockResolvedValue({ id: 'gen1', status: 'completed' });
+    const steps: string[] = [];
+    const r = await runWith(SERVER(), s => steps.push(s));
     expect(r.status).toBe('ready');
+    expect(steps).toEqual(['Generating image', 'Finishing']);
   });
 });

@@ -415,6 +415,58 @@ describe('US-EDIT-051 generate-background panel path', () => {
   });
 });
 
+describe('US-EDIT-051 generate-background: result survives remount, progress shows', () => {
+  const g = generationsApi as unknown as Record<'generate' | 'getStatus' | 'getVariations' | 'getUsageQuota', ReturnType<typeof vi.fn>>;
+  let realQuota: any;
+  beforeAll(() => { realQuota = g.getUsageQuota.getMockImplementation(); });
+  afterAll(() => { g.getUsageQuota.mockReset(); g.getUsageQuota.mockImplementation(realQuota); });
+  const result = () => sse([{ type: 'result', actionId: 'generate-background',
+    data: { kind: 'background', prompt: 'Text-free dusk backdrop', names: ['Warm dusk', 'Diya glow', 'Soft sky'], photoReference: 'https://cdn.example.com/m.jpg' } }, { type: 'done' }]);
+  const optionLabels = () => Array.from(node.querySelectorAll('[aria-label="Result options"] button')).map(b => b.textContent?.trim());
+  beforeEach(() => {
+    (['generate', 'getStatus', 'getVariations', 'getUsageQuota'] as const).forEach(k => g[k].mockReset());
+    g.generate.mockResolvedValue({ id: 'gen1', status: 'pending' });
+    g.getStatus.mockResolvedValue({ id: 'gen1', status: 'completed' });
+    g.getVariations.mockResolvedValue([0, 1, 2].map(i => ({ id: `v${i}`, imageUrl: `https://img.example.com/bg-${i}.png`, title: '', description: '', composition: 'background' })));
+    g.getUsageQuota.mockResolvedValue({ organizationId: 'o', planTier: 'SOLO', current: 39, limit: 50, remaining: 11 });
+  });
+
+  // Contract: Expected generate stays called exactly once and the same options show; Condition: History opened and closed after a completed run
+  it('opening and closing History does not start a second paid generation', async () => {
+    fetchMock.mockImplementationOnce(async () => result());
+    act(() => find('Generate a background')!.click());
+    send(); await flush();
+    expect(g.generate).toHaveBeenCalledTimes(1);
+    expect(optionLabels()).toEqual(['Warm dusk', 'Diya glow', 'Soft sky']);
+    act(() => find('History')!.click()); await flush();
+    act(() => find('History')!.click()); await flush();
+    expect(g.generate).toHaveBeenCalledTimes(1);
+    expect(optionLabels()).toEqual(['Warm dusk', 'Diya glow', 'Soft sky']);
+  });
+
+  // Contract: same, when the panel itself is unmounted and remounted on the same design/thread
+  it('remounting the panel on the same thread does not start a second paid generation', async () => {
+    fetchMock.mockImplementationOnce(async () => result());
+    act(() => find('Generate a background')!.click());
+    send(); await flush();
+    expect(g.generate).toHaveBeenCalledTimes(1);
+    act(() => root.unmount()); node.remove();
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    act(() => root.render(withQuery(<V3AssistantPanel designId="d1" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
+    await flush();
+    expect(g.generate).toHaveBeenCalledTimes(1);
+  });
+
+  // Contract: Expected the panel shows the latest getStatus currentStep text while the generation is still running
+  it('shows the latest generation step text while waiting', async () => {
+    g.getStatus.mockResolvedValue({ id: 'gen1', status: 'processing', currentStep: 'Generating image', progress: 40 });
+    fetchMock.mockImplementationOnce(async () => result());
+    act(() => find('Generate a background')!.click());
+    send(); await flush();
+    expect(node.textContent).toContain('Generating image');
+  });
+});
+
 // ---- US-EDIT-008 cost + monthly allowance ----
 // AC2 Contract: header text "N of M left this month" from GET /infographics/generations/usage/quota (location: panel header)
 // AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 left this month · See plans" is a link to /pricing; free pills stay enabled
