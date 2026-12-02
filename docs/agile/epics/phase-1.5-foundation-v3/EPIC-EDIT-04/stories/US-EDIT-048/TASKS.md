@@ -45,6 +45,7 @@ updated: 2026-12-01
 | `api/src/modules/assistant/assistant.service.ts` | T1 | export the existing `withTimeout` helper for handler model calls — no behaviour change (approved 2026-12-01) |
 | `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | extend notice actions / ResultActionsContext if a new action is needed (approved 2026-12-02) |
 | `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | call the resolver's `commit()` for make-version Keep (approved 2026-12-02) |
+| `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T3 | integration: open-house answer/Skip as actions; Price improved carries pendingPrice (2026-12-02) |
 
 ## Test Commands
 

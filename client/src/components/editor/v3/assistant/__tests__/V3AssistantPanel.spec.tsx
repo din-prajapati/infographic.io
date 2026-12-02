@@ -336,3 +336,52 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
     } finally { obs.disconnect(); (RESULT_RESOLVERS as any)['design-ideas'] = original; }
   });
 });
+
+// ---- PR #103 Opus review: make-version client/server connection ----
+// Contract: Expected: answering the open-house question posts {kind:'action', actionId:'make-version', args:{kind:'open-house', time}}; Skip posts args {kind:'open-house', skip:true}
+describe('US-EDIT-048 open-house answer is an action request', () => {
+  const TIME = 'Sun 15 Nov · 4–6 pm';
+  const askOpenHouse = async () => {
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME] }, { type: 'done' }]));
+    act(() => find('Make a version')!.click());
+    act(() => find('Open house')!.click());
+    await flush();
+    expect(posts()).toHaveLength(1);
+  };
+  it('a chip answer sends args.kind open-house with the time', async () => {
+    await askOpenHouse();
+    act(() => find(TIME)!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: TIME } });
+  });
+  it('a typed answer sends args.kind open-house with the typed time', async () => {
+    await askOpenHouse();
+    type('Sat 5 pm'); send(); await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sat 5 pm' } });
+  });
+  it('Skip sends args {kind:open-house, skip:true}', async () => {
+    await askOpenHouse();
+    act(() => find('Skip')!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    const r = bodyOf(1).request;
+    expect(r).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', skip: true } });
+    expect(r.args.time).toBeUndefined();
+  });
+});
+
+// Contract: Expected: Price improved chip sends args.pendingPrice = staged pending amount; Condition: pending amount differs from applied
+describe('US-EDIT-048 Price improved carries the pending price', () => {
+  afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); });
+  it('includes pendingPrice from the staged listing', async () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const snap = createListingSnapshot(rec, [], 'L1'); snap.selectedListingVersion = 1;
+    snap.pending.property.amount = '950000';
+    useV3ListingStore.setState({ snapshot: snap });
+    act(() => find('Make a version')!.click());
+    act(() => find('Price improved')!.click());
+    await flush();
+    expect(posts()).toHaveLength(1);
+    expect(bodyOf(0).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { pendingPrice: '950000' } });
+  });
+});

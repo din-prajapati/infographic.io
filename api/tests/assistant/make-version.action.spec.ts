@@ -18,6 +18,8 @@ vi.mock('../../src/modules/assistant/assistant-llm.service', () => ({
 }));
 
 import { ASSISTANT_CREDITS, assistantActionArgsSchemas, type AssistantEvent } from '@shared/assistant';
+import { formatListingPrice } from '@shared/listingWorkflow';
+import { AssistantService } from '../../src/modules/assistant/assistant.service';
 import { makeVersionAction } from '../../src/modules/assistant/actions/make-version.action';
 
 // Args field names (STORY.md + this spec; implementation must tighten shared make-version args to these):
@@ -254,5 +256,71 @@ describe('make-version: validation and cancellation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// PR #103 Opus review: client labels / limits / formatting must connect to the handler.
+describe('make-version: instruction labels (review a)', () => {
+  // Contract: Expected: instruction label maps to the same behaviour as kind; Location: event stream; Condition: args.instruction only
+  it('"Open house" instruction asks the open-house question', async () => {
+    expect(await run({ instruction: 'Open house' })).toEqual([{ type: 'question', text: 'When is the open house?' }, { type: 'done' }]);
+  });
+  it('"Sold" instruction yields a SOLD result', async () => {
+    expect(result(await run({ instruction: 'Sold' }))).toMatchObject({ kind: 'make-version', status: 'SOLD' });
+  });
+  it('"Price improved" instruction with pendingPrice yields PRICE IMPROVED with the price', async () => {
+    expect(result(await run({ instruction: 'Price improved', pendingPrice: '950000' }))).toMatchObject({ status: 'PRICE IMPROVED', price: '950000' });
+  });
+  it('negative: unknown instruction emits an error and no result', async () => {
+    const events = await run({ instruction: 'Relisted' });
+    expect(types(events)).toContain('error');
+    expect(events.some(e => e.type === 'result')).toBe(false);
+  });
+});
+
+describe('make-version: time cap (review b)', () => {
+  // Contract: Expected: status <= 35 chars, time trimmed to <= 22 chars, assumed note says time was shortened; Condition: 30-char time
+  it('shortens an over-long time to keep the status within 35 characters and says so', async () => {
+    const data = result(await run({ kind: 'open-house', time: 'T'.repeat(30) }));
+    expect(data.status.length).toBeLessThanOrEqual(35);
+    expect(data.status.startsWith('OPEN HOUSE · ')).toBe(true);
+    expect(data.status.slice('OPEN HOUSE · '.length).length).toBeLessThanOrEqual(22);
+    expect(data.assumed).toEqual(expect.stringMatching(/time.*(shorten|trim)|(shorten|trim).*time/i));
+  });
+});
+
+describe('make-version: formatted price message (review c)', () => {
+  // Contract: Expected: message contains formatListingPrice(property), not the raw amount; Condition: no pendingPrice
+  it('shows the formatted current price', async () => {
+    const text = (await run({ kind: 'price-improved' })).filter(e => e.type === 'text').map((e: any) => e.text).join(' ');
+    const formatted = formatListingPrice({ ...context.property } as any);
+    expect(formatted).not.toBe('');
+    expect(text).toContain(formatted);
+    expect(text).not.toContain(PRICE);
+  });
+});
+
+describe('make-version: CTA text clean-up (review d)', () => {
+  // Contract: Expected: ctaText without surrounding quotes, <= 40 chars; Condition: model returns an 80-char quoted reply
+  it('strips wrapping quotes and caps ctaText at 40 characters', async () => {
+    llmProbe.streamText = vi.fn(() => chunks(`"${'Word '.repeat(16).trim().slice(0, 78)}"`)());
+    const cta = result(await run({ kind: 'sold' })).ctaText as string;
+    expect(cta).toBeTruthy();
+    expect(cta).not.toMatch(/^["'“‘]|["'”’]$/);
+    expect(cta.length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('make-version: router to handler through AssistantService (review e)', () => {
+  // Contract: Expected: result event with status SOLD; Location: service.run stream; Condition: llm.route returns action make-version {instruction:'Sold'}
+  it('dispatches a routed make-version action to the handler', async () => {
+    db.property.findFirst.mockResolvedValue({ id: 'p1', record: { property: { name: 'Sea View Villa', address: '9 Secret Lane', amount: PRICE, currency: 'INR' }, contact: {} } });
+    db.infographic.findFirst.mockResolvedValue({ id: 'd1' });
+    const llm = { route: vi.fn().mockResolvedValue({ type: 'action', actionId: 'make-version', args: { instruction: 'Sold' } }), streamText: vi.fn(() => chunks('Thinking of selling?')()) };
+    const service = new AssistantService(llm as any);
+    const body = { request: { kind: 'message', text: 'make a sold version' }, selection: [], idempotencyKey: 'k1', surface: 'panel', designId: 'd1', propertyId: 'p1' } as any;
+    const events = await collect(await service.run({ user, body, signal: new AbortController().signal }));
+    expect(result(events)).toMatchObject({ kind: 'make-version', status: 'SOLD' });
+    expect(types(events)).not.toContain('error');
   });
 });
