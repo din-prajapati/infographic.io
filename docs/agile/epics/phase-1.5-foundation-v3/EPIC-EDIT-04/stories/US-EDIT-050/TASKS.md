@@ -10,7 +10,7 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-050](./STORY.md) · **Branch:** `feat/edit/us-edit-050-quick-edit-photo` · **PR:** #_____
 > **PR scope:** Fill the photo menu and `photo-adjust` action stubs.
 
-> **Wave B scope (2026-12-01): implement T1 + the pure `client/src/lib/v3PhotoAdjust.ts` (+ its test) ONLY.** Do NOT create `quick-edit/menus/photo.ts`: that stub is created by US-AI-015; the menu resumes after 015 merges.
+> **Wave E (2026-12-02): the pure half is done; implement the rest now** — US-AI-015 merged, so replace the `quick-edit/menus/photo.ts` stub and finish the remaining ACs + E2E.
 
 
 - [ ] **Brain** — spec §6 "Corrections" tier (free, no label); mockup v4 scene 10.
