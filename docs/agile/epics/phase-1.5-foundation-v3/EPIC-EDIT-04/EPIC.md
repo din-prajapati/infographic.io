@@ -121,6 +121,7 @@ facts, generate a background without touching the text, and is stopped at Export
 - **Review round 1 (2026-12-02):** server maps instruction labels, caps time/CTA, formats price, logs reason code; panel sends open-house answer/Skip as actions and pendingPrice. Two older api tests (raw price text) contradict the pinned formatted-price test.
 - **Review round 2 (2026-12-02):** version built from applied record plus target changes only (status, CTA, price for Price improved incl. overridden price); price-first is a make-version-notice with Open Listing; client sends pendingPrice only when pending differs from applied; invalid listing shows a couldn't-make-version failure.
 - **Review round 3 (2026-12-02):** question events carry a source action (added by the service for make-version; panel also remembers the starting pill); typed messages carry pendingPrice; Keep rejects stale previews and shows a couldn't-keep failure; Undo/Redo restore the full listing snapshot.
+- **Review round 4 (2026-12-02):** Undo/Redo re-apply only the version's own snapshot fields (later pending edits survive); a Price improved result with no pending price change yields an Open Listing notice; notices quote the local listing price.
 
 ## Implementation Update — 2026-10-31
 
