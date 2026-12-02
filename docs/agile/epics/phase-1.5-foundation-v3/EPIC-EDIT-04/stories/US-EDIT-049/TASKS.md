@@ -10,7 +10,7 @@ updated: 2026-12-01
 > **Story:** [US-EDIT-049](./STORY.md) · **Branch:** `feat/edit/us-edit-049-fit-to-box` · **PR:** #_____
 > **PR scope:** Fill the Fit menu stub with a pure fit function.
 
-> **Wave B scope (2026-12-01): implement the pure `client/src/lib/v3FitText.ts` (+ `v3FitText.spec.ts`) ONLY.** Do NOT create `quick-edit/menus/fit.ts`: that stub is created by US-AI-015; the menu resumes after 015 merges.
+> **Wave E (2026-12-02): the pure half is done; implement the rest now** — US-AI-015 merged, so replace the `quick-edit/menus/fit.ts` stub and finish the remaining ACs + E2E.
 
 
 - [x] **Brain** — spec §4 call 3.
