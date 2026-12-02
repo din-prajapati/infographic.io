@@ -373,8 +373,9 @@ describe('menus registry', () => {
     expect(QUICK_EDIT_MENUS.text[0].options.map(o => o.label)).toEqual(['Shorter', 'More premium', 'Warmer']);
     expect(QUICK_EDIT_MENUS.text[1].options.map(o => o.label)).toEqual(['हिन्दी', 'मराठी', 'ગુજરાતી', 'Hinglish']);
   });
-  it('fit and photo are empty stubs owned by US-EDIT-049 / 050', () => {
-    expect(QUICK_EDIT_MENUS.fit).toEqual([]);
+  // Updated 2026-12-02 (orchestrator): US-EDIT-049 fills the Fit menu (its own spec QuickEditFit.spec.tsx pins it);
+  // only the photo stub (US-EDIT-050) is still expected empty on this branch.
+  it('photo is still an empty stub owned by US-EDIT-050', () => {
     expect(QUICK_EDIT_MENUS.photo).toEqual([]);
   });
 });
