@@ -1,0 +1,214 @@
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Sparkles } from 'lucide-react';
+import { ASSISTANT_CREDITS } from '@shared/assistant';
+import type { CanvasElement } from '../../../../../lib/canvasTypes';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
+import { clearElementPreview, previewElementPatch } from '../../../../../hooks/useV3ElementPreview';
+import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
+import { openAssistant } from '../../../../../hooks/useV3Assistant';
+import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
+import { streamAssistantRun, type AssistantPart } from '../assistantAdapter';
+import { getAssistantContext } from '../assistantContext';
+import { ResultCard } from '../ResultCard';
+import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
+import './v3-quick-edit.css';
+
+export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
+export const QUICK_EDIT_HANDOVER = 'That changes the whole design, so it is in the Assistant now. Press Enter to run it.';
+export const OPEN_LISTING_EVENT = 'v3:open-listing';
+const TALL_ELEMENT_PX = 200;
+const TOAST_MS = 8000;
+
+interface Variant { name: string; content: string }
+type QuickRequest = { kind: 'message'; text: string } | { kind: 'action'; actionId: QuickEditOption['action']['actionId']; args: Record<string, unknown> };
+
+const newKey = () => `quick-${typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+
+/** Defensive read of the server's element-patches result: only `content` patches for this element. */
+function readVariants(data: unknown, elementId: string): Variant[] {
+  const list = (data as { variants?: unknown } | null)?.variants;
+  if ((data as { kind?: unknown } | null)?.kind !== 'element-patches' || !Array.isArray(list)) return [];
+  return list.flatMap((variant, index): Variant[] => {
+    const patch = (variant as { patches?: { id?: unknown; patch?: { content?: unknown } }[] } | null)?.patches?.find(item => item?.id === elementId);
+    const content = patch?.patch?.content;
+    if (typeof content !== 'string' || !content.trim()) return [];
+    const name = (variant as { name?: unknown }).name;
+    return [{ name: typeof name === 'string' && name ? name : `Option ${index + 1}`, content }];
+  });
+}
+
+/** Rough check that text would not fit the fixed text box. */
+function overflowsBox(element: CanvasElement, content: string): boolean {
+  if (element.type !== 'text') return false;
+  const perLine = Math.max(1, Math.floor(element.width / (element.fontSize * 0.55)));
+  const lines = content.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
+  return lines * element.fontSize * (element.lineHeight || 1.2) > element.height;
+}
+
+function menusFor(element: CanvasElement): QuickEditMenu[] {
+  if (element.type === 'text') return [...QUICK_EDIT_MENUS.text, ...QUICK_EDIT_MENUS.fit];
+  if (element.type === 'image') return QUICK_EDIT_MENUS.photo;
+  return [];
+}
+
+const costLabel = (credits: number) => (credits === 0 ? 'Free' : credits === 1 ? '1 credit' : `${credits} credits`);
+
+export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; onOpenListing?: () => void }) {
+  const selectedIds = useCanvasStore(state => state.selectedElementIds);
+  const linkedSlot = useV3ListingStore(state => element.slot || state.snapshot.bindings?.[element.id]?.slot || '');
+  const active = selectedIds.length === 1 && selectedIds[0] === element.id;
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState<string | null>(null);
+  const [result, setResult] = useState<{ variants: Variant[]; index: number } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const run = useRef<AbortController | null>(null);
+
+  const reset = useCallback(() => {
+    run.current?.abort(); run.current = null;
+    clearElementPreview(element.id);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null);
+  }, [element.id]);
+
+  useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
+  useEffect(() => { if (!active) reset(); }, [active, reset]);
+  useEffect(() => () => { run.current?.abort(); clearElementPreview(element.id); }, [element.id]);
+  useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
+  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+
+  // Under the element, or under the artboard when the element is tall.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const node = Array.from(document.querySelectorAll<HTMLElement>('[data-element-id]')).find(item => item.dataset.elementId === element.id);
+      const artboard = document.querySelector<HTMLElement>('[data-canvas-container]');
+      const rect = node?.getBoundingClientRect();
+      const anchor = rect && rect.height <= TALL_ELEMENT_PX ? rect : artboard?.getBoundingClientRect() ?? rect;
+      if (!anchor) return;
+      setPlace({ left: Math.max(12, Math.min(anchor.left, window.innerWidth - 372)), top: anchor.bottom + 10 });
+    };
+    measure();
+    window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
+    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
+  }, [open, element.id]);
+
+  const variants = result?.variants;
+  const cards = useMemo(() => variants?.map(({ name }) => ({ name })) ?? [], [variants]);
+
+  const settle = (parts: AssistantPart[], typed: string) => {
+    const tool = parts.find((part): part is Extract<AssistantPart, { type: 'tool-call' }> => part.type === 'tool-call' && part.toolName === 'rewrite-text');
+    const handover = parts.find((part): part is Extract<AssistantPart, { type: 'handover' }> => part.type === 'handover');
+    const failure = parts.find(part => part.type === 'error');
+    const message = parts.find((part): part is Extract<AssistantPart, { type: 'text' | 'question' }> => part.type === 'text' || part.type === 'question');
+    if (tool) {
+      const found = readVariants(tool.result, element.id);
+      if (found.length && previewElementPatch(element.id, { content: found[0].content })) { setResult({ variants: found, index: 0 }); return; }
+      setError(true);
+      return;
+    }
+    if (handover) {
+      reset();
+      openAssistant({ draft: handover.text || typed });
+      setToast(QUICK_EDIT_HANDOVER);
+      return;
+    }
+    if (failure) { setError(true); return; }
+    if (message) setNotice(message.text);
+  };
+
+  const send = async (request: QuickRequest) => {
+    run.current?.abort();
+    const controller = new AbortController();
+    run.current = controller;
+    clearElementPreview(element.id);
+    setBusy(true); setError(false); setNotice(null); setResult(null); setMenuOpen(null); input.current?.focus();
+    const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+    const context = getAssistantContext({ designId: params.get('designId') });
+    let last: AssistantPart[] = [];
+    for await (const parts of streamAssistantRun({
+      ...(context.designId ? { designId: context.designId } : {}),
+      ...(context.propertyId ? { propertyId: context.propertyId } : {}),
+      surface: 'quick-edit',
+      request: request.kind === 'message' ? request : { kind: 'action', actionId: request.actionId, args: { targetId: element.id, ...request.args } },
+      selection: context.selection ?? [],
+      idempotencyKey: newKey(),
+    }, { signal: controller.signal })) last = parts;
+    if (controller.signal.aborted) return;
+    run.current = null;
+    setBusy(false);
+    settle(last, request.kind === 'message' ? request.text : '');
+  };
+
+  const submit = () => { const text = prompt.trim(); if (text && !busy) void send({ kind: 'message', text }); };
+  const pick = (index: number) => {
+    if (!result) return;
+    previewElementPatch(element.id, { content: result.variants[index].content });
+    setResult({ ...result, index });
+  };
+  const keep = () => {
+    if (!result) return { kept: false };
+    const kept = commitElementPatch(element.id, { content: result.variants[result.index].content });
+    if (kept) reset();
+    return { kept };
+  };
+  const openListing = () => {
+    reset();
+    if (onOpenListing) onOpenListing();
+    else window.dispatchEvent(new CustomEvent(OPEN_LISTING_EVENT));
+  };
+
+  const menus = linkedSlot ? [] : menusFor(element);
+  const credits = costLabel(ASSISTANT_CREDITS['rewrite-text']);
+  const linkedValue = element.type === 'text' ? element.content : '';
+  const current = result?.variants[result.index];
+
+  return <>
+    <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
+    {open && host && createPortal(
+      <div className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
+        onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+        onKeyDown={event => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault(); event.stopPropagation();
+          if (menuOpen) { setMenuOpen(null); return; }
+          reset(); trigger.current?.focus();
+        }}>
+        {linkedSlot ? <div className="v3-quick-edit-guard">
+          <p>{linkedValue || 'This'} comes from your listing. I can change how it looks, not what it says.</p>
+          <button type="button" onClick={openListing}>Open Listing</button>
+        </div> : null}
+        {menus.length > 0 && <div className="v3-quick-edit-menus">
+          {menus.map(menu => <div key={menu.label} className="v3-quick-edit-menu">
+            <button type="button" aria-label={menu.label} aria-haspopup="menu" aria-expanded={menuOpen === menu.label} disabled={busy}
+              onClick={() => setMenuOpen(menuOpen === menu.label ? null : menu.label)}>{menu.label}</button>
+            {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
+              {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
+                onClick={() => void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{option.label}</button>)}
+            </div>}
+          </div>)}
+        </div>}
+        <form className="v3-quick-edit-prompt" onSubmit={event => { event.preventDefault(); submit(); }}>
+          <input ref={input} type="text" aria-label="Quick edit request" placeholder={linkedSlot ? 'Describe how it should look' : 'Describe the change'}
+            value={prompt} maxLength={500} onChange={event => setPrompt(event.target.value)} />
+          <button type="submit" className="v3-quick-edit-run" disabled={busy || !prompt.trim()}>{busy ? 'Working…' : `Run · ${credits}`}</button>
+        </form>
+        {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
+        {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
+        {result && current && <>
+          {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box</p>}
+          <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
+            costLabel={credits} steps={[]} stale={false} onPick={pick} onKeep={keep} onDiscard={reset} onRetry={reset} />
+        </>}
+      </div>, host)}
+    {toast && host && createPortal(<p className="v3-quick-edit-toast" role="status">{toast}</p>, host)}
+  </>;
+}
