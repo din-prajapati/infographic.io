@@ -271,3 +271,18 @@ for (const theme of ['light', 'dark'] as const) {
     expect(runs[0].context).toEqual([{ kind: 'element', id: 'headline', role: 'target', label: 'Headline' }]);
   });
 }
+
+test('TC-14 / opens Skills; picking one runs it as a skill request', async ({ page }) => {
+  const { runs, respond } = await setup(page);
+  respond(sse([{ type: 'step', label: 'Using Fresh layouts' }, { type: 'text', text: 'Here are three layouts.' }, { type: 'done' }]));
+  await openPanel(page);
+  const box = panel(page).getByRole('textbox', { name: 'Ask the Assistant' });
+  await box.pressSequentially('/');
+  const list = panel(page).getByRole('listbox', { name: 'Skills' });
+  await expect(list.getByRole('option')).toHaveCount(4);
+  if (process.env.SHOT_DIR) await panel(page).screenshot({ path: `${process.env.SHOT_DIR}/skills-menu.png` });
+  await list.getByRole('option', { name: /fresh-layouts/ }).click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0].request).toEqual({ kind: 'skill', skillId: 'fresh-layouts' });
+  await expect(panel(page).getByText('Here are three layouts.')).toBeVisible();
+});

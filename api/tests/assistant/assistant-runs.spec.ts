@@ -41,7 +41,7 @@ describe('AssistantRun record', () => {
     expect(assistantEventSchema.safeParse(events[0]).success).toBe(true);
     expect(db.assistantRun.create).toHaveBeenCalledTimes(1);
     expect(db.assistantRun.create.mock.calls[0][0].data).toEqual({
-      userId: 'user-1', organizationId: 'org-1', designId: 'd1', surface: 'panel', requestKind: 'action', actionId: 'design-ideas', idempotencyKey: 'k1',
+      userId: 'user-1', organizationId: 'org-1', designId: 'd1', surface: 'panel', requestKind: 'action', actionId: 'design-ideas', skillId: null, idempotencyKey: 'k1',
     });
   });
 
