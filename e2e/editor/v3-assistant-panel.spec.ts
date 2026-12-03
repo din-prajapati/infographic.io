@@ -28,18 +28,21 @@ const panel = (page: Page) => page.getByRole('complementary', { name: 'AI Assist
 const openPanel = async (page: Page) => { await page.getByRole('button', { name: 'AI Assistant', exact: true }).click(); await expect(panel(page)).toBeVisible(); };
 const ask = async (page: Page, text: string) => { await panel(page).getByRole('textbox', { name: 'Ask the Assistant' }).fill(text); await panel(page).getByRole('button', { name: /^Send/ }).click(); };
 
-test('TC-03 pill opens the panel home with listing, three pills and cost labels; AIChatBox is gone', async ({ page }) => {
+test('TC-03 top-bar button opens the docked panel home with the listing card, version chips and no cost labels on free actions; AIChatBox is gone', async ({ page }) => {
   await setup(page);
   await openPanel(page);
   const p = panel(page);
   await expect(p.getByRole('heading', { name: 'AI Assistant' })).toBeVisible();
   await expect(p.getByRole('button', { name: 'History' })).toBeVisible();
   await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toBeVisible();
-  await expect(p.getByText('Lake View Villa · 0 photos')).toBeVisible();
-  await expect(p.getByRole('button', { name: /^Design ideas from my listing\s*Free$/ })).toBeVisible();
+  await expect(p.getByText('Lake View Villa', { exact: true })).toBeVisible();
+  await expect(p.getByText(/· 0 photos$/)).toBeVisible();
+  const ideas = p.getByRole('button', { name: /^Design ideas from my listing/ });
+  await expect(ideas).toBeVisible();
+  await expect(ideas).not.toContainText(/Free|credit/);
   // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
   await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
-  await p.getByRole('button', { name: /^Make a version…/ }).click();
+  // M-EDIT-09: the version chips are visible on the home card (no expander).
   for (const version of ['Open house', 'Sold', 'Price improved']) await expect(p.getByRole('button', { name: version, exact: true })).toBeVisible();
   await expect(page.locator('.ai-chat-box, [data-testid="ai-chat-box"]')).toHaveCount(0);
   await p.getByRole('button', { name: 'Close Assistant' }).click();
@@ -110,7 +113,7 @@ test('TC-07 empty canvas shows the empty-canvas pills; Pick a template opens Tem
   await setup(page, { elements: [] });
   await openPanel(page);
   const p = panel(page);
-  await expect(p.getByRole('button', { name: /^Design from my listing\s*Free$/ })).toBeVisible();
+  await expect(p.getByRole('button', { name: /^Design from my listing/ })).toBeVisible();
   // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
   await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
   await p.getByRole('button', { name: 'Pick a template' }).click();
@@ -131,17 +134,13 @@ test('TC-08 dark theme at 390px: bottom sheet, token colours', async ({ page }) 
   expect(colours.bg).toBe('rgb(30, 34, 40)');
 });
 
-test('TC-09 keyboard: Escape closes the version popover before the panel, never cancels a paid run', async ({ page }) => {
+test('TC-09 keyboard: Escape from a version chip closes the panel, keeps the draft and never runs anything', async ({ page }) => {
   const api = await setup(page);
   await openPanel(page);
   const p = panel(page);
   // D8: the paid pill is hidden, so the draft is typed; the keyboard contract (popover first, draft kept, nothing runs) is unchanged.
   await p.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Generate a background');
-  await p.getByRole('button', { name: /^Make a version…/ }).click();
   await p.getByRole('button', { name: 'Open house', exact: true }).focus();
-  await page.keyboard.press('Escape');
-  await expect(p.getByRole('button', { name: 'Open house', exact: true })).toHaveCount(0);
-  await expect(panel(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
   expect(api.runs).toHaveLength(0);

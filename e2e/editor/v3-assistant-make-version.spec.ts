@@ -30,7 +30,6 @@ async function setup(page: Page, elements: any[]) {
 const panel = (page: Page) => page.getByRole('complementary', { name: 'AI Assistant', exact: true });
 const makeSold = async (page: Page) => {
   await page.getByRole('button', { name: 'AI Assistant', exact: true }).click();
-  await panel(page).getByRole('button', { name: /^Make a version…/ }).click();
   await panel(page).getByRole('button', { name: 'Sold', exact: true }).click();
 };
 
