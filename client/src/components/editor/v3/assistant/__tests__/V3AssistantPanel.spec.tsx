@@ -995,3 +995,47 @@ describe('M-EDIT-10 server-saved chat history', () => {
     expect(Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent)).not.toContain('saved yesterday');
   });
 });
+
+describe('M-EDIT-10 @ mentions', () => {
+  const listbox = () => node.querySelector('[role="listbox"][aria-label="Mention"]');
+  const optionLabels = () => Array.from(node.querySelectorAll('[role="option"] strong')).map(o => o.textContent);
+  const keydown = (key: string) => act(() => { input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+  beforeEach(() => {
+    const headline = { ...createTextElement(0, 0, 'Lake View Villa'), id: 'headline', name: 'Headline' };
+    useCanvasStore.setState({ elements: [headline], selectedElementIds: [] });
+  });
+
+  it('TC-01 typing @ opens the picker; Enter adds the element as a Change chip and sends it as context + selection', async () => {
+    type('make @Hea');
+    expect(listbox()).not.toBeNull();
+    expect(optionLabels()).toContain('Headline');
+    await keydown('Enter');
+    expect(input().value).toBe('make @Headline ');
+    const chip = node.querySelector('.v3-assistant-chip-mention');
+    expect(chip?.textContent).toContain('@Headline');
+    expect(chip?.textContent).toContain('Change');
+    type('make @Headline bigger');
+    await send(); await flush();
+    const body = bodyOf(0);
+    expect(body.context).toEqual([{ kind: 'element', id: 'headline', role: 'target', label: 'Headline' }]);
+    expect(body.selection.map((item: { id: string }) => item.id)).toEqual(['headline']);
+    expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
+  });
+
+  it('TC-02 the role toggles to Use, remove drops the chip, and Escape closes the picker without closing the panel', async () => {
+    type('@Hea'); await keydown('Enter');
+    await act(async () => (node.querySelector('.v3-assistant-chip-mention .v3-assistant-chip-role') as HTMLButtonElement).click());
+    expect(node.querySelector('.v3-assistant-chip-mention')?.textContent).toContain('Use');
+    await act(async () => find('Remove @Headline')!.click());
+    expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
+    type('again @'); expect(listbox()).not.toBeNull();
+    await keydown('Escape');
+    expect(listbox()).toBeNull();
+    expect((node.querySelector('.v3-assistant-panel') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('TC-03 a request without mentions sends no context', async () => {
+    type('hello'); await send(); await flush();
+    expect(bodyOf(0).context).toBeUndefined();
+  });
+});

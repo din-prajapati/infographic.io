@@ -10,9 +10,14 @@ const SELECTION_TEXT_MAX = 500;
  * unlinked text elements — a listing-linked element's value is a listing fact, which the server loads itself.
  */
 export function selectionSummary(): AssistantSelectionItem[] {
-  const { elements, selectedElementIds } = useCanvasStore.getState();
+  return elementSummary(useCanvasStore.getState().selectedElementIds);
+}
+
+/** The same summary for any element ids (the selection, or elements named with @). */
+export function elementSummary(ids: readonly string[]): AssistantSelectionItem[] {
+  const { elements } = useCanvasStore.getState();
   const bindings = useV3ListingStore.getState().snapshot.bindings ?? {};
-  return selectedElementIds.slice(0, ASSISTANT_SELECTION_MAX).flatMap(id => {
+  return ids.slice(0, ASSISTANT_SELECTION_MAX).flatMap(id => {
     const element = elements.find(item => item.id === id);
     if (!element) return [];
     const slot = element.slot || bindings[id]?.slot || undefined;

@@ -251,3 +251,23 @@ test('TC-12 a conversation is saved on the server and comes back from History af
   await expect(panel(page).getByText('Saved answer for later.')).toBeVisible();
   await expect(panel(page).getByRole('button', { name: 'Good reply' })).toBeVisible();
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`TC-13 ${theme}: @ opens the mention picker; picking adds a chip and the request carries the mention`, async ({ page }) => {
+    const { runs } = await setup(page, { theme });
+    await openPanel(page);
+    const box = panel(page).getByRole('textbox', { name: 'Ask the Assistant' });
+    await box.pressSequentially('make @Hea');
+    const list = panel(page).getByRole('listbox', { name: 'Mention' });
+    await expect(list.getByRole('option', { name: /Headline/ })).toBeVisible();
+    if (process.env.SHOT_DIR) await panel(page).screenshot({ path: `${process.env.SHOT_DIR}/mention-picker-${theme}.png` });
+    await box.press('Enter');
+    await expect(box).toHaveValue('make @Headline ');
+    await expect(panel(page).locator('.v3-assistant-chip-mention')).toContainText('@Headline');
+    await box.pressSequentially('bigger');
+    if (process.env.SHOT_DIR) await panel(page).locator('.v3-assistant-composer').screenshot({ path: `${process.env.SHOT_DIR}/mention-chip-${theme}.png` });
+    await panel(page).getByRole('button', { name: /^Send/ }).click();
+    await expect.poll(() => runs.length).toBe(1);
+    expect(runs[0].context).toEqual([{ kind: 'element', id: 'headline', role: 'target', label: 'Headline' }]);
+  });
+}

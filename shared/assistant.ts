@@ -88,6 +88,29 @@ export const assistantRequestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('action'), actionId: assistantActionIdSchema, args: z.unknown() }),
 ]);
 
+/**
+ * M-EDIT-10 — @ mentions. The client sends what was mentioned (ids only); the server resolves listing
+ * facts and photos from the owned Property, and keeps an element only if it is in the selection.
+ * Facts and photos are always references: listing facts change in Listing, never through the Assistant.
+ */
+export const ASSISTANT_MENTION_MAX = 8;
+export const ASSISTANT_MENTION_KINDS = ['element', 'fact', 'photo'] as const;
+export const ASSISTANT_MENTION_ROLES = ['target', 'reference'] as const;
+export type AssistantMentionKind = (typeof ASSISTANT_MENTION_KINDS)[number];
+export type AssistantMentionRole = (typeof ASSISTANT_MENTION_ROLES)[number];
+export const ASSISTANT_MENTION_FACTS = [
+  'property.name', 'property.address', 'property.price', 'property.beds', 'property.baths', 'property.area', 'property.features',
+  'agent.name', 'agent.phone', 'agent.email',
+] as const;
+export type AssistantMentionFact = (typeof ASSISTANT_MENTION_FACTS)[number];
+export const assistantMentionSchema = z.object({
+  kind: z.enum(ASSISTANT_MENTION_KINDS),
+  id: shortText(200),
+  role: z.enum(ASSISTANT_MENTION_ROLES),
+  label: shortText(80),
+});
+export type AssistantMention = z.infer<typeof assistantMentionSchema>;
+
 /** Non-strict: unknown keys (body-supplied facts, user/org ids) are stripped, never trusted. */
 export const assistantRunRequestSchema = z.object({
   designId: shortText(100).optional(),
@@ -95,6 +118,8 @@ export const assistantRunRequestSchema = z.object({
   surface: z.enum(ASSISTANT_SURFACES).default('panel'),
   request: assistantRequestSchema,
   selection: z.array(assistantSelectionItemSchema).max(ASSISTANT_SELECTION_MAX).default([]),
+  /** @ mentions (M-EDIT-10). */
+  context: z.array(assistantMentionSchema).max(ASSISTANT_MENTION_MAX).default([]),
   idempotencyKey: shortText(200),
 });
 export type AssistantRunRequest = z.infer<typeof assistantRunRequestSchema>;
