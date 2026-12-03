@@ -910,3 +910,41 @@ describe('M-EDIT-08 final verify: older card Discard/Escape', () => {
     expect((useCanvasStore.getState().elements.find(e => e.id === 'status') as any).content).toContain('OPEN HOUSE');
   });
 });
+
+describe('M-EDIT-10 thumbs feedback', () => {
+  const feedbackPosts = () => fetchMock.mock.calls.filter(([u]) => String(u).includes('/assistant/feedback'));
+  const feedbackBody = (i: number) => JSON.parse((feedbackPosts()[i][1] as RequestInit).body as string);
+  const route = (runEvents: object[]) => fetchMock.mockImplementation(async (u: unknown) => {
+    if (isQuotaUrl(u)) return quotaResponse();
+    if (String(u).includes('/assistant/feedback')) return new Response(JSON.stringify({ rating: 'down' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return sse(runEvents);
+  });
+
+  it('TC-01 a recorded reply shows thumbs; thumbs down offers the four reasons and sends rating then reason', async () => {
+    route([{ type: 'meta', runId: 'run-42' }, { type: 'text', text: 'Here is a warmer headline.' }, { type: 'done' }]);
+    type('make it warmer'); await send(); await flush();
+    expect(node.querySelector('[aria-label="Rate this reply"]')).not.toBeNull();
+    await act(async () => find('Bad reply')!.click()); await flush();
+    expect(feedbackBody(0)).toEqual({ runId: 'run-42', rating: 'down' });
+    const reasons = Array.from(node.querySelectorAll('[aria-label="What went wrong?"] button')).map(b => b.textContent);
+    expect(reasons).toEqual(['Wrong facts', "Didn't do what I asked", 'Looks bad', 'Other']);
+    await act(async () => find('Wrong facts')!.click()); await flush();
+    expect(feedbackBody(1)).toEqual({ runId: 'run-42', rating: 'down', reason: 'wrong-facts' });
+    expect(node.textContent).toContain('Thanks for the feedback');
+  });
+
+  it('TC-02 a reply without a run record has no thumbs', async () => {
+    route([{ type: 'text', text: 'Hello.' }, { type: 'done' }]);
+    type('hello'); await send(); await flush();
+    expect(node.querySelector('[aria-label="Rate this reply"]')).toBeNull();
+  });
+
+  it('TC-03 a failed send reverts the vote and says so', async () => {
+    route([{ type: 'meta', runId: 'run-43' }, { type: 'text', text: 'Done.' }, { type: 'done' }]);
+    type('hello'); await send(); await flush();
+    fetchMock.mockImplementation(async (u: unknown) => (String(u).includes('/assistant/feedback') ? new Response('{}', { status: 500 }) : quotaResponse()));
+    await act(async () => find('Good reply')!.click()); await flush();
+    expect(find('Good reply')!.getAttribute('aria-pressed')).toBe('false');
+    expect(node.textContent).toContain("Couldn't send that");
+  });
+});

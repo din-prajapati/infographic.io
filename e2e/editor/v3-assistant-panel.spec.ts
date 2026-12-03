@@ -195,3 +195,32 @@ test('TC-10b dark theme: the Fix things card uses theme tokens', async ({ page }
   expect(ink).not.toBe('rgb(0, 0, 0)');
   if (process.env.SHOT_DIR) await card.screenshot({ path: `${process.env.SHOT_DIR}/fix-card-dark.png` });
 });
+
+test('TC-11 a recorded reply shows thumbs; thumbs down + reason posts feedback for that run', async ({ page }) => {
+  const { respond } = await setup(page);
+  const feedback: any[] = [];
+  await page.route('**/api/v1/assistant/feedback', async route => { feedback.push(route.request().postDataJSON()); await route.fulfill({ json: { rating: 'down' } }); });
+  respond(sse([{ type: 'meta', runId: 'run-e2e' }, { type: 'step', label: 'Reading your request' }, { type: 'text', text: 'Try a warmer headline.' }, { type: 'done' }]));
+  await openPanel(page);
+  await ask(page, 'ideas for the headline');
+  const p = panel(page);
+  await p.getByRole('button', { name: 'Bad reply' }).click();
+  await p.getByRole('button', { name: 'Looks bad' }).click();
+  await expect(p.getByText('Thanks for the feedback')).toBeVisible();
+  expect(feedback).toEqual([{ runId: 'run-e2e', rating: 'down' }, { runId: 'run-e2e', rating: 'down', reason: 'looks-bad' }]);
+  if (process.env.SHOT_DIR) await p.locator('.v3-assistant-message').last().screenshot({ path: `${process.env.SHOT_DIR}/thumbs-light.png` });
+});
+
+test('TC-11b dark theme: thumbs and reasons use theme tokens', async ({ page }) => {
+  const { respond } = await setup(page, { theme: 'dark' });
+  await page.route('**/api/v1/assistant/feedback', route => route.fulfill({ json: { rating: 'down' } }));
+  respond(sse([{ type: 'meta', runId: 'run-dark' }, { type: 'text', text: 'Try a warmer headline.' }, { type: 'done' }]));
+  await openPanel(page);
+  await ask(page, 'ideas for the headline');
+  const p = panel(page);
+  await p.getByRole('button', { name: 'Bad reply' }).click();
+  const chip = p.getByRole('button', { name: 'Wrong facts' });
+  await expect(chip).toBeVisible();
+  expect(await chip.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgb(255, 255, 255)');
+  if (process.env.SHOT_DIR) await p.locator('.v3-assistant-message').last().screenshot({ path: `${process.env.SHOT_DIR}/thumbs-dark.png` });
+});

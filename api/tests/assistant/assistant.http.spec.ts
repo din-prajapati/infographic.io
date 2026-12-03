@@ -13,6 +13,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AssistantController } from '../../src/modules/assistant/assistant.controller';
 import { AssistantService } from '../../src/modules/assistant/assistant.service';
+import { AssistantFeedbackService } from '../../src/modules/assistant/assistant-feedback.service';
 import { ProxyAwareThrottlerGuard } from '../../src/common/guards/proxy-aware-throttler.guard';
 
 const SECRET = 'test-secret';
@@ -27,6 +28,9 @@ const stubService = {
     return gen();
   },
 };
+
+const feedbackCalls: { user: unknown; body: unknown }[] = [];
+const stubFeedback = { async submit(user: unknown, body: unknown) { feedbackCalls.push({ user, body }); return { rating: 'up' }; } };
 
 @Injectable()
 class TestJwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -43,6 +47,7 @@ class TestJwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   controllers: [AssistantController],
   providers: [
     { provide: AssistantService, useValue: stubService },
+    { provide: AssistantFeedbackService, useValue: stubFeedback },
     TestJwtStrategy,
     {
       provide: APP_GUARD,
@@ -105,5 +110,22 @@ describe('POST /assistant/runs over HTTP', () => {
     }
     expect(statuses.slice(0, 20).every((s) => s === 200)).toBe(true);
     expect(statuses[20]).toBe(429);
+  });
+});
+
+describe('POST /assistant/feedback over HTTP (M-EDIT-10)', () => {
+  const rate = (headers: Record<string, string> = {}) => fetch(`${base}/assistant/feedback`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ runId: 'run-1', rating: 'up' }),
+  });
+  it('TC-01 without a token is 401 and never reaches the service', async () => {
+    const before = feedbackCalls.length;
+    expect((await rate()).status).toBe(401);
+    expect(feedbackCalls.length).toBe(before);
+  });
+  it('TC-02 with a token is 200 and passes the session user and org, not body ids', async () => {
+    const res = await rate({ authorization: `Bearer ${token}` });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ rating: 'up' });
+    expect(feedbackCalls.at(-1)?.user).toEqual({ id: 'user-1', organizationId: 'org-1' });
   });
 });
