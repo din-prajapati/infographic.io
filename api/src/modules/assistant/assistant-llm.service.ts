@@ -174,7 +174,11 @@ export class AssistantLlmService implements AssistantLlm {
   }
 }
 
-const renderRouterPrompt = (text: string, context: AssistantContext) => `Context: ${JSON.stringify(context)}\n\nRequest: ${text}`;
+/** Photo URLs never go to the router: the label and id are enough to route, and a long URL would eat the budget. */
+const routerContext = (context: AssistantContext): AssistantContext => context.mentions
+  ? { ...context, mentions: context.mentions.map(mention => (mention.kind === 'photo' ? { ...mention, value: undefined } : mention)) }
+  : context;
+const renderRouterPrompt = (text: string, context: AssistantContext) => `Context: ${JSON.stringify(routerContext(context))}\n\nRequest: ${text}`;
 
 /**
  * Fits the router prompt into PROMPT_BUDGET_CHARS deterministically: selection texts are cut

@@ -22,11 +22,23 @@ export interface AssistantPropertyFacts {
   agent?: { name: string; phone: string; email: string };
 }
 
+/** An @ mention after server resolution (M-EDIT-10). `value` is a listing fact or photo URL from the owned Property. */
+export interface ResolvedMention {
+  kind: 'element' | 'fact' | 'photo';
+  id: string;
+  role: 'target' | 'reference';
+  label: string;
+  value?: string;
+  elementType?: string;
+}
+
 export interface AssistantContext {
   surface: AssistantSurface;
   property?: AssistantPropertyFacts;
   design?: { id: string; canvasWidth?: number; canvasHeight?: number };
   selection: AssistantSelectionItem[];
+  /** Present only when the request mentioned something that resolved. */
+  mentions?: ResolvedMention[];
 }
 
 export interface AssistantActionUser {

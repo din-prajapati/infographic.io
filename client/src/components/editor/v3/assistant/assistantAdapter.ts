@@ -1,7 +1,7 @@
 import type { ChatModelAdapter, ChatModelRunOptions, ThreadAssistantMessagePart } from '@assistant-ui/react';
 import {
   assistantActionIdSchema, assistantEventSchema,
-  type AssistantActionId, type AssistantRunRequestInput, type AssistantSelectionItem,
+  type AssistantActionId, type AssistantMention, type AssistantRunRequestInput, type AssistantSelectionItem,
 } from '@shared/assistant';
 import { getApiUrl } from '../../../../lib/api';
 
@@ -173,6 +173,8 @@ export interface AssistantRunContext {
   propertyId?: string;
   selection?: AssistantSelectionItem[];
   pendingPrice?: string;
+  /** @ mentions for this request (M-EDIT-10). */
+  mentions?: AssistantMention[];
 }
 export interface AssistantRunConfigCustom { actionId?: AssistantActionId; args?: Record<string, unknown> }
 
@@ -200,6 +202,7 @@ export function createAssistantAdapter({ getContext, fetch: doFetch }: { getCont
         surface: 'panel',
         request: action.success ? { kind: 'action', actionId: action.data, args: custom?.args ?? {} } : { kind: 'message', text, ...(context.pendingPrice ? { pendingPrice: context.pendingPrice } : {}) },
         selection: pickSelection(context.selection),
+        ...(context.mentions?.length ? { context: context.mentions.map(({ kind, id, role, label }) => ({ kind, id, role, label })) } : {}),
         idempotencyKey: newId('run'),
       };
       for await (const content of streamAssistantRun(body, { signal: abortSignal, fetch: doFetch })) yield { content };
