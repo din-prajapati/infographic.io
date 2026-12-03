@@ -795,3 +795,72 @@ describe('US-EDIT-008 Codex round 2', () => {
     expect(node.textContent).toContain('1 of 3 left this month');
   });
 });
+
+// ---- M-EDIT-08 whole-milestone verify (Codex) ----
+describe('M-EDIT-08 verify: result card ownership and retry', () => {
+  const el = (id: string, slot: string, content: string) => ({ ...createTextElement(10, 10, content), id, name: id, slot });
+  const setup = () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const elements = [el('status', 'property.status', 'Active'), el('price', 'property.price', '$900,000')] as any[];
+    const snap = createListingSnapshot(rec, elements, 'L1'); snap.selectedListingVersion = 1;
+    useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    return elements;
+  };
+  const version = (status: string, extra: object = {}) => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status, ...extra } }, { type: 'done' }]);
+  const TIME = 'Sun 4 pm';
+  const keeps = () => Array.from(node.querySelectorAll('.v3-result-keep')) as HTMLButtonElement[];
+  const pill = async (label: string) => { act(() => find('Make a version')!.click()); act(() => find(label)!.click()); await flush(); };
+  const soldThenOpenHouse = async () => {
+    fetchMock.mockImplementationOnce(async () => version('SOLD'));
+    await pill('Sold');
+    // Starter pills are gone once the thread has messages, so the second request is typed; the question names its source action.
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME], actionId: 'make-version', args: { kind: 'open-house' } }, { type: 'done' }]));
+    type('make an open house version'); send(); await flush();
+    fetchMock.mockImplementationOnce(async () => version('OPEN HOUSE - ' + TIME));
+    act(() => find(TIME)!.click()); await flush();
+  };
+  afterEach(() => { vi.restoreAllMocks(); useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
+
+  // Contract: Expected: Keep on the OLDER Sold card commits nothing (elements unchanged, no history); Condition: Open house preview is active
+  it('Keep on an older card does not commit the newer active preview', async () => {
+    const elements = setup();
+    await soldThenOpenHouse();
+    expect(keeps().length).toBeGreaterThanOrEqual(2);
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+    act(() => keeps()[0].click()); await flush();
+    expect(useCanvasStore.getState().elements).toEqual(elements);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+  // Contract: Expected: Keep on a Discarded card commits nothing
+  it('Keep on a discarded card does not commit', async () => {
+    const elements = setup();
+    fetchMock.mockImplementationOnce(async () => version('SOLD'));
+    await pill('Sold');
+    expect(keeps()).toHaveLength(1);
+    const discard = buttons().find(b => b.textContent?.trim() === 'Discard')!;
+    act(() => discard.click()); await flush();
+    const k = keeps()[0];
+    // Opus review (PR #108): Keep stays on a discarded card; pressing it must not commit.
+    expect(k).toBeDefined();
+    act(() => k.click());
+    await flush();
+    expect(useCanvasStore.getState().elements).toEqual(elements);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+  // Contract: Expected: Try again on an open-house result re-sends {kind:'action', actionId:'make-version', args:{kind:'open-house', time}}; Condition: card stale (design changed)
+  it('Try again on an open-house result re-sends the action request, not a bare message', async () => {
+    setup();
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME] }, { type: 'done' }]));
+    await pill('Open house');
+    fetchMock.mockImplementationOnce(async () => version('OPEN HOUSE - ' + TIME));
+    act(() => find(TIME)!.click()); await flush();
+    expect(posts()).toHaveLength(2);
+    act(() => { useCanvasStore.setState({ backgroundColor: '#123456' }); }); await flush();
+    const again = find('Try again')!;
+    expect(again).toBeTruthy();
+    act(() => again.click()); await flush();
+    expect(posts()).toHaveLength(3);
+    expect(bodyOf(2).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: TIME } });
+  });
+});

@@ -198,3 +198,39 @@ describe('US-EDIT-047 design-ideas resolver', () => {
     expect(useV3DesignPreview.getState().variants).toHaveLength(0);
   });
 });
+
+// M-EDIT-08 verify (Codex): a template whose artboard differs from the current canvas must stay inside its artboard.
+describe('M-EDIT-08 verify: template with a different artboard size', () => {
+  const portrait = (id: string) => {
+    const price = { ...createTextElement(900, 1800, '[Price]'), id: `${id}-price`, slot: 'property.price', width: 150, height: 80 };
+    return { id, name: `Name ${id}`, canvasData: { canvasWidth: 1080, canvasHeight: 1920, backgroundColor: '#fff', elements: [price] } };
+  };
+  const inside = () => {
+    const s = useCanvasStore.getState();
+    for (const e of s.elements) {
+      expect(e.x + (e.width ?? 0), `${e.id} right edge`).toBeLessThanOrEqual(s.canvasWidth);
+      expect(e.y + (e.height ?? 0), `${e.id} bottom edge`).toBeLessThanOrEqual(s.canvasHeight);
+    }
+  };
+  it('after preview and after Keep no element is outside the artboard and the size matches the preview', async () => {
+    applyListing();
+    mockedLoad.mockImplementation(async id => portrait(id) as never);
+    const r = await resolve(SERVER(['t1']));
+    const committedBefore = JSON.stringify(useCanvasStore.getState().elements);
+    startPreview(r.candidates);
+    const previewSize = { w: useCanvasStore.getState().canvasWidth, h: useCanvasStore.getState().canvasHeight };
+    // Codex review (PR #108): the RENDERED preview document must fit the artboard, and the committed design is untouched.
+    const previewDoc = useV3DesignPreview.getState().document!;
+    expect(previewDoc.elements.length).toBeGreaterThan(0);
+    for (const e of previewDoc.elements) {
+      expect(e.x + (e.width ?? 0), `preview ${e.id} right edge`).toBeLessThanOrEqual(previewSize.w);
+      expect(e.y + (e.height ?? 0), `preview ${e.id} bottom edge`).toBeLessThanOrEqual(previewSize.h);
+    }
+    expect(JSON.stringify(useCanvasStore.getState().elements)).toBe(committedBefore);
+    inside();
+    expect((await r.onKeep()).kept).toBe(true);
+    const s = useCanvasStore.getState();
+    expect({ w: s.canvasWidth, h: s.canvasHeight }).toEqual(previewSize);
+    inside();
+  });
+});

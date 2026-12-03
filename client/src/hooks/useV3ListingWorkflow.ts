@@ -104,7 +104,7 @@ export const v3ListingActions = {
     if (element.type === 'text' && value.length > 20000) return failure('Keep design text within 20,000 characters.');
     const s = useV3ListingStore.getState().snapshot;
     const snapshot = { ...s, overrides: { ...s.overrides, [id]: value }, skipped: s.skipped.filter(key => key !== id), unreviewedOverrides: s.unreviewedOverrides?.filter(key => key !== id) };
-    writeCanvas(useCanvasStore.getState().elements.map(e => e.id !== id ? e : e.type === 'text' ? { ...e, content: value } : e.type === 'image' ? { ...e, src: value } : e), snapshot);
+    writeCanvas(useCanvasStore.getState().elements.map(e => e.id !== id ? e : e.type === 'text' ? { ...e, content: value } : e.type === 'image' ? { ...e, src: value, crop: undefined, aiSourceUrl: undefined } : e), snapshot);
     return success();
   },
   useLinked(id: string): void {
@@ -116,7 +116,7 @@ export const v3ListingActions = {
     if (!binding || binding.slot !== state.snapshot.bindings[id]?.slot || !element || !isCompatibleListingSlot(element, binding.slot)) { updateSnapshot(() => snapshot); return; }
     const raw = resolveSlot(state.snapshot.applied, binding.slot);
     const value = element.type === 'text' && element.slotFormat?.includes('{}') && raw ? raw.split('\n').map(line => element.slotFormat!.replace('{}', line)).join('\n') : raw;
-    writeCanvas(useCanvasStore.getState().elements.map(e => e.id !== id ? e : e.type === 'text' ? { ...e, content: value } : e.type === 'image' ? { ...e, src: value } : e), snapshot);
+    writeCanvas(useCanvasStore.getState().elements.map(e => e.id !== id ? e : e.type === 'text' ? { ...e, content: value } : e.type === 'image' ? { ...e, src: value, crop: undefined, aiSourceUrl: undefined } : e), snapshot);
   },
   applyToDesign(): ActionResult {
     try {
