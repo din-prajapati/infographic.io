@@ -10,40 +10,43 @@ datasource db {
 }
 
 model User {
-  id                 String         @id @default(cuid())
-  email              String         @unique
-  password           String
-  name               String?
-  googleId           String?        @unique
-  avatarUrl          String?
-  provider           String         @default("local")
+  id                      String                   @id @default(cuid())
+  email                   String                   @unique
+  password                String
+  name                    String?
+  googleId                String?                  @unique
+  avatarUrl               String?
+  provider                String                   @default("local")
   /// US-LAUNCH-014 — @default(true) is DELIBERATE grandfathering, not an oversight.
   /// `prisma db push` backfills every existing row with `true`, so no account created
   /// before this story is ever blocked from generating. Only AuthService.register()
   /// writes `false` explicitly; Google sign-ups inherit `true`.
   /// Never flip this default to `false` — it would lock out the entire existing user base.
-  emailVerified      Boolean        @default(true)
-  emailVerifiedAt    DateTime?
+  emailVerified           Boolean                  @default(true)
+  emailVerifiedAt         DateTime?
   /// Duplicate-detection key only (lower-cased, +tag stripped, gmail dots removed).
   /// NEVER use this to log in or to send mail — `email` is the address as typed.
-  emailNormalized    String?        @unique
-  organizationId     String?
-  organization       Organization?  @relation(fields: [organizationId], references: [id])
-  razorpayCustomerId String?        @unique
-  stripeCustomerId   String?        @unique
-  paddleCustomerId   String?        @unique
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
-  infographics        Infographic[]
-  usageRecords        UsageRecord[]
-  conversations       Conversation[]
-  extractions         Extraction[]
-  subscriptions       Subscription[]
-  payments            Payment[]
-  invoices            Invoice[]
-  passwordResetTokens PasswordResetToken[]
+  emailNormalized         String?                  @unique
+  organizationId          String?
+  organization            Organization?            @relation(fields: [organizationId], references: [id])
+  razorpayCustomerId      String?                  @unique
+  stripeCustomerId        String?                  @unique
+  paddleCustomerId        String?                  @unique
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  infographics            Infographic[]
+  usageRecords            UsageRecord[]
+  conversations           Conversation[]
+  extractions             Extraction[]
+  subscriptions           Subscription[]
+  payments                Payment[]
+  invoices                Invoice[]
+  passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
-  listingProfile ListingProfile?
+  listingProfile          ListingProfile?
+  assistantRuns           AssistantRun[]
+  assistantFeedback       AssistantFeedback[]
+  assistantConversations  AssistantConversation[]
 
   @@index([email])
   @@index([organizationId])
@@ -70,37 +73,38 @@ model Organization {
   usageRecords         UsageRecord[]
   subscriptions        Subscription[]
   properties           Property[]
+  assistantRuns        AssistantRun[]
 
   @@index([planTier])
   @@index([activeSubscriptionId])
 }
 
 model Property {
-  id             String       @id @default(cuid())
+  id             String        @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  name           String       @default("")
-  address        String       @default("")
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String        @default("")
+  address        String        @default("")
   record         Json?
-  type           String       @default("residential")
-  headline       String       @default("")
-  price          String       @default("")
+  type           String        @default("residential")
+  headline       String        @default("")
+  price          String        @default("")
   amount         Float?
-  currency       String?      @default("INR")
+  currency       String?       @default("INR")
   transaction    String?
   rentalPeriod   String?
-  beds           Int          @default(0)
-  baths          Int          @default(0)
-  sqft           String       @default("")
-  description    String       @default("")
-  features       String[]     @default([])
-  locale         String       @default("")
-  photoRefs      String[]     @default([])
-  status         String       @default("active")
+  beds           Int           @default(0)
+  baths          Int           @default(0)
+  sqft           String        @default("")
+  description    String        @default("")
+  features       String[]      @default([])
+  locale         String        @default("")
+  photoRefs      String[]      @default([])
+  status         String        @default("active")
   infographics   Infographic[]
-  version        Int          @default(1)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  version        Int           @default(1)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   @@index([organizationId, updatedAt])
   @@index([organizationId])
@@ -299,14 +303,14 @@ model Subscription {
   status                 SubscriptionStatus @default(PENDING)
   currentPeriodStart     DateTime
   currentPeriodEnd       DateTime
-  cancelledAt               DateTime?
-  cancelAtPeriodEnd         Boolean            @default(false)
-  amount                    Int // Amount in paise/cents
-  currency                  String             @default("INR")
-  renewalReminderSentAt     DateTime?
-  createdAt                 DateTime           @default(now())
-  updatedAt                 DateTime           @updatedAt
-  payments                  Payment[]
+  cancelledAt            DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  amount                 Int // Amount in paise/cents
+  currency               String             @default("INR")
+  renewalReminderSentAt  DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  payments               Payment[]
 
   @@index([userId])
   @@index([organizationId])
@@ -338,12 +342,12 @@ model Payment {
   // refundable, so a "full refund" of a ₹5,499 charge returned ₹5,478 in the
   // 2026-10-19 production test. `refundedAmount` is therefore the source of
   // truth for money returned — never assume it equals `amount`.
-  refundedAmount    Int? // paise/cents actually returned
-  refundedAt        DateTime?
-  externalRefundId  String?
+  refundedAmount   Int? // paise/cents actually returned
+  refundedAt       DateTime?
+  externalRefundId String?
 
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@index([subscriptionId])
@@ -357,7 +361,7 @@ model SubscriptionEvent {
   id             String   @id @default(cuid())
   userId         String?
   subscriptionId String?
-  eventType      String   // sync_attempt | status_promoted | webhook_received | sync_error
+  eventType      String // sync_attempt | status_promoted | webhook_received | sync_error
   provider       String?
   providerStatus String?
   localStatus    String?
@@ -451,4 +455,63 @@ model PricingCampaign {
   // first) rather than here -- see that service for the actual guarantee.
   @@index([isActive])
   @@index([code])
+}
+
+/// M-EDIT-10 — one row per Assistant run (POST /api/v1/assistant/runs). Ids, outcome, latency and
+/// credits only: never request text, listing facts or element text (same rule as the run log).
+model AssistantRun {
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String?
+  organization   Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  designId       String?
+  surface        String // panel | quick-edit
+  requestKind    String // message | action | skill
+  skillId        String?
+  actionId       String?
+  outcome        String              @default("running") // running | ok | question | refused | handover | unsupported | unavailable | internal | model_unavailable | aborted
+  credits        Int                 @default(0)
+  latencyMs      Int?
+  idempotencyKey String
+  createdAt      DateTime            @default(now())
+  finishedAt     DateTime?
+  feedback       AssistantFeedback[]
+
+  @@index([userId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([userId, idempotencyKey])
+}
+
+/// M-EDIT-10 — thumbs up / down on one Assistant run. One row per user per run; a second vote replaces the first.
+model AssistantFeedback {
+  id        String       @id @default(cuid())
+  runId     String
+  run       AssistantRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    String // up | down
+  reason    String? // wrong-facts | not-what-i-asked | looks-bad | other
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([runId, userId])
+  @@index([userId])
+}
+
+/// M-EDIT-10 — a saved Assistant conversation, private to its user. `thread` is the panel's exported
+/// message tree (messages with parentId, so edited-message branches survive a reload).
+model AssistantConversation {
+  id             String   @id
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String?
+  designId       String?
+  title          String
+  thread         Json
+  messageCount   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, designId, updatedAt])
 }

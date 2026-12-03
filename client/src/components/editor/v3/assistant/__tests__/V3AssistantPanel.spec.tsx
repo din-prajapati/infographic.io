@@ -156,7 +156,7 @@ describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
 //   Location: History nav + thread messages
 //   Condition: conversation on A, panel re-rendered with designId B, then A
 describe('US-EDIT-023 AC7 conversations per design', () => {
-  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history li button')).map(b => b.textContent?.trim());
+  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
   const openHistory = () => act(() => find('History')!.click());
   it('design B starts empty, records its own thread, and A is restored with usable messages', async () => {
     type('alpha question'); send(); await flush();
@@ -271,7 +271,7 @@ describe('US-EDIT-023 AC7 conversations survive unmount', () => {
     unmount(); mount('d2'); await flush();
     unmount(); mount('d1'); await flush();
     if (!node.querySelector('.v3-assistant-history')) act(() => find('History')!.click());
-    const items = Array.from(node.querySelectorAll('.v3-assistant-history li button')).map(b => b.textContent?.trim());
+    const items = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
     expect(items).toEqual(['alpha question']);
     act(() => find('alpha question')!.click()); await flush();
     expect(node.textContent).toContain('alpha question');
@@ -908,5 +908,170 @@ describe('M-EDIT-08 final verify: older card Discard/Escape', () => {
     expect(useV3DesignPreview.getState().document).not.toBeNull();
     act(() => keeps()[keeps().length - 1].click()); await flush();
     expect((useCanvasStore.getState().elements.find(e => e.id === 'status') as any).content).toContain('OPEN HOUSE');
+  });
+});
+
+describe('M-EDIT-10 thumbs feedback', () => {
+  const feedbackPosts = () => fetchMock.mock.calls.filter(([u]) => String(u).includes('/assistant/feedback'));
+  const feedbackBody = (i: number) => JSON.parse((feedbackPosts()[i][1] as RequestInit).body as string);
+  const route = (runEvents: object[]) => fetchMock.mockImplementation(async (u: unknown) => {
+    if (isQuotaUrl(u)) return quotaResponse();
+    if (String(u).includes('/assistant/feedback')) return new Response(JSON.stringify({ rating: 'down' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return sse(runEvents);
+  });
+
+  it('TC-01 a recorded reply shows thumbs; thumbs down offers the four reasons and sends rating then reason', async () => {
+    route([{ type: 'meta', runId: 'run-42' }, { type: 'text', text: 'Here is a warmer headline.' }, { type: 'done' }]);
+    type('make it warmer'); await send(); await flush();
+    expect(node.querySelector('[aria-label="Rate this reply"]')).not.toBeNull();
+    await act(async () => find('Bad reply')!.click()); await flush();
+    expect(feedbackBody(0)).toEqual({ runId: 'run-42', rating: 'down' });
+    const reasons = Array.from(node.querySelectorAll('[aria-label="What went wrong?"] button')).map(b => b.textContent);
+    expect(reasons).toEqual(['Wrong facts', "Didn't do what I asked", 'Looks bad', 'Other']);
+    await act(async () => find('Wrong facts')!.click()); await flush();
+    expect(feedbackBody(1)).toEqual({ runId: 'run-42', rating: 'down', reason: 'wrong-facts' });
+    expect(node.textContent).toContain('Thanks for the feedback');
+  });
+
+  it('TC-02 a reply without a run record has no thumbs', async () => {
+    route([{ type: 'text', text: 'Hello.' }, { type: 'done' }]);
+    type('hello'); await send(); await flush();
+    expect(node.querySelector('[aria-label="Rate this reply"]')).toBeNull();
+  });
+
+  it('TC-03 a failed send reverts the vote and says so', async () => {
+    route([{ type: 'meta', runId: 'run-43' }, { type: 'text', text: 'Done.' }, { type: 'done' }]);
+    type('hello'); await send(); await flush();
+    fetchMock.mockImplementation(async (u: unknown) => (String(u).includes('/assistant/feedback') ? new Response('{}', { status: 500 }) : quotaResponse()));
+    await act(async () => find('Good reply')!.click()); await flush();
+    expect(find('Good reply')!.getAttribute('aria-pressed')).toBe('false');
+    expect(node.textContent).toContain("Couldn't send that");
+  });
+});
+
+describe('M-EDIT-10 server-saved chat history', () => {
+  const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const calls = (method: string, part: string) => fetchMock.mock.calls.filter(([u, init]) => String(u).includes(part) && ((init as RequestInit | undefined)?.method ?? 'GET') === method);
+  const saved = { headId: 'a1', messages: [
+    { message: { id: 'u1', role: 'user', createdAt: '2026-12-01T10:00:00.000Z', content: [{ type: 'text', text: 'saved yesterday' }], attachments: [], metadata: { custom: {} } }, parentId: null },
+    { message: { id: 'a1', role: 'assistant', createdAt: '2026-12-01T10:00:01.000Z', content: [{ type: 'text', text: 'Here is yesterday’s answer.' }], status: { type: 'complete', reason: 'stop' }, metadata: { custom: {}, unstable_state: null, unstable_annotations: [], unstable_data: [], steps: [] } }, parentId: 'u1' },
+  ] };
+  const route = () => fetchMock.mockImplementation(async (u: unknown, init?: RequestInit) => {
+    const url = String(u);
+    if (isQuotaUrl(u)) return quotaResponse();
+    if (url.includes('/assistant/conversations?designId=d1')) return json([{ id: 'c_server000001', title: 'saved yesterday', designId: 'd1', updatedAt: '2026-12-01T10:00:01.000Z', messageCount: 2 }]);
+    if (url.includes('/assistant/conversations/c_server000001') && (init?.method ?? 'GET') === 'GET') return json({ id: 'c_server000001', title: 'saved yesterday', designId: 'd1', updatedAt: '', messageCount: 2, thread: saved });
+    if (url.includes('/assistant/conversations/')) return json(init?.method === 'DELETE' ? { deleted: true } : { id: 'x' });
+    return sse([{ type: 'text', text: 'Answer.' }, { type: 'done' }]);
+  });
+  const wait = (ms: number) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
+
+  it('TC-01 a settled turn is saved on the server under the conversation id with the design and thread', async () => {
+    route();
+    type('save me'); await send(); await flush(); await wait(900);
+    const puts = calls('PUT', '/assistant/conversations/');
+    expect(puts).toHaveLength(1);
+    expect(String(puts[0][0])).toMatch(/\/assistant\/conversations\/c_[A-Za-z0-9]+$/);
+    const body = JSON.parse((puts[0][1] as RequestInit).body as string);
+    expect(body).toMatchObject({ designId: 'd1', title: 'save me' });
+    expect(body.thread.messages.map((m: any) => m.message.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('TC-02 History lists saved conversations; choosing one loads it from the server', async () => {
+    route();
+    await act(async () => find('History')!.click()); await flush();
+    const item = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).find(b => b.textContent === 'saved yesterday') as HTMLButtonElement;
+    expect(item).toBeTruthy();
+    await act(async () => item.click()); await flush();
+    expect(calls('GET', '/assistant/conversations/c_server000001')).toHaveLength(1);
+    expect(node.textContent).toContain('Here is yesterday’s answer.');
+  });
+
+  it('TC-03 Delete removes the conversation and deletes it on the server', async () => {
+    route();
+    await act(async () => find('History')!.click()); await flush();
+    await act(async () => find('Delete saved yesterday')!.click()); await flush();
+    expect(calls('DELETE', '/assistant/conversations/c_server000001')).toHaveLength(1);
+    expect(Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent)).not.toContain('saved yesterday');
+  });
+});
+
+describe('M-EDIT-10 @ mentions', () => {
+  const listbox = () => node.querySelector('[role="listbox"][aria-label="Mention"]');
+  const optionLabels = () => Array.from(node.querySelectorAll('[role="option"] strong')).map(o => o.textContent);
+  const keydown = (key: string) => act(() => { input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+  beforeEach(() => {
+    const headline = { ...createTextElement(0, 0, 'Lake View Villa'), id: 'headline', name: 'Headline' };
+    useCanvasStore.setState({ elements: [headline], selectedElementIds: [] });
+  });
+
+  it('TC-01 typing @ opens the picker; Enter adds the element as a Change chip and sends it as context + selection', async () => {
+    type('make @Hea');
+    expect(listbox()).not.toBeNull();
+    expect(optionLabels()).toContain('Headline');
+    await keydown('Enter');
+    expect(input().value).toBe('make @Headline ');
+    const chip = node.querySelector('.v3-assistant-chip-mention');
+    expect(chip?.textContent).toContain('@Headline');
+    expect(chip?.textContent).toContain('Change');
+    type('make @Headline bigger');
+    await send(); await flush();
+    const body = bodyOf(0);
+    expect(body.context).toEqual([{ kind: 'element', id: 'headline', role: 'target', label: 'Headline' }]);
+    expect(body.selection.map((item: { id: string }) => item.id)).toEqual(['headline']);
+    expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
+  });
+
+  it('TC-02 the role toggles to Use, remove drops the chip, and Escape closes the picker without closing the panel', async () => {
+    type('@Hea'); await keydown('Enter');
+    await act(async () => (node.querySelector('.v3-assistant-chip-mention .v3-assistant-chip-role') as HTMLButtonElement).click());
+    expect(node.querySelector('.v3-assistant-chip-mention')?.textContent).toContain('Use');
+    await act(async () => find('Remove @Headline')!.click());
+    expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
+    type('again @'); expect(listbox()).not.toBeNull();
+    await keydown('Escape');
+    expect(listbox()).toBeNull();
+    expect((node.querySelector('.v3-assistant-panel') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('TC-03 a request without mentions sends no context', async () => {
+    type('hello'); await send(); await flush();
+    expect(bodyOf(0).context).toBeUndefined();
+  });
+});
+
+describe('M-EDIT-10 / skills', () => {
+  const skillList = () => node.querySelector('[role="listbox"][aria-label="Skills"]');
+  const skillIds = () => Array.from(node.querySelectorAll('[aria-label="Skills"] [role="option"] strong')).map(o => o.textContent);
+  const keydown = (key: string) => act(() => { input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+
+  it('TC-01 "/" lists the skills and filters as you type', async () => {
+    type('/');
+    expect(skillIds()).toEqual(['/open-house-flyer', '/sold-announcement', '/price-improved', '/fresh-layouts']);
+    type('/sold');
+    expect(skillIds()).toEqual(['/sold-announcement']);
+  });
+
+  it('TC-02 Enter runs the skill as kind skill, shows its name, and clears the composer', async () => {
+    type('/sold'); await keydown('Enter'); await flush();
+    expect(bodyOf(0).request).toEqual({ kind: 'skill', skillId: 'sold-announcement' });
+    expect(node.textContent).toContain('Sold announcement');
+    expect(input().value).toBe('');
+  });
+
+  it('TC-03 Price improved carries the unsaved listing price', async () => {
+    const record = createEmptyListing(); record.property.amount = '900000';
+    const snapshot = createListingSnapshot(record);
+    useV3ListingStore.setState({ snapshot: { ...snapshot, pending: { ...snapshot.pending, property: { ...snapshot.pending.property, amount: '850000' } } } });
+    type('/price'); await keydown('Enter'); await flush();
+    expect(bodyOf(0).request).toEqual({ kind: 'skill', skillId: 'price-improved', inputs: { pendingPrice: '850000' } });
+  });
+
+  it('TC-04 Escape closes the menu and keeps the text; "/" inside a sentence never opens it', async () => {
+    type('/sold'); await keydown('Escape');
+    expect(skillList()).toBeNull();
+    expect(input().value).toBe('/sold');
+    type('make it /sold');
+    expect(skillList()).toBeNull();
   });
 });

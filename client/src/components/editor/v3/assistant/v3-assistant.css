@@ -94,6 +94,7 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 /* History */
 .v3-assistant-history{flex:1;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:auto}
 .v3-assistant-history ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.v3-assistant-history li{display:flex;align-items:center;gap:2px}
 .v3-assistant-history li button{width:100%;padding:10px 12px;border:1px solid transparent;border-radius:8px;background:transparent;text-align:left;overflow-wrap:anywhere}
 .v3-assistant-history li button:hover{background:var(--v3-hover)}
 .v3-assistant-history li button[aria-current=true]{border-color:var(--v3-accent);background:var(--v3-selected)}
@@ -162,3 +163,50 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
   .v3-header .v3-assistant-toggle span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.v3-assistant-panel *{transition:none!important;animation:none!important}}
+/* Fix N things before export: the same checks as Export review, each with its fix. */
+.v3-assistant-export-check{display:grid;gap:8px;padding:10px 12px;border:1px solid color-mix(in srgb,#d97706 45%,var(--v3-border));border-radius:12px;background:color-mix(in srgb,#f59e0b 8%,var(--v3-surface))}
+.v3-assistant-export-head{display:flex;align-items:center;gap:8px;font-size:13px}
+.v3-assistant-export-head strong{flex:1;min-width:0}
+.v3-assistant-export-icon{display:inline-flex;color:#b45309}
+.v3-assistant-export-icon svg{width:16px;height:16px}
+.v3-assistant-export-check ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.v3-assistant-export-check li{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;color:var(--v3-ink)}
+.v3-assistant-export-check li span{flex:1;min-width:0}
+.v3-assistant-panel .v3-assistant-export-check button{flex-shrink:0;border:0;background:transparent;padding:0 2px;color:var(--v3-accent);font-size:12px;font-weight:600;white-space:nowrap}
+.v3-assistant-panel .v3-assistant-export-check .v3-assistant-export-all{border:1px solid var(--v3-accent);border-radius:14px;padding:2px 10px}
+.v3-assistant-export-more{justify-self:start}
+.v3-assistant-export-notice{margin:0;font-size:12px;color:var(--v3-muted)}
+.v3-editor[data-theme=dark] .v3-assistant-export-icon,.dark .v3-assistant-export-icon{color:#fbbf24}
+/* Thumbs feedback on a recorded run (M-EDIT-10). */
+.v3-assistant-reply-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 2px}
+.v3-assistant-reply-tools:empty{display:none}
+.v3-assistant-feedback{display:contents}
+.v3-assistant-feedback-reasons,.v3-assistant-feedback-status{flex-basis:100%}
+.v3-assistant-feedback-row{display:flex;gap:2px}
+.v3-assistant-panel .v3-assistant-feedback-row button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--v3-muted)}
+.v3-assistant-panel .v3-assistant-feedback-row button:hover{background:var(--v3-hover);color:var(--v3-ink)}
+.v3-assistant-panel .v3-assistant-feedback-row button[aria-pressed=true]{color:var(--v3-accent);background:var(--v3-tint)}
+.v3-assistant-feedback-row svg{width:14px;height:14px}
+.v3-assistant-feedback-reasons{display:flex;flex-wrap:wrap;gap:6px}
+.v3-assistant-panel .v3-assistant-feedback-reasons button{border:1px solid var(--v3-border);border-radius:14px;padding:3px 10px;background:var(--v3-surface);color:var(--v3-ink);font-size:12px}
+.v3-assistant-panel .v3-assistant-feedback-reasons button[aria-pressed=true]{border-color:var(--v3-accent);color:var(--v3-accent);background:var(--v3-tint)}
+.v3-assistant-feedback-status{margin:0;font-size:12px;color:var(--v3-muted)}
+.v3-assistant-feedback-status:empty{display:none}
+.v3-assistant-panel .v3-assistant-history li .v3-assistant-history-delete{flex-shrink:0;width:30px;height:30px;padding:0;justify-content:center;color:var(--v3-muted);opacity:0}
+.v3-assistant-history li:hover .v3-assistant-history-delete,.v3-assistant-history li:focus-within .v3-assistant-history-delete{opacity:1}
+.v3-assistant-history-delete svg{width:14px;height:14px}
+@media(hover:none){.v3-assistant-panel .v3-assistant-history li .v3-assistant-history-delete{opacity:1}}
+/* @ mentions (M-EDIT-10): picker above the composer, chips with a Change / Use role. */
+.v3-assistant-composer{position:relative}
+.v3-assistant-mentions{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:5;display:grid;gap:2px;max-height:280px;overflow:auto;padding:6px;border:1px solid var(--v3-border);border-radius:12px;background:var(--v3-surface);box-shadow:var(--v3-shadow)}
+.v3-assistant-mention-option{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:pointer}
+.v3-assistant-mention-option[aria-selected=true]{background:var(--v3-hover)}
+.v3-assistant-mention-option img,.v3-assistant-mention-kind{flex-shrink:0;width:28px;height:28px;border-radius:6px;object-fit:cover}
+.v3-assistant-mention-kind{display:inline-flex;align-items:center;justify-content:center;background:var(--v3-tint);color:var(--v3-accent)}
+.v3-assistant-mention-element{background:color-mix(in srgb,#7c3aed 14%,var(--v3-surface));color:#7c3aed}
+.v3-assistant-mention-kind svg{width:14px;height:14px}
+.v3-assistant-mention-text{min-width:0;display:grid;line-height:1.3}
+.v3-assistant-mention-text strong{font-size:13px;font-weight:600;color:var(--v3-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-assistant-mention-text span{font-size:11px;color:var(--v3-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-assistant-chip-reference{background:var(--v3-tint);color:var(--v3-ink)}
+.v3-assistant-panel .v3-assistant-chip button.v3-assistant-chip-role{width:auto;padding:0 4px;height:18px;border-radius:4px;background:color-mix(in srgb,currentColor 12%,transparent)}

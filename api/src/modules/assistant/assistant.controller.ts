@@ -1,10 +1,13 @@
-import { BadRequestException, Body, Controller, HttpCode, HttpStatus, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { assistantRunRequestSchema } from '@shared/assistant';
 import { AssistantService } from './assistant.service';
+import { AssistantFeedbackService } from './assistant-feedback.service';
+import { AssistantConversationsService } from './assistant-conversations.service';
+import { SKILLS, summarizeSkill } from '@shared/skills';
 
 type AuthedUser = { id: string; organizationId?: string | null; organization?: { planTier?: string | null } | null };
 
@@ -13,7 +16,66 @@ type AuthedUser = { id: string; organizationId?: string | null; organization?: {
 // The rate limit is enforced by the global ProxyAwareThrottlerGuard (APP_GUARD); adding it here would count each request twice.
 @UseGuards(AuthGuard('jwt'))
 export class AssistantController {
-  constructor(@Inject(AssistantService) private readonly assistant: AssistantService) {}
+  constructor(
+    @Inject(AssistantService) private readonly assistant: AssistantService,
+    @Inject(AssistantFeedbackService) private readonly feedback: AssistantFeedbackService,
+    @Inject(AssistantConversationsService) private readonly conversations: AssistantConversationsService,
+  ) {}
+
+  private caller(req: Request) {
+    const authed = req.user as AuthedUser;
+    return { id: authed.id, organizationId: authed.organizationId ?? null };
+  }
+
+  /** Skills Phase A: the built-in skills for the / menu. Action args stay on the server. */
+  @Get('skills')
+  @ApiOperation({ summary: 'List Assistant skills' })
+  listSkills() {
+    return SKILLS.map(summarizeSkill);
+  }
+
+  /** The caller's saved conversations, newest first; filtered to one design when designId is given. */
+  @Get('conversations')
+  @ApiOperation({ summary: 'List saved Assistant conversations' })
+  listConversations(@Req() req: Request, @Query('designId') designId?: string) {
+    return this.conversations.list(this.caller(req), typeof designId === 'string' && designId ? designId.slice(0, 100) : undefined);
+  }
+
+  @Get('conversations/:id')
+  @ApiOperation({ summary: 'Read one saved Assistant conversation' })
+  getConversation(@Req() req: Request, @Param('id') id: string) {
+    return this.conversations.get(this.caller(req), id);
+  }
+
+  @Put('conversations/:id')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Create or replace one saved Assistant conversation' })
+  saveConversation(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.conversations.save(this.caller(req), id, body);
+  }
+
+  @Patch('conversations/:id')
+  @ApiOperation({ summary: 'Rename one saved Assistant conversation' })
+  renameConversation(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.conversations.rename(this.caller(req), id, body);
+  }
+
+  @Delete('conversations/:id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete one saved Assistant conversation' })
+  async deleteConversation(@Req() req: Request, @Param('id') id: string): Promise<{ deleted: true }> {
+    await this.conversations.remove(this.caller(req), id);
+    return { deleted: true };
+  }
+
+  /** Thumbs up / down on one of the caller's own runs (M-EDIT-10). 404 for any run that is not theirs. */
+  @Post('feedback')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Rate one Assistant run' })
+  async rate(@Req() req: Request, @Body() body: unknown) {
+    return this.feedback.submit(this.caller(req), body);
+  }
 
   /**
    * SSE stream of AssistantEvent frames. Validation, auth (401), rate limit (429) and ownership (404)

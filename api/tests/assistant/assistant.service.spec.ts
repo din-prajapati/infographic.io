@@ -5,6 +5,7 @@ import { Logger } from '@nestjs/common';
 const { db } = vi.hoisted(() => ({ db: {
   property: { findFirst: vi.fn() },
   infographic: { findFirst: vi.fn() },
+  assistantRun: { create: vi.fn(async () => null), update: vi.fn() },
 } }));
 vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 

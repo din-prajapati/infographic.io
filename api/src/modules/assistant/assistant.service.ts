@@ -12,6 +12,8 @@ import {
 } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
+import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
+import { getSkill, missingSkillInputs, skillArgs } from '@shared/skills';
 import { getActionHandler, type AssistantActionInput, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
 
 export interface AssistantRunInput {
@@ -109,7 +111,7 @@ const routeResultSchema = z.discriminatedUnion('type', [
 ]);
 
 type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'model_unavailable' | 'aborted';
-interface RunState { outcome: Outcome; actionId?: AssistantActionId }
+interface RunState { outcome: Outcome; actionId?: AssistantActionId; credits?: number }
 
 const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
 
@@ -164,11 +166,50 @@ export class AssistantService {
     const parsed = assistantRunRequestSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const context = await this.loadContext(user, parsed.data);
-    return this.stream(user, parsed.data, context, signal);
+    const runId = await this.startRun(user, parsed.data, context);
+    return this.stream(user, parsed.data, context, signal, runId);
+  }
+
+  /**
+   * M-EDIT-10: one AssistantRun row per run, written after ownership checks pass. Best effort: if the
+   * write fails the run still answers, it just has no runId (no feedback or saved messages for it).
+   */
+  private async startRun(user: AssistantActionUser, body: AssistantRunRequest, context: AssistantContext): Promise<string | null> {
+    try {
+      const row = await prisma.assistantRun.create({
+        data: {
+          userId: user.id,
+          organizationId: user.organizationId ?? null,
+          designId: context.design?.id ?? null,
+          surface: body.surface,
+          requestKind: body.request.kind,
+          actionId: body.request.kind === 'action' ? body.request.actionId : body.request.kind === 'skill' ? getSkill(body.request.skillId)?.action.actionId ?? null : null,
+          skillId: body.request.kind === 'skill' ? body.request.skillId : null,
+          idempotencyKey: body.idempotencyKey,
+        },
+        select: { id: true },
+      });
+      return row?.id ?? null;
+    } catch (err) {
+      this.logger.warn(JSON.stringify({ msg: 'assistant_run_record_failed', userId: user.id, error: (err as Error)?.name ?? 'Error' }));
+      return null;
+    }
+  }
+
+  private async finishRun(runId: string, state: RunState, latencyMs: number): Promise<void> {
+    try {
+      await prisma.assistantRun.update({
+        where: { id: runId },
+        data: { outcome: state.outcome, actionId: state.actionId ?? undefined, credits: state.credits ?? 0, latencyMs, finishedAt: new Date() },
+      });
+    } catch (err) {
+      this.logger.warn(JSON.stringify({ msg: 'assistant_run_finish_failed', runId, error: (err as Error)?.name ?? 'Error' }));
+    }
   }
 
   private async loadContext(user: AssistantActionUser, body: AssistantRunRequest): Promise<AssistantContext> {
     const context: AssistantContext = { surface: body.surface, selection: body.selection };
+    let photos: ListingPhoto[] = [];
 
     if (body.propertyId) {
       if (!user.organizationId) throw new NotFoundException(NOT_FOUND_MESSAGE);
@@ -181,6 +222,7 @@ export class AssistantService {
       });
       if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
       context.property = propertyFacts(row);
+      photos = listingPhotos(row.record);
     }
 
     if (body.designId) {
@@ -202,6 +244,10 @@ export class AssistantService {
       }
     }
 
+    if (body.context.length) {
+      const mentions = resolveMentions(body.context, { selection: body.selection, property: context.property, photos });
+      if (mentions.length) context.mentions = mentions;
+    }
     return context;
   }
 
@@ -210,17 +256,20 @@ export class AssistantService {
     body: AssistantRunRequest,
     context: AssistantContext,
     signal: AbortSignal,
+    runId: string | null = null,
   ): AsyncGenerator<AssistantEvent> {
     const started = Date.now();
     const state: RunState = { outcome: 'ok' };
     let doneSent = false;
 
     try {
+      if (runId) yield { type: 'meta', runId };
       for await (const event of this.execute(user, body, context, signal, state)) {
         if (signal.aborted) {
           state.outcome = 'aborted';
           break;
         }
+        if (event.type === 'cost') state.credits = (state.credits ?? 0) + event.credits;
         yield event;
         if (event.type === 'done') {
           doneSent = true;
@@ -241,8 +290,9 @@ export class AssistantService {
     } finally {
       // Only ids, latency and outcome — never prompt text, listing facts or element text (AC8).
       this.logger.log(
-        JSON.stringify({ msg: 'assistant_run', actionId: state.actionId ?? null, userId: user.id, latencyMs: Date.now() - started, outcome: state.outcome }),
+        JSON.stringify({ msg: 'assistant_run', runId, actionId: state.actionId ?? null, userId: user.id, latencyMs: Date.now() - started, outcome: state.outcome }),
       );
+      if (runId) await this.finishRun(runId, state, Date.now() - started);
     }
 
     if (!doneSent && !signal.aborted) yield { type: 'done' };
@@ -261,6 +311,22 @@ export class AssistantService {
     let requested: { actionId: unknown; args: unknown };
     if (body.request.kind === 'action') {
       requested = { actionId: body.request.actionId, args: body.request.args };
+    } else if (body.request.kind === 'skill') {
+      // Skills Phase A: a skill only presets one allowlisted action; every check below still applies.
+      const skill = getSkill(body.request.skillId);
+      if (!skill) {
+        state.outcome = 'unsupported';
+        yield UNSUPPORTED;
+        return;
+      }
+      const missing = missingSkillInputs(skill, body.request.inputs);
+      if (missing.length) {
+        state.outcome = 'question';
+        yield { type: 'question', text: missing[0].label, ...(missing[0].options?.length ? { options: missing[0].options } : {}) };
+        return;
+      }
+      yield { type: 'step', label: `Using ${skill.name}` };
+      requested = { actionId: skill.action.actionId, args: skillArgs(skill, body.request.inputs) };
     } else {
       const text = body.request.text;
       const routed = routeResultSchema.safeParse(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal));
@@ -313,7 +379,10 @@ export class AssistantService {
     }
     // Rule 1: explicit fact change, any action, any surface. Rule 2: rewrite-text on a listing-linked element.
     // Rule 3: broader wording check, only when the action writes text.
+    // Skill answers are free text under any arg name, so each one gets the explicit fact-change check.
+    const skillAnswers = body.request.kind === 'skill' ? Object.values(body.request.inputs ?? {}) : [];
     const refuse =
+      skillAnswers.some(answer => isExplicitFactChange(answer)) ||
       (message !== null && isExplicitFactChange(message)) ||
       (message === null && isExplicitFactChangeInArgs(args.data)) ||
       rewritesLinkedFact(id.data, requested.args, body.selection) ||

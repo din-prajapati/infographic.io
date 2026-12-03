@@ -86,7 +86,32 @@ export const assistantRequestSchema = z.discriminatedUnion('kind', [
     pendingPrice: shortText(100).optional(),
   }),
   z.object({ kind: z.literal('action'), actionId: assistantActionIdSchema, args: z.unknown() }),
+  /** M-EDIT-10 Skills Phase A: a saved recipe from shared/skills, with answers to its questions. */
+  z.object({ kind: z.literal('skill'), skillId: z.string().regex(/^[a-z][a-z0-9-]{1,59}$/), inputs: z.record(z.string().max(500)).optional() }),
 ]);
+
+/**
+ * M-EDIT-10 — @ mentions. The client sends what was mentioned (ids only); the server resolves listing
+ * facts and photos from the owned Property, and keeps an element only if it is in the selection.
+ * Facts and photos are always references: listing facts change in Listing, never through the Assistant.
+ */
+export const ASSISTANT_MENTION_MAX = 8;
+export const ASSISTANT_MENTION_KINDS = ['element', 'fact', 'photo'] as const;
+export const ASSISTANT_MENTION_ROLES = ['target', 'reference'] as const;
+export type AssistantMentionKind = (typeof ASSISTANT_MENTION_KINDS)[number];
+export type AssistantMentionRole = (typeof ASSISTANT_MENTION_ROLES)[number];
+export const ASSISTANT_MENTION_FACTS = [
+  'property.name', 'property.address', 'property.price', 'property.beds', 'property.baths', 'property.area', 'property.features',
+  'agent.name', 'agent.phone', 'agent.email',
+] as const;
+export type AssistantMentionFact = (typeof ASSISTANT_MENTION_FACTS)[number];
+export const assistantMentionSchema = z.object({
+  kind: z.enum(ASSISTANT_MENTION_KINDS),
+  id: shortText(200),
+  role: z.enum(ASSISTANT_MENTION_ROLES),
+  label: shortText(80),
+});
+export type AssistantMention = z.infer<typeof assistantMentionSchema>;
 
 /** Non-strict: unknown keys (body-supplied facts, user/org ids) are stripped, never trusted. */
 export const assistantRunRequestSchema = z.object({
@@ -95,6 +120,8 @@ export const assistantRunRequestSchema = z.object({
   surface: z.enum(ASSISTANT_SURFACES).default('panel'),
   request: assistantRequestSchema,
   selection: z.array(assistantSelectionItemSchema).max(ASSISTANT_SELECTION_MAX).default([]),
+  /** @ mentions (M-EDIT-10). */
+  context: z.array(assistantMentionSchema).max(ASSISTANT_MENTION_MAX).default([]),
   idempotencyKey: shortText(200),
 });
 export type AssistantRunRequest = z.infer<typeof assistantRunRequestSchema>;
@@ -104,6 +131,8 @@ export const ASSISTANT_ERROR_CODES = ['unsupported', 'unavailable', 'model_unava
 export type AssistantErrorCode = (typeof ASSISTANT_ERROR_CODES)[number];
 
 export const assistantEventSchema = z.discriminatedUnion('type', [
+  /** First frame of a recorded run (M-EDIT-10). Feedback and saved messages refer to runId. */
+  z.object({ type: z.literal('meta'), runId: z.string().min(1).max(100), messageId: z.string().min(1).max(100).optional() }),
   z.object({ type: z.literal('step'), label: z.string() }),
   z.object({ type: z.literal('text'), text: z.string() }),
   z.object({ type: z.literal('question'), text: z.string(), options: z.array(z.string().max(200)).max(6).optional(), actionId: assistantActionIdSchema.optional(), args: z.record(z.unknown()).optional() }),
@@ -115,3 +144,43 @@ export const assistantEventSchema = z.discriminatedUnion('type', [
 ]);
 export type AssistantEvent = z.infer<typeof assistantEventSchema>;
 export type AssistantEventType = AssistantEvent['type'];
+
+/** M-EDIT-10 — thumbs feedback on one run. Only the rating and a fixed reason; never free text. */
+export const ASSISTANT_FEEDBACK_REASONS = ['wrong-facts', 'not-what-i-asked', 'looks-bad', 'other'] as const;
+export type AssistantFeedbackReason = (typeof ASSISTANT_FEEDBACK_REASONS)[number];
+export const ASSISTANT_FEEDBACK_REASON_LABELS: Readonly<Record<AssistantFeedbackReason, string>> = {
+  'wrong-facts': 'Wrong facts',
+  'not-what-i-asked': "Didn't do what I asked",
+  'looks-bad': 'Looks bad',
+  other: 'Other',
+};
+export const assistantFeedbackRequestSchema = z.object({
+  runId: shortText(100),
+  rating: z.enum(['up', 'down']),
+  /** Only with a thumbs down. */
+  reason: z.enum(ASSISTANT_FEEDBACK_REASONS).optional(),
+}).strict().refine(value => value.rating === 'down' || value.reason === undefined, { message: 'A reason goes with a thumbs down only', path: ['reason'] });
+export type AssistantFeedbackRequest = z.infer<typeof assistantFeedbackRequestSchema>;
+
+/**
+ * M-EDIT-10 — server-saved conversations. `thread` is the panel's exported message tree
+ * ({ headId, messages: [{ message, parentId }] }); the server checks its shape and size only.
+ */
+export const ASSISTANT_CONVERSATION_MAX_MESSAGES = 400;
+export const ASSISTANT_CONVERSATION_MAX_BYTES = 1_000_000;
+export const assistantConversationIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,100}$/);
+export const assistantThreadSchema = z.object({
+  headId: z.string().max(200).nullable().optional(),
+  messages: z.array(z.object({
+    message: z.object({ id: z.string().min(1).max(200), role: z.enum(['user', 'assistant', 'system']) }).passthrough(),
+    parentId: z.string().max(200).nullable(),
+  })).max(ASSISTANT_CONVERSATION_MAX_MESSAGES),
+});
+export const assistantConversationSaveSchema = z.object({
+  designId: shortText(100).nullable().optional(),
+  title: shortText(80),
+  thread: assistantThreadSchema,
+}).strict();
+export const assistantConversationRenameSchema = z.object({ title: shortText(80) }).strict();
+export interface AssistantConversationSummary { id: string; title: string; designId: string | null; updatedAt: string; messageCount: number }
+export interface AssistantConversationDetail extends AssistantConversationSummary { thread: z.infer<typeof assistantThreadSchema> }

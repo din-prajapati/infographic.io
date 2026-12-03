@@ -105,19 +105,21 @@ test('TC-06 History: two conversations, switching back restores the first thread
   await p.getByRole('button', { name: 'History' }).click();
   const items = p.getByRole('navigation', { name: 'Conversations' }).getByRole('listitem');
   await expect(items).toHaveText(['second thread', 'first thread']);
-  await items.filter({ hasText: 'first thread' }).getByRole('button').click();
+  await items.filter({ hasText: 'first thread' }).getByRole('button', { name: 'first thread', exact: true }).click();
   await expect(p.getByText('Reply one')).toBeVisible();
   await expect(p.getByText('Reply two')).toHaveCount(0);
 });
 
-test('TC-07 empty canvas shows the empty-canvas pills; Pick a template opens Templates', async ({ page }) => {
+test('TC-07 empty canvas shows the empty-canvas cards; Pick a template lives in the + menu only', async ({ page }) => {
   await setup(page, { elements: [] });
   await openPanel(page);
   const p = panel(page);
   await expect(p.getByRole('button', { name: /^Design from my listing/ })).toBeVisible();
   // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
   await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
-  await p.getByRole('button', { name: 'Pick a template' }).click();
+  await expect(p.getByRole('button', { name: /^Pick a template/ })).toHaveCount(0);
+  await p.getByRole('button', { name: 'Add photo, template or listing' }).click();
+  await p.getByRole('menuitem', { name: 'Pick a template' }).click();
   await expect(page.getByRole('complementary', { name: 'Templates panel', exact: true })).toBeVisible();
 });
 
@@ -170,4 +172,119 @@ test('TC-08b phone 390px: pill visible, opens the bottom sheet, Close restores f
   await panel(page).getByRole('button', { name: 'Close Assistant' }).click();
   await expect(panel(page)).toBeHidden();
   await expect(pill).toBeFocused();
+});
+
+test('TC-10 home shows Fix N things before export with the export review findings; Open Listing leaves for the Listing panel', async ({ page }) => {
+  await setup(page);
+  await openPanel(page);
+  const card = panel(page).getByRole('region', { name: /^Fix \d+ things? before export$/ });
+  await expect(card).toBeVisible();
+  await expect(card.getByText('Add the property headline.')).toBeVisible();
+  await expect(card.getByText('Select or enter the agent name.')).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await card.screenshot({ path: `${process.env.SHOT_DIR}/fix-card-light.png` });
+  }
+  await card.getByRole('button', { name: 'Open Listing' }).first().click();
+  await expect(page.getByRole('button', { name: 'Listing', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('TC-10b dark theme: the Fix things card uses theme tokens', async ({ page }) => {
+  await setup(page, { theme: 'dark' });
+  await openPanel(page);
+  const card = panel(page).getByRole('region', { name: /before export$/ });
+  await expect(card).toBeVisible();
+  const ink = await card.locator('li span').first().evaluate(el => getComputedStyle(el).color);
+  expect(ink).not.toBe('rgb(0, 0, 0)');
+  if (process.env.SHOT_DIR) await card.screenshot({ path: `${process.env.SHOT_DIR}/fix-card-dark.png` });
+});
+
+test('TC-11 a recorded reply shows thumbs; thumbs down + reason posts feedback for that run', async ({ page }) => {
+  const { respond } = await setup(page);
+  const feedback: any[] = [];
+  await page.route('**/api/v1/assistant/feedback', async route => { feedback.push(route.request().postDataJSON()); await route.fulfill({ json: { rating: 'down' } }); });
+  respond(sse([{ type: 'meta', runId: 'run-e2e' }, { type: 'step', label: 'Reading your request' }, { type: 'text', text: 'Try a warmer headline.' }, { type: 'done' }]));
+  await openPanel(page);
+  await ask(page, 'ideas for the headline');
+  const p = panel(page);
+  await p.getByRole('button', { name: 'Bad reply' }).click();
+  await p.getByRole('button', { name: 'Looks bad' }).click();
+  await expect(p.getByText('Thanks for the feedback')).toBeVisible();
+  expect(feedback).toEqual([{ runId: 'run-e2e', rating: 'down' }, { runId: 'run-e2e', rating: 'down', reason: 'looks-bad' }]);
+  if (process.env.SHOT_DIR) await p.locator('.v3-assistant-message').last().screenshot({ path: `${process.env.SHOT_DIR}/thumbs-light.png` });
+});
+
+test('TC-11b dark theme: thumbs and reasons use theme tokens', async ({ page }) => {
+  const { respond } = await setup(page, { theme: 'dark' });
+  await page.route('**/api/v1/assistant/feedback', route => route.fulfill({ json: { rating: 'down' } }));
+  respond(sse([{ type: 'meta', runId: 'run-dark' }, { type: 'text', text: 'Try a warmer headline.' }, { type: 'done' }]));
+  await openPanel(page);
+  await ask(page, 'ideas for the headline');
+  const p = panel(page);
+  await p.getByRole('button', { name: 'Bad reply' }).click();
+  const chip = p.getByRole('button', { name: 'Wrong facts' });
+  await expect(chip).toBeVisible();
+  expect(await chip.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgb(255, 255, 255)');
+  if (process.env.SHOT_DIR) await p.locator('.v3-assistant-message').last().screenshot({ path: `${process.env.SHOT_DIR}/thumbs-dark.png` });
+});
+
+test('TC-12 a conversation is saved on the server and comes back from History after a reload', async ({ page }) => {
+  const store = new Map<string, any>();
+  const { respond } = await setup(page);
+  // Registered after setup(): Playwright picks the most recently added matching route.
+  await page.route('**/api/v1/assistant/conversations**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const id = url.pathname.split('/').pop()!;
+    if (request.method() === 'PUT') { store.set(id, { id, ...request.postDataJSON(), updatedAt: new Date().toISOString() }); return route.fulfill({ json: { id } }); }
+    if (url.pathname.endsWith('/conversations')) return route.fulfill({ json: [...store.values()].map(({ thread, ...rest }) => ({ ...rest, messageCount: thread.messages.length })) });
+    const saved = store.get(id);
+    return saved ? route.fulfill({ json: { ...saved, messageCount: saved.thread.messages.length } }) : route.fulfill({ status: 404, json: {} });
+  });
+  respond(sse([{ type: 'meta', runId: 'run-1' }, { type: 'text', text: 'Saved answer for later.' }, { type: 'done' }]));
+  await openPanel(page);
+  await ask(page, 'remember this one');
+  await expect(panel(page).getByText('Saved answer for later.')).toBeVisible();
+  await expect.poll(() => store.size).toBe(1);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('design-canvas')).toBeVisible();
+  await openPanel(page);
+  await panel(page).getByRole('button', { name: 'History' }).click();
+  await panel(page).getByRole('button', { name: 'remember this one', exact: true }).click();
+  await expect(panel(page).getByText('Saved answer for later.')).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Good reply' })).toBeVisible();
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`TC-13 ${theme}: @ opens the mention picker; picking adds a chip and the request carries the mention`, async ({ page }) => {
+    const { runs } = await setup(page, { theme });
+    await openPanel(page);
+    const box = panel(page).getByRole('textbox', { name: 'Ask the Assistant' });
+    await box.pressSequentially('make @Hea');
+    const list = panel(page).getByRole('listbox', { name: 'Mention' });
+    await expect(list.getByRole('option', { name: /Headline/ })).toBeVisible();
+    if (process.env.SHOT_DIR) await panel(page).screenshot({ path: `${process.env.SHOT_DIR}/mention-picker-${theme}.png` });
+    await box.press('Enter');
+    await expect(box).toHaveValue('make @Headline ');
+    await expect(panel(page).locator('.v3-assistant-chip-mention')).toContainText('@Headline');
+    await box.pressSequentially('bigger');
+    if (process.env.SHOT_DIR) await panel(page).locator('.v3-assistant-composer').screenshot({ path: `${process.env.SHOT_DIR}/mention-chip-${theme}.png` });
+    await panel(page).getByRole('button', { name: /^Send/ }).click();
+    await expect.poll(() => runs.length).toBe(1);
+    expect(runs[0].context).toEqual([{ kind: 'element', id: 'headline', role: 'target', label: 'Headline' }]);
+  });
+}
+
+test('TC-14 / opens Skills; picking one runs it as a skill request', async ({ page }) => {
+  const { runs, respond } = await setup(page);
+  respond(sse([{ type: 'step', label: 'Using Fresh layouts' }, { type: 'text', text: 'Here are three layouts.' }, { type: 'done' }]));
+  await openPanel(page);
+  const box = panel(page).getByRole('textbox', { name: 'Ask the Assistant' });
+  await box.pressSequentially('/');
+  const list = panel(page).getByRole('listbox', { name: 'Skills' });
+  await expect(list.getByRole('option')).toHaveCount(4);
+  if (process.env.SHOT_DIR) await panel(page).screenshot({ path: `${process.env.SHOT_DIR}/skills-menu.png` });
+  await list.getByRole('option', { name: /fresh-layouts/ }).click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0].request).toEqual({ kind: 'skill', skillId: 'fresh-layouts' });
+  await expect(panel(page).getByText('Here are three layouts.')).toBeVisible();
 });
