@@ -109,7 +109,7 @@ const routeResultSchema = z.discriminatedUnion('type', [
 ]);
 
 type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'model_unavailable' | 'aborted';
-interface RunState { outcome: Outcome; actionId?: AssistantActionId }
+interface RunState { outcome: Outcome; actionId?: AssistantActionId; credits?: number }
 
 const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
 
@@ -164,7 +164,44 @@ export class AssistantService {
     const parsed = assistantRunRequestSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const context = await this.loadContext(user, parsed.data);
-    return this.stream(user, parsed.data, context, signal);
+    const runId = await this.startRun(user, parsed.data, context);
+    return this.stream(user, parsed.data, context, signal, runId);
+  }
+
+  /**
+   * M-EDIT-10: one AssistantRun row per run, written after ownership checks pass. Best effort: if the
+   * write fails the run still answers, it just has no runId (no feedback or saved messages for it).
+   */
+  private async startRun(user: AssistantActionUser, body: AssistantRunRequest, context: AssistantContext): Promise<string | null> {
+    try {
+      const row = await prisma.assistantRun.create({
+        data: {
+          userId: user.id,
+          organizationId: user.organizationId ?? null,
+          designId: context.design?.id ?? null,
+          surface: body.surface,
+          requestKind: body.request.kind,
+          actionId: body.request.kind === 'action' ? body.request.actionId : null,
+          idempotencyKey: body.idempotencyKey,
+        },
+        select: { id: true },
+      });
+      return row.id;
+    } catch (err) {
+      this.logger.warn(JSON.stringify({ msg: 'assistant_run_record_failed', userId: user.id, error: (err as Error)?.name ?? 'Error' }));
+      return null;
+    }
+  }
+
+  private async finishRun(runId: string, state: RunState, latencyMs: number): Promise<void> {
+    try {
+      await prisma.assistantRun.update({
+        where: { id: runId },
+        data: { outcome: state.outcome, actionId: state.actionId ?? undefined, credits: state.credits ?? 0, latencyMs, finishedAt: new Date() },
+      });
+    } catch (err) {
+      this.logger.warn(JSON.stringify({ msg: 'assistant_run_finish_failed', runId, error: (err as Error)?.name ?? 'Error' }));
+    }
   }
 
   private async loadContext(user: AssistantActionUser, body: AssistantRunRequest): Promise<AssistantContext> {
@@ -210,17 +247,20 @@ export class AssistantService {
     body: AssistantRunRequest,
     context: AssistantContext,
     signal: AbortSignal,
+    runId: string | null = null,
   ): AsyncGenerator<AssistantEvent> {
     const started = Date.now();
     const state: RunState = { outcome: 'ok' };
     let doneSent = false;
 
     try {
+      if (runId) yield { type: 'meta', runId };
       for await (const event of this.execute(user, body, context, signal, state)) {
         if (signal.aborted) {
           state.outcome = 'aborted';
           break;
         }
+        if (event.type === 'cost') state.credits = (state.credits ?? 0) + event.credits;
         yield event;
         if (event.type === 'done') {
           doneSent = true;
@@ -241,8 +281,9 @@ export class AssistantService {
     } finally {
       // Only ids, latency and outcome — never prompt text, listing facts or element text (AC8).
       this.logger.log(
-        JSON.stringify({ msg: 'assistant_run', actionId: state.actionId ?? null, userId: user.id, latencyMs: Date.now() - started, outcome: state.outcome }),
+        JSON.stringify({ msg: 'assistant_run', runId, actionId: state.actionId ?? null, userId: user.id, latencyMs: Date.now() - started, outcome: state.outcome }),
       );
+      if (runId) await this.finishRun(runId, state, Date.now() - started);
     }
 
     if (!doneSent && !signal.aborted) yield { type: 'done' };

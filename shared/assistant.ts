@@ -104,6 +104,8 @@ export const ASSISTANT_ERROR_CODES = ['unsupported', 'unavailable', 'model_unava
 export type AssistantErrorCode = (typeof ASSISTANT_ERROR_CODES)[number];
 
 export const assistantEventSchema = z.discriminatedUnion('type', [
+  /** First frame of a recorded run (M-EDIT-10). Feedback and saved messages refer to runId. */
+  z.object({ type: z.literal('meta'), runId: z.string().min(1).max(100), messageId: z.string().min(1).max(100).optional() }),
   z.object({ type: z.literal('step'), label: z.string() }),
   z.object({ type: z.literal('text'), text: z.string() }),
   z.object({ type: z.literal('question'), text: z.string(), options: z.array(z.string().max(200)).max(6).optional(), actionId: assistantActionIdSchema.optional(), args: z.record(z.unknown()).optional() }),
@@ -115,3 +117,20 @@ export const assistantEventSchema = z.discriminatedUnion('type', [
 ]);
 export type AssistantEvent = z.infer<typeof assistantEventSchema>;
 export type AssistantEventType = AssistantEvent['type'];
+
+/** M-EDIT-10 — thumbs feedback on one run. Only the rating and a fixed reason; never free text. */
+export const ASSISTANT_FEEDBACK_REASONS = ['wrong-facts', 'not-what-i-asked', 'looks-bad', 'other'] as const;
+export type AssistantFeedbackReason = (typeof ASSISTANT_FEEDBACK_REASONS)[number];
+export const ASSISTANT_FEEDBACK_REASON_LABELS: Readonly<Record<AssistantFeedbackReason, string>> = {
+  'wrong-facts': 'Wrong facts',
+  'not-what-i-asked': "Didn't do what I asked",
+  'looks-bad': 'Looks bad',
+  other: 'Other',
+};
+export const assistantFeedbackRequestSchema = z.object({
+  runId: shortText(100),
+  rating: z.enum(['up', 'down']),
+  /** Only with a thumbs down. */
+  reason: z.enum(ASSISTANT_FEEDBACK_REASONS).optional(),
+}).strict().refine(value => value.rating === 'down' || value.reason === undefined, { message: 'A reason goes with a thumbs down only', path: ['reason'] });
+export type AssistantFeedbackRequest = z.infer<typeof assistantFeedbackRequestSchema>;
