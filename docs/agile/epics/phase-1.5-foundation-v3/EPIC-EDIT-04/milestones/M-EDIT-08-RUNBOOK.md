@@ -27,6 +27,7 @@ Copy-paste steps for each stage. An agent **interrupts only on a decision**, nev
 | D6 | One history for Quick edit and panel; selection chips; Fixes it noticed | **Deferred** to a follow-up milestone; not needed for the demo. |
 | D7 | Shared-file conflicts between lanes | Foundation stories create **stub files** (backend `actions/*.action.ts`, client `resolvers/*.ts`, Quick edit `menus/*.ts`). Each later story replaces only its own stub; nobody edits a registry after its story merges. |
 | D8 | US-EDIT-051 (Generate a background) in this milestone? | **No — moved out** (owner, 2026-12-02). Codex review proved the existing generation pipeline can't serve it: `photoReference` must be an uploaded-file UUID (path-traversal guard), the pipeline needs address + price and discards mood words, and status exposes no steps. The pill is hidden behind a flag until a server-backed 051 ships. The server half (`generate-background.action.ts`) stays merged and inert. US-EDIT-008 AC3 ("1 credit used · N left" receipt) moves with 051. |
+| D9 | How far to take Codex's whole-milestone verify? | **Fix the four small milestone-caused findings (A–D), then ship** (owner, 2026-12-03). Verify round 2 surfaced integration edge cases with diminishing returns; E (slow Design ideas result supersedes a newer one), F (collapsing the Assistant mid-preview hides Keep/Discard) and G (Warmer preview/Keep overlay mismatch) go to BL-71; the pre-existing reconnect overwrite stays BL-69. No further full verify loop; Codex (or Opus) reviews the fix PR only. |
 
 ---
 

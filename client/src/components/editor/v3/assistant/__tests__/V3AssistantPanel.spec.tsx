@@ -864,3 +864,49 @@ describe('M-EDIT-08 verify: result card ownership and retry', () => {
     expect(bodyOf(2).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: TIME } });
   });
 });
+
+// ---- M-EDIT-08 final verify (Codex): Discard/Escape on an older card must not drop the newer card's preview ----
+describe('M-EDIT-08 final verify: older card Discard/Escape', () => {
+  const el = (id: string, slot: string, content: string) => ({ ...createTextElement(10, 10, content), id, name: id, slot });
+  const TIME = 'Sun 4 pm';
+  const version = (status: string) => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status } }, { type: 'done' }]);
+  const keeps = () => Array.from(node.querySelectorAll('.v3-result-keep')) as HTMLButtonElement[];
+  const discards = () => buttons().filter(b => b.textContent?.trim() === 'Discard');
+  const twoCards = async () => {
+    const rec = createEmptyListing(); rec.property.amount = '900000'; rec.property.currency = 'USD'; rec.property.name = 'L1';
+    const elements = [el('status', 'property.status', 'Active'), el('price', 'property.price', '$900,000')] as any[];
+    const snap = createListingSnapshot(rec, elements, 'L1'); snap.selectedListingVersion = 1;
+    useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
+    useV3ListingStore.setState({ active: true, snapshot: snap });
+    fetchMock.mockImplementationOnce(async () => version('SOLD'));
+    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME], actionId: 'make-version', args: { kind: 'open-house' } }, { type: 'done' }]));
+    type('make an open house version'); send(); await flush();
+    fetchMock.mockImplementationOnce(async () => version('OPEN HOUSE - ' + TIME));
+    act(() => find(TIME)!.click()); await flush();
+    expect(keeps().length).toBeGreaterThanOrEqual(2);
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+  };
+  afterEach(() => { vi.restoreAllMocks(); useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
+
+  // Contract: Expected: preview (variants + document) still present and newer Keep commits OPEN HOUSE; Condition: Discard pressed on OLDER card
+  it('Discard on the older card leaves the newer card preview in place and its Keep still commits', async () => {
+    await twoCards();
+    act(() => discards()[0].click()); await flush();
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+    expect(useV3DesignPreview.getState().document).not.toBeNull();
+    act(() => keeps()[keeps().length - 1].click()); await flush();
+    expect((useCanvasStore.getState().elements.find(e => e.id === 'status') as any).content).toContain('OPEN HOUSE');
+    expect(useCanvasStore.getState().history.past).toHaveLength(1);
+  });
+  // Contract: same, via Escape keydown inside the older card
+  it('Escape inside the older card leaves the newer card preview in place and its Keep still commits', async () => {
+    await twoCards();
+    const older = keeps()[0].closest('.v3-result-card') as HTMLElement;
+    act(() => { older.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }); await flush();
+    expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
+    expect(useV3DesignPreview.getState().document).not.toBeNull();
+    act(() => keeps()[keeps().length - 1].click()); await flush();
+    expect((useCanvasStore.getState().elements.find(e => e.id === 'status') as any).content).toContain('OPEN HOUSE');
+  });
+});

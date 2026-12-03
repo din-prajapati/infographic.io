@@ -43,3 +43,16 @@ describe('US-EDIT-034 tracking and text anchors',()=>{
     }finally{act(()=>root.unmount());node.remove();}
   });
 });
+
+describe('M-EDIT-08 final verify: bound empty text shows no placeholder',()=>{
+  const mount=(element:any)=>{const node=document.createElement('div');document.body.append(node);const root=createRoot(node);act(()=>root.render(<TextElement element={element} isSelected={false} onSelect={()=>{}}/>));return {node,done:()=>{act(()=>root.unmount());node.remove();}};};
+  // Contract: Expected: no "Double click to edit" text; Condition: slot 'property.status' + empty content. Unbound empty keeps the placeholder.
+  it('slot-bound empty text renders no placeholder',()=>{
+    const {node,done}=mount({...createTextElement(),content:'',slot:'property.status'});
+    try{expect(node.textContent).not.toContain('Double click to edit');}finally{done();}
+  });
+  it('unbound empty text still shows the placeholder',()=>{
+    const {node,done}=mount({...createTextElement(),content:''});
+    try{expect(node.textContent).toContain('Double click to edit');}finally{done();}
+  });
+});

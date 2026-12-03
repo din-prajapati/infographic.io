@@ -98,3 +98,12 @@ describe('accurate static layer previews', () => {
     expect(host.querySelector('[data-preview-line]')!.getAttribute('d')).toBe(linePath(vertical));
   });
 });
+
+describe('M-EDIT-08 final verify: layer preview of bound empty text', () => {
+  it('slot-bound empty text shows no placeholder; unbound empty text still does', () => {
+    render({ ...createTextElement(0, 0, ''), slot: 'property.status' } as CanvasElement);
+    expect(host.textContent).not.toContain('Double click to edit');
+    render({ ...createTextElement(0, 0, '') } as CanvasElement);
+    expect(host.textContent).toContain('Double click to edit');
+  });
+});

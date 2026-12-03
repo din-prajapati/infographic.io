@@ -264,3 +264,25 @@ describe('US-EDIT-048 Codex round 4: Keep undo keeps later edits; stale price el
     expect(snap()).toBe(before);
   });
 });
+
+// ---- M-EDIT-08 final verify (Codex): selected listing differs from the one on the design ----
+describe('M-EDIT-08 final verify: Keep never switches the applied listing', () => {
+  // Contract: Expected: appliedListingId stays 'A'; selected listing B is untouched (selectedListingId 'B', B's pending record has no SOLD);
+  //   Location: useV3ListingStore snapshot after commit(); Condition: A applied to design, B selected in Listing panel, Sold version kept.
+  //   Either Keep is rejected (kept:false) or applies to A only - both satisfy this.
+  it('Sold Keep with a different listing selected leaves the applied identity and B pending untouched', () => {
+    load(withStatus());
+    const s0 = useV3ListingStore.getState().snapshot;
+    const bPending = record({ name: 'Other Listing B', status: 'Active', amount: '123000' });
+    useV3ListingStore.setState({ snapshot: { ...s0, appliedListingId: 'A', selectedListingId: 'B', selectedListingVersion: 2, pending: bPending } });
+    const r: any = resolveResult('make-version', { kind: 'make-version', status: 'SOLD' });
+    const result = r.status === 'ready' ? r.commit() : { kept: false };
+    const s = useV3ListingStore.getState().snapshot;
+    expect(s.appliedListingId).toBe('A');
+    expect(s.selectedListingId).toBe('B');
+    expect(s.pending).toEqual(bPending);
+    expect(s.pending.property.status).not.toBe('SOLD');
+    expect(s.pending.property.name).toBe('Other Listing B');
+    if (!result.kept) expect(content(useCanvasStore.getState().elements, 'status')).toBe('Active');
+  });
+});
