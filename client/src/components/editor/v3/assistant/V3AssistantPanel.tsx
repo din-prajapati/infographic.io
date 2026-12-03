@@ -19,6 +19,7 @@ import { SKILLS, type Skill } from '@shared/skills';
 import { canAddMention, defaultRole, insertMention, mentionOptions, mentionQueryAt, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
+import { AssistantIcon } from './AssistantIcon';
 import { ExportCheckCard } from './ExportCheckCard';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
@@ -247,7 +248,7 @@ function AssistantMessage() {
   const settled = useAuiState(state => state.message.status?.type !== 'running');
   const answered = useAuiState(state => state.message.content.some(part => part.type === 'text' || part.type === 'tool-call'));
   return <MessageIdContext.Provider value={id}><MessagePrimitive.Root className="v3-assistant-message">
-    <span className="v3-assistant-mark" aria-hidden="true"><Sparkles /></span>
+    <span className="v3-assistant-mark" aria-hidden="true"><AssistantIcon /></span>
     <div className="v3-assistant-body">
       <MessagePrimitive.Parts components={{
         Text: ({ text }) => emptyDesignIdeas && text === 'No proven templates are available. Pick a template to get started.'
@@ -681,7 +682,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
 
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
-      <h2><Sparkles aria-hidden="true" />AI Assistant</h2>
+      <h2><AssistantIcon />AI Assistant</h2>
       {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited this month' : `${quota.remaining} of ${quota.limit} left this month`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
@@ -712,10 +713,6 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
         {emptyCanvas ? <>
           {card({ label: 'Design from my listing', actionId: 'design-ideas' }, 'Layouts built from your listing facts', LayoutGrid)}
           {GENERATE_BACKGROUND_ENABLED && card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
-          <button type="button" className="v3-assistant-card" onClick={onPickTemplate}>
-            <span className="v3-assistant-card-icon" aria-hidden="true"><LayoutTemplate /></span>
-            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Pick a template</span><span className="v3-assistant-card-desc">Start from a proven layout</span></span>
-          </button>
         </> : <>
           <div className="v3-assistant-card v3-assistant-card-group">
             <span className="v3-assistant-card-icon" aria-hidden="true"><Layers /></span>
