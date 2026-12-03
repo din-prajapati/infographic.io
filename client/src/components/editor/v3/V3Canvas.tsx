@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Eye, Layers, Link2, Minus, Plus, Scan, Sparkles, Settings2 } from 'lucide-react';
+import { ChevronDown, Eye, Layers, Link2, Minus, Plus, Scan, Settings2 } from 'lucide-react';
 import { V3LinkOverlay } from './V3LinkOverlay';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { clearElementPreview, useV3ElementPreview } from '../../../hooks/useV3ElementPreview';
@@ -101,7 +101,7 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
         {!isPreviewMode&&selected&&<RotationHandle element={selected} onPreview={onRotationPreview}/>}
       </div></div>
     </div>
-    {!isPreviewMode&&<><div className="v3-canvas-bottom">{selectedElementIds.length>0?<output aria-label="Selection geometry">{selectedElementIds.length===1&&geometry?`${Math.round(geometry.width)} × ${Math.round(geometry.height)} px · x ${Math.round(geometry.x)}, y ${Math.round(geometry.y)}`:`${selectedElementIds.length} elements selected`}</output>:<span/>}<button className="v3-assistant" onClick={onAssistant}><Sparkles/>AI Assistant</button></div>
+    {!isPreviewMode&&<><div className="v3-canvas-bottom">{selectedElementIds.length>0?<output aria-label="Selection geometry">{selectedElementIds.length===1&&geometry?`${Math.round(geometry.width)} × ${Math.round(geometry.height)} px · x ${Math.round(geometry.x)}, y ${Math.round(geometry.y)}`:`${selectedElementIds.length} elements selected`}</output>:<span/>}</div>
     <footer className="v3-footer"><div className="v3-footer-left"><button aria-label="Layers" aria-expanded={isLayersSidebarOpen} onClick={()=>{setPopover(null);onOpenLayers?.();}}><Layers/><span>Layers</span></button><button aria-label="Canvas settings" aria-expanded={popover==='settings'} onClick={()=>toggle('settings')}><Settings2/><span>Canvas settings</span></button><span>{elements.length} {elements.length===1?'element':'elements'}</span></div>
       <div className="v3-zoom"><button aria-label="Zoom out" disabled={zoom<=0.1} onClick={()=>setZoom(zoom-0.1)}><Minus/></button><button aria-label="Zoom level" aria-expanded={popover==='zoom'} onClick={()=>toggle('zoom')}>{Math.round(zoom*100)}%<ChevronDown/></button><button aria-label="Zoom in" disabled={zoom>=4} onClick={()=>setZoom(zoom+0.1)}><Plus/></button><button aria-label="Fit canvas" onClick={fitCanvasZoomToViewport}><Scan/></button></div>
       {popover==='zoom'&&<div className="v3-popover v3-zoom-menu"><button onClick={()=>setZoom(zoom+0.1)}>Zoom in</button><button onClick={()=>setZoom(zoom-0.1)}>Zoom out</button><button onClick={()=>{fitCanvasZoomToViewport();setPopover(null);}}>Fit to Screen</button>{[0.5,1,2].map(value=><button key={value} onClick={()=>{setZoom(value);setPopover(null);}}>Zoom to {value*100}%</button>)}</div>}

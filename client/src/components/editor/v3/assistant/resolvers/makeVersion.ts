@@ -3,7 +3,8 @@ import { unavailableResult, type ResolvedResult, type ResultResolver } from './i
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3ListingStore, v3ListingActions } from '../../../../../hooks/useV3ListingWorkflow';
 import { applyListingSnapshot, validateListingSnapshot, type V3ListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
-import type { CanvasElement } from '../../../../../lib/canvasTypes';
+import type { CanvasElement, TextElement } from '../../../../../lib/canvasTypes';
+import { createTextElement } from '../../../../../lib/canvasUtils';
 
 const NO_CTA_NOTE = 'Button wording left as it was';
 const KEEP_FAILED = "I couldn't keep this version. Your design was not changed.";
@@ -17,17 +18,48 @@ const slotElements = (snapshot: V3ListingSnapshot, elements: CanvasElement[], sl
 const unboundCta = (snapshot: V3ListingSnapshot, elements: CanvasElement[]) =>
   elements.filter(el => el.type === 'text' && !snapshot.bindings[el.id] && !el.frameOf && el.name.trim().toLowerCase() === 'cta');
 
+/**
+ * A design without a status label gets one: a text element linked to Listing → Status, placed above the largest
+ * free text (the headline) in its font and colour. The id is fixed per result, so preview and Keep add the same element.
+ */
+function statusBadge(id: string, elements: CanvasElement[]): TextElement {
+  const texts = elements.filter((el): el is TextElement => el.type === 'text' && el.visible !== false && !el.frameOf);
+  // The headline (by link or name) anchors the label; otherwise the largest unlinked text.
+  const bindings = useV3ListingStore.getState().snapshot.bindings ?? {};
+  const isHeadline = (el: TextElement) => (el.slot || bindings[el.id]?.slot) === 'property.headline' || /headline|title/i.test(el.name ?? '');
+  const unlinked = texts.filter(el => !el.slot && !bindings[el.id]);
+  const anchor = texts.find(isHeadline)
+    ?? (unlinked.length ? unlinked : texts).reduce<TextElement | undefined>((best, el) => (!best || el.fontSize > best.fontSize ? el : best), undefined);
+  const canvasWidth = useCanvasStore.getState().canvasWidth || 800;
+  const fontSize = Math.max(14, Math.min(48, Math.round((anchor?.fontSize ?? 32) * 0.5)));
+  const height = Math.round(fontSize * 1.4);
+  const x = anchor ? anchor.x : 40;
+  const y = anchor ? Math.max(16, anchor.y - height - Math.round(fontSize * 0.4)) : 40;
+  const base = createTextElement(x, y, '');
+  return {
+    ...base, id, name: 'Status label', x, y, height,
+    width: Math.max(120, Math.min(canvasWidth - x - 16, anchor?.width ?? 240)),
+    zIndex: Math.max(0, ...elements.map(el => el.zIndex ?? 0)) + 1,
+    fontSize, fontWeight: 700, bold: true, textTransform: 'uppercase',
+    ...(anchor ? { fontFamily: anchor.fontFamily, color: anchor.color } : {}),
+    slot: 'property.status',
+  };
+}
+
 /** The version's own changes, layered on the APPLIED record so unrelated pending edits are never drawn. */
-function plan(status: string, ctaText: string | undefined, priceImproved: boolean) {
+function plan(status: string, ctaText: string | undefined, priceImproved: boolean, badgeId: string) {
   const snapshot = useV3ListingStore.getState().snapshot;
   const elements = useCanvasStore.getState().elements;
-  const statusEls = slotElements(snapshot, elements, 'property.status');
-  if (!statusEls.length) return null;
+  const linked = slotElements(snapshot, elements, 'property.status');
+  // No status label on the design: add one rather than stopping at a notice.
+  const added = linked.length ? null : statusBadge(badgeId, elements);
+  const statusEls = added ? [added] : linked;
   const boundCta = ctaText ? slotElements(snapshot, elements, 'agent.cta') : [];
   const freeCta = ctaText ? unboundCta(snapshot, elements) : [];
   const priceEls = priceImproved ? slotElements(snapshot, elements, 'property.price') : [];
   const targets = new Set([...statusEls, ...boundCta, ...priceEls].map(el => el.id));
   const target = structuredClone(snapshot);
+  if (added) target.bindings[added.id] = { slot: 'property.status' };
   target.pending = structuredClone(snapshot.applied);
   target.pending.property.status = status;
   if (ctaText && boundCta.length) target.pending.brand.tagline = ctaText;
@@ -37,7 +69,7 @@ function plan(status: string, ctaText: string | undefined, priceImproved: boolea
   }
   // Hand-edited targets would otherwise keep their own text and ignore the new value.
   for (const id of targets) delete target.overrides[id];
-  return { snapshot, elements, target, targets, boundCtaCount: boundCta.length, freeCtaIds: freeCta.map(el => el.id) };
+  return { snapshot, elements, target, targets, added, boundCtaCount: boundCta.length, freeCtaIds: freeCta.map(el => el.id) };
 }
 
 /** The server only knows the saved Property; the notice quotes the price on the design's listing. */
@@ -82,9 +114,10 @@ useCanvasStore.subscribe((next, previous) => {
 });
 
 function preview(p: NonNullable<ReturnType<typeof plan>>, ctaText: string | undefined) {
-  const applied = applyListingSnapshot(p.target, structuredClone(p.elements)).elements;
+  const base = p.added ? [...p.elements, p.added] : p.elements;
+  const applied = applyListingSnapshot(p.target, structuredClone(base)).elements;
   return applied.map((el, i) => {
-    const before = p.elements[i];
+    const before = base[i];
     if (p.freeCtaIds.includes(el.id)) return { ...before, content: ctaText } as CanvasElement;
     return p.targets.has(el.id) ? el : before;
   });
@@ -109,22 +142,23 @@ export const resolveMakeVersion: ResultResolver = data => {
     }
   }
   let previewedKey = '';
+  const badgeId = `status-label-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   let built: ReturnType<typeof plan>;
   let elements: CanvasElement[] = [];
   try {
     if (validateListingSnapshot(useV3ListingStore.getState().snapshot).length) return FAILED;
-    built = plan(status, ctaText, priceImproved);
+    built = plan(status, ctaText, priceImproved, badgeId);
     if (built) { elements = preview(built, ctaText); previewedKey = planKey(built); }
   } catch { return FAILED; }
-  if (!built) return { status: 'notice', message: 'This design has no status label',
-    actions: [{ label: 'Design ideas', action: 'design-ideas' }] };
+  if (!built) return FAILED;
+  const addedBadge = !!built.added;
   const reworded = built.boundCtaCount > 0 || built.freeCtaIds.length > 0;
   return {
     status: 'ready',
     title: status.toUpperCase().startsWith('OPEN HOUSE') ? 'Open house version' : priceImproved ? 'Price improved version' : status.toUpperCase() === 'SOLD' ? 'Sold version' : 'New version',
     candidates: [{ kind: 'design', elements }],
     variants: [{ name: status }],
-    changed: ['Status', ...(reworded ? ['Button wording'] : []), ...(priceImproved ? ['Price'] : [])],
+    changed: [addedBadge ? 'Status label (added)' : 'Status', ...(reworded ? ['Button wording'] : []), ...(priceImproved ? ['Price'] : [])],
     notTouched: [...(priceImproved ? [] : ['Price']), 'Specs', 'Contact', 'Photos'],
     assumed: typeof payload.assumed === 'string' ? payload.assumed : undefined,
     note: ctaText ? undefined : NO_CTA_NOTE,
@@ -134,7 +168,7 @@ export const resolveMakeVersion: ResultResolver = data => {
       try {
         const { selectedListingId, appliedListingId } = useV3ListingStore.getState().snapshot;
         if (selectedListingId && appliedListingId && selectedListingId !== appliedListingId) return fail(KEEP_OTHER_LISTING, true);
-        const current = plan(status, ctaText, priceImproved);
+        const current = plan(status, ctaText, priceImproved, badgeId);
         if (!current) return fail(KEEP_FAILED);
         // Keep applies exactly what was previewed: changed inputs mean this card is out of date.
         if (planKey(current) !== previewedKey) return fail(KEEP_STALE, true);
@@ -142,10 +176,24 @@ export const resolveMakeVersion: ResultResolver = data => {
         const keepPending = structuredClone(current.snapshot.pending);
         keepPending.property.status = status;
         if (ctaText && current.boundCtaCount) keepPending.brand.tagline = ctaText;
+        // A new status label joins the canvas first, so the apply below links and fills it in the same step.
+        if (current.added) useCanvasStore.setState({ elements: [...before, current.added] });
         // Apply the version's record to the design, then put the user's real pending edits back.
         useV3ListingStore.setState({ snapshot: current.target });
         const result = v3ListingActions.applyToDesign();
-        if (!result.ok) { useV3ListingStore.setState({ snapshot: current.snapshot }); return fail(KEEP_FAILED); }
+        if (!result.ok) {
+          if (current.added) useCanvasStore.setState({ elements: before });
+          useV3ListingStore.setState({ snapshot: current.snapshot });
+          return fail(KEEP_FAILED);
+        }
+        if (current.added) {
+          // One undo step: the apply recorded the canvas with the empty label; Undo must return to the design without it.
+          const history = useCanvasStore.getState().history;
+          const last = history.past.at(-1);
+          if (last && last.length === before.length + 1 && last.some(el => el.id === current.added!.id)) {
+            useCanvasStore.setState({ history: { ...history, past: [...history.past.slice(0, -1), before] } });
+          }
+        }
         const applied = useCanvasStore.getState().elements;
         const overrides = useV3ListingStore.getState().snapshot.overrides;
         // Same history step: every other element stays exactly as drawn.

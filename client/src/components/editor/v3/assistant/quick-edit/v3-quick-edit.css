@@ -15,3 +15,19 @@
 .v3-quick-edit .v3-quick-edit-error,.v3-quick-edit .v3-quick-edit-note{padding:8px;border-radius:8px;background:var(--v3-warn-bg);color:var(--v3-warn-ink)}
 .v3-quick-edit-notice{color:var(--v3-muted)}
 .v3-quick-edit-toast{position:fixed;z-index:40;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(480px,calc(100vw - 24px));margin:0;padding:10px 14px;border-radius:10px;background:var(--v3-ink);color:var(--v3-surface);box-shadow:var(--v3-shadow);font-size:13px}
+
+/* M-EDIT-09: the toolbar keeps one compact Quick edit button (its width is part of the toolbar's overflow budget); the box adds "Again". */
+.v3-editor .v3-element-toolbar .v3-quick-edit-trigger{background:var(--v3-accent);color:var(--v3-on-accent);border-color:var(--v3-accent)}
+.v3-editor .v3-element-toolbar .v3-quick-edit-trigger:hover{background:var(--v3-accent);filter:brightness(1.08)}
+.v3-quick-edit .v3-quick-edit-again{justify-self:start;border-color:var(--v3-tint-border);background:var(--v3-tint);font-size:12px}
+.v3-quick-edit-head{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.v3-quick-edit-head svg{width:15px;height:15px;color:var(--v3-accent)}
+.v3-quick-edit-menus{padding:3px;border-radius:9px;background:var(--v3-workspace)}
+.v3-quick-edit .v3-quick-edit-menu>button{border:0;background:transparent;font-size:12px}
+.v3-quick-edit .v3-quick-edit-menu>button[aria-expanded=true]{background:var(--v3-surface);box-shadow:0 1px 2px #1118271a;font-weight:600}
+.v3-quick-edit .v3-quick-edit-menu [role=menu]{position:absolute;z-index:2;min-width:200px;box-shadow:var(--v3-shadow)}
+.v3-quick-edit .v3-quick-edit-menu [role=menu] button{display:flex;justify-content:space-between;gap:12px;width:100%}
+.v3-quick-edit .v3-result-options{flex-direction:column;overflow:visible}
+.v3-quick-edit .v3-result-options button{justify-content:flex-start;width:100%;min-height:38px;padding:8px 10px;border-radius:9px;text-align:left;white-space:normal;line-height:1.4}
+.v3-quick-edit .v3-quick-edit-link{justify-self:start;padding:0;min-height:0;border:0;background:transparent;color:var(--v3-accent);font-weight:600}
+.v3-quick-edit .v3-cost{font-size:11px;color:var(--v3-warn-ink)}

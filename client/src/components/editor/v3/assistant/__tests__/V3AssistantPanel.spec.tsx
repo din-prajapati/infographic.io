@@ -94,7 +94,7 @@ describe('US-EDIT-023 AC4 question options', () => {
 
   it('renders one chip per option plus Skip', async () => {
     await ask({ type: 'question', text: 'When is the open house?', options: OPTIONS });
-    expect(chipLabels()).toEqual([...OPTIONS, 'Skip']);
+    expect(chipLabels()).toEqual([...OPTIONS, 'Skip this question']);
   });
   it('choosing a chip sends exactly one follow-up request carrying that text', async () => {
     await ask({ type: 'question', text: 'When is the open house?', options: OPTIONS });
@@ -111,7 +111,7 @@ describe('US-EDIT-023 AC4 question options', () => {
   });
   it('a question without options renders Skip only', async () => {
     await ask({ type: 'question', text: 'Which room?' });
-    expect(chipLabels()).toEqual(['Skip']);
+    expect(chipLabels()).toEqual(['Skip this question']);
   });
 });
 
@@ -142,9 +142,12 @@ describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
   });
   // AC4 (orchestrator-added 2026-12-01, Codex round-3 review of #100): a typed message's Send shows its static
   // cost. Routing a message is free; any paid step later carries its own cost and an explicit press (US-EDIT-051).
-  it('a plain typed message shows "Free" on Send before submission', async () => {
+  // M-EDIT-09 design rule: costs appear only on paid actions; a free Send shows the arrow alone.
+  it('a plain typed message shows no cost on Send before submission', async () => {
     type('three design ideas please');
-    expect((node.querySelector('.v3-assistant-send') as HTMLElement).textContent).toContain('Free');
+    const sendButton = node.querySelector('.v3-assistant-send') as HTMLElement;
+    expect(sendButton.textContent).not.toMatch(/Free|credit/);
+    expect(sendButton.getAttribute('aria-label')).toBe('Send');
   });
 });
 
@@ -293,7 +296,7 @@ describe('US-EDIT-023 duplicate question text', () => {
     expect(posts()).toHaveLength(2);
     const groups = node.querySelectorAll('.v3-assistant-chips');
     expect(groups).toHaveLength(1);
-    expect(Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(chipText)).toEqual(['Sun', 'Sat', 'Skip']);
+    expect(Array.from(node.querySelectorAll('.v3-assistant-chips button')).map(chipText)).toEqual(['Sun', 'Sat', 'Skip this question']);
   });
 });
 
@@ -355,14 +358,15 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
   });
 
   // US-EDIT-008 AC1 (Codex round 3): a notice chip that starts Design ideas shows its cost before it runs.
-  it('a notice chip that starts Design ideas shows its Free cost label', async () => {
+  it('a notice chip that starts free Design ideas shows no cost label (M-EDIT-09: costs only on paid actions)', async () => {
     const original = RESULT_RESOLVERS['design-ideas'];
     (RESULT_RESOLVERS as any)['design-ideas'] = () => ({ status: 'notice', message: 'No status label here', actions: [{ label: 'Design ideas', action: 'design-ideas' }] });
     try {
       fetchMock.mockImplementationOnce(async () => ideasStream([{ id: 't1', name: 'Name t1' }]));
       await askIdeas();
       const chip = Array.from(node.querySelectorAll('.v3-assistant-chips button')).find(b => b.textContent?.startsWith('Design ideas'))!;
-      expect(chip.querySelector('.v3-cost')?.textContent).toBe('Free');
+      expect(chip.querySelector('.v3-cost')).toBeNull();
+      expect(chip.textContent).toBe('Design ideas');
     } finally { (RESULT_RESOLVERS as any)['design-ideas'] = original; }
   });
 });
@@ -382,10 +386,10 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
   };
   const quotaCalls = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
 
-  it('AC1/AC2: pills carry Free / 1 credit and the header reads "3 of 3 left this month"', async () => {
+  it('AC1/AC2: the paid card carries 1 credit, free cards carry no cost, and the header reads "3 of 3 left this month"', async () => {
     await flush();
     expect(node.textContent).toContain('3 of 3 left this month');
-    expect(find('Design ideas from my listing')!.textContent).toContain('Free');
+    expect(find('Design ideas from my listing')!.textContent).not.toMatch(/Free|credit/);
     expect(find('Generate a background')!.textContent).toContain('1 credit');
     expect(quotaCalls()).toBeGreaterThanOrEqual(1);
   });
@@ -442,9 +446,9 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
     send(); await flush();
     expect(posts()).toHaveLength(1);
   });
-  it('AC6 negative: free wording keeps "Free" on Send', async () => {
+  it('AC6 negative: free wording shows no cost on Send', async () => {
     type('shorter headline'); await flush();
-    expect(sendLabel()).toContain('Free');
+    expect(sendLabel()).toBe(''); expect(node.querySelector('.v3-assistant-send')!.getAttribute('aria-label')).toBe('Send');
     expect(sendLabel()).not.toContain('credit');
   });
 });
@@ -455,7 +459,6 @@ describe('US-EDIT-048 open-house answer is an action request', () => {
   const TIME = 'Sun 15 Nov · 4–6 pm';
   const askOpenHouse = async () => {
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME] }, { type: 'done' }]));
-    act(() => find('Make a version')!.click());
     act(() => find('Open house')!.click());
     await flush();
     expect(posts()).toHaveLength(1);
@@ -490,7 +493,6 @@ describe('US-EDIT-048 Price improved carries the pending price', () => {
     const snap = createListingSnapshot(rec, [], 'L1'); snap.selectedListingVersion = 1;
     snap.pending.property.amount = '950000';
     useV3ListingStore.setState({ snapshot: snap });
-    act(() => find('Make a version')!.click());
     act(() => find('Price improved')!.click());
     await flush();
     expect(posts()).toHaveLength(1);
@@ -511,7 +513,7 @@ describe('US-EDIT-048 Codex review: Price improved eligibility and failure', () 
     useV3ListingStore.setState({ active: true, snapshot: snap });
     return elements;
   };
-  const priceImproved = async () => { act(() => find('Make a version')!.click()); act(() => find('Price improved')!.click()); await flush(); };
+  const priceImproved = async () => { act(() => find('Price improved')!.click()); await flush(); };
   afterEach(() => { useV3ListingStore.setState({ snapshot: createListingSnapshot() }); useV3DesignPreview.setState({ variants: [] } as any); });
 
   // Contract: Expected: no preview, notice with working Open Listing; Condition: pending amount == applied amount
@@ -547,7 +549,7 @@ describe('US-EDIT-048 Codex review: Price improved eligibility and failure', () 
     const snap = useV3ListingStore.getState().snapshot;
     useV3ListingStore.setState({ snapshot: { ...snap, pending: { ...snap.pending, property: { ...snap.pending.property, amount: 'not-a-number' } } } });
     fetchMock.mockImplementation(async () => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status: 'SOLD' } }, { type: 'done' }]));
-    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    act(() => find('Sold')!.click()); await flush();
     expect(useV3DesignPreview.getState().variants).toHaveLength(0);
     expect(node.textContent).toMatch(/couldn.t|could not/i);
     expect(node.textContent).not.toContain("This isn't available yet");
@@ -578,7 +580,7 @@ describe('US-EDIT-048 Codex round 3: routed question, typed price, Keep failure'
   const askRouted = async () => {
     setup('900000', '900000');
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));
-    act(() => find('Make a version')!.click()); act(() => find('Open house')!.click()); await flush();
+    act(() => find('Open house')!.click()); await flush();
     expect(posts()).toHaveLength(1);
     fetchMock.mockImplementation(async () => version('OPEN HOUSE · Sun 4 pm', { ctaText: 'Come and see it' }));
   };
@@ -633,7 +635,7 @@ describe('US-EDIT-048 Codex round 3: routed question, typed price, Keep failure'
   it('AC7 Keep with a failing applyToDesign shows a visible failure and leaves the canvas alone', async () => {
     const elements = setup('900000', '900000');
     fetchMock.mockImplementation(async () => version('SOLD'));
-    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    act(() => find('Sold')!.click()); await flush();
     expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
     expect(node.textContent).not.toMatch(/couldn.t|could not/i);
     vi.spyOn(v3ListingActions, 'applyToDesign').mockReturnValue({ ok: false } as any);
@@ -657,7 +659,6 @@ describe('US-EDIT-048 Codex round 4: notice shows the local listing price', () =
     expect(local).not.toBe('');
     const notice = { type: 'result', actionId: 'make-version', data: { kind: 'make-version-notice', message: 'Update the price in Listing first. Your listing still says no price.', action: 'open-listing' } };
     fetchMock.mockImplementation(async () => sse([notice, { type: 'done' }]));
-    act(() => find('Make a version')!.click());
     act(() => find('Price improved')!.click());
     await flush();
     expect(node.textContent).toContain(local);
@@ -681,16 +682,16 @@ describe('US-EDIT-008 PR #106 review', () => {
   };
   const sendBtn = () => node.querySelector('.v3-assistant-send') as HTMLButtonElement;
 
-  it('AC1: Open house / Sold / Price improved each show "Free"', async () => {
+  it('AC1: Open house / Sold / Price improved are free, so they show no cost label', async () => {
     await flush();
-    act(() => find('Make a version')!.click());
-    for (const label of ['Open house', 'Sold', 'Price improved']) expect(find(label)!.textContent, label).toContain('Free');
+    for (const label of ['Open house', 'Sold', 'Price improved']) expect(find(label)!.textContent, label).toBe(label);
   });
   it('AC1: question-answer chips show their cost label', async () => {
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When?', options: ['Sun 4 pm'] }, { type: 'done' }]));
     act(() => find('Design ideas from my listing')!.click()); await flush();
     const chip = Array.from(node.querySelectorAll('.v3-assistant-chips button')).find(b => b.textContent?.includes('Sun 4 pm'))!;
-    expect(chip.textContent).toContain('Free');
+    // A free action's answer carries no cost label (only paid answers show one).
+    expect(chip.textContent).toBe('Sun 4 pm');
   });
   it('AC4/AC6: 0 left, "design ideas for a sunset" is free and sendable', async () => {
     await remountWith(() => quotaJson(0, 3));
@@ -752,15 +753,14 @@ describe('US-EDIT-008 Codex round 2', () => {
   const KEY = ['/api/v1/infographics/generations/usage/quota'];
   afterEach(() => { vi.useRealTimers(); });
 
-  it('0 left + pending Open house question: typing "sunset" is Free, enabled, and posts the open-house action', async () => {
+  it('0 left + pending Open house question: typing "sunset" is free (no cost), enabled, and posts the open-house action', async () => {
     await remountWith(() => quotaJson(0, 3));
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: ['Sun 4 pm'] }, { type: 'done' }]));
-    act(() => find('Make a version')!.click());
     act(() => find('Open house')!.click());
     await flush();
     expect(posts()).toHaveLength(1);
     type('sunset'); await flush();
-    expect(sendLabel()).toContain('Free');
+    expect(sendLabel()).toBe(''); expect(node.querySelector('.v3-assistant-send')!.getAttribute('aria-label')).toBe('Send');
     expect(sendLabel()).not.toContain('credit');
     expect(sendBtn().disabled).toBe(false);
     send(); await flush();
@@ -810,7 +810,7 @@ describe('M-EDIT-08 verify: result card ownership and retry', () => {
   const version = (status: string, extra: object = {}) => sse([{ type: 'result', actionId: 'make-version', data: { kind: 'make-version', status, ...extra } }, { type: 'done' }]);
   const TIME = 'Sun 4 pm';
   const keeps = () => Array.from(node.querySelectorAll('.v3-result-keep')) as HTMLButtonElement[];
-  const pill = async (label: string) => { act(() => find('Make a version')!.click()); act(() => find(label)!.click()); await flush(); };
+  const pill = async (label: string) => { act(() => find(label)!.click()); await flush(); };
   const soldThenOpenHouse = async () => {
     fetchMock.mockImplementationOnce(async () => version('SOLD'));
     await pill('Sold');
@@ -879,7 +879,7 @@ describe('M-EDIT-08 final verify: older card Discard/Escape', () => {
     useCanvasStore.setState({ elements, selectedElementIds: [], history: { past: [], future: [] } });
     useV3ListingStore.setState({ active: true, snapshot: snap });
     fetchMock.mockImplementationOnce(async () => version('SOLD'));
-    act(() => find('Make a version')!.click()); act(() => find('Sold')!.click()); await flush();
+    act(() => find('Sold')!.click()); await flush();
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: 'When is the open house?', options: [TIME], actionId: 'make-version', args: { kind: 'open-house' } }, { type: 'done' }]));
     type('make an open house version'); send(); await flush();
     fetchMock.mockImplementationOnce(async () => version('OPEN HOUSE - ' + TIME));

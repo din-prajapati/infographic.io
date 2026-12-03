@@ -19,10 +19,12 @@ export interface ResultCardProps {
   onKeep: () => unknown;
   onDiscard: () => void;
   onRetry: () => void;
+  /** Brings the previewed design into view on the canvas. */
+  onLocate?: () => void;
 }
 
 export function ResultCard({ title, variants, activeIndex, changed, notTouched, assumed, costLabel,
-  steps, stale, error, skipped = [], applying = false, onPick, onKeep, onDiscard, onRetry }: ResultCardProps) {
+  steps, stale, error, skipped = [], applying = false, onPick, onKeep, onDiscard, onRetry, onLocate }: ResultCardProps) {
   const [accepted, setAccepted] = useState(false);
   const accepting = useRef(false);
   const attempt = useRef(0);
@@ -59,26 +61,28 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
   };
   return <section className="v3-result-card" aria-label={title} aria-describedby={statusId}
     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDiscard(); } }}>
-    <h3>{title}</h3>
-    <p id={statusId} aria-live="polite" aria-atomic="true" className={failed || stale ? 'v3-result-warning' : 'v3-result-status'}>{announcement}</p>
+    <div className="v3-result-head"><h3>{title}</h3>{!failed && !stale && !accepted && <span className="v3-result-badge">On canvas</span>}</div>
+    <p id={statusId} aria-live="polite" aria-atomic="true" className={failed || stale ? 'v3-result-warning' : 'v3-result-status sr-only'}>{announcement}</p>
     {!failed && <>
       <div className="v3-result-options" role="group" aria-label="Result options">
         {variants.map((variant, index) => <button key={index} type="button" aria-pressed={index === activeIndex}
           disabled={disabled || stale} onClick={() => onPick(index)}>
-          {variant.thumbnail ? <img src={variant.thumbnail} alt="" /> : <span className="v3-result-thumbnail" aria-hidden="true" />}
+          {variant.thumbnail && <img src={variant.thumbnail} alt="" />}
           <span>{variant.name}</span>
         </button>)}
       </div>
       <div className="v3-result-changes"><span>Changed</span>{changed.map((item, index) => <span className="v3-result-chip" key={index}>{item}</span>)}</div>
       <p>Not touched: {notTouched.join(', ')}</p>
       {assumed && <p>I assumed {assumed}</p>}
-      {costLabel && <p>{costLabel}</p>}
-      <details><summary>How I did it · {steps.length} steps</summary><ol>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol></details>
+      {costLabel && costLabel !== 'Free' && <p className="v3-result-cost">{costLabel}</p>}
+      {steps.length > 0 && <details><summary>How I did it · {steps.length} steps</summary><ol>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol></details>}
     </>}
     {skipped.length > 0 && <p className="v3-result-warning">Not applied: {skipped.join(', ')}</p>}
-    <div className="v3-result-actions"><button type="button" onClick={onDiscard}>Discard</button>
+    <div className="v3-result-actions">
       {!failed && (stale ? <button type="button" onClick={onRetry}>Try again</button>
         : <button type="button" className="v3-result-keep" disabled={disabled} aria-busy={disabled} onClick={keep}>Keep</button>)}
+      <button type="button" onClick={onDiscard}>Discard</button>
+      {onLocate && !failed && <button type="button" className="v3-result-locate" onClick={onLocate}>Locate on canvas</button>}
     </div>
   </section>;
 }

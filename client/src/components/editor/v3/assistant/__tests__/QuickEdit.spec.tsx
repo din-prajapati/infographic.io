@@ -80,14 +80,14 @@ afterEach(() => { act(() => root.unmount()); node.remove(); document.body.innerH
 //   Expected: Quick edit button present for exactly one selected element, absent for two
 //   Location: V3ElementToolbar role=toolbar
 describe('AC1 Quick edit button', () => {
-  it('shows for one selected element and opens the box with prompt input and a Free Run button', async () => {
+  it('shows for one selected element and opens the box with prompt input and a Run button with no cost (free)', async () => {
     mount();
     expect(toolbarButton()).not.toBeNull();
     expect(box()).toBeNull();
     await openBox();
     expect(promptInput()).toBeTruthy();
     const run = labelled(box()!, 'Run') ?? Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'));
-    expect(run?.textContent).toContain('Free');
+    expect(run?.textContent).toBe('Run');
   });
 
   it('negative: hidden when two elements are selected', async () => {
@@ -501,9 +501,9 @@ describe('AC1 per-option cost labels in Quick edit menus', () => {
   };
   const openMenu = async (label: string) => { await openBox(); await click(labelled(box()!, label)!); };
 
-  it('text menu option shows Free', async () => {
+  it('a free text menu option shows no cost label', async () => {
     mount(); await openMenu('Wording');
-    expect(menuItem('Shorter')!.textContent).toContain('Free');
+    expect(menuItem('Shorter')!.textContent).toBe('Shorter');
   });
   it('text menu option follows ASSISTANT_CREDITS (rewrite-text = 1 => "1 credit")', async () => {
     await withCredits('rewrite-text', 1, async () => {
@@ -512,10 +512,10 @@ describe('AC1 per-option cost labels in Quick edit menus', () => {
       expect(menuItem('Shorter')!.textContent).not.toContain('Free');
     });
   });
-  it('photo option Brighten is Free', async () => {
+  it('photo option Brighten is free, so it shows no cost label', async () => {
     const image = { ...createImageElement('https://example.com/p.jpg'), width: 300, height: 200 };
     select([image.id], [image as never]); mount(image as never);
     await openMenu('Light');
-    expect(menuItem('Brighten')!.textContent).toContain('Free');
+    expect(menuItem('Brighten')!.textContent).toBe('Brighten');
   });
 });
