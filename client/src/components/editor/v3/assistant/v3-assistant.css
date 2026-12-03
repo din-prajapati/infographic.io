@@ -162,3 +162,17 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
   .v3-header .v3-assistant-toggle span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.v3-assistant-panel *{transition:none!important;animation:none!important}}
+/* Fix N things before export: the same checks as Export review, each with its fix. */
+.v3-assistant-export-check{display:grid;gap:8px;padding:10px 12px;border:1px solid color-mix(in srgb,#d97706 45%,var(--v3-border));border-radius:12px;background:color-mix(in srgb,#f59e0b 8%,var(--v3-surface))}
+.v3-assistant-export-head{display:flex;align-items:center;gap:8px;font-size:13px}
+.v3-assistant-export-head strong{flex:1;min-width:0}
+.v3-assistant-export-icon{display:inline-flex;color:#b45309}
+.v3-assistant-export-icon svg{width:16px;height:16px}
+.v3-assistant-export-check ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.v3-assistant-export-check li{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;color:var(--v3-ink)}
+.v3-assistant-export-check li span{flex:1;min-width:0}
+.v3-assistant-panel .v3-assistant-export-check button{flex-shrink:0;border:0;background:transparent;padding:0 2px;color:var(--v3-accent);font-size:12px;font-weight:600;white-space:nowrap}
+.v3-assistant-panel .v3-assistant-export-check .v3-assistant-export-all{border:1px solid var(--v3-accent);border-radius:14px;padding:2px 10px}
+.v3-assistant-export-more{justify-self:start}
+.v3-assistant-export-notice{margin:0;font-size:12px;color:var(--v3-muted)}
+.v3-editor[data-theme=dark] .v3-assistant-export-icon,.dark .v3-assistant-export-icon{color:#fbbf24}

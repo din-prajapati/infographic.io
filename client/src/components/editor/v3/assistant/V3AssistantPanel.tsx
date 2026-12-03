@@ -17,6 +17,7 @@ import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type As
 import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
+import { ExportCheckCard } from './ExportCheckCard';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { closeAssistant, getConversationThread, newConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import {
@@ -580,6 +581,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, designId, listingNam
           <span>{[listingName ? listingMeta : '', `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}`].filter(Boolean).join(' · ')}</span></span>
         <button type="button" onClick={() => actions['open-listing']()}>{!listingName ? 'Choose listing' : photoCount === 0 ? 'Add photos' : 'Open listing'}</button>
       </div>
+      {!emptyCanvas && <ExportCheckCard onOpenListing={() => actions['open-listing']()} />}
       <p className="v3-assistant-section">Suggested</p>
       <div className="v3-assistant-cards">
         {emptyCanvas ? <>

@@ -171,3 +171,27 @@ test('TC-08b phone 390px: pill visible, opens the bottom sheet, Close restores f
   await expect(panel(page)).toBeHidden();
   await expect(pill).toBeFocused();
 });
+
+test('TC-10 home shows Fix N things before export with the export review findings; Open Listing leaves for the Listing panel', async ({ page }) => {
+  await setup(page);
+  await openPanel(page);
+  const card = panel(page).getByRole('region', { name: /^Fix \d+ things? before export$/ });
+  await expect(card).toBeVisible();
+  await expect(card.getByText('Add the property headline.')).toBeVisible();
+  await expect(card.getByText('Select or enter the agent name.')).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await card.screenshot({ path: `${process.env.SHOT_DIR}/fix-card-light.png` });
+  }
+  await card.getByRole('button', { name: 'Open Listing' }).first().click();
+  await expect(page.getByRole('button', { name: 'Listing', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('TC-10b dark theme: the Fix things card uses theme tokens', async ({ page }) => {
+  await setup(page, { theme: 'dark' });
+  await openPanel(page);
+  const card = panel(page).getByRole('region', { name: /before export$/ });
+  await expect(card).toBeVisible();
+  const ink = await card.locator('li span').first().evaluate(el => getComputedStyle(el).color);
+  expect(ink).not.toBe('rgb(0, 0, 0)');
+  if (process.env.SHOT_DIR) await card.screenshot({ path: `${process.env.SHOT_DIR}/fix-card-dark.png` });
+});
