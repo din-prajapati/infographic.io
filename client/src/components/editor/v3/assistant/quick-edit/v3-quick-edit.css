@@ -16,19 +16,10 @@
 .v3-quick-edit-notice{color:var(--v3-muted)}
 .v3-quick-edit-toast{position:fixed;z-index:40;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(480px,calc(100vw - 24px));margin:0;padding:10px 14px;border-radius:10px;background:var(--v3-ink);color:var(--v3-surface);box-shadow:var(--v3-shadow);font-size:13px}
 
-/* M-EDIT-09: split button in the element toolbar — Quick edit, a caret with this element's quick actions, and the last one used. */
-.v3-quick-edit-split{position:relative;display:inline-flex;align-items:stretch}
-.v3-editor .v3-quick-edit-split .v3-quick-edit-trigger{display:inline-flex;align-items:center;gap:6px;padding:0 10px;border:1px solid var(--v3-accent);border-radius:8px 0 0 8px;background:var(--v3-accent);color:var(--v3-on-accent);font-weight:600;font-size:13px}
-.v3-editor .v3-quick-edit-split .v3-quick-edit-trigger:only-child{border-radius:8px}
-.v3-editor .v3-quick-edit-split .v3-quick-edit-caret{padding:0 6px;border:1px solid var(--v3-accent);border-left-color:color-mix(in srgb,var(--v3-on-accent) 35%,transparent);border-radius:0 8px 8px 0;background:var(--v3-accent);color:var(--v3-on-accent)}
-.v3-editor .v3-quick-edit-split :is(.v3-quick-edit-trigger,.v3-quick-edit-caret):hover{filter:brightness(1.08);background:var(--v3-accent)}
-.v3-quick-edit-split svg{width:15px;height:15px}
-.v3-quick-edit-caret-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:35;display:grid;min-width:210px;padding:4px;border:1px solid var(--v3-border);border-radius:10px;background:var(--v3-surface);box-shadow:var(--v3-shadow)}
-.v3-editor .v3-quick-edit-caret-menu button{justify-content:space-between;gap:12px;min-height:34px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--v3-ink);font-size:13px}
-.v3-editor .v3-quick-edit-caret-menu button:hover{background:var(--v3-hover)}
-.v3-editor .v3-quick-edit-caret-menu .v3-quick-edit-caret-open{border-top:1px solid var(--v3-border);border-radius:0;color:var(--v3-accent);font-weight:600}
-.v3-editor .v3-quick-edit-last{margin-left:4px;padding:0 10px;border:0;border-radius:8px;background:var(--v3-tint);color:var(--v3-ink);font-size:13px}
-@media(max-width:1279px){.v3-quick-edit-label{display:none}}
+/* M-EDIT-09: the toolbar keeps one compact Quick edit button (its width is part of the toolbar's overflow budget); the box adds "Again". */
+.v3-editor .v3-element-toolbar .v3-quick-edit-trigger{background:var(--v3-accent);color:var(--v3-on-accent);border-color:var(--v3-accent)}
+.v3-editor .v3-element-toolbar .v3-quick-edit-trigger:hover{background:var(--v3-accent);filter:brightness(1.08)}
+.v3-quick-edit .v3-quick-edit-again{justify-self:start;border-color:var(--v3-tint-border);background:var(--v3-tint);font-size:12px}
 .v3-quick-edit-head{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
 .v3-quick-edit-head svg{width:15px;height:15px;color:var(--v3-accent)}
 .v3-quick-edit-menus{padding:3px;border-radius:9px;background:var(--v3-workspace)}
@@ -40,4 +31,3 @@
 .v3-quick-edit .v3-result-options button{justify-content:flex-start;width:100%;min-height:38px;padding:8px 10px;border-radius:9px;text-align:left;white-space:normal;line-height:1.4}
 .v3-quick-edit .v3-quick-edit-link{justify-self:start;padding:0;min-height:0;border:0;background:transparent;color:var(--v3-accent);font-weight:600}
 .v3-quick-edit .v3-cost{font-size:11px;color:var(--v3-warn-ink)}
-.v3-quick-edit-caret-heading{padding:6px 10px 2px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--v3-muted)}
