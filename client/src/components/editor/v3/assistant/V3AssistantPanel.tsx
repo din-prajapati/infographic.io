@@ -18,6 +18,7 @@ import { getAssistantContext } from './assistantContext';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
 import { ExportCheckCard } from './ExportCheckCard';
+import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { closeAssistant, getConversationThread, newConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import {
@@ -239,6 +240,9 @@ function AssistantMessage() {
     return data?.kind === 'design-ideas' && Array.isArray(data.templates) && data.templates.length === 0;
   }));
   const hasText = useAuiState(state => state.message.content.some(part => part.type === 'text' && !!part.text.trim()));
+  const runId = useAuiState(state => (state.message.metadata?.custom as { runId?: unknown } | undefined)?.runId);
+  const settled = useAuiState(state => state.message.status?.type !== 'running');
+  const answered = useAuiState(state => state.message.content.some(part => part.type === 'text' || part.type === 'tool-call'));
   return <MessageIdContext.Provider value={id}><MessagePrimitive.Root className="v3-assistant-message">
     <span className="v3-assistant-mark" aria-hidden="true"><Sparkles /></span>
     <div className="v3-assistant-body">
@@ -248,9 +252,12 @@ function AssistantMessage() {
         data: { by_name: { steps: StepsPart, question: QuestionPart, handover: TextNotice, error: ErrorPart } },
         tools: { Fallback: ResultPart },
       }} />
-      {hasText && <ActionBarPrimitive.Root hideWhenRunning className="v3-assistant-msg-actions v3-assistant-reply-actions" aria-label="Reply actions">
-        <ActionBarPrimitive.Copy aria-label="Copy reply" title="Copy"><Copy aria-hidden="true" /></ActionBarPrimitive.Copy>
-      </ActionBarPrimitive.Root>}
+      <div className="v3-assistant-reply-tools">
+        {hasText && <ActionBarPrimitive.Root hideWhenRunning className="v3-assistant-msg-actions v3-assistant-reply-actions" aria-label="Reply actions">
+          <ActionBarPrimitive.Copy aria-label="Copy reply" title="Copy"><Copy aria-hidden="true" /></ActionBarPrimitive.Copy>
+        </ActionBarPrimitive.Root>}
+        {typeof runId === 'string' && settled && answered && <FeedbackBar runId={runId} />}
+      </div>
     </div>
   </MessagePrimitive.Root></MessageIdContext.Provider>;
 }

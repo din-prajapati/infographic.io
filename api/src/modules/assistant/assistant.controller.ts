@@ -5,6 +5,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { assistantRunRequestSchema } from '@shared/assistant';
 import { AssistantService } from './assistant.service';
+import { AssistantFeedbackService } from './assistant-feedback.service';
 
 type AuthedUser = { id: string; organizationId?: string | null; organization?: { planTier?: string | null } | null };
 
@@ -13,7 +14,20 @@ type AuthedUser = { id: string; organizationId?: string | null; organization?: {
 // The rate limit is enforced by the global ProxyAwareThrottlerGuard (APP_GUARD); adding it here would count each request twice.
 @UseGuards(AuthGuard('jwt'))
 export class AssistantController {
-  constructor(@Inject(AssistantService) private readonly assistant: AssistantService) {}
+  constructor(
+    @Inject(AssistantService) private readonly assistant: AssistantService,
+    @Inject(AssistantFeedbackService) private readonly feedback: AssistantFeedbackService,
+  ) {}
+
+  /** Thumbs up / down on one of the caller's own runs (M-EDIT-10). 404 for any run that is not theirs. */
+  @Post('feedback')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Rate one Assistant run' })
+  async rate(@Req() req: Request, @Body() body: unknown) {
+    const authed = req.user as AuthedUser;
+    return this.feedback.submit({ id: authed.id, organizationId: authed.organizationId ?? null }, body);
+  }
 
   /**
    * SSE stream of AssistantEvent frames. Validation, auth (401), rate limit (429) and ownership (404)
