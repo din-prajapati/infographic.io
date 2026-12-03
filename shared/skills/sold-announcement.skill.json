@@ -1,0 +1,9 @@
+{
+  "id": "sold-announcement",
+  "name": "Sold announcement",
+  "description": "A copy of this design marked Sold",
+  "icon": "badge",
+  "steps": ["Read the listing", "Mark it Sold"],
+  "inputs": [],
+  "action": { "actionId": "make-version", "args": { "kind": "sold" } }
+}

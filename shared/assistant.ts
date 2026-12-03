@@ -86,6 +86,8 @@ export const assistantRequestSchema = z.discriminatedUnion('kind', [
     pendingPrice: shortText(100).optional(),
   }),
   z.object({ kind: z.literal('action'), actionId: assistantActionIdSchema, args: z.unknown() }),
+  /** M-EDIT-10 Skills Phase A: a saved recipe from shared/skills, with answers to its questions. */
+  z.object({ kind: z.literal('skill'), skillId: z.string().regex(/^[a-z][a-z0-9-]{1,59}$/), inputs: z.record(z.string().max(500)).optional() }),
 ]);
 
 /**

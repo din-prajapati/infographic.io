@@ -176,7 +176,11 @@ export interface AssistantRunContext {
   /** @ mentions for this request (M-EDIT-10). */
   mentions?: AssistantMention[];
 }
-export interface AssistantRunConfigCustom { actionId?: AssistantActionId; args?: Record<string, unknown> }
+export interface AssistantRunConfigCustom {
+  actionId?: AssistantActionId; args?: Record<string, unknown>;
+  /** Skills Phase A (M-EDIT-10): run a shared/skills recipe instead of an action. */
+  skillId?: string; inputs?: Record<string, string>;
+}
 
 interface RunInput {
   messages: readonly { role: string; content: readonly { type: string; text?: string }[] }[];
@@ -200,7 +204,9 @@ export function createAssistantAdapter({ getContext, fetch: doFetch }: { getCont
         ...(context.designId ? { designId: context.designId } : {}),
         ...(context.propertyId ? { propertyId: context.propertyId } : {}),
         surface: 'panel',
-        request: action.success ? { kind: 'action', actionId: action.data, args: custom?.args ?? {} } : { kind: 'message', text, ...(context.pendingPrice ? { pendingPrice: context.pendingPrice } : {}) },
+        request: custom?.skillId ? { kind: 'skill', skillId: custom.skillId, ...(custom.inputs ? { inputs: custom.inputs } : {}) }
+          : action.success ? { kind: 'action', actionId: action.data, args: custom?.args ?? {} }
+          : { kind: 'message', text, ...(context.pendingPrice ? { pendingPrice: context.pendingPrice } : {}) },
         selection: pickSelection(context.selection),
         ...(context.mentions?.length ? { context: context.mentions.map(({ kind, id, role, label }) => ({ kind, id, role, label })) } : {}),
         idempotencyKey: newId('run'),

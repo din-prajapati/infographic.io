@@ -1039,3 +1039,39 @@ describe('M-EDIT-10 @ mentions', () => {
     expect(bodyOf(0).context).toBeUndefined();
   });
 });
+
+describe('M-EDIT-10 / skills', () => {
+  const skillList = () => node.querySelector('[role="listbox"][aria-label="Skills"]');
+  const skillIds = () => Array.from(node.querySelectorAll('[aria-label="Skills"] [role="option"] strong')).map(o => o.textContent);
+  const keydown = (key: string) => act(() => { input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+
+  it('TC-01 "/" lists the skills and filters as you type', async () => {
+    type('/');
+    expect(skillIds()).toEqual(['/open-house-flyer', '/sold-announcement', '/price-improved', '/fresh-layouts']);
+    type('/sold');
+    expect(skillIds()).toEqual(['/sold-announcement']);
+  });
+
+  it('TC-02 Enter runs the skill as kind skill, shows its name, and clears the composer', async () => {
+    type('/sold'); await keydown('Enter'); await flush();
+    expect(bodyOf(0).request).toEqual({ kind: 'skill', skillId: 'sold-announcement' });
+    expect(node.textContent).toContain('Sold announcement');
+    expect(input().value).toBe('');
+  });
+
+  it('TC-03 Price improved carries the unsaved listing price', async () => {
+    const record = createEmptyListing(); record.property.amount = '900000';
+    const snapshot = createListingSnapshot(record);
+    useV3ListingStore.setState({ snapshot: { ...snapshot, pending: { ...snapshot.pending, property: { ...snapshot.pending.property, amount: '850000' } } } });
+    type('/price'); await keydown('Enter'); await flush();
+    expect(bodyOf(0).request).toEqual({ kind: 'skill', skillId: 'price-improved', inputs: { pendingPrice: '850000' } });
+  });
+
+  it('TC-04 Escape closes the menu and keeps the text; "/" inside a sentence never opens it', async () => {
+    type('/sold'); await keydown('Escape');
+    expect(skillList()).toBeNull();
+    expect(input().value).toBe('/sold');
+    type('make it /sold');
+    expect(skillList()).toBeNull();
+  });
+});

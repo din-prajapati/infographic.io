@@ -7,6 +7,7 @@ CREATE TABLE "AssistantRun" (
     "designId" TEXT,
     "surface" TEXT NOT NULL,
     "requestKind" TEXT NOT NULL,
+    "skillId" TEXT,
     "actionId" TEXT,
     "outcome" TEXT NOT NULL DEFAULT 'running',
     "credits" INTEGER NOT NULL DEFAULT 0,
