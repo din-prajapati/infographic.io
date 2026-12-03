@@ -12,6 +12,7 @@ import {
 } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
+import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
 import { getActionHandler, type AssistantActionInput, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
 
 export interface AssistantRunInput {
@@ -206,6 +207,7 @@ export class AssistantService {
 
   private async loadContext(user: AssistantActionUser, body: AssistantRunRequest): Promise<AssistantContext> {
     const context: AssistantContext = { surface: body.surface, selection: body.selection };
+    let photos: ListingPhoto[] = [];
 
     if (body.propertyId) {
       if (!user.organizationId) throw new NotFoundException(NOT_FOUND_MESSAGE);
@@ -218,6 +220,7 @@ export class AssistantService {
       });
       if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
       context.property = propertyFacts(row);
+      photos = listingPhotos(row.record);
     }
 
     if (body.designId) {
@@ -239,6 +242,10 @@ export class AssistantService {
       }
     }
 
+    if (body.context.length) {
+      const mentions = resolveMentions(body.context, { selection: body.selection, property: context.property, photos });
+      if (mentions.length) context.mentions = mentions;
+    }
     return context;
   }
 
