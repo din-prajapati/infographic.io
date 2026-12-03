@@ -186,7 +186,7 @@ export class AssistantService {
         },
         select: { id: true },
       });
-      return row.id;
+      return row?.id ?? null;
     } catch (err) {
       this.logger.warn(JSON.stringify({ msg: 'assistant_run_record_failed', userId: user.id, error: (err as Error)?.name ?? 'Error' }));
       return null;

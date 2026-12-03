@@ -94,6 +94,7 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 /* History */
 .v3-assistant-history{flex:1;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:auto}
 .v3-assistant-history ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.v3-assistant-history li{display:flex;align-items:center;gap:2px}
 .v3-assistant-history li button{width:100%;padding:10px 12px;border:1px solid transparent;border-radius:8px;background:transparent;text-align:left;overflow-wrap:anywhere}
 .v3-assistant-history li button:hover{background:var(--v3-hover)}
 .v3-assistant-history li button[aria-current=true]{border-color:var(--v3-accent);background:var(--v3-selected)}
@@ -191,3 +192,7 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-panel .v3-assistant-feedback-reasons button[aria-pressed=true]{border-color:var(--v3-accent);color:var(--v3-accent);background:var(--v3-tint)}
 .v3-assistant-feedback-status{margin:0;font-size:12px;color:var(--v3-muted)}
 .v3-assistant-feedback-status:empty{display:none}
+.v3-assistant-panel .v3-assistant-history li .v3-assistant-history-delete{flex-shrink:0;width:30px;height:30px;padding:0;justify-content:center;color:var(--v3-muted);opacity:0}
+.v3-assistant-history li:hover .v3-assistant-history-delete,.v3-assistant-history li:focus-within .v3-assistant-history-delete{opacity:1}
+.v3-assistant-history-delete svg{width:14px;height:14px}
+@media(hover:none){.v3-assistant-panel .v3-assistant-history li .v3-assistant-history-delete{opacity:1}}
