@@ -11,6 +11,8 @@ export type AssistantPart =
   | { type: 'question'; text: string; options?: string[]; actionId?: AssistantActionId; args?: Record<string, unknown> }
   | { type: 'handover'; text: string; actionId?: AssistantActionId }
   | { type: 'error'; code: string; message: string }
+  /** The server's record of this run (M-EDIT-10). Moved into message metadata; never rendered. */
+  | { type: 'run'; runId: string; messageId?: string }
   | { type: 'tool-call'; toolCallId: string; toolName: AssistantActionId; args: Record<string, never>; argsText: string; result: unknown };
 
 export const ASSISTANT_MESSAGES = {
@@ -52,6 +54,7 @@ class PartsBuilder {
   }
   handover(text: string, actionId?: AssistantActionId) { this.set('handover', { type: 'handover', text, ...(actionId ? { actionId } : {}) }); }
   error(code: string, message: string) { this.set('error', { type: 'error', code, message }); }
+  run(runId: string, messageId?: string) { this.set('run', { type: 'run', runId, ...(messageId ? { messageId } : {}) }); }
   result(actionId: AssistantActionId, data: unknown) {
     const toolCallId = newId(`result-${actionId}`);
     this.set(toolCallId, { type: 'tool-call', toolCallId, toolName: actionId, args: {}, argsText: '{}', result: data });
@@ -146,6 +149,7 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
         const event = parsed.data;
         if (event.type === 'done') { done = true; break; }
         if (event.type === 'cost') continue; // Quota display belongs to US-EDIT-008.
+        if (event.type === 'meta') { parts.run(event.runId, event.messageId); continue; }
         if (event.type === 'step') parts.step(event.label);
         else if (event.type === 'text') parts.text(event.text);
         else if (event.type === 'question') parts.question(event.text, event.options, event);
@@ -203,9 +207,13 @@ export function createAssistantAdapter({ getContext, fetch: doFetch }: { getCont
   };
 }
 
+/** The run record id, when the server recorded this run. */
+export const runIdOf = (parts: AssistantPart[]): string | undefined =>
+  parts.find((part): part is Extract<AssistantPart, { type: 'run' }> => part.type === 'run')?.runId;
+
 /** Maps our parts onto assistant-ui message parts: our non-standard parts travel as named `data` parts. */
 export function toMessageParts(parts: AssistantPart[]): ThreadAssistantMessagePart[] {
-  return parts.map((part): ThreadAssistantMessagePart => {
+  return parts.filter(part => part.type !== 'run').map((part): ThreadAssistantMessagePart => {
     if (part.type === 'text') return { type: 'text', text: part.text };
     if (part.type === 'tool-call') return { type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, args: part.args, argsText: part.argsText, result: part.result };
     return { type: 'data', name: part.type, data: part };
@@ -223,14 +231,20 @@ export function toChatModelAdapter(adapter: ReturnType<typeof createAssistantAda
       try {
         for await (const { content } of adapter.run(options as unknown as RunInput)) {
           last = content;
-          yield { content: toMessageParts(content) };
+          yield withRun(content);
         }
       } finally {
         options.abortSignal.removeEventListener('abort', onAbort);
       }
       if (options.abortSignal.aborted) return;
       onSettled?.(last, options, false);
-      yield { content: toMessageParts(last), status: { type: 'complete', reason: 'stop' } };
+      yield { ...withRun(last), status: { type: 'complete', reason: 'stop' } };
     },
   };
+}
+
+/** The runId rides on message metadata so feedback and history can find the run without rendering it. */
+function withRun(parts: AssistantPart[]) {
+  const runId = runIdOf(parts);
+  return { content: toMessageParts(parts), ...(runId ? { metadata: { custom: { runId } } } : {}) };
 }

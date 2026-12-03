@@ -12,7 +12,7 @@
 //     messages = [{role:'user', content:[{type:'text', text}]}]; request = {kind:'message', text of last user message}.
 import { describe, expect, it, vi } from 'vitest';
 import { assistantRunRequestSchema } from '@shared/assistant';
-import { createAssistantAdapter, streamAssistantRun } from '../assistantAdapter';
+import { createAssistantAdapter, streamAssistantRun, toChatModelAdapter } from '../assistantAdapter';
 
 const enc = new TextEncoder();
 const frame = (e: unknown) => `data: ${JSON.stringify(e)}\n\n`;
@@ -174,5 +174,27 @@ describe('US-EDIT-023 assistant adapter', () => {
     const all = await p;
     expect(f.mock.calls[0][1].signal.aborted).toBe(true);
     for (const parts of all) expect(part(parts, 'error')).toBeUndefined();
+  });
+});
+
+describe('M-EDIT-10 run record', () => {
+  it('TC-01 meta keeps the runId as message metadata and never renders it', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([
+      frame({ type: 'meta', runId: 'run-7' }), frame({ type: 'text', text: 'Hi' }), frame({ type: 'done' }),
+    ]));
+    const model = toChatModelAdapter(createAssistantAdapter({ getContext: () => ({}), fetch: fetchMock as any }));
+    const controller = new AbortController();
+    const out = await collect(model.run({ messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }], abortSignal: controller.signal, runConfig: {} } as any) as AsyncGenerator<any>);
+    const final = out[out.length - 1];
+    expect(final.metadata).toEqual({ custom: { runId: 'run-7' } });
+    expect(final.content).toEqual([{ type: 'text', text: 'Hi' }]);
+    expect(final.status).toEqual({ type: 'complete', reason: 'stop' });
+  });
+
+  it('TC-02 a run without meta has no metadata', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([frame({ type: 'text', text: 'Hi' }), frame({ type: 'done' })]));
+    const model = toChatModelAdapter(createAssistantAdapter({ getContext: () => ({}), fetch: fetchMock as any }));
+    const out = await collect(model.run({ messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }], abortSignal: new AbortController().signal, runConfig: {} } as any) as AsyncGenerator<any>);
+    expect(out[out.length - 1].metadata).toBeUndefined();
   });
 });
