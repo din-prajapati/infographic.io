@@ -49,11 +49,17 @@ test('TC-03 Sold: preview shows SOLD, Keep applies it, Listing shows a pending s
   expect(api.propertyWrites).toEqual([]);
 });
 
-test('TC-06 a design without a status element shows the "no status label" notice and changes nothing', async ({ page }) => {
-  await setup(page, withoutStatus);
+// M-EDIT-09: no dead end. A design without a status element gets a linked status label in the preview; Keep adds it, Undo removes it.
+test('TC-06 a design without a status element: the preview adds a linked SOLD label, Keep applies it, Undo removes it', async ({ page }) => {
+  const api = await setup(page, withoutStatus);
   await makeSold(page);
-  await expect(panel(page).getByText('This design has no status label')).toBeVisible();
-  await expect(panel(page).getByRole('button', { name: 'Design ideas' })).toBeVisible();
-  await expect(panel(page).locator('.v3-result-card')).toHaveCount(0);
-  await expect(page.getByTestId('design-canvas').getByText('SOLD')).toHaveCount(0);
+  const card = panel(page).locator('.v3-result-card');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Status label (added)');
+  await expect(page.getByTestId('design-canvas').getByText('SOLD', { exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Keep', exact: true }).click();
+  await expect(page.getByTestId('design-canvas').getByText('SOLD', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByTestId('design-canvas').getByText('SOLD', { exact: true })).toHaveCount(0);
+  expect(api.propertyWrites).toEqual([]);
 });
