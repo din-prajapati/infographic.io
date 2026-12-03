@@ -46,6 +46,7 @@ model User {
   listingProfile          ListingProfile?
   assistantRuns           AssistantRun[]
   assistantFeedback       AssistantFeedback[]
+  assistantConversations  AssistantConversation[]
 
   @@index([email])
   @@index([organizationId])
@@ -495,4 +496,21 @@ model AssistantFeedback {
 
   @@unique([runId, userId])
   @@index([userId])
+}
+
+/// M-EDIT-10 — a saved Assistant conversation, private to its user. `thread` is the panel's exported
+/// message tree (messages with parentId, so edited-message branches survive a reload).
+model AssistantConversation {
+  id             String   @id
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String?
+  designId       String?
+  title          String
+  thread         Json
+  messageCount   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, designId, updatedAt])
 }

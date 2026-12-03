@@ -156,7 +156,7 @@ describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
 //   Location: History nav + thread messages
 //   Condition: conversation on A, panel re-rendered with designId B, then A
 describe('US-EDIT-023 AC7 conversations per design', () => {
-  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history li button')).map(b => b.textContent?.trim());
+  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
   const openHistory = () => act(() => find('History')!.click());
   it('design B starts empty, records its own thread, and A is restored with usable messages', async () => {
     type('alpha question'); send(); await flush();
@@ -271,7 +271,7 @@ describe('US-EDIT-023 AC7 conversations survive unmount', () => {
     unmount(); mount('d2'); await flush();
     unmount(); mount('d1'); await flush();
     if (!node.querySelector('.v3-assistant-history')) act(() => find('History')!.click());
-    const items = Array.from(node.querySelectorAll('.v3-assistant-history li button')).map(b => b.textContent?.trim());
+    const items = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
     expect(items).toEqual(['alpha question']);
     act(() => find('alpha question')!.click()); await flush();
     expect(node.textContent).toContain('alpha question');
@@ -946,5 +946,52 @@ describe('M-EDIT-10 thumbs feedback', () => {
     await act(async () => find('Good reply')!.click()); await flush();
     expect(find('Good reply')!.getAttribute('aria-pressed')).toBe('false');
     expect(node.textContent).toContain("Couldn't send that");
+  });
+});
+
+describe('M-EDIT-10 server-saved chat history', () => {
+  const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const calls = (method: string, part: string) => fetchMock.mock.calls.filter(([u, init]) => String(u).includes(part) && ((init as RequestInit | undefined)?.method ?? 'GET') === method);
+  const saved = { headId: 'a1', messages: [
+    { message: { id: 'u1', role: 'user', createdAt: '2026-12-01T10:00:00.000Z', content: [{ type: 'text', text: 'saved yesterday' }], attachments: [], metadata: { custom: {} } }, parentId: null },
+    { message: { id: 'a1', role: 'assistant', createdAt: '2026-12-01T10:00:01.000Z', content: [{ type: 'text', text: 'Here is yesterday’s answer.' }], status: { type: 'complete', reason: 'stop' }, metadata: { custom: {}, unstable_state: null, unstable_annotations: [], unstable_data: [], steps: [] } }, parentId: 'u1' },
+  ] };
+  const route = () => fetchMock.mockImplementation(async (u: unknown, init?: RequestInit) => {
+    const url = String(u);
+    if (isQuotaUrl(u)) return quotaResponse();
+    if (url.includes('/assistant/conversations?designId=d1')) return json([{ id: 'c_server000001', title: 'saved yesterday', designId: 'd1', updatedAt: '2026-12-01T10:00:01.000Z', messageCount: 2 }]);
+    if (url.includes('/assistant/conversations/c_server000001') && (init?.method ?? 'GET') === 'GET') return json({ id: 'c_server000001', title: 'saved yesterday', designId: 'd1', updatedAt: '', messageCount: 2, thread: saved });
+    if (url.includes('/assistant/conversations/')) return json(init?.method === 'DELETE' ? { deleted: true } : { id: 'x' });
+    return sse([{ type: 'text', text: 'Answer.' }, { type: 'done' }]);
+  });
+  const wait = (ms: number) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
+
+  it('TC-01 a settled turn is saved on the server under the conversation id with the design and thread', async () => {
+    route();
+    type('save me'); await send(); await flush(); await wait(900);
+    const puts = calls('PUT', '/assistant/conversations/');
+    expect(puts).toHaveLength(1);
+    expect(String(puts[0][0])).toMatch(/\/assistant\/conversations\/c_[A-Za-z0-9]+$/);
+    const body = JSON.parse((puts[0][1] as RequestInit).body as string);
+    expect(body).toMatchObject({ designId: 'd1', title: 'save me' });
+    expect(body.thread.messages.map((m: any) => m.message.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('TC-02 History lists saved conversations; choosing one loads it from the server', async () => {
+    route();
+    await act(async () => find('History')!.click()); await flush();
+    const item = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).find(b => b.textContent === 'saved yesterday') as HTMLButtonElement;
+    expect(item).toBeTruthy();
+    await act(async () => item.click()); await flush();
+    expect(calls('GET', '/assistant/conversations/c_server000001')).toHaveLength(1);
+    expect(node.textContent).toContain('Here is yesterday’s answer.');
+  });
+
+  it('TC-03 Delete removes the conversation and deletes it on the server', async () => {
+    route();
+    await act(async () => find('History')!.click()); await flush();
+    await act(async () => find('Delete saved yesterday')!.click()); await flush();
+    expect(calls('DELETE', '/assistant/conversations/c_server000001')).toHaveLength(1);
+    expect(Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent)).not.toContain('saved yesterday');
   });
 });

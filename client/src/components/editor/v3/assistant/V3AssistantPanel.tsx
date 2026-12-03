@@ -3,7 +3,7 @@ import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Upload, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
@@ -20,7 +20,8 @@ import { ResultCard } from './ResultCard';
 import { ExportCheckCard } from './ExportCheckCard';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
-import { closeAssistant, getConversationThread, newConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import { assistantConversationsApi, type SaveConversationBody } from '../../../../lib/assistantApi';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
@@ -318,6 +319,18 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   </AssistantRuntimeProvider>;
 }
 
+const SERVER_SAVE_DELAY_MS = 800;
+/** A thread read back from JSON: dates arrive as strings and assistant-ui expects Date objects. */
+function fromServerThread(thread: { headId?: string | null; messages: { message: Record<string, unknown>; parentId: string | null }[] }): ExportedMessageRepository {
+  return {
+    headId: thread.headId ?? null,
+    messages: thread.messages.map(({ message, parentId }) => ({
+      parentId,
+      message: { ...message, createdAt: new Date(typeof message.createdAt === 'string' || typeof message.createdAt === 'number' ? message.createdAt : Date.now()) },
+    })),
+  } as unknown as ExportedMessageRepository;
+}
+
 function PanelBody({ runtime, recoverRef, excludeSelection, designId, listingName, photoCount, emptyCanvas, onPickTemplate, onOpenPanel }: V3AssistantPanelProps & {
   runtime: AssistantRuntime; recoverRef: React.MutableRefObject<((text: string, custom?: AssistantRunConfigCustom) => void) | null>;
   excludeSelection: React.MutableRefObject<boolean>;
@@ -394,16 +407,50 @@ function PanelBody({ runtime, recoverRef, excludeSelection, designId, listingNam
 
   // Persist the settled thread of the active conversation in the store, so a remounted panel can rebuild it (AC7).
   // Saved only while the main thread is the one that conversation owns: mid-switch, they briefly disagree.
+  // M-EDIT-10: the same snapshot is saved on the server (saved designs only), shortly after the turn settles.
+  const serverSave = useRef<{ timer?: ReturnType<typeof setTimeout>; last?: string; pending?: { id: string; body: SaveConversationBody } }>({});
+  const flushServerSave = () => {
+    const state = serverSave.current;
+    clearTimeout(state.timer);
+    const job = state.pending;
+    if (!job) return;
+    state.pending = undefined;
+    const key = JSON.stringify([job.id, job.body]);
+    if (key === state.last) return;
+    state.last = key;
+    void assistantConversationsApi.save(job.id, job.body).catch(() => { if (serverSave.current.last === key) serverSave.current.last = undefined; });
+  };
+  useEffect(() => () => flushServerSave(), []);
   useEffect(() => {
     if (!activeId || thread.isRunning || thread.messages.length === 0) return;
     if (threadIds.current.get(activeId) !== runtime.threads.getState().mainThreadId) return;
-    saveConversationThread(activeId, runtime.thread.export());
-  }, [activeId, thread.isRunning, thread.messages, runtime]);
+    const exported = runtime.thread.export();
+    saveConversationThread(activeId, exported);
+    if (!designId) return;
+    const title = useV3Assistant.getState().conversations.find(conversation => conversation.id === activeId)?.title ?? 'New conversation';
+    const state = serverSave.current;
+    if (state.pending && state.pending.id !== activeId) flushServerSave();
+    state.pending = { id: activeId, body: { designId, title, thread: exported } };
+    clearTimeout(state.timer);
+    state.timer = setTimeout(flushServerSave, SERVER_SAVE_DELAY_MS);
+  }, [activeId, thread.isRunning, thread.messages, runtime, designId]);
+
+  // History lists this design's saved conversations as well as this session's.
+  useEffect(() => {
+    if (view !== 'history' || !designId) return;
+    let current = true;
+    assistantConversationsApi.list(designId).then(saved => { if (current) mergeConversations(saved); }, () => {});
+    return () => { current = false; };
+  }, [view, designId]);
 
   const restoreConversation = async (id: string) => {
     const known = threadIds.current.get(id);
     if (known) { await runtime.threads.switchToThread(known); selectConversation(id); return; }
-    const saved = getConversationThread(id) as ExportedMessageRepository | undefined;
+    let saved = getConversationThread(id) as ExportedMessageRepository | undefined;
+    if (!saved && designId) {
+      saved = fromServerThread((await assistantConversationsApi.get(id)).thread);
+      saveConversationThread(id, saved);
+    }
     if (!saved) return;
     await runtime.threads.switchToNewThread();
     threadIds.current.set(id, runtime.threads.getState().mainThreadId);
@@ -502,6 +549,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, designId, listingNam
     setView('chat');
     void restoreConversation(id).catch(() => {});
   };
+  const remove = async (id: string) => {
+    if (useV3Assistant.getState().activeId === id) await startNew();
+    if (serverSave.current.pending?.id === id) { clearTimeout(serverSave.current.timer); serverSave.current.pending = undefined; }
+    threadIds.current.delete(id);
+    removeConversation(id);
+    if (designId) void assistantConversationsApi.remove(id).catch(() => {});
+  };
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.stopPropagation();
@@ -576,6 +630,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, designId, listingNam
       <button type="button" className="v3-assistant-new" onClick={() => void startNew()}><Plus aria-hidden="true" />New conversation</button>
       {conversations.length === 0 ? <p>No conversations yet.</p> : <ul>{conversations.map(conversation => <li key={conversation.id}>
         <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}><AssistantText text={conversation.title} /></button>
+        <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
       </li>)}</ul>}
     </nav> : home ? <section className="v3-assistant-home" aria-label="Start">
       <div className="v3-assistant-intro">
