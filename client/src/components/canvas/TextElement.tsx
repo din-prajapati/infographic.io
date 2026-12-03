@@ -224,7 +224,7 @@ export function TextElement({ element, isSelected, onSelect, onGeometryChange }:
               paddingLeft: element.listStyle !== 'none' ? '1.5rem' : '0.5rem',
             }}
           >
-            {formatTextContent(element) || 'Double click to edit'}
+            {formatTextContent(element) || (element.slot === 'property.status' ? '' : 'Double click to edit')}
           </div>
         )}
       </div>

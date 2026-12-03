@@ -6,7 +6,7 @@
 //  Notice result: { status:'notice', message:string, actions:{label:string}[] }  (no candidates are built).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyListing, formatListingPrice } from '@shared/listingWorkflow';
-import { createTextElement } from '../../../../../lib/canvasUtils';
+import { createShapeElement, createTextElement } from '../../../../../lib/canvasUtils';
 import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
 import { useV3ListingStore, v3ListingActions } from '../../../../../hooks/useV3ListingWorkflow';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
@@ -232,5 +232,24 @@ describe('M-EDIT-08 verify: template with a different artboard size', () => {
     const s = useCanvasStore.getState();
     expect({ w: s.canvasWidth, h: s.canvasHeight }).toEqual(previewSize);
     inside();
+  });
+});
+
+// M-EDIT-08 final verify (Codex): scaling a template up must not push cornerRadius past the candidate validator (0..100).
+describe('M-EDIT-08 final verify: scaled corner radius stays valid', () => {
+  // Contract: Expected: ready result with 1 candidate whose shape cornerRadius <= 100 (validator max, hooks/useV3ElementPreview.ts cornerRadius:[0,100]);
+  //   Condition: template 1080x1080 shape cornerRadius 68 fitted to a 2160x2160 canvas (scale 2 -> 136 unclamped).
+  it('a 68px-radius template on a 2x canvas is still usable with radius <= 100', async () => {
+    applyListing();
+    useCanvasStore.setState({ canvasWidth: 2160, canvasHeight: 2160 } as never);
+    const price = { ...createTextElement(10, 10, '[Price]'), id: 'rr-price', slot: 'property.price' };
+    const card = { ...createShapeElement('rectangle', 20, 20), id: 'rr-card', width: 400, height: 300, cornerRadius: 68 };
+    mockedLoad.mockImplementation(async id => ({ id, name: `Name ${id}`, canvasData: { canvasWidth: 1080, canvasHeight: 1080, backgroundColor: '#fff', elements: [card, price] } }) as never);
+    const r = await resolve(SERVER(['t1']));
+    expect(r.status).toBe('ready');
+    expect(r.candidates).toHaveLength(1);
+    const shape = r.candidates[0].elements.find((e: any) => e.id === 'rr-card');
+    expect(shape.cornerRadius).toBeLessThanOrEqual(100);
+    expect(shape.cornerRadius).toBeGreaterThan(0);
   });
 });

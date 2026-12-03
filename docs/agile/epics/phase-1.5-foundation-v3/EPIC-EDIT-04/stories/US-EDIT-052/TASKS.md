@@ -33,6 +33,9 @@ updated: 2026-12-01
 |---|:--:|---|
 | `api/scripts/data/premium-templates.data.ts` | T1 | data |
 | `api/tests/templates/premium-templates-slots.spec.ts` | T2 | new |
+| `client/src/components/canvas/TextElement.tsx` | T2 | empty listing status shows no placeholder (AC2; verify fix C, D9, PR #109) |
+| `client/src/components/canvas/__tests__/TextElement.spec.tsx` | T2 | empty bound status has no placeholder; unbound keeps it (PR #109) |
+| `client/src/components/editor/v3/__tests__/V3LayerPreview.spec.tsx` | T2 | layer preview: empty status has no placeholder (PR #109) |
 
 2026-12-01: T1 finished. Existing TC-01 through TC-03 assertions preserved; added AC2 Apply/empty-status and AC3 version/proven coverage. T2 remains unchecked: Vitest cannot start, and TC-04 needs DATABASE_URL despite the pre-flight's Node-only assumption. No database or .env access performed. Independent data assertions passed for all 5 templates (0 failures): exact baseline slot counts plus the two additions, artboard bounds, text-box intersections, versions and proven flags. See STORY.md for real gate output.
 

@@ -35,7 +35,7 @@ function TextArtwork({ element }: { element: TextElement }) {
       fontStyle: element.italic ? 'italic' : 'normal', textDecoration: [element.underline && 'underline', element.strikethrough && 'line-through'].filter(Boolean).join(' ') || 'none',
       color: paintDecorationColor(paint), textDecorationColor: paintDecorationColor(paint), textAlign: element.align, lineHeight: element.lineHeight,
       letterSpacing: `${textLetterSpacingPx(element.fontSize, element.letterSpacing)}px`, whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
-      paddingRight: 8, paddingLeft: element.listStyle !== 'none' ? 24 : 8, flexShrink: 0 }}>{formatTextContent(element) || 'Double click to edit'}</div>
+      paddingRight: 8, paddingLeft: element.listStyle !== 'none' ? 24 : 8, flexShrink: 0 }}>{formatTextContent(element) || (element.slot === 'property.status' ? '' : 'Double click to edit')}</div>
   </div>;
 }
 

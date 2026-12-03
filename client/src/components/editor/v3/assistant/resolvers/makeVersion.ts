@@ -8,6 +8,7 @@ import type { CanvasElement } from '../../../../../lib/canvasTypes';
 const NO_CTA_NOTE = 'Button wording left as it was';
 const KEEP_FAILED = "I couldn't keep this version. Your design was not changed.";
 const KEEP_STALE = 'Your listing changed since this preview, so it was not applied. Try again.';
+const KEEP_OTHER_LISTING = 'A different listing is selected than the one on this design, so this version was not applied. Switch back to the design’s listing and try again.';
 const FAILED: ResolvedResult = { status: 'unavailable', message: "I couldn't make this version. Check the listing details and try again." };
 
 const slotElements = (snapshot: V3ListingSnapshot, elements: CanvasElement[], slot: string) =>
@@ -131,6 +132,8 @@ export const resolveMakeVersion: ResultResolver = data => {
     commit: () => {
       const fail = (message: string, stale = false) => ({ kept: false, skipped: [] as string[], message, stale });
       try {
+        const { selectedListingId, appliedListingId } = useV3ListingStore.getState().snapshot;
+        if (selectedListingId && appliedListingId && selectedListingId !== appliedListingId) return fail(KEEP_OTHER_LISTING, true);
         const current = plan(status, ctaText, priceImproved);
         if (!current) return fail(KEEP_FAILED);
         // Keep applies exactly what was previewed: changed inputs mean this card is out of date.
