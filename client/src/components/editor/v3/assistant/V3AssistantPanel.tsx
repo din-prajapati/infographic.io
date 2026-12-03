@@ -153,7 +153,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       const outcome = (resolved.commit ?? resolved.onKeep ?? keepCandidate)();
       setKeepNotice((outcome as { message?: string }).message ?? null);
       return outcome;
-    }} onDiscard={discardPreview}
+    }} onDiscard={() => { if (previewOwner === owner) discardPreview(); }}
     onRetry={retry} />
     {keepNotice && <div className="v3-assistant-error" role="alert"><p>{keepNotice}</p>{resolved.status === 'ready' && <button type="button" onClick={retry}>Try again</button>}</div>}
     {resolved.note && <p className="v3-assistant-reply">{resolved.note}</p>}
