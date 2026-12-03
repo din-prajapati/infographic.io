@@ -7,6 +7,7 @@ import { assistantRunRequestSchema } from '@shared/assistant';
 import { AssistantService } from './assistant.service';
 import { AssistantFeedbackService } from './assistant-feedback.service';
 import { AssistantConversationsService } from './assistant-conversations.service';
+import { SKILLS, summarizeSkill } from '@shared/skills';
 
 type AuthedUser = { id: string; organizationId?: string | null; organization?: { planTier?: string | null } | null };
 
@@ -24,6 +25,13 @@ export class AssistantController {
   private caller(req: Request) {
     const authed = req.user as AuthedUser;
     return { id: authed.id, organizationId: authed.organizationId ?? null };
+  }
+
+  /** Skills Phase A: the built-in skills for the / menu. Action args stay on the server. */
+  @Get('skills')
+  @ApiOperation({ summary: 'List Assistant skills' })
+  listSkills() {
+    return SKILLS.map(summarizeSkill);
   }
 
   /** The caller's saved conversations, newest first; filtered to one design when designId is given. */

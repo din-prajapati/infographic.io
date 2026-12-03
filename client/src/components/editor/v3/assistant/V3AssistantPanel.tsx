@@ -15,6 +15,7 @@ import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
 import { elementSummary, getAssistantContext } from './assistantContext';
+import { SKILLS, type Skill } from '@shared/skills';
 import { canAddMention, defaultRole, insertMention, mentionOptions, mentionQueryAt, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
@@ -396,6 +397,22 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
     setPicker(null);
     requestAnimationFrame(() => { input.focus(); input.setSelectionRange(next.caret, next.caret); });
   };
+  // Skills Phase A: "/" at the start of an empty request lists the built-in skills.
+  const slash = /^\/([a-z0-9-]{0,40})$/i.exec(draft.trim());
+  const [skillsDismissed, setSkillsDismissed] = useState<string | null>(null);
+  const skillOptions: Skill[] = slash && skillsDismissed !== draft ? SKILLS.filter(skill => {
+    const q = slash[1].toLowerCase();
+    return !q || skill.id.includes(q) || skill.name.toLowerCase().includes(q);
+  }) : [];
+  const runSkill = (skill: Skill) => {
+    if (isPaidAction(skill.action.actionId) && outOfCredits) return;
+    runtime.thread.composer.setText('');
+    setPicker(null);
+    // Inputs the editor already knows (the unsaved listing price) are filled in; the action asks for anything else.
+    const pendingPrice = getAssistantContext({ designId, propertyId: undefined }).pendingPrice;
+    const inputs = pendingPrice && skill.inputs.some(input => input.arg === 'pendingPrice') ? { pendingPrice } : undefined;
+    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: skill.name }], runConfig: { custom: { skillId: skill.id, ...(inputs ? { inputs } : {}) } } });
+  };
   const markElement = (id: string, on: boolean) => {
     const key = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
     document.querySelectorAll(`[data-element-id="${key}"]`).forEach(node => on ? node.setAttribute('data-v3-mention', 'true') : node.removeAttribute('data-v3-mention'));
@@ -723,6 +740,14 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
         <div>{suggestions.map(suggestion => <button type="button" key={suggestion.label} onClick={suggestion.run}>{suggestion.label}</button>)}</div>
       </div>}
       <ComposerPrimitive.Root className="v3-assistant-composer">
+        {skillOptions.length > 0 && <div className="v3-assistant-mentions v3-assistant-skills" role="listbox" id="v3-assistant-skill-list" aria-label="Skills">
+          {skillOptions.map((skill, index) => <div key={skill.id} role="option" id={`v3-skill-${index}`} aria-selected={index === activeOption}
+            className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => runSkill(skill)}>
+            <span className="v3-assistant-mention-kind" aria-hidden="true"><Sparkles /></span>
+            <span className="v3-assistant-mention-text"><strong>/{skill.id}</strong><span>{skill.name} · {skill.description}</span></span>
+            {isPaidAction(skill.action.actionId) && <span className="v3-assistant-cost">{costLabelFor(skill.action.actionId)}</span>}
+          </div>)}
+        </div>}
         {options.length > 0 && <div className="v3-assistant-mentions" role="listbox" id="v3-assistant-mention-list" aria-label="Mention">
           {options.map((option, index) => <div key={`${option.kind}:${option.id}`} role="option" id={`v3-mention-${index}`} aria-selected={index === activeOption}
             className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => pickMention(option)}>
@@ -747,11 +772,21 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
           {listingName && <span className="v3-assistant-chip v3-assistant-chip-facts" title="Facts come from this listing"><House aria-hidden="true" />{listingName}</span>}
         </div>}
         <ComposerPrimitive.Input ref={inputRef} aria-label="Ask the Assistant" placeholder={placeholder} rows={1} maxRows={6}
-          aria-autocomplete="list" aria-expanded={options.length > 0} aria-controls={options.length > 0 ? 'v3-assistant-mention-list' : undefined}
-          aria-activedescendant={options.length > 0 ? `v3-mention-${activeOption}` : undefined}
+          aria-autocomplete="list" aria-expanded={options.length > 0 || skillOptions.length > 0}
+          aria-controls={skillOptions.length > 0 ? 'v3-assistant-skill-list' : options.length > 0 ? 'v3-assistant-mention-list' : undefined}
+          aria-activedescendant={skillOptions.length > 0 ? `v3-skill-${activeOption}` : options.length > 0 ? `v3-mention-${activeOption}` : undefined}
           onInput={updatePicker} onClick={updatePicker} onBlur={() => setPicker(null)}
           onKeyUp={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) updatePicker(); }}
           onKeyDown={event => {
+            if (skillOptions.length > 0) {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActiveOption(index => (index + (event.key === 'ArrowDown' ? 1 : skillOptions.length - 1)) % skillOptions.length);
+                return;
+              }
+              if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); runSkill(skillOptions[activeOption] ?? skillOptions[0]); return; }
+              if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setSkillsDismissed(draft); return; }
+            }
             if (options.length > 0) {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();

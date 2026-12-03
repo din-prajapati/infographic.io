@@ -468,6 +468,7 @@ model AssistantRun {
   designId       String?
   surface        String // panel | quick-edit
   requestKind    String // message | action | skill
+  skillId        String?
   actionId       String?
   outcome        String              @default("running") // running | ok | question | refused | handover | unsupported | unavailable | internal | model_unavailable | aborted
   credits        Int                 @default(0)

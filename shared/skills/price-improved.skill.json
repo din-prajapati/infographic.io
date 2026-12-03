@@ -1,0 +1,25 @@
+{
+  "id": "price-improved",
+  "name": "Price improved",
+  "description": "A copy of this design showing the new price",
+  "icon": "tag",
+  "steps": [
+    "Read the listing",
+    "Show the new price",
+    "Mark it Price improved"
+  ],
+  "inputs": [
+    {
+      "arg": "pendingPrice",
+      "label": "New price",
+      "placeholder": "Filled from your unsaved listing price",
+      "required": false
+    }
+  ],
+  "action": {
+    "actionId": "make-version",
+    "args": {
+      "kind": "price-improved"
+    }
+  }
+}

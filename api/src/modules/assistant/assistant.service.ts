@@ -13,6 +13,7 @@ import {
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
+import { getSkill, missingSkillInputs, skillArgs } from '@shared/skills';
 import { getActionHandler, type AssistantActionInput, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
 
 export interface AssistantRunInput {
@@ -182,7 +183,8 @@ export class AssistantService {
           designId: context.design?.id ?? null,
           surface: body.surface,
           requestKind: body.request.kind,
-          actionId: body.request.kind === 'action' ? body.request.actionId : null,
+          actionId: body.request.kind === 'action' ? body.request.actionId : body.request.kind === 'skill' ? getSkill(body.request.skillId)?.action.actionId ?? null : null,
+          skillId: body.request.kind === 'skill' ? body.request.skillId : null,
           idempotencyKey: body.idempotencyKey,
         },
         select: { id: true },
@@ -309,6 +311,22 @@ export class AssistantService {
     let requested: { actionId: unknown; args: unknown };
     if (body.request.kind === 'action') {
       requested = { actionId: body.request.actionId, args: body.request.args };
+    } else if (body.request.kind === 'skill') {
+      // Skills Phase A: a skill only presets one allowlisted action; every check below still applies.
+      const skill = getSkill(body.request.skillId);
+      if (!skill) {
+        state.outcome = 'unsupported';
+        yield UNSUPPORTED;
+        return;
+      }
+      const missing = missingSkillInputs(skill, body.request.inputs);
+      if (missing.length) {
+        state.outcome = 'question';
+        yield { type: 'question', text: missing[0].label, ...(missing[0].options?.length ? { options: missing[0].options } : {}) };
+        return;
+      }
+      yield { type: 'step', label: `Using ${skill.name}` };
+      requested = { actionId: skill.action.actionId, args: skillArgs(skill, body.request.inputs) };
     } else {
       const text = body.request.text;
       const routed = routeResultSchema.safeParse(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal));
@@ -361,7 +379,10 @@ export class AssistantService {
     }
     // Rule 1: explicit fact change, any action, any surface. Rule 2: rewrite-text on a listing-linked element.
     // Rule 3: broader wording check, only when the action writes text.
+    // Skill answers are free text under any arg name, so each one gets the explicit fact-change check.
+    const skillAnswers = body.request.kind === 'skill' ? Object.values(body.request.inputs ?? {}) : [];
     const refuse =
+      skillAnswers.some(answer => isExplicitFactChange(answer)) ||
       (message !== null && isExplicitFactChange(message)) ||
       (message === null && isExplicitFactChangeInArgs(args.data)) ||
       rewritesLinkedFact(id.data, requested.args, body.selection) ||

@@ -1,0 +1,11 @@
+{
+  "id": "open-house-flyer",
+  "name": "Open house flyer",
+  "description": "A copy of this design announcing your open house",
+  "icon": "calendar",
+  "steps": ["Read the listing", "Add the open house date and time", "Mark it Open house"],
+  "inputs": [
+    { "arg": "time", "label": "When is the open house?", "placeholder": "Sat 12 Dec, 11am–2pm", "options": ["This Saturday 11am–2pm", "This Sunday 2–5pm"], "required": false }
+  ],
+  "action": { "actionId": "make-version", "args": { "kind": "open-house" } }
+}
