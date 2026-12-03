@@ -110,14 +110,16 @@ test('TC-06 History: two conversations, switching back restores the first thread
   await expect(p.getByText('Reply two')).toHaveCount(0);
 });
 
-test('TC-07 empty canvas shows the empty-canvas pills; Pick a template opens Templates', async ({ page }) => {
+test('TC-07 empty canvas shows the empty-canvas cards; Pick a template lives in the + menu only', async ({ page }) => {
   await setup(page, { elements: [] });
   await openPanel(page);
   const p = panel(page);
   await expect(p.getByRole('button', { name: /^Design from my listing/ })).toBeVisible();
   // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
   await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
-  await p.getByRole('button', { name: 'Pick a template' }).click();
+  await expect(p.getByRole('button', { name: /^Pick a template/ })).toHaveCount(0);
+  await p.getByRole('button', { name: 'Add photo, template or listing' }).click();
+  await p.getByRole('menuitem', { name: 'Pick a template' }).click();
   await expect(page.getByRole('complementary', { name: 'Templates panel', exact: true })).toBeVisible();
 });
 
