@@ -50,6 +50,8 @@ updated: 2026-12-01
 | `client/src/components/canvas/ImageElement.tsx` | T2 | distinct keys on cropped/plain `<img>` so Undo restores identical DOM (TC-05, approved 2026-12-02) |
 | `client/src/components/editor/v3/V3LayerPreview.tsx` | T2 | layer preview sizes a cropped photo from its natural size, no max-width cap (manual-test fix, PR #107, 2026-12-02) |
 | `e2e/editor/v3-canvas-geometry.spec.ts` | T2 | real-browser regressions: element position (US-EDIT-046 wrapper) and Re-centre crop fills and centres its frame (PR #107, 2026-12-02) |
+| `client/src/hooks/useV3ListingWorkflow.ts` | T2 | replacing an image source clears its Re-centre crop and AI source (Codex verify, PR #108, 2026-12-03) |
+| `client/src/hooks/__tests__/useV3ListingWorkflow.spec.ts` | T2 | photo-replace clears crop/AI source; useLinked restores the linked source (PR #108) |
 
 ## Test Commands
 

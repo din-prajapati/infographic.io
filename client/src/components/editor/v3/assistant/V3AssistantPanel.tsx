@@ -95,7 +95,13 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   </div>;
 }
 
+// Which result card owns the live preview; only that card may Keep it.
+let previewOwner: object | null = null;
+
 function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
+  const owner = useRef({}).current;
+  const messageId = React.useContext(MessageIdContext);
+  const requests = React.useContext(RequestsContext);
   // Stream snapshots can recreate an equal JSON result. Resolve that payload only once per part.
   const resultKey = JSON.stringify(result) ?? 'null';
   const [resolution, setResolution] = useState<{ toolName: string; resultKey: string; value: ResolvedResult | null } | null>(null);
@@ -111,7 +117,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     const accept = (value: ResolvedResult) => {
       if (cancelled) return;
       setResolution({ toolName, resultKey, value });
-      if (value.status === 'ready') startPreview(value.candidates);
+      if (value.status === 'ready') { startPreview(value.candidates); previewOwner = owner; }
     };
     const value = resolveResult(toolName, JSON.parse(resultKey));
     if (value instanceof Promise) {
@@ -119,12 +125,17 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       void value.then(accept);
     } else accept(value);
     return () => { cancelled = true; };
-  }, [toolName, resultKey]);
+  }, [toolName, resultKey, owner]);
   const retry = () => {
     discardPreview();
     const thread = runtime.thread.getState();
     const lastUser = [...thread.messages].reverse().find(message => message.role === 'user');
-    if (lastUser) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(lastUser) }] });
+    // Replay the request that produced this card, not just the latest wording.
+    const at = thread.messages.findIndex(message => message.id === messageId);
+    const source = (at >= 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined) ?? lastUser;
+    if (!source) return;
+    const custom = requests.current.get(source.id);
+    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(source) }], ...(custom?.actionId ? { runConfig: { custom: custom as Record<string, unknown> } } : {}) });
   };
   if (!resolved) return current ? <p className="v3-assistant-reply" role="status">Loading result…</p> : null;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
@@ -138,6 +149,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     changed={resolved.changed} notTouched={resolved.notTouched} assumed={resolved.assumed} costLabel={resolved.costLabel}
     steps={[]} stale={preview.stale} error={preview.error} skipped={preview.skipped}
     onPick={pickVariant} onKeep={() => {
+      if (previewOwner !== owner || !useV3DesignPreview.getState().variants.length) return { kept: false, skipped: [] };
       const outcome = (resolved.commit ?? resolved.onKeep ?? keepCandidate)();
       setKeepNotice((outcome as { message?: string }).message ?? null);
       return outcome;
@@ -150,6 +162,7 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
 const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {} });
+const RequestsContext = React.createContext<React.MutableRefObject<Map<string, AssistantRunConfigCustom | undefined>>>({ current: new Map() });
 const MessageIdContext = React.createContext<string | null>(null);
 function useRuntime() {
   const runtime = React.useContext(RuntimeContext);
@@ -177,6 +190,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   latest.current = props;
   const runtimeRef = useRef<AssistantRuntime | null>(null);
   const starterOrigin = useRef<StarterOrigin>(null);
+  const requests = useRef(new Map<string, AssistantRunConfigCustom | undefined>());
   const recoverRef = useRef<((text: string, custom?: AssistantRunConfigCustom) => void) | null>(null);
   const queryClient = useQueryClient();
   const queryClientRef = useRef(queryClient);
@@ -184,6 +198,8 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const [adapter] = useState(() => toChatModelAdapter(
     createAssistantAdapter({ getContext: () => getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId }) }),
     (parts, options, aborted) => {
+      const sent = [...options.messages].reverse().find(message => message.role === 'user');
+      if (sent) requests.current.set(sent.id, options.runConfig?.custom as AssistantRunConfigCustom | undefined);
       const error = parts.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
       // AC3: a completed paid run refreshes the allowance from the server; free runs leave it alone.
       const ranPaid = parts.some(part => part.type === 'tool-call' && isPaidAction(part.toolName));
@@ -216,7 +232,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
         if (listing.getAttribute('aria-pressed') !== 'true') listing.click();
         listing.focus();
       },
-    }}><StarterOriginContext.Provider value={starterOrigin}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
+    }}><StarterOriginContext.Provider value={starterOrigin}><RequestsContext.Provider value={requests}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} /></RuntimeContext.Provider></RequestsContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
   </AssistantRuntimeProvider>;
 }
 

@@ -176,3 +176,32 @@ describe('V3 listing workspace', () => {
     expect(useV3ListingStore.getState().snapshot).toMatchObject({ selectedListingId: 'property-a', selectedListingVersion: 3, pending: { property: { headline: 'Canonical pending' } }, applied: { property: { headline: 'Canonical applied' } }, overrides: { headline: 'Custom artwork' } });
   });
 });
+
+describe('M-EDIT-08 verify: replacing a cropped AI image', () => {
+  const IMG = 'https://example.com/new.jpg';
+  const seed = (slot = 'property.heroImage') => {
+    useCanvasStore.setState({ elements: [{ id: 'hero', type: 'image', slot, src: 'https://example.com/old.jpg', crop: { x: 10, y: 10, width: 50, height: 50 }, aiSourceUrl: 'https://example.com/ai.png', visible: true } as unknown as CanvasElement], history: { past: [], future: [] } });
+    activateV3ListingWorkflow();
+  };
+  it('customize() replaces src and clears crop and aiSourceUrl', () => {
+    seed();
+    expect(v3ListingActions.customize('hero', IMG).ok).toBe(true);
+    const e = useCanvasStore.getState().elements[0] as any;
+    expect(e.src).toBe(IMG);
+    expect(e.crop).toBeUndefined();
+    expect(e.aiSourceUrl).toBeUndefined();
+  });
+  it('useLinked() restoring a linked image also clears crop and aiSourceUrl', () => {
+    // Codex review (PR #108): use a slot the resolver supports (agent.photo) so the restore is real and asserted.
+    seed('agent.photo');
+    const record = createEmptyListing(); record.agent.photo = IMG;
+    v3ListingActions.setPending(record); v3ListingActions.applyToDesign();
+    v3ListingActions.customize('hero', 'https://example.com/custom.jpg');
+    useCanvasStore.getState().updateElement('hero', { crop: { x: 1, y: 1, width: 5, height: 5 }, aiSourceUrl: 'https://example.com/ai2.png' } as never);
+    v3ListingActions.useLinked('hero');
+    const e = useCanvasStore.getState().elements[0] as any;
+    expect(e.src).toBe(IMG);
+    expect(e.crop).toBeUndefined();
+    expect(e.aiSourceUrl).toBeUndefined();
+  });
+});
