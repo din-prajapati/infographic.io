@@ -21,7 +21,7 @@ const type = (value: string) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input(), value);
   input().dispatchEvent(new Event('input', { bubbles: true }));
 });
-const pillLabels = () => Array.from(node.querySelectorAll('.v3-assistant-pill')).map(b => b.textContent ?? '');
+const pillLabels = () => Array.from(node.querySelectorAll('.v3-assistant-card')).map(b => b.textContent ?? '');
 
 const mount = async (emptyCanvas: boolean) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -51,12 +51,12 @@ describe('D8: Generate a background ships disabled', () => {
     expect(pillLabels().some(label => label.includes('Generate a background'))).toBe(false);
     expect(pillLabels().some(label => /Design (ideas )?from my listing/.test(label))).toBe(true);
   });
-  it('typed "a Diwali backdrop" is Free on Send and stays enabled at 0 left', async () => {
+  it('typed "a Diwali backdrop" is free on Send (no cost shown) and stays enabled at 0 left', async () => {
     await mount(false);
     expect(node.textContent).toContain('0 of 3 left this month');
     type('a Diwali backdrop'); await flush();
-    expect(sendBtn().textContent).toContain('Free');
-    expect(sendBtn().textContent).not.toContain('credit');
+    expect(sendBtn().textContent).not.toMatch(/Free|credit/);
+    expect(sendBtn().getAttribute('aria-label')).toBe('Send');
     expect(sendBtn().disabled).toBe(false);
     act(() => sendBtn().click()); await flush();
     expect(posts()).toHaveLength(1);

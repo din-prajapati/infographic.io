@@ -76,16 +76,33 @@ describe('US-EDIT-048 make-version resolver', () => {
     expect(content(useCanvasStore.getState().elements, 'cta')).toBe('Call me today');
   });
   // AC5
-  it('TC-06 no property.status element: notice with Design ideas next step, nothing changed', () => {
+  // M-EDIT-09: no dead end. A design without a status label gets one added (linked to Listing → Status) in the preview.
+  it('TC-06 no property.status element: the preview adds a linked status label; the canvas is unchanged until Keep', () => {
     load([text('headline', 'property.name', 'Lake View Villa'), text('price', 'property.price', '$900,000')]);
     const before = snap();
     const r: any = resolveResult('make-version', { kind: 'make-version', status: 'SOLD', ctaText: 'x' });
-    expect(r.status).toBe('notice');
-    expect(r.message).toContain('This design has no status label');
-    expect(r.actions).toEqual([expect.objectContaining({ label: 'Design ideas' })]);
-    expect(r.candidates).toBeUndefined();
+    expect(r.status).toBe('ready');
+    expect(r.changed).toContain('Status label (added)');
+    const elements = r.candidates[0].elements;
+    expect(elements).toHaveLength(3);
+    const label = elements[2];
+    expect(label).toMatchObject({ type: 'text', slot: 'property.status', content: 'SOLD' });
     expect(snap()).toBe(before);
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+  it('TC-06b Keep adds the linked status label in one undo step; Undo removes it', () => {
+    load([text('headline', 'property.name', 'Lake View Villa'), text('price', 'property.price', '$900,000')]);
+    const before = useCanvasStore.getState().elements;
+    const r: any = resolveResult('make-version', { kind: 'make-version', status: 'SOLD', ctaText: 'x' });
+    expect(r.commit().kept).toBe(true);
+    const after = useCanvasStore.getState().elements;
+    expect(after).toHaveLength(3);
+    const label = after[2];
+    expect(label).toMatchObject({ slot: 'property.status', content: 'SOLD' });
+    expect(useV3ListingStore.getState().snapshot.bindings[label.id]).toEqual({ slot: 'property.status' });
+    expect(useCanvasStore.getState().history.past.at(-1)).toBe(before);
+    useCanvasStore.getState().undo();
+    expect(useCanvasStore.getState().elements.map(el => el.id)).toEqual(before.map(el => el.id));
   });
   // AC3
   it('TC-05 price improved with a pending price: candidate shows the new price and PRICE IMPROVED, canvas unchanged', () => {

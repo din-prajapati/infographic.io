@@ -43,7 +43,7 @@ test('TC-01 Wording > Shorter previews three options, Keep is one undo step', as
   api.respond(sse([RESULT, { type: 'done' }]));
   await select(page, 'headline');
   await openQuickEdit(page);
-  await expect(box(page).getByRole('button', { name: /^Run/ })).toContainText('Free');
+  await expect(box(page).getByRole('button', { name: /^Run/ })).toHaveText('Run');
   await box(page).getByRole('button', { name: 'Wording' }).click();
   await page.getByRole('menuitem', { name: 'Shorter' }).click();
   await expect(box(page).locator('.v3-result-card')).toBeVisible();
