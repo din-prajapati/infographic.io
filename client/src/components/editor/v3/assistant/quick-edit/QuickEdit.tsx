@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import type { CanvasElement, TextElement, ImageElement } from '../../../../../lib/canvasTypes';
 import { brightenPatch, warmerPatch, focalPointToCrop } from '../../../../../lib/v3PhotoAdjust';
 import { measureTextElementHeight } from '../../../../../lib/canvasExport';
@@ -13,7 +13,8 @@ import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
 import { streamAssistantRun, type AssistantPart } from '../assistantAdapter';
 import { getAssistantContext } from '../assistantContext';
 import { ResultCard } from '../ResultCard';
-import { costLabelFor } from '../assistantCost';
+import { costLabelFor, isPaidAction } from '../assistantCost';
+import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from '../quickEditEvents';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
 import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
@@ -58,8 +59,12 @@ function menusFor(element: CanvasElement): QuickEditMenu[] {
 }
 
 // Fit to box and the Light adjustments run locally and never reach the Assistant, so they are always free.
-const optionCost = (option: QuickEditOption) =>
-  isFitOption(option) || (isPhotoOption(option) && option.action.args.subject === undefined) ? 'Free' : costLabelFor(option.action.actionId);
+// Costs appear only on paid options; a free option shows none.
+const isLocalOption = (option: QuickEditOption) => isFitOption(option) || (isPhotoOption(option) && option.action.args.subject === undefined);
+const optionCost = (option: QuickEditOption) => isLocalOption(option) || !isPaidAction(option.action.actionId) ? '' : costLabelFor(option.action.actionId);
+/** The last option used per element kind, offered next to the Quick edit button (session memory only). */
+const lastUsedByKind = new Map<string, string>();
+const kindOf = (element: CanvasElement, linked: boolean) => element.type === 'text' ? (linked ? 'linked-text' : 'text') : 'photo';
 
 export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; onOpenListing?: () => void }) {
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
@@ -79,6 +84,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const [photoRetry, setPhotoRetry] = useState<string | null>(null);
   const photoCards = useMemo(() => [{ name: photoResult?.title ?? 'Photo adjustment' }], [photoResult]);
   const [toast, setToast] = useState<string | null>(null);
+  const [caretOpen, setCaretOpen] = useState(false);
+  const [lastUsed, setLastUsed] = useState<string | null>(() => lastUsedByKind.get(kindOf(element, false)) ?? null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -93,7 +100,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   }, [element.id]);
 
   useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
-  useEffect(() => { if (!active) reset(); }, [active, reset]);
+  useEffect(() => { if (!active) { reset(); setCaretOpen(false); } }, [active, reset]);
+  useEffect(() => { setLastUsed(lastUsedByKind.get(kindOf(element, !!linkedSlot)) ?? null); }, [element, linkedSlot]);
   useEffect(() => () => { run.current?.abort(); clearElementPreview(element.id); }, [element.id]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
@@ -108,10 +116,22 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       const anchor = rect && rect.height <= TALL_ELEMENT_PX ? rect : artboard?.getBoundingClientRect() ?? rect ?? trigger.current?.getBoundingClientRect();
       if (!anchor) return;
       const height = boxRef.current?.getBoundingClientRect().height ?? 0;
-      const below = anchor.bottom + 10;
-      const wanted = below + height <= window.innerHeight - 8 ? below : anchor.top - 10 - height;
-      const top = Math.max(0, Math.min(wanted, window.innerHeight - height));
-      const left = Math.max(12, Math.min(anchor.left, window.innerWidth - 372));
+      const width = boxRef.current?.getBoundingClientRect().width || 360;
+      // Beside the element (right, then left) inside the canvas area, so the element, its live preview and the toolbar stay
+      // visible; under or over it only when neither side has room.
+      const area = document.querySelector<HTMLElement>('[data-canvas-viewport]')?.getBoundingClientRect();
+      const minX = Math.max(12, area?.left ?? 12);
+      const maxX = Math.min(window.innerWidth - 12, area?.right ?? window.innerWidth - 12);
+      const sideTop = Math.max(8, Math.min(anchor.top, window.innerHeight - height - 8));
+      let left: number; let top: number;
+      if (anchor.right + 12 + width <= maxX) { left = anchor.right + 12; top = sideTop; }
+      else if (anchor.left - 12 - width >= minX) { left = anchor.left - 12 - width; top = sideTop; }
+      else {
+        const below = anchor.bottom + 10;
+        const wanted = below + height <= window.innerHeight - 8 ? below : anchor.top - 10 - height;
+        top = Math.max(0, Math.min(wanted, window.innerHeight - height));
+        left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12));
+      }
       setPlace(previous => previous && previous.top === top && previous.left === left ? previous : { left, top });
     };
     measure();
@@ -120,8 +140,9 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   }, [open, host, element.id, result, fitResult, photoResult, error, notice, linkedSlot]);
 
   const variants = result?.variants;
-  const cards = useMemo(() => variants?.map(({ name, content }) => ({
-    name: overflowsBox(element, content) ? `${name} · Longer than the box` : name,
+  // Each option shows its actual wording, so the choice can be read without trying every one on the canvas.
+  const cards = useMemo(() => variants?.map(({ content }) => ({
+    name: overflowsBox(element, content) ? `${content} · Longer than the box` : content,
   })) ?? [], [variants, element]);
   const fitCards = useMemo(() => [{ name: 'Fitted text' }], []);
 
@@ -300,12 +321,52 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
 
   const menus = element.type === 'image' ? menusFor(element) : linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
   const credits = costLabelFor(element.type === 'image' ? 'photo-adjust' : 'rewrite-text');
+  const runPaid = isPaidAction(element.type === 'image' ? 'photo-adjust' : 'rewrite-text');
+  const allOptions = menus.flatMap(menu => menu.options);
+  const optionLabel = (option: QuickEditOption) => isPhotoOption(option) && option.action.args.subject !== undefined && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label;
+  /** Runs one option (from the menus, the toolbar's caret, the last-used button or a panel suggestion). */
+  const runOption = (option: QuickEditOption) => {
+    setCaretOpen(false);
+    // Every run shows its result in the Quick edit box, where Keep and Discard live.
+    setOpen(true);
+    const kind = kindOf(element, !!linkedSlot);
+    lastUsedByKind.set(kind, option.label);
+    setLastUsed(option.label);
+    if (isPhotoOption(option)) void adjustPhoto(option.label);
+    else if (isFitOption(option)) fit();
+    else void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args });
+  };
+  const optionByLabel = (label: string) => allOptions.find(option => option.label === label);
+  // The Assistant panel's suggestion chips ask Quick edit to run an option on this element.
+  const runRef = useRef<(label: string) => void>(() => {});
+  runRef.current = (label: string) => { const option = optionByLabel(label); if (!option) return; setOpen(true); runOption(option); };
+  useEffect(() => {
+    const onRun = (event: Event) => {
+      const detail = (event as CustomEvent<QuickEditRunDetail>).detail;
+      if (active && detail?.elementId === element.id) runRef.current(detail.option);
+    };
+    window.addEventListener(QUICK_EDIT_RUN_EVENT, onRun);
+    return () => window.removeEventListener(QUICK_EDIT_RUN_EVENT, onRun);
+  }, [active, element.id]);
+  const lastOption = lastUsed ? optionByLabel(lastUsed) : undefined;
   const linkedValue = element.type === 'text' ? element.content : '';
   const current = result?.variants[result.index];
 
   return <>
-    <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
+    <span className="v3-quick-edit-split" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCaretOpen(false); }}>
+      <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
+        onClick={() => (open ? reset() : setOpen(true))}><Sparkles /><span className="v3-quick-edit-label">Quick edit</span></button>
+      {allOptions.length > 0 && <button type="button" className="v3-quick-edit-caret" aria-label="Quick edit actions" title="Quick edit actions" aria-haspopup="menu" aria-expanded={caretOpen}
+        onClick={() => setCaretOpen(!caretOpen)}><ChevronDown /></button>}
+      {caretOpen && <span role="menu" aria-label="Quick edit actions" className="v3-quick-edit-caret-menu">
+        {menus.map(menu => <React.Fragment key={menu.label}>
+          <span className="v3-quick-edit-caret-heading" aria-hidden="true">{menu.label}</span>
+          {menu.options.map(option => <button key={option.label} type="button" role="menuitem" onClick={() => runOption(option)}>{optionLabel(option)}{optionCost(option) && <span className="v3-cost">{optionCost(option)}</span>}</button>)}
+        </React.Fragment>)}
+        <button type="button" role="menuitem" className="v3-quick-edit-caret-open" onClick={() => { setCaretOpen(false); setOpen(true); }}>Quick edit…</button>
+      </span>}
+    </span>
+    {lastOption && !open && <button type="button" className="v3-quick-edit-last" title={`Run ${optionLabel(lastOption)} again`} aria-label={`Repeat ${optionLabel(lastOption)}`} onClick={() => { setOpen(true); runOption(lastOption); }}>{optionLabel(lastOption)}</button>}
     {open && host && createPortal(
       <div ref={boxRef} className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
@@ -315,9 +376,10 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
           if (menuOpen) { setMenuOpen(null); return; }
           reset(); trigger.current?.focus();
         }}>
+        <div className="v3-quick-edit-head"><Sparkles aria-hidden="true" /><span>Quick edit · {element.name?.trim() || (element.type === 'text' ? 'Text' : 'Photo')}</span></div>
         {linkedSlot && element.type === 'image' && !element.icon ? <div className="v3-quick-edit-guard"><p>{PHOTO_GUARD}</p></div> : linkedSlot && element.type === 'text' ? <div className="v3-quick-edit-guard">
-          <p>{linkedValue || 'This'} comes from your listing. I can change how it looks, not what it says.</p>
-          <button type="button" onClick={openListing}>Open Listing</button>
+          <p><strong>{linkedValue || 'This'}</strong> comes from your listing. I can change how it looks, not what it says.</p>
+          <button type="button" className="v3-quick-edit-link" onClick={openListing}>Open Listing</button>
         </div> : null}
         {menus.length > 0 && <div className="v3-quick-edit-menus">
           {menus.map(menu => <div key={menu.label} className="v3-quick-edit-menu">
@@ -325,14 +387,14 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
               onClick={() => setMenuOpen(menuOpen === menu.label ? null : menu.label)}>{menu.label}</button>
             {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
               {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
-                onClick={() => isPhotoOption(option) ? void adjustPhoto(option.label) : isFitOption(option) ? fit() : void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args })}>{isPhotoOption(option) && menu.label === 'Framing' && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label}<span className="v3-cost" aria-hidden="true">{optionCost(option)}</span></button>)}
+                onClick={() => runOption(option)}>{optionLabel(option)}{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>)}
             </div>}
           </div>)}
         </div>}
         <form className="v3-quick-edit-prompt" onSubmit={event => { event.preventDefault(); submit(); }}>
           <input ref={input} type="text" aria-label="Quick edit request" placeholder={linkedSlot ? 'Describe how it should look' : 'Describe the change'}
             value={prompt} maxLength={500} onChange={event => setPrompt(event.target.value)} />
-          <button type="submit" className="v3-quick-edit-run" disabled={busy || !prompt.trim()}>{busy ? 'Working…' : `Run · ${credits}`}</button>
+          <button type="submit" className="v3-quick-edit-run" disabled={busy || !prompt.trim()}>{busy ? 'Working…' : runPaid ? `Run · ${credits}` : 'Run'}</button>
         </form>
         {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
         {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
@@ -340,7 +402,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
         {photoResult && <ResultCard title={photoResult.title} variants={photoCards} activeIndex={0} changed={[photoResult.patch.crop ? 'Framing' : 'Light']} notTouched={['Photo content', 'Box size']}
           costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={() => void adjustPhoto(photoResult.title)} />}
         {result && current && <>
-          {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button> · Free</p>}
+          {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button></p>}
           <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
             costLabel={credits} steps={[]} stale={false} onPick={pick} onKeep={keep} onDiscard={reset} onRetry={reset} />
         </>}
