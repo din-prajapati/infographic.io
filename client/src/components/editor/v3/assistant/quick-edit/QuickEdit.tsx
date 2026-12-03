@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import type { CanvasElement, TextElement, ImageElement } from '../../../../../lib/canvasTypes';
 import { brightenPatch, warmerPatch, focalPointToCrop } from '../../../../../lib/v3PhotoAdjust';
 import { measureTextElementHeight } from '../../../../../lib/canvasExport';
@@ -84,7 +84,6 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const [photoRetry, setPhotoRetry] = useState<string | null>(null);
   const photoCards = useMemo(() => [{ name: photoResult?.title ?? 'Photo adjustment' }], [photoResult]);
   const [toast, setToast] = useState<string | null>(null);
-  const [caretOpen, setCaretOpen] = useState(false);
   const [lastUsed, setLastUsed] = useState<string | null>(() => lastUsedByKind.get(kindOf(element, false)) ?? null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -100,7 +99,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   }, [element.id]);
 
   useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
-  useEffect(() => { if (!active) { reset(); setCaretOpen(false); } }, [active, reset]);
+  useEffect(() => { if (!active) reset(); }, [active, reset]);
   useEffect(() => { setLastUsed(lastUsedByKind.get(kindOf(element, !!linkedSlot)) ?? null); }, [element, linkedSlot]);
   useEffect(() => () => { run.current?.abort(); clearElementPreview(element.id); }, [element.id]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
@@ -324,9 +323,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const runPaid = isPaidAction(element.type === 'image' ? 'photo-adjust' : 'rewrite-text');
   const allOptions = menus.flatMap(menu => menu.options);
   const optionLabel = (option: QuickEditOption) => isPhotoOption(option) && option.action.args.subject !== undefined && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label;
-  /** Runs one option (from the menus, the toolbar's caret, the last-used button or a panel suggestion). */
+  /** Runs one option (from the menus, the "Again" button or a panel suggestion). */
   const runOption = (option: QuickEditOption) => {
-    setCaretOpen(false);
     // Every run shows its result in the Quick edit box, where Keep and Discard live.
     setOpen(true);
     const kind = kindOf(element, !!linkedSlot);
@@ -353,20 +351,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const current = result?.variants[result.index];
 
   return <>
-    <span className="v3-quick-edit-split" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCaretOpen(false); }}>
-      <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
-        onClick={() => (open ? reset() : setOpen(true))}><Sparkles /><span className="v3-quick-edit-label">Quick edit</span></button>
-      {allOptions.length > 0 && <button type="button" className="v3-quick-edit-caret" aria-label="Quick edit actions" title="Quick edit actions" aria-haspopup="menu" aria-expanded={caretOpen}
-        onClick={() => setCaretOpen(!caretOpen)}><ChevronDown /></button>}
-      {caretOpen && <span role="menu" aria-label="Quick edit actions" className="v3-quick-edit-caret-menu">
-        {menus.map(menu => <React.Fragment key={menu.label}>
-          <span className="v3-quick-edit-caret-heading" aria-hidden="true">{menu.label}</span>
-          {menu.options.map(option => <button key={option.label} type="button" role="menuitem" onClick={() => runOption(option)}>{optionLabel(option)}{optionCost(option) && <span className="v3-cost">{optionCost(option)}</span>}</button>)}
-        </React.Fragment>)}
-        <button type="button" role="menuitem" className="v3-quick-edit-caret-open" onClick={() => { setCaretOpen(false); setOpen(true); }}>Quick edit…</button>
-      </span>}
-    </span>
-    {lastOption && !open && <button type="button" className="v3-quick-edit-last" title={`Run ${optionLabel(lastOption)} again`} aria-label={`Repeat ${optionLabel(lastOption)}`} onClick={() => { setOpen(true); runOption(lastOption); }}>{optionLabel(lastOption)}</button>}
+    <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
     {open && host && createPortal(
       <div ref={boxRef} className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
@@ -377,6 +363,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
           reset(); trigger.current?.focus();
         }}>
         <div className="v3-quick-edit-head"><Sparkles aria-hidden="true" /><span>Quick edit · {element.name?.trim() || (element.type === 'text' ? 'Text' : 'Photo')}</span></div>
+        {lastOption && !result && !fitResult && !photoResult && !busy && <button type="button" className="v3-quick-edit-again" onClick={() => runOption(lastOption)}>Again: {optionLabel(lastOption)}</button>}
         {linkedSlot && element.type === 'image' && !element.icon ? <div className="v3-quick-edit-guard"><p>{PHOTO_GUARD}</p></div> : linkedSlot && element.type === 'text' ? <div className="v3-quick-edit-guard">
           <p><strong>{linkedValue || 'This'}</strong> comes from your listing. I can change how it looks, not what it says.</p>
           <button type="button" className="v3-quick-edit-link" onClick={openListing}>Open Listing</button>

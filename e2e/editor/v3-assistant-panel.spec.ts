@@ -35,8 +35,9 @@ test('TC-03 top-bar button opens the docked panel home with the listing card, ve
   await expect(p.getByRole('heading', { name: 'AI Assistant' })).toBeVisible();
   await expect(p.getByRole('button', { name: 'History' })).toBeVisible();
   await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toBeVisible();
-  await expect(p.getByText('Lake View Villa', { exact: true })).toBeVisible();
-  await expect(p.getByText(/· 0 photos$/)).toBeVisible();
+  const card = p.locator('.v3-assistant-listing-card');
+  await expect(card.getByText('Lake View Villa', { exact: true })).toBeVisible();
+  await expect(card.getByText(/· 0 photos$/)).toBeVisible();
   const ideas = p.getByRole('button', { name: /^Design ideas from my listing/ });
   await expect(ideas).toBeVisible();
   await expect(ideas).not.toContainText(/Free|credit/);

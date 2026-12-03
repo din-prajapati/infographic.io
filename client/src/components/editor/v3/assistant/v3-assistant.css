@@ -107,13 +107,14 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-suggest>div{display:flex;flex-wrap:wrap;gap:6px}
 .v3-assistant-suggest button{min-height:30px;padding:4px 11px;border:1px solid var(--v3-tint-border);border-radius:15px;background:var(--v3-tint);color:var(--v3-ink);font-size:12px}
 .v3-assistant-suggest button:hover{background:var(--v3-hover)}
-.v3-assistant-composer{display:grid;gap:8px;padding:10px;border:1px solid var(--v3-border);border-radius:16px;background:var(--v3-surface);box-shadow:0 2px 8px #1118270f}
+.v3-assistant-composer{display:grid;gap:8px;padding:10px;border:1px solid var(--v3-border);border-radius:16px;background:var(--v3-surface);box-shadow:var(--v3-shadow)}
 .v3-assistant-composer:focus-within{border-color:var(--v3-accent)}
 .v3-assistant-context{display:flex;flex-wrap:wrap;gap:6px}
 .v3-assistant-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 4px 0 8px;border-radius:7px;font-size:12px;max-width:100%}
 .v3-assistant-chip svg{width:13px;height:13px}
 .v3-assistant-chip-role{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.v3-assistant-chip-target{background:#ede9fe;color:#5b21b6}
+/* Purple marks @ context (the canvas ring uses the same hue); mixed with theme tokens so it reads in light and dark. */
+.v3-assistant-chip-target{background:color-mix(in srgb,#7c3aed 16%,var(--v3-surface));color:color-mix(in srgb,#7c3aed 72%,var(--v3-ink))}
 .v3-assistant-chip-facts{padding-right:8px;background:var(--v3-tint);color:var(--v3-ink)}
 .v3-assistant-chip button{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:0;border-radius:5px;background:transparent;color:inherit}
 .v3-assistant-composer textarea{min-height:24px;resize:none;border:0;background:transparent;color:var(--v3-ink);font:inherit;font-size:14px;line-height:1.45;padding:2px 4px;outline:none}
