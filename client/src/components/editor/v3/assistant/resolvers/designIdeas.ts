@@ -9,6 +9,8 @@ import { keepCandidate } from '../../../../../lib/v3AssistantApply';
 // The canvas history stores element-array identities. Track origins for the history
 // branch created by Keep so Undo/Redo restores provenance with the artwork.
 type CanvasState = ReturnType<typeof useCanvasStore.getState>;
+// Mirrors the validator limit `cornerRadius: [0, 100]` in hooks/useV3ElementPreview.ts (not exported there).
+const MAX_CORNER_RADIUS = 100;
 const origins = new WeakMap<CanvasState['elements'], CanvasState['canvasOrigin']>();
 useCanvasStore.subscribe((next, previous) => {
   if (!origins.has(previous.elements) && !origins.has(next.elements)) return;
@@ -34,7 +36,7 @@ function fitToCanvas(elements: CanvasState['elements'], from: { width: number; h
     const next = { ...element, x: element.x * scale + dx, y: element.y * scale + dy, width: element.width * scale, height: element.height * scale };
     if (next.type === 'text') next.fontSize *= scale;
     // Keep shapes true to the template: a circular headshot stays circular (Codex review, PR #108).
-    if (typeof (next as { cornerRadius?: unknown }).cornerRadius === 'number') (next as { cornerRadius: number }).cornerRadius *= scale;
+    if (typeof (next as { cornerRadius?: unknown }).cornerRadius === 'number') (next as { cornerRadius: number }).cornerRadius = Math.min(MAX_CORNER_RADIUS, (next as { cornerRadius: number }).cornerRadius * scale);
     if (next.type === 'line') { next.start = point(next.start); next.end = point(next.end); next.control = point(next.control); next.elbowOffset *= scale; }
     return next;
   });
