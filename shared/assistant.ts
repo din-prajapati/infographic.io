@@ -134,3 +134,26 @@ export const assistantFeedbackRequestSchema = z.object({
   reason: z.enum(ASSISTANT_FEEDBACK_REASONS).optional(),
 }).strict().refine(value => value.rating === 'down' || value.reason === undefined, { message: 'A reason goes with a thumbs down only', path: ['reason'] });
 export type AssistantFeedbackRequest = z.infer<typeof assistantFeedbackRequestSchema>;
+
+/**
+ * M-EDIT-10 — server-saved conversations. `thread` is the panel's exported message tree
+ * ({ headId, messages: [{ message, parentId }] }); the server checks its shape and size only.
+ */
+export const ASSISTANT_CONVERSATION_MAX_MESSAGES = 400;
+export const ASSISTANT_CONVERSATION_MAX_BYTES = 1_000_000;
+export const assistantConversationIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,100}$/);
+export const assistantThreadSchema = z.object({
+  headId: z.string().max(200).nullable().optional(),
+  messages: z.array(z.object({
+    message: z.object({ id: z.string().min(1).max(200), role: z.enum(['user', 'assistant', 'system']) }).passthrough(),
+    parentId: z.string().max(200).nullable(),
+  })).max(ASSISTANT_CONVERSATION_MAX_MESSAGES),
+});
+export const assistantConversationSaveSchema = z.object({
+  designId: shortText(100).nullable().optional(),
+  title: shortText(80),
+  thread: assistantThreadSchema,
+}).strict();
+export const assistantConversationRenameSchema = z.object({ title: shortText(80) }).strict();
+export interface AssistantConversationSummary { id: string; title: string; designId: string | null; updatedAt: string; messageCount: number }
+export interface AssistantConversationDetail extends AssistantConversationSummary { thread: z.infer<typeof assistantThreadSchema> }

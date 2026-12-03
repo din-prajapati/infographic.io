@@ -105,7 +105,7 @@ test('TC-06 History: two conversations, switching back restores the first thread
   await p.getByRole('button', { name: 'History' }).click();
   const items = p.getByRole('navigation', { name: 'Conversations' }).getByRole('listitem');
   await expect(items).toHaveText(['second thread', 'first thread']);
-  await items.filter({ hasText: 'first thread' }).getByRole('button').click();
+  await items.filter({ hasText: 'first thread' }).getByRole('button', { name: 'first thread', exact: true }).click();
   await expect(p.getByText('Reply one')).toBeVisible();
   await expect(p.getByText('Reply two')).toHaveCount(0);
 });
@@ -223,4 +223,31 @@ test('TC-11b dark theme: thumbs and reasons use theme tokens', async ({ page }) 
   await expect(chip).toBeVisible();
   expect(await chip.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgb(255, 255, 255)');
   if (process.env.SHOT_DIR) await p.locator('.v3-assistant-message').last().screenshot({ path: `${process.env.SHOT_DIR}/thumbs-dark.png` });
+});
+
+test('TC-12 a conversation is saved on the server and comes back from History after a reload', async ({ page }) => {
+  const store = new Map<string, any>();
+  const { respond } = await setup(page);
+  // Registered after setup(): Playwright picks the most recently added matching route.
+  await page.route('**/api/v1/assistant/conversations**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const id = url.pathname.split('/').pop()!;
+    if (request.method() === 'PUT') { store.set(id, { id, ...request.postDataJSON(), updatedAt: new Date().toISOString() }); return route.fulfill({ json: { id } }); }
+    if (url.pathname.endsWith('/conversations')) return route.fulfill({ json: [...store.values()].map(({ thread, ...rest }) => ({ ...rest, messageCount: thread.messages.length })) });
+    const saved = store.get(id);
+    return saved ? route.fulfill({ json: { ...saved, messageCount: saved.thread.messages.length } }) : route.fulfill({ status: 404, json: {} });
+  });
+  respond(sse([{ type: 'meta', runId: 'run-1' }, { type: 'text', text: 'Saved answer for later.' }, { type: 'done' }]));
+  await openPanel(page);
+  await ask(page, 'remember this one');
+  await expect(panel(page).getByText('Saved answer for later.')).toBeVisible();
+  await expect.poll(() => store.size).toBe(1);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('design-canvas')).toBeVisible();
+  await openPanel(page);
+  await panel(page).getByRole('button', { name: 'History' }).click();
+  await panel(page).getByRole('button', { name: 'remember this one', exact: true }).click();
+  await expect(panel(page).getByText('Saved answer for later.')).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Good reply' })).toBeVisible();
 });

@@ -81,3 +81,19 @@ describe('US-EDIT-023 AC7 per-design conversations', () => {
     expect(s().conversations).toEqual([]);
   });
 });
+
+describe('M-EDIT-10 saved conversations in the store', () => {
+  it('merges server conversations after the session ones without duplicates, and removes one with its thread', async () => {
+    const mod = await import('../useV3Assistant');
+    mod.resetAssistantSession();
+    const local = mod.startConversation('local one');
+    expect(local).toMatch(/^c_[A-Za-z0-9]{8,}$/);
+    mod.mergeConversations([{ id: local, title: 'dup' }, { id: 'c_server000001', title: 'from server' }]);
+    expect(mod.useV3Assistant.getState().conversations).toEqual([{ id: local, title: 'local one' }, { id: 'c_server000001', title: 'from server' }]);
+    mod.saveConversationThread(local, { messages: [] });
+    mod.removeConversation(local);
+    expect(mod.useV3Assistant.getState().conversations.map(c => c.id)).toEqual(['c_server000001']);
+    expect(mod.useV3Assistant.getState().activeId).toBeNull();
+    expect(mod.getConversationThread(local)).toBeUndefined();
+  });
+});

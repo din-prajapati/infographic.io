@@ -74,7 +74,7 @@ describe('AssistantController.run streaming', () => {
     ];
     const service = { run: vi.fn().mockResolvedValue(events(list)) };
     const res = makeRes();
-    await new AssistantController(service as any, {} as any).run(makeReq(), res, validBody as any);
+    await new AssistantController(service as any, {} as any, {} as any).run(makeReq(), res, validBody as any);
 
     expect(res.headers['content-type']).toMatch(/^text\/event-stream/);
     expect(res.headers['cache-control']).toBe('no-cache');
@@ -91,7 +91,7 @@ describe('AssistantController.run streaming', () => {
   it('passes req.user identity, never body ids, to the service', async () => {
     const service = { run: vi.fn().mockResolvedValue(events([{ type: 'done' } as any])) };
     const body = { ...validBody, userId: 'evil', organizationId: 'evil-org' };
-    await new AssistantController(service as any, {} as any).run(makeReq(), makeRes(), body as any);
+    await new AssistantController(service as any, {} as any, {} as any).run(makeReq(), makeRes(), body as any);
     const arg = service.run.mock.calls[0][0];
     expect(arg.user).toMatchObject({ id: 'user-1', organizationId: 'org-1' });
     expect(JSON.stringify(arg.user)).not.toContain('evil');
@@ -103,7 +103,7 @@ describe('AssistantController.run streaming', () => {
     const { NotFoundException } = await import('@nestjs/common');
     const service = { run: vi.fn().mockRejectedValue(new NotFoundException('Property not found')) };
     const res = makeRes();
-    await expect(new AssistantController(service as any, {} as any).run(makeReq(), res, { ...validBody, propertyId: 'p-other' } as any))
+    await expect(new AssistantController(service as any, {} as any, {} as any).run(makeReq(), res, { ...validBody, propertyId: 'p-other' } as any))
       .rejects.toMatchObject({ status: 404 });
     expect(res.write).not.toHaveBeenCalled();
     expect(res.headers['content-type']).toBeUndefined();
@@ -113,14 +113,14 @@ describe('AssistantController.run streaming', () => {
   it('rejects a malformed body with 400 and never calls the service', async () => {
     const service = { run: vi.fn() };
     const bad = { request: { kind: 'action', actionId: 'drop-tables', args: {} }, selection: [], idempotencyKey: 'k' };
-    await expect(new AssistantController(service as any, {} as any).run(makeReq(), makeRes(), bad as any))
+    await expect(new AssistantController(service as any, {} as any, {} as any).run(makeReq(), makeRes(), bad as any))
       .rejects.toMatchObject({ status: 400 });
     expect(service.run).not.toHaveBeenCalled();
   });
   it('rejects a selection over 20 items with 400', async () => {
     const service = { run: vi.fn() };
     const selection = Array.from({ length: 21 }, (_, i) => ({ id: `e${i}`, type: 'text' }));
-    await expect(new AssistantController(service as any, {} as any).run(makeReq(), makeRes(), { ...validBody, selection } as any))
+    await expect(new AssistantController(service as any, {} as any, {} as any).run(makeReq(), makeRes(), { ...validBody, selection } as any))
       .rejects.toMatchObject({ status: 400 });
     expect(service.run).not.toHaveBeenCalled();
   });
@@ -139,7 +139,7 @@ describe('AssistantController.run streaming', () => {
       yield { type: 'done' } as any;
     }
     const service = { run: vi.fn(async (arg: any) => { signal = arg.signal; return slow(); }) };
-    await new AssistantController(service as any, {} as any).run(req, res, validBody as any);
+    await new AssistantController(service as any, {} as any, {} as any).run(req, res, validBody as any);
     expect(signal.aborted).toBe(true);
     expect(res.writes).toHaveLength(1);
     expect(parseSse(res.writes).map(e => e.type)).toEqual(['step']);
@@ -148,7 +148,7 @@ describe('AssistantController.run streaming', () => {
   it('does not abort the signal when the stream completes normally', async () => {
     let signal!: AbortSignal;
     const service = { run: vi.fn(async (arg: any) => { signal = arg.signal; return events([{ type: 'done' } as any]); }) };
-    await new AssistantController(service as any, {} as any).run(makeReq(), makeRes(), validBody as any);
+    await new AssistantController(service as any, {} as any, {} as any).run(makeReq(), makeRes(), validBody as any);
     expect(signal.aborted).toBe(false);
   });
 });
@@ -173,7 +173,7 @@ describe('AssistantController disconnect detection (re-review gap)', () => {
       yield { type: 'done' } as any;
     }
     const service = { run: vi.fn(async (arg: any) => { signal = arg.signal; return stream(); }) };
-    await new AssistantController(service as any, {} as any).run(req, res, validBody as any);
+    await new AssistantController(service as any, {} as any, {} as any).run(req, res, validBody as any);
     expect(abortedMid).toBe(false);
     expect(parseSse(res.writes).map(e => e.type)).toEqual(['step', 'text']);
     expect(signal.aborted).toBe(true);

@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AssistantController } from '../../src/modules/assistant/assistant.controller';
 import { AssistantService } from '../../src/modules/assistant/assistant.service';
 import { AssistantFeedbackService } from '../../src/modules/assistant/assistant-feedback.service';
+import { AssistantConversationsService } from '../../src/modules/assistant/assistant-conversations.service';
 import { ProxyAwareThrottlerGuard } from '../../src/common/guards/proxy-aware-throttler.guard';
 
 const SECRET = 'test-secret';
@@ -48,6 +49,7 @@ class TestJwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   providers: [
     { provide: AssistantService, useValue: stubService },
     { provide: AssistantFeedbackService, useValue: stubFeedback },
+    { provide: AssistantConversationsService, useValue: { list: async () => [] } },
     TestJwtStrategy,
     {
       provide: APP_GUARD,
@@ -127,5 +129,14 @@ describe('POST /assistant/feedback over HTTP (M-EDIT-10)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ rating: 'up' });
     expect(feedbackCalls.at(-1)?.user).toEqual({ id: 'user-1', organizationId: 'org-1' });
+  });
+});
+
+describe('GET /assistant/conversations over HTTP (M-EDIT-10)', () => {
+  it('TC-01 needs a token', async () => {
+    expect((await fetch(`${base}/assistant/conversations`)).status).toBe(401);
+    const ok = await fetch(`${base}/assistant/conversations`, { headers: { authorization: `Bearer ${token}` } });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual([]);
   });
 });
