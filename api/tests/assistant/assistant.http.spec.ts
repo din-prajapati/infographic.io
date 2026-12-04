@@ -33,6 +33,14 @@ const stubService = {
 const feedbackCalls: { user: unknown; body: unknown }[] = [];
 const stubFeedback = { async submit(user: unknown, body: unknown) { feedbackCalls.push({ user, body }); return { rating: 'up' }; } };
 
+const conversationCalls: { method: string; user: unknown; id?: string; body?: unknown }[] = [];
+const stubConversations = {
+  list: async () => [],
+  appendMessage: async (user: unknown, id: string, body: unknown) => { conversationCalls.push({ method: 'append', user, id, body }); return { id: 'u1' }; },
+  continueInPanel: async (user: unknown, id: string, body: unknown) => { conversationCalls.push({ method: 'continue', user, id, body }); return { id: 'panel_0123456789' }; },
+  listRuns: async (user: unknown, designId: unknown) => { conversationCalls.push({ method: 'runs', user, id: String(designId) }); return []; },
+};
+
 @Injectable()
 class TestJwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor() {
@@ -49,7 +57,7 @@ class TestJwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   providers: [
     { provide: AssistantService, useValue: stubService },
     { provide: AssistantFeedbackService, useValue: stubFeedback },
-    { provide: AssistantConversationsService, useValue: { list: async () => [] } },
+    { provide: AssistantConversationsService, useValue: stubConversations },
     TestJwtStrategy,
     {
       provide: APP_GUARD,
@@ -138,5 +146,31 @@ describe('GET /assistant/conversations over HTTP (M-EDIT-10)', () => {
     const ok = await fetch(`${base}/assistant/conversations`, { headers: { authorization: `Bearer ${token}` } });
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual([]);
+  });
+});
+
+describe('M-EDIT-12 conversation routes over HTTP (US-EDIT-054)', () => {
+  const auth = () => ({ authorization: `Bearer ${token}`, 'content-type': 'application/json' });
+  it('TC-01 append, continue and runs need a token and never reach the service without one', async () => {
+    const before = conversationCalls.length;
+    const message = JSON.stringify({ id: 'u1', parentId: null, role: 'user', parts: [] });
+    expect((await fetch(`${base}/assistant/conversations/conv_0123456789/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: message })).status).toBe(401);
+    expect((await fetch(`${base}/assistant/conversations/ask_0123456789/continue`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(401);
+    expect((await fetch(`${base}/assistant/runs?designId=d1`)).status).toBe(401);
+    expect(conversationCalls.length).toBe(before);
+  });
+
+  it('TC-02 with a token they pass the session user and org, not body ids', async () => {
+    const append = await fetch(`${base}/assistant/conversations/conv_0123456789/messages`, { method: 'POST', headers: auth(), body: JSON.stringify({ id: 'u1', parentId: null, role: 'user', parts: [], userId: 'user-2' }) });
+    expect(append.status).toBe(200);
+    const handoff = await fetch(`${base}/assistant/conversations/ask_0123456789/continue`, { method: 'POST', headers: auth(), body: JSON.stringify({ targetId: 'panel_0123456789' }) });
+    expect(handoff.status).toBe(200);
+    const runs = await fetch(`${base}/assistant/runs?designId=d1&surface=quick-edit`, { headers: auth() });
+    expect(runs.status).toBe(200);
+    expect(conversationCalls.slice(-3).map(call => [call.method, call.user, call.id])).toEqual([
+      ['append', { id: 'user-1', organizationId: 'org-1' }, 'conv_0123456789'],
+      ['continue', { id: 'user-1', organizationId: 'org-1' }, 'ask_0123456789'],
+      ['runs', { id: 'user-1', organizationId: 'org-1' }, 'd1'],
+    ]);
   });
 });
