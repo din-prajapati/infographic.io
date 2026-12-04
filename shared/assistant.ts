@@ -25,8 +25,19 @@ export const ASSISTANT_CREDITS: Readonly<Record<AssistantActionId, number>> = {
 /** Actions that change the whole design; Quick edit hands these over to the panel instead of running them. */
 export const ASSISTANT_WHOLE_DESIGN_ACTIONS: ReadonlySet<AssistantActionId> = new Set(['design-ideas', 'make-version', 'generate-background']);
 
-export const ASSISTANT_SURFACES = ['panel', 'quick-edit'] as const;
+/** Where a run started. `ask` (US-EDIT-059) is a ✦ Ask on one element; like a quick edit it records its element. */
+export const ASSISTANT_SURFACES = ['panel', 'quick-edit', 'ask'] as const;
 export type AssistantSurface = (typeof ASSISTANT_SURFACES)[number];
+/** Surfaces that act on one element: they record it on the run and hand whole-design actions over. */
+export const ASSISTANT_ELEMENT_SURFACES: ReadonlySet<AssistantSurface> = new Set(['quick-edit', 'ask']);
+
+/**
+ * US-EDIT-059 (board C2-5) — typed words that reach beyond one element ("make the whole poster warmer"). An Ask hands
+ * these over without a model call and offers "Only the {element}" instead.
+ */
+export const BEYOND_ELEMENT_WORDING =
+  /\b(?:whole|entire|overall|full)\s+(?:poster|design|flyer|layout|page|creative|thing|image|post)\b|\beverything\b|\ball\s+(?:the\s+)?(?:text|texts|elements|colou?rs|fonts)\b|\b(?:rest|all)\s+of\s+the\s+(?:poster|design|flyer|layout|page)\b/i;
+export const reachesBeyondElement = (text: string): boolean => BEYOND_ELEMENT_WORDING.test(text);
 
 /** Quick edit wording modes for rewrite-text; `translate:<language>` takes one of REWRITE_TEXT_LANGUAGES. */
 export const REWRITE_TEXT_LANGUAGES = ['हिन्दी', 'मराठी', 'ગુજરાતી', 'Hinglish'] as const;
