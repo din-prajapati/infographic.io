@@ -57,8 +57,10 @@ test('TC-04 send streams steps + text, paid pill shows cost on Send, Stop aborts
   api.respond(sse([{ type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Picking a palette' }, { type: 'text', text: 'Here is a warmer take' }, { type: 'done' }]));
   await ask(page, 'make it warmer');
   const p = panel(page);
-  await expect(p.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveText(['Reading your request', 'Picking a palette']);
   await expect(p.getByText('Here is a warmer take')).toBeVisible();
+  // M-EDIT-11: settled steps fold into "Done · N steps"; the list opens on click.
+  await p.getByText('Done · 2 steps').click();
+  await expect(p.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveText(['Reading your request', 'Picking a palette']);
   await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toHaveCount(0);
   expect(api.runs[0]).toMatchObject({ designId: id, surface: 'panel', request: { kind: 'message', text: 'make it warmer' } });
   expect(JSON.stringify(api.runs[0])).not.toMatch(/900000|Lake Road/);

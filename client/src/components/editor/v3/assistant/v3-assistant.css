@@ -221,3 +221,40 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-mention-text span{font-size:11px;color:var(--v3-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3-assistant-chip-reference{background:var(--v3-tint);color:var(--v3-ink)}
 .v3-assistant-panel .v3-assistant-chip button.v3-assistant-chip-role{width:auto;padding:0 4px;height:18px;border-radius:4px;background:color-mix(in srgb,currentColor 12%,transparent)}
+/* M-EDIT-11 G: the canvas preview pill and added-element outlines. */
+.v3-preview-pill{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);padding:6px 6px 6px 12px;border:1px solid var(--v3-border);border-radius:999px;background:var(--v3-surface);color:var(--v3-ink);box-shadow:var(--v3-shadow);font-size:13px}
+.v3-preview-pill-dot{flex-shrink:0;width:8px;height:8px;border-radius:50%;background:#7c3aed}
+.v3-preview-pill-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v3-muted)}
+.v3-preview-pill-text strong{color:var(--v3-ink);font-weight:600}
+.v3-preview-pill button{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;height:30px;padding:0 12px;border:1px solid var(--v3-border);border-radius:15px;background:var(--v3-surface);color:var(--v3-ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.v3-preview-pill button svg{width:14px;height:14px}
+.v3-preview-pill .v3-preview-pill-keep{border-color:var(--v3-accent);background:var(--v3-accent);color:var(--v3-on-accent)}
+.v3-preview-pill button:focus-visible{outline:2px solid var(--v3-accent);outline-offset:2px}
+[data-v3-added=true]{outline:2px dashed #16a34a!important;outline-offset:4px!important}
+@media(max-width:767px){.v3-preview-pill{bottom:calc(var(--v3-sheet-height,0px) + 12px)}.v3-preview-pill-text{font-size:12px}}
+/* M-EDIT-11 B/F: thread details. */
+.v3-assistant-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-assistant-steps-done{font-size:12px;color:var(--v3-muted)}
+.v3-assistant-steps-done summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;padding:2px 0}
+.v3-assistant-steps-done summary::-webkit-details-marker{display:none}
+.v3-assistant-steps-done summary svg{width:14px;height:14px}
+.v3-assistant-steps-done summary svg:first-child{color:var(--v3-pass-ink,#15803d)}
+.v3-assistant-steps-done[open] summary svg:last-child{transform:rotate(180deg)}
+.v3-assistant-steps-done summary:focus-visible{outline:2px solid var(--v3-accent);outline-offset:2px;border-radius:4px}
+.v3-assistant-user-context{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin-bottom:4px}
+.v3-assistant-user-context .v3-assistant-chip{font-size:11px}
+.v3-assistant-edited{font-size:11px;color:var(--v3-muted)}
+.v3-assistant-panel .v3-assistant-regenerate{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--v3-muted);cursor:pointer}
+.v3-assistant-panel .v3-assistant-regenerate:hover{background:var(--v3-hover);color:var(--v3-ink)}
+.v3-assistant-regenerate svg{width:14px;height:14px}
+.v3-assistant-translate{position:relative;display:inline-flex}
+.v3-assistant-translate>button svg{width:12px;height:12px;margin-left:2px}
+.v3-assistant-translate-menu{position:absolute;bottom:calc(100% + 4px);left:0;z-index:5;display:grid;min-width:170px;padding:4px;border:1px solid var(--v3-border);border-radius:10px;background:var(--v3-surface);box-shadow:var(--v3-shadow)}
+.v3-assistant-panel .v3-assistant-translate-menu button{justify-content:flex-start;border:0;border-radius:6px;background:transparent;text-align:left}
+.v3-assistant-panel .v3-assistant-translate-menu button:hover{background:var(--v3-hover)}
+/* Selected-element chip: blue, distinct from the purple @ mention ring. */
+.v3-assistant-panel .v3-assistant-chip.v3-assistant-chip-target{background:#dbeafe;border-color:#93c5fd;color:#1e40af}
+.v3-assistant-panel .v3-assistant-chip.v3-assistant-chip-target .v3-assistant-chip-role{color:#2563eb}
+.v3-editor[data-theme=dark] .v3-assistant-chip.v3-assistant-chip-target,.dark .v3-assistant-chip.v3-assistant-chip-target{background:#1e3a8a;border-color:#1d4ed8;color:#dbeafe}
+.v3-editor[data-theme=dark] .v3-assistant-chip.v3-assistant-chip-target .v3-assistant-chip-role,.dark .v3-assistant-chip.v3-assistant-chip-target .v3-assistant-chip-role{color:#93c5fd}
+.v3-assistant-chip-sent{padding-right:8px;background:color-mix(in srgb,#7c3aed 12%,var(--v3-surface));color:color-mix(in srgb,#7c3aed 72%,var(--v3-ink))}
