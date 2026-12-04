@@ -474,6 +474,10 @@ model AssistantRun {
   credits        Int                 @default(0)
   latencyMs      Int?
   idempotencyKey String
+  /// M-EDIT-12 (ADR-005) — the conversation a panel or Ask run belongs to; null for quick edits.
+  conversationId String?
+  /// M-EDIT-12 (ADR-005) — the one element a quick edit changed, for Quick edits in History.
+  elementId      String?
   createdAt      DateTime            @default(now())
   finishedAt     DateTime?
   feedback       AssistantFeedback[]
@@ -481,6 +485,7 @@ model AssistantRun {
   @@index([userId, createdAt])
   @@index([organizationId, createdAt])
   @@index([userId, idempotencyKey])
+  @@index([userId, designId, createdAt])
 }
 
 /// M-EDIT-10 — thumbs up / down on one Assistant run. One row per user per run; a second vote replaces the first.
@@ -499,19 +504,53 @@ model AssistantFeedback {
   @@index([userId])
 }
 
-/// M-EDIT-10 — a saved Assistant conversation, private to its user. `thread` is the panel's exported
-/// message tree (messages with parentId, so edited-message branches survive a reload).
+/// M-EDIT-10 — a saved Assistant conversation, private to its user.
+/// M-EDIT-12 (ADR-005) — messages are rows in AssistantMessage. `thread` is the legacy exported message tree,
+/// kept only for conversations saved before M-EDIT-12 and converted to rows on their first appended message.
 model AssistantConversation {
-  id             String   @id
+  id             String             @id
   userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   organizationId String?
   designId       String?
   title          String
-  thread         Json
-  messageCount   Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  thread         Json?
+  messageCount   Int                @default(0)
+  surface        String             @default("panel") // panel | ask
+  status         String             @default("open") // open | kept | discarded | continued
+  currentLeafId  String?
+  /// Ask anchor: the element the ✦ marker sits on, and the marker's position on the design.
+  elementId      String?
+  anchorX        Float?
+  anchorY        Float?
+  /// Ask handed over to the panel: the panel conversation it continued in.
+  continuedInId  String?
+  messages       AssistantMessage[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   @@index([userId, designId, updatedAt])
+  @@index([userId, designId, surface, status])
+}
+
+/// M-EDIT-12 (ADR-005) — one message in an Assistant conversation. A tree via parentId: an edited message is a
+/// sibling branch, and the visible chat is the path from the root to the conversation's currentLeafId.
+model AssistantMessage {
+  id             String
+  conversationId String
+  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  parentId       String?
+  role           String // user | assistant | system
+  /// Typed content parts. A result part holds the design operations themselves, never images.
+  parts          Json
+  /// What was asked for (action, skill, mentions), when the message started a run.
+  request        Json?
+  runId          String?
+  /// Bookkeeping: { from } when copied by an Ask handoff, legacy fields when converted from a thread.
+  meta           Json?
+  createdAt      DateTime              @default(now())
+
+  @@id([conversationId, id])
+  @@index([conversationId, createdAt])
+  @@index([conversationId, parentId])
 }
