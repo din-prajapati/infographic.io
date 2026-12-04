@@ -409,7 +409,9 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event)) return;
       const keys = keysRef.current;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); keys.pickVariant(keys.index + (event.key === 'ArrowLeft' ? -1 : 1)); return; }
-      if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); keys.keep(); return; }
+      // Enter keeps, even with focus still on the chip that ran the action (it must not run it again); only the bar's
+      // own buttons keep their Enter.
+      if (event.key === 'Enter' && !(event.target instanceof Element && event.target.closest('[data-v3-quick-edit] button'))) { event.preventDefault(); keys.keep(); return; }
       if ((event.key === 'b' || event.key === 'B') && !event.repeat && !holdingRef.current) {
         event.preventDefault();
         holdingRef.current = true; setHolding(true);
