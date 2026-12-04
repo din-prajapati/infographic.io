@@ -466,7 +466,7 @@ model AssistantRun {
   organizationId String?
   organization   Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   designId       String?
-  surface        String // panel | quick-edit
+  surface        String // panel | quick-edit | ask
   requestKind    String // message | action | skill
   skillId        String?
   actionId       String?
