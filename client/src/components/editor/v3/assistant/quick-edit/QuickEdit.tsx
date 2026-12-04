@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronDown, MoreHorizontal, Sparkles } from 'lucide-react';
 import type { CanvasElement, TextElement, ImageElement } from '../../../../../lib/canvasTypes';
 import { brightenPatch, warmerPatch, focalPointToCrop } from '../../../../../lib/v3PhotoAdjust';
 import { measureTextElementHeight } from '../../../../../lib/canvasExport';
@@ -21,6 +21,7 @@ import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from '../quickEditEvent
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
 import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
+import { fitTopActions, topActions } from './aiActions';
 import './v3-quick-edit.css';
 
 export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
@@ -69,7 +70,14 @@ const optionCost = (option: QuickEditOption) => isLocalOption(option) || !isPaid
 const lastUsedByKind = new Map<string, string>();
 const kindOf = (element: CanvasElement, linked: boolean) => element.type === 'text' ? (linked ? 'linked-text' : 'text') : 'photo';
 
-export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; onOpenListing?: () => void }) {
+/**
+ * US-EDIT-056 (C2-1): `view="bar"` is the toolbar's ✦ AI mode (top actions, Again, describe box, ⋯ All AI actions);
+ * `view="headless"` keeps Quick edit listening in Design mode, so panel chips, the export check and History's Again can
+ * still run an action on the selected element. Either way the result shows with Keep / Discard.
+ */
+export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth = 1000 }: {
+  element: CanvasElement; onOpenListing?: () => void; view?: 'bar' | 'headless'; barWidth?: number;
+}) {
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
   const detached = useV3ListingStore(state => !!state.snapshot.detached?.includes(element.id));
   // A detached element is free text again, whatever stale slot or binding it still carries.
@@ -90,7 +98,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const [lastUsed, setLastUsed] = useState<string | null>(() => lastUsedByKind.get(kindOf(element, false)) ?? null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const run = useRef<AbortController | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -123,7 +131,6 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   useEffect(() => { setLastUsed(lastUsedByKind.get(kindOf(element, !!linkedSlot)) ?? null); }, [element, linkedSlot]);
   useEffect(() => () => { run.current?.abort(); clearElementPreview(element.id); }, [element.id]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
-  useEffect(() => { if (open) input.current?.focus(); }, [open]);
 
   // Under the element (or the artboard when the element is tall); above it when there is no room; always inside the viewport.
   useLayoutEffect(() => {
@@ -204,7 +211,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     const controller = new AbortController();
     run.current = controller;
     clearElementPreview(element.id);
-    setBusy(true); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null); input.current?.focus();
+    setBusy(true); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null);
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_TIMEOUT_MS);
     const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
@@ -318,6 +325,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const submit = () => {
     const text = prompt.trim();
     if (!text || busy) return;
+    // The describe box lives in the toolbar; its result, notice or error shows in the result box.
+    setOpen(true);
     if (element.type === 'image') {
       if (element.icon) return;
       // Photo typing never reaches the general image/model router.
@@ -332,7 +341,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     }
     void send({ kind: 'message', text });
   };
-  const pick = (index: number) => {
+  const pickVariant = (index: number) => {
     if (!result) return;
     previewElementPatch(element.id, { content: result.variants[index].content });
     setResult({ ...result, index });
@@ -379,99 +388,103 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     return () => window.removeEventListener(QUICK_EDIT_RUN_EVENT, onRun);
   }, [active, element.id]);
   const lastOption = lastUsed ? optionByLabel(lastUsed) : undefined;
-  // "/" or Ctrl/Cmd+K opens Quick edit for the selected element (never while typing).
-  const openBox = useRef<() => void>(() => {});
-  openBox.current = () => { setCaret(null); setOpen(true); requestAnimationFrame(() => input.current?.focus()); };
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (event.defaultPrevented || target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
-      const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
-      const commandK = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k';
-      if (!slash && !commandK) return;
-      event.preventDefault();
-      openBox.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [active]);
-  // The caret beside the button: the common edits for this element, one click each.
-  const [caret, setCaret] = useState<{ left: number; top: number } | null>(null);
-  const [subOpen, setSubOpen] = useState(false);
-  const caretRef = useRef<HTMLButtonElement>(null);
-  const toggleCaret = () => {
-    if (caret) { setCaret(null); return; }
-    const rect = caretRef.current?.getBoundingClientRect();
-    setSubOpen(false);
-    setCaret(rect ? { left: Math.max(8, Math.min(rect.left, window.innerWidth - 248)), top: rect.bottom + 6 } : { left: 12, top: 60 });
+
+  // US-EDIT-056 (C2-1): the AI bar's menus (Translate ▾ and ⋯ All AI actions) open below their button, inside the viewport.
+  const [barMenu, setBarMenu] = useState<{ kind: 'all' | 'translate'; left: number; top: number } | null>(null);
+  const allRef = useRef<HTMLButtonElement>(null);
+  const translateRef = useRef<HTMLButtonElement>(null);
+  const toggleMenu = (kind: 'all' | 'translate') => {
+    if (barMenu?.kind === kind) { setBarMenu(null); return; }
+    const rect = (kind === 'all' ? allRef : translateRef).current?.getBoundingClientRect();
+    setBarMenu(rect ? { kind, left: Math.max(8, Math.min(rect.left, window.innerWidth - 268)), top: rect.bottom + 6 } : { kind, left: 12, top: 60 });
   };
-  const caretOptions: QuickEditOption[] = element.type === 'image'
-    ? allOptions
-    : (['Shorter', 'More premium', 'Fit to box'].map(optionByLabel).filter(Boolean) as QuickEditOption[]);
+  const closeMenu = (focus = true) => {
+    const kind = barMenu?.kind;
+    setBarMenu(null);
+    if (focus) (kind === 'translate' ? translateRef : allRef).current?.focus();
+  };
   const languages = !linkedSlot && element.type === 'text' ? QUICK_EDIT_MENUS.text.find(menu => menu.label === 'Language')?.options ?? [] : [];
   const askInAssistant = () => {
-    setCaret(null);
+    setBarMenu(null);
     reset();
     openAssistant({ draft: `Change the selected ${element.name?.trim() || (element.type === 'image' ? 'photo' : 'text')}: ` });
   };
-  const pickFromCaret = (option: QuickEditOption) => { setCaret(null); runOption(option); };
-  const linkedValue = element.type === 'text' ? element.content : '';
+  const pick = (option: QuickEditOption) => { setBarMenu(null); runOption(option); };
   const current = result?.variants[result.index];
+  const overflows = element.type === 'text' && !linkedSlot && overflowsBox(element, element.content);
+  const chips = fitTopActions(topActions({ type: element.type, icon: element.type === 'image' ? element.icon : undefined, linked: !!linkedSlot, overflows }), barWidth);
+
+  const bar = view === 'bar' && <div className="v3-ai-bar" data-v3-ai-bar
+    onKeyDown={event => {
+      if (event.key !== 'Escape') return;
+      // Esc closes an open menu, then an unkept preview; only then does the toolbar go back to Design.
+      if (barMenu) { event.preventDefault(); event.stopPropagation(); closeMenu(); return; }
+      if (open) { event.preventDefault(); event.stopPropagation(); reset(); }
+    }}>
+    {chips.map(chip => {
+      if (chip.type === 'listing') return <button key="listing" type="button" className="v3-ai-link" onClick={openListing}>Change in Listing →</button>;
+      if (chip.type === 'translate') return languages.length > 0 && <button key="translate" ref={translateRef} type="button" className="v3-ai-chip"
+        aria-haspopup="menu" aria-expanded={barMenu?.kind === 'translate'} onClick={() => toggleMenu('translate')}>Translate<ChevronDown aria-hidden="true" /></button>;
+      const option = optionByLabel(chip.label);
+      return option && <button key={chip.label} type="button" className="v3-ai-chip" onClick={() => runOption(option)}>
+        {optionLabel(option)}{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>;
+    })}
+    {lastOption && <button type="button" className="v3-ai-again" title="Repeat your last action on this element" onClick={() => runOption(lastOption)}>↻ Again: {optionLabel(lastOption)}</button>}
+    <form className="v3-ai-describe" onSubmit={event => { event.preventDefault(); submit(); }}>
+      <input ref={input} type="text" data-v3-ai-describe aria-label="Describe a change" placeholder={linkedSlot ? 'Describe how it should look…' : 'Describe a change…'}
+        value={prompt} maxLength={500} disabled={busy} onChange={event => setPrompt(event.target.value)} />
+      <kbd aria-hidden="true">/</kbd>
+    </form>
+    <button ref={allRef} type="button" className="v3-ai-all" aria-label="All AI actions" title="All AI actions" aria-haspopup="menu" aria-expanded={barMenu?.kind === 'all'}
+      onClick={() => toggleMenu('all')}><MoreHorizontal aria-hidden="true" /></button>
+  </div>;
+
+  const menu = barMenu && host && createPortal(<div className="v3-ai-menu" role="menu" aria-label={barMenu.kind === 'all' ? 'All AI actions' : 'Translate'} style={{ left: barMenu.left, top: barMenu.top }}
+    onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+    onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(); return; }
+      if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
+      const index = items.indexOf(document.activeElement as HTMLButtonElement);
+      event.preventDefault();
+      items[(index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]?.focus();
+    }}
+    onBlur={event => {
+      const next = event.relatedTarget as Node | null;
+      if (!event.currentTarget.contains(next) && next !== allRef.current && next !== translateRef.current) closeMenu(false);
+    }}>
+    {barMenu.kind === 'translate'
+      ? languages.map((option, index) => <button key={option.label} type="button" role="menuitem" autoFocus={index === 0} onClick={() => pick(option)}>{option.label}</button>)
+      : <>
+        {linkedSlot && element.type === 'image' && !element.icon && <p className="v3-ai-menu-note">{PHOTO_GUARD}</p>}
+        {menus.map((group, groupIndex) => <div key={group.label} role="group" aria-label={group.label} className="v3-ai-menu-group">
+          <span className="v3-ai-menu-heading" aria-hidden="true">{group.label}</span>
+          {group.options.map((option, index) => <button key={option.label} type="button" role="menuitem" autoFocus={groupIndex === 0 && index === 0} disabled={busy}
+            onClick={() => pick(option)}><span>{optionLabel(option)}</span>{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>)}
+        </div>)}
+        {linkedSlot && element.type === 'text' && <div role="group" aria-label="Wording" className="v3-ai-menu-group">
+          <span className="v3-ai-menu-heading" aria-hidden="true">Wording</span>
+          <button type="button" role="menuitem" disabled aria-disabled="true" title="This text comes from your listing"><span>Rewrite · linked to Listing</span></button>
+        </div>}
+        <div role="separator" />
+        <button type="button" role="menuitem" autoFocus={menus.length === 0} onClick={askInAssistant}><span>Whole design? Ask Assistant</span><span aria-hidden="true">→</span></button>
+      </>}
+  </div>, host);
 
   return <>
-    <span className="v3-quick-edit-split">
-      <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit (/ or Ctrl+K)" aria-haspopup="dialog" aria-expanded={open}
-        onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
-      <button ref={caretRef} type="button" className="v3-quick-edit-caret" aria-label="Suggested edits" title="Suggested edits" aria-haspopup="menu" aria-expanded={!!caret}
-        onClick={toggleCaret}><ChevronDown /></button>
-    </span>
-    {caret && host && createPortal(<div className="v3-quick-edit-caret-menu" role="menu" aria-label="Suggested edits" style={caret}
-      onPointerDown={event => event.stopPropagation()}
-      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setCaret(null); caretRef.current?.focus(); } }}
-      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== caretRef.current) setCaret(null); }}>
-      <button type="button" role="menuitem" autoFocus onClick={() => openBox.current()}><span>Quick edit…</span><kbd>/</kbd></button>
-      {lastOption && <button type="button" role="menuitem" className="v3-quick-edit-last" onClick={() => pickFromCaret(lastOption)}><span>Again: {optionLabel(lastOption)}</span></button>}
-      <div role="separator" />
-      {caretOptions.map(option => <button key={option.label} type="button" role="menuitem" onClick={() => pickFromCaret(option)}>
-        <span>{optionLabel(option)}</span>{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>)}
-      {languages.length > 0 && <div className="v3-quick-edit-sub">
-        <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={subOpen} onClick={() => setSubOpen(value => !value)}><span>Translate</span><ChevronRight /></button>
-        {subOpen && <div role="menu" aria-label="Translate">{languages.map(option => <button key={option.label} type="button" role="menuitem" onClick={() => pickFromCaret(option)}><span>{option.label}</span></button>)}</div>}
-      </div>}
-      <div role="separator" />
-      <button type="button" role="menuitem" onClick={askInAssistant}><span>Ask in Assistant</span><span aria-hidden="true">→</span></button>
-    </div>, host)}
+    <span ref={trigger} className="v3-quick-edit-anchor" hidden />
+    {bar}
+    {menu}
     {open && host && createPortal(
       <div ref={boxRef} className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
         onKeyDown={event => {
           if (event.key !== 'Escape') return;
           event.preventDefault(); event.stopPropagation();
-          if (menuOpen) { setMenuOpen(null); return; }
-          reset(); trigger.current?.focus();
+          reset(); input.current?.focus();
         }}>
         <div className="v3-quick-edit-head"><Sparkles aria-hidden="true" /><span>Quick edit · {element.name?.trim() || (element.type === 'text' ? 'Text' : 'Photo')}</span></div>
-        {lastOption && !result && !fitResult && !photoResult && !busy && <button type="button" className="v3-quick-edit-again" onClick={() => runOption(lastOption)}>Again: {optionLabel(lastOption)}</button>}
-        {linkedSlot && element.type === 'image' && !element.icon ? <div className="v3-quick-edit-guard"><p>{PHOTO_GUARD}</p></div> : linkedSlot && element.type === 'text' ? <div className="v3-quick-edit-guard">
-          <p><strong>{linkedValue || 'This'}</strong> comes from your listing. I can change how it looks, not what it says.</p>
-          <button type="button" className="v3-quick-edit-link" onClick={openListing}>Open Listing</button>
-        </div> : null}
-        {menus.length > 0 && <div className="v3-quick-edit-menus">
-          {menus.map(menu => <div key={menu.label} className="v3-quick-edit-menu">
-            <button type="button" aria-label={menu.label} aria-haspopup="menu" aria-expanded={menuOpen === menu.label} disabled={busy}
-              onClick={() => setMenuOpen(menuOpen === menu.label ? null : menu.label)}>{menu.label}</button>
-            {menuOpen === menu.label && <div role="menu" aria-label={menu.label}>
-              {menu.options.map(option => <button key={option.label} type="button" role="menuitem"
-                onClick={() => runOption(option)}>{optionLabel(option)}{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>)}
-            </div>}
-          </div>)}
-        </div>}
-        <form className="v3-quick-edit-prompt" onSubmit={event => { event.preventDefault(); submit(); }}>
-          <input ref={input} type="text" aria-label="Quick edit request" placeholder={linkedSlot ? 'Describe how it should look' : 'Describe the change'}
-            value={prompt} maxLength={500} onChange={event => setPrompt(event.target.value)} />
-          <button type="submit" className="v3-quick-edit-run" disabled={busy || !prompt.trim()}>{busy ? 'Working…' : runPaid ? `Run · ${credits}` : 'Run'}</button>
-        </form>
+        {busy && <p className="v3-quick-edit-notice" role="status">Working…</p>}
         {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
         {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
         {photoRetry && notice === PHOTO_ERROR && !busy && <button type="button" onClick={() => void adjustPhoto(photoRetry)}>Try again</button>}
@@ -480,7 +493,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
         {result && current && <>
           {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button></p>}
           <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
-            costLabel={credits} steps={[]} stale={false} onPick={pick} onKeep={keep} onDiscard={reset} onRetry={reset} />
+            costLabel={credits} steps={[]} stale={false} onPick={pickVariant} onKeep={keep} onDiscard={reset} onRetry={reset} />
         </>}
         {fitResult && <ResultCard title="Fit to box" variants={fitCards} activeIndex={0} changed={['Text size']} notTouched={['Box size', 'Everything else']}
           costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={fit} />}

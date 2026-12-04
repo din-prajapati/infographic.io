@@ -16,9 +16,6 @@
 .v3-quick-edit-notice{color:var(--v3-muted)}
 .v3-quick-edit-toast{position:fixed;z-index:40;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(480px,calc(100vw - 24px));margin:0;padding:10px 14px;border-radius:10px;background:var(--v3-ink);color:var(--v3-surface);box-shadow:var(--v3-shadow);font-size:13px}
 
-/* M-EDIT-09: the toolbar keeps one compact Quick edit button (its width is part of the toolbar's overflow budget); the box adds "Again". */
-.v3-editor .v3-element-toolbar .v3-quick-edit-trigger{background:var(--v3-accent);color:var(--v3-on-accent);border-color:var(--v3-accent)}
-.v3-editor .v3-element-toolbar .v3-quick-edit-trigger:hover{background:var(--v3-accent);filter:brightness(1.08)}
 .v3-quick-edit .v3-quick-edit-again{justify-self:start;border-color:var(--v3-tint-border);background:var(--v3-tint);font-size:12px}
 .v3-quick-edit-head{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
 .v3-quick-edit-head svg{width:15px;height:15px;color:var(--v3-accent)}
@@ -31,19 +28,37 @@
 .v3-quick-edit .v3-result-options button{justify-content:flex-start;width:100%;min-height:38px;padding:8px 10px;border-radius:9px;text-align:left;white-space:normal;line-height:1.4}
 .v3-quick-edit .v3-quick-edit-link{justify-self:start;padding:0;min-height:0;border:0;background:transparent;color:var(--v3-accent);font-weight:600}
 .v3-quick-edit .v3-cost{font-size:11px;color:var(--v3-warn-ink)}
-/* M-EDIT-11 I: split button (Quick edit + suggested edits caret) and its menu; "Again" lives in the menu so the toolbar keeps its overflow budget. */
-.v3-quick-edit-split{display:inline-flex;align-items:stretch}
-.v3-editor .v3-element-toolbar .v3-quick-edit-caret{display:inline-grid;place-items:center;width:24px;padding:0;border:1px solid var(--v3-accent);border-left-color:color-mix(in srgb,var(--v3-on-accent) 35%,var(--v3-accent));border-radius:0 8px 8px 0;background:var(--v3-accent);color:var(--v3-on-accent);cursor:pointer}
-.v3-quick-edit-caret svg{width:14px;height:14px}
-.v3-quick-edit-caret-menu{position:fixed;z-index:31;display:grid;gap:2px;width:240px;padding:6px;border:1px solid var(--v3-border);border-radius:12px;background:var(--v3-surface);color:var(--v3-ink);box-shadow:var(--v3-shadow);font-family:var(--v3-font);font-size:13px}
-.v3-quick-edit-caret-menu button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:32px;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.v3-quick-edit-caret-menu button:hover,.v3-quick-edit-caret-menu button:focus-visible{background:var(--v3-hover);outline:none}
-.v3-quick-edit-caret-menu button svg{width:14px;height:14px}
-.v3-quick-edit-caret-menu kbd{padding:0 5px;border:1px solid var(--v3-border);border-radius:4px;font:inherit;font-size:11px;color:var(--v3-muted)}
-.v3-quick-edit-caret-menu [role=separator]{height:1px;margin:4px 2px;background:var(--v3-border)}
-.v3-quick-edit-sub [role=menu]{display:grid;gap:2px;padding-left:12px}
-.v3-quick-edit-caret-menu .v3-cost{font-size:11px;color:var(--v3-warn-ink)}
-.v3-editor .v3-element-toolbar .v3-quick-edit-split .v3-quick-edit-trigger{border-radius:8px 0 0 8px}
-.v3-quick-edit-caret-menu .v3-quick-edit-last{color:var(--v3-accent);font-weight:600}
-/* Below 1280px the toolbar has no room for the caret: the icon alone (and / or Ctrl+K) opens Quick edit, as before. */
-@media(max-width:1279px){.v3-editor .v3-element-toolbar .v3-quick-edit-caret{display:none}.v3-editor .v3-element-toolbar .v3-quick-edit-split .v3-quick-edit-trigger{border-radius:8px}}
+/* US-EDIT-056 (board C2-1): one toolbar, Design | ✦ AI. AI mode swaps the bar's contents; the bar never wraps. */
+.v3-toolbar-mode{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--v3-hover);flex-shrink:0}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode button{display:inline-flex;align-items:center;gap:5px;height:30px;min-width:0;padding:0 11px;border:0;border-radius:7px;background:transparent;color:var(--v3-muted);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode button svg{width:12px;height:12px}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode button[aria-checked=true]:first-child{background:var(--v3-surface);color:var(--v3-ink);box-shadow:0 1px 2px var(--v3-border)}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode button[aria-checked=true]:last-child{background:var(--v3-accent);color:var(--v3-on-accent)}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode button[aria-checked=false]:last-child{color:var(--v3-accent)}
+.v3-ai-bar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;padding-left:2px}
+.v3-editor .v3-element-toolbar .v3-ai-bar button{flex-shrink:0;white-space:nowrap}
+.v3-editor .v3-element-toolbar .v3-ai-chip,.v3-editor .v3-element-toolbar .v3-ai-again,.v3-editor .v3-element-toolbar .v3-ai-link{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:999px;font:inherit;font-size:12px;cursor:pointer}
+.v3-editor .v3-element-toolbar .v3-ai-chip{border:1px solid var(--v3-tint-border);background:var(--v3-surface);color:var(--v3-accent)}
+.v3-editor .v3-element-toolbar .v3-ai-chip:first-child{border-color:var(--v3-accent);background:var(--v3-accent);color:var(--v3-on-accent);font-weight:600}
+.v3-editor .v3-element-toolbar .v3-ai-chip svg{width:12px;height:12px}
+.v3-editor .v3-element-toolbar .v3-ai-again{border:1px dashed var(--v3-tint-border);background:transparent;color:var(--v3-accent)}
+.v3-editor .v3-element-toolbar .v3-ai-link{border:0;background:transparent;color:var(--v3-accent);font-weight:600;text-decoration:underline}
+.v3-editor .v3-element-toolbar .v3-ai-chip:hover,.v3-editor .v3-element-toolbar .v3-ai-again:hover{background:var(--v3-tint)}
+.v3-editor .v3-element-toolbar .v3-ai-chip:first-child:hover{background:var(--v3-accent);filter:brightness(1.08)}
+.v3-ai-describe{display:flex;align-items:center;gap:6px;flex:1 1 180px;min-width:120px;max-width:240px;height:30px;padding:0 6px 0 10px;border:1px solid var(--v3-tint-border);border-radius:8px;background:var(--v3-surface)}
+.v3-ai-describe:focus-within{outline:2px solid var(--v3-accent);outline-offset:1px}
+.v3-ai-describe input{flex:1;min-width:0;border:0;background:transparent;color:var(--v3-ink);font:inherit;font-size:12px;outline:none}
+.v3-ai-describe input::placeholder{color:var(--v3-muted)}
+.v3-ai-describe kbd{padding:0 5px;border:1px solid var(--v3-border);border-radius:4px;font:inherit;font-size:10px;color:var(--v3-muted)}
+.v3-editor .v3-element-toolbar .v3-ai-all{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--v3-accent);cursor:pointer}
+.v3-editor .v3-element-toolbar .v3-ai-all:hover{background:var(--v3-hover)}
+.v3-ai-all svg{width:16px;height:16px}
+.v3-ai-menu{position:fixed;z-index:31;display:grid;gap:2px;width:260px;max-height:60vh;overflow:auto;padding:6px;border:1px solid var(--v3-border);border-radius:12px;background:var(--v3-surface);color:var(--v3-ink);box-shadow:var(--v3-shadow);font-family:var(--v3-font);font-size:13px}
+.v3-ai-menu-group{display:grid;gap:2px}
+.v3-ai-menu-heading{padding:6px 10px 2px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--v3-muted)}
+.v3-ai-menu button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:32px;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.v3-ai-menu button:hover:not(:disabled),.v3-ai-menu button:focus-visible{background:var(--v3-hover);outline:none}
+.v3-ai-menu button:disabled{color:var(--v3-muted);cursor:not-allowed}
+.v3-ai-menu [role=separator]{height:1px;margin:4px 2px;background:var(--v3-border)}
+.v3-ai-menu .v3-cost{font-size:11px;color:var(--v3-warn-ink)}
+.v3-ai-menu-note{margin:2px 4px 6px;padding:8px 10px;border-radius:8px;background:var(--v3-tint);color:var(--v3-ink);font-size:12px;line-height:1.4}
