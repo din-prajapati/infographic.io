@@ -42,8 +42,7 @@ test('TC-03 pill -> 3 options -> pick #2 -> Keep -> canvas shows option 2 -> Und
   const group = panel.getByRole('group', { name: 'Result options' });
   await expect(group.getByRole('button')).toHaveText(['Option tpl-1', 'Option tpl-2', 'Option tpl-3']);
   expect(runs[0].request).toMatchObject({ kind: 'action', actionId: 'design-ideas' });
-  await expect(panel.getByText('Layout', { exact: true })).toBeVisible();
-  await expect(panel.getByText('Colours', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/^Changed: .*Layout.*Colours/)).toBeVisible();
   await expect(panel.getByText('Not touched: your listing facts')).toBeVisible();
   await group.getByRole('button', { name: 'Option tpl-2' }).click();
   await expect(canvas(page)).toContainText('TWO');

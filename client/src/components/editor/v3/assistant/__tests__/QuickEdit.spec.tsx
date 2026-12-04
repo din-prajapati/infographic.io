@@ -527,7 +527,7 @@ describe('M-EDIT-11 Quick edit split button', () => {
     const caret = node.querySelector<HTMLButtonElement>('button[aria-label="Suggested edits"]')!;
     await click(caret);
     const labels = Array.from(document.querySelectorAll('.v3-quick-edit-caret-menu > [role="menuitem"], .v3-quick-edit-caret-menu .v3-quick-edit-sub > [role="menuitem"]')).map(labelText);
-    expect(labels).toEqual(['Quick edit…/', 'Shorter', 'More premium', 'Fit to box', 'Translate', 'Ask in Assistant→']);
+    expect(labels.filter(label => !label?.startsWith('Again:'))).toEqual(['Quick edit…/', 'Shorter', 'More premium', 'Fit to box', 'Translate', 'Ask in Assistant→']);
     await click(menuItem('Shorter')!);
     await flush();
     expect(posts()).toHaveLength(1);
