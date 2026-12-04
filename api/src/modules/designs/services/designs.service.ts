@@ -269,9 +269,12 @@ export class DesignsService {
       throw new NotFoundException(`Design ${id} not found`);
     }
 
-    await prisma.infographic.delete({
-      where: { id },
-    });
+    // ADR-005 rule 5 (US-EDIT-059): deleting a design deletes its Asks with their messages (cascade). Asks are the
+    // caller's own; panel conversations stay in the person's history.
+    await prisma.$transaction([
+      prisma.assistantConversation.deleteMany({ where: { designId: id, userId, surface: 'ask' } }),
+      prisma.infographic.delete({ where: { id } }),
+    ]);
 
     return { success: true };
   }
