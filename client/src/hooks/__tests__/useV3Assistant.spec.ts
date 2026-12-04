@@ -89,7 +89,7 @@ describe('M-EDIT-10 saved conversations in the store', () => {
     const local = mod.startConversation('local one');
     expect(local).toMatch(/^c_[A-Za-z0-9]{8,}$/);
     mod.mergeConversations([{ id: local, title: 'dup' }, { id: 'c_server000001', title: 'from server' }]);
-    expect(mod.useV3Assistant.getState().conversations).toEqual([{ id: local, title: 'local one' }, { id: 'c_server000001', title: 'from server' }]);
+    expect(mod.useV3Assistant.getState().conversations).toEqual([expect.objectContaining({ id: local, title: 'local one' }), expect.objectContaining({ id: 'c_server000001', title: 'from server' })]);
     mod.saveConversationThread(local, { messages: [] });
     mod.removeConversation(local);
     expect(mod.useV3Assistant.getState().conversations.map(c => c.id)).toEqual(['c_server000001']);

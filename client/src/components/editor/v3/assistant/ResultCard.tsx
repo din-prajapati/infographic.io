@@ -48,7 +48,7 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
   const statusId = useId();
   const failed = !!error || variants.length === 0 || !variants[activeIndex];
   const disabled = accepted || applying;
-  const message = failed ? "Couldn't apply this result" : stale ? 'The design changed. Try again to use the latest design.' : `Result ready: ${title}. Preview · not kept yet`;
+  const message = failed ? "Couldn't apply this result" : stale ? 'Design changed: you edited the design while I was working, so this result is out of date.' : `Result ready: ${title}. Preview · not kept yet`;
   // The live region mounts empty and receives its text afterwards, so screen readers announce it (AC12).
   useEffect(() => { setAnnouncement(message); }, [message, resultToken]);
   const keep = () => {
@@ -66,7 +66,7 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
   if (keepRef) keepRef.current = keep;
   return <section className="v3-result-card" aria-label={title} aria-describedby={statusId}
     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDiscard(); } }}>
-    <div className="v3-result-head"><h3>{title}</h3>{!failed && !stale && (accepted && !applying
+    <div className="v3-result-head"><h3>{title}</h3>{stale && !failed && <span className="v3-result-badge v3-result-stale">Design changed</span>}{!failed && !stale && (accepted && !applying
       ? <span className="v3-result-badge v3-result-kept">Kept</span>
       : !accepted && <span className="v3-result-badge v3-result-previewing">Previewing</span>)}</div>
     <p id={statusId} aria-live="polite" aria-atomic="true" className={failed || stale ? 'v3-result-warning' : 'v3-result-status sr-only'}>{announcement}</p>
@@ -86,7 +86,7 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
     </>}
     {skipped.length > 0 && <p className="v3-result-warning">Not applied: {skipped.join(', ')}</p>}
     <div className="v3-result-actions">
-      {!failed && (stale ? <button type="button" onClick={onRetry}>Try again</button>
+      {!failed && (stale ? <button type="button" className="v3-result-keep" onClick={onRetry}>Try again on the latest design</button>
         : <button type="button" className="v3-result-keep" disabled={disabled} aria-busy={disabled} onClick={keep}>Keep</button>)}
       <button type="button" onClick={onDiscard}>Discard</button>
       {onLocate && !failed && <button type="button" className="v3-result-locate" onClick={onLocate}>Locate on canvas</button>}

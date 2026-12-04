@@ -156,7 +156,7 @@ describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
 //   Location: History nav + thread messages
 //   Condition: conversation on A, panel re-rendered with designId B, then A
 describe('US-EDIT-023 AC7 conversations per design', () => {
-  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
+  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history .v3-assistant-history-title')).map(b => b.textContent?.trim());
   const openHistory = () => act(() => find('History')!.click());
   it('design B starts empty, records its own thread, and A is restored with usable messages', async () => {
     type('alpha question'); send(); await flush();
@@ -271,7 +271,7 @@ describe('US-EDIT-023 AC7 conversations survive unmount', () => {
     unmount(); mount('d2'); await flush();
     unmount(); mount('d1'); await flush();
     if (!node.querySelector('.v3-assistant-history')) act(() => find('History')!.click());
-    const items = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
+    const items = Array.from(node.querySelectorAll('.v3-assistant-history .v3-assistant-history-title')).map(b => b.textContent?.trim());
     expect(items).toEqual(['alpha question']);
     act(() => find('alpha question')!.click()); await flush();
     expect(node.textContent).toContain('alpha question');
@@ -980,7 +980,7 @@ describe('M-EDIT-10 server-saved chat history', () => {
   it('TC-02 History lists saved conversations; choosing one loads it from the server', async () => {
     route();
     await act(async () => find('History')!.click()); await flush();
-    const item = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).find(b => b.textContent === 'saved yesterday') as HTMLButtonElement;
+    const item = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).find(b => b.querySelector('.v3-assistant-history-title')?.textContent === 'saved yesterday') as HTMLButtonElement;
     expect(item).toBeTruthy();
     await act(async () => item.click()); await flush();
     expect(calls('GET', '/assistant/conversations/c_server000001')).toHaveLength(1);
@@ -1133,5 +1133,50 @@ describe('M-EDIT-11 thread matches mockups B, F and G', () => {
     await flush();
     expect(posts()).toHaveLength(2);
     expect(bodyOf(1).request).toEqual(bodyOf(0).request);
+  });
+});
+
+// M-EDIT-11 Screen E parity: failure card, history search, not-enough-credits card.
+describe('M-EDIT-11 states match mockup E', () => {
+  it('a run that stops early shows Didn\'t finish, Nothing was charged, and Try again replays it', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([{ type: 'error', code: 'internal', message: 'Something went wrong. Try again.' }, { type: 'done' }])));
+    type('Make it warmer'); send(); await flush();
+    expect(node.querySelector('.v3-assistant-failed')?.textContent).toContain("Didn't finish");
+    expect(node.textContent).toContain('Nothing was charged.');
+    await act(async () => Array.from(node.querySelectorAll('.v3-assistant-failed button')).find(b => b.textContent === 'Try again')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await flush();
+    expect(posts()).toHaveLength(2);
+  });
+
+  it('History filters by search and groups under Today', async () => {
+    type('alpha question'); send(); await flush();
+    await act(async () => find('New chat')!.click()); await flush();
+    type('beta question'); send(); await flush();
+    act(() => find('History')!.click());
+    expect(node.querySelector('.v3-assistant-history-group h3')?.textContent).toBe('Today');
+    const search = node.querySelector('input[type=search]') as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'beta');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const titles = Array.from(node.querySelectorAll('.v3-assistant-history-title')).map(t => t.textContent);
+    expect(titles).toEqual(['beta question']);
+  });
+
+  it('a paid request with no credits left shows the Not enough credits card with See plans and Not now', async () => {
+    act(() => root.unmount()); node.remove();
+    quotaResponse = () => quotaJson(0, 3);
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    act(() => root.render(withQuery(<V3AssistantPanel designId="d9" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
+    await flush();
+    type('Generate a background of a garden');
+    await flush();
+    const card = node.querySelector('.v3-assistant-credits');
+    expect(card?.textContent).toContain('Not enough credits');
+    expect(card?.textContent).toContain('Your request is saved.');
+    act(() => Array.from(card!.querySelectorAll('button')).find(b => b.textContent === 'Not now')!.click());
+    expect(node.querySelector('.v3-assistant-credits')).toBeNull();
+    expect(input().value).toBe('Generate a background of a garden');
   });
 });
