@@ -107,7 +107,18 @@ Stay on **PostgreSQL via Prisma**. Message parts are **JSONB**. No NoSQL store.
 - Quick edits stay out of the conversation list, so real chats are not buried.
 - Two write paths exist for one release (PUT and append); the 409 guard stops them diverging.
 
-## Open questions
+## Open questions — settled in US-EDIT-059 (2026-12-04)
 
-- Kept Ask markers: always visible, or behind a "Show asks" toggle? (Proposed: toggle.)
-- Retention for discarded Asks. (Proposed: 30 days.)
+- **Kept Ask markers** sit behind a **Show asks** toggle in the canvas footer, off by default (the choice is remembered
+  in the browser only). Open and written-not-run Asks always show; discarded Asks never do.
+- **Discarded Asks are retained 30 days**, then may be deleted. No cleanup job exists yet; when one is added it deletes
+  `surface = 'ask' AND status = 'discarded' AND updatedAt < now() - 30 days` (messages cascade). Until then they stay
+  hidden from every list the editor shows.
+- **"Run 3 asks"** stays as rule 9: one run per Ask, one after another, each charged and failing on its own. When any of
+  them is paid, one confirm shows the total before anything runs.
+
+## Notes from implementation
+
+- US-EDIT-059: runs started from an Ask record `surface = 'ask'` (a string column; no migration) with the Ask's element.
+  An Ask about the whole poster is handed over without a model call. Deleting a design deletes the caller's Asks on it
+  (rule 5), in the same transaction as the design.
