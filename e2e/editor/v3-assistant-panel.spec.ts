@@ -283,7 +283,9 @@ test('TC-14 / opens Skills; picking one runs it as a skill request', async ({ pa
   const box = panel(page).getByRole('textbox', { name: 'Ask the Assistant' });
   await box.pressSequentially('/');
   const list = panel(page).getByRole('listbox', { name: 'Skills' });
-  await expect(list.getByRole('option')).toHaveCount(4);
+  // M-EDIT-11: grouped Skills panel with a detail card; Just listed is new.
+  await expect(list.getByRole('option', { name: /just-listed/ })).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Use skill' })).toBeVisible();
   if (process.env.SHOT_DIR) await panel(page).screenshot({ path: `${process.env.SHOT_DIR}/skills-menu.png` });
   await list.getByRole('option', { name: /fresh-layouts/ }).click();
   await expect.poll(() => runs.length).toBe(1);

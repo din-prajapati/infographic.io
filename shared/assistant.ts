@@ -42,7 +42,7 @@ export const assistantActionArgsSchemas = {
   'make-version': z.object({
     // Older router responses use instruction (or {}); the handler reports an unavailable version.
     instruction: z.string().max(500).optional(),
-    kind: z.enum(['open-house', 'sold', 'price-improved']).optional(),
+    kind: z.enum(['open-house', 'sold', 'price-improved', 'just-listed']).optional(),
     time: z.string().trim().max(500).optional(),
     skip: z.boolean().optional(),
     pendingPrice: shortText(100).optional(),

@@ -5,6 +5,10 @@ import { resolveSlot } from '../../../../lib/v3ListingWorkflow';
 
 /** One row in the @ picker. `detail` and `thumb` are shown locally only; the request carries ids. */
 export interface MentionOption { kind: AssistantMentionKind; id: string; label: string; detail?: string; thumb?: string }
+/** Picker sections (mockup J): what is on the design, then listing, agent and brand facts. */
+export const MENTION_SECTIONS = ['On this design', 'Listing, agent & brand'] as const;
+export const mentionSection = (kind: AssistantMentionKind): (typeof MENTION_SECTIONS)[number] => (kind === 'element' ? 'On this design' : 'Listing, agent & brand');
+export const MENTION_SEARCH_HINT = 'Search elements, listing, agent, photos…';
 
 const FACT_LABELS: Record<AssistantMentionFact, string> = {
   'property.name': 'Property name', 'property.address': 'Address', 'property.price': 'Price', 'property.beds': 'Beds',
@@ -16,7 +20,9 @@ const snippet = (value: string, max = 28) => { const flat = value.replace(/\s+/g
 
 /** Elements can be changed or used as a reference; listing facts and photos are references only. */
 export const defaultRole = (kind: AssistantMentionKind): AssistantMentionRole => (kind === 'element' ? 'target' : 'reference');
-export const ROLE_LABELS: Record<AssistantMentionRole, string> = { target: 'Change', reference: 'Use' };
+export const ROLE_LABELS: Record<AssistantMentionRole, string> = { target: 'Target', reference: 'Reference' };
+/** Listing facts and photos are always references; their chip says Facts. */
+export const FACTS_LABEL = 'Facts';
 
 export function elementLabel(element: { name?: string; type: string; content?: string }): string {
   return snippet(element.name?.trim() || (element.type === 'text' && element.content ? element.content : '') || element.type, 40);

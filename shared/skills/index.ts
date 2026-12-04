@@ -4,6 +4,7 @@ import openHouseFlyer from './open-house-flyer.skill.json';
 import soldAnnouncement from './sold-announcement.skill.json';
 import priceImproved from './price-improved.skill.json';
 import freshLayouts from './fresh-layouts.skill.json';
+import justListed from './just-listed.skill.json';
 
 /**
  * M-EDIT-10 Skills, Phase A — a skill is a named recipe for ONE allowlisted action with preset args,
@@ -11,6 +12,9 @@ import freshLayouts from './fresh-layouts.skill.json';
  * are validated at load; a skill can never name an action or arg the action schema would not accept.
  */
 export const SKILL_ICONS = ['calendar', 'badge', 'tag', 'layout', 'sparkles', 'text', 'photo'] as const;
+/** How the Skills panel groups skills (mockup K). */
+export const SKILL_GROUPS = ['lifecycle', 'copy', 'quality', 'seasonal'] as const;
+export type SkillGroup = (typeof SKILL_GROUPS)[number];
 export const skillInputSchema = z.object({
   arg: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,30}$/),
   label: z.string().trim().min(1).max(120),
@@ -23,6 +27,9 @@ export const skillSchema = z.object({
   name: z.string().trim().min(1).max(40),
   description: z.string().trim().min(1).max(120),
   icon: z.enum(SKILL_ICONS),
+  group: z.enum(SKILL_GROUPS).default('lifecycle'),
+  /** Recipe version, shown on results ("Skill: Open house · v1"). */
+  version: z.number().int().min(1).default(1),
   steps: z.array(z.string().trim().min(1).max(80)).min(1).max(6),
   inputs: z.array(skillInputSchema).max(3),
   action: z.object({ actionId: z.enum(ASSISTANT_ACTION_IDS), args: z.record(z.unknown()) }).strict(),
@@ -49,7 +56,7 @@ function load(raw: unknown[]): Skill[] {
   return skills;
 }
 
-export const SKILLS: readonly Skill[] = load([openHouseFlyer, soldAnnouncement, priceImproved, freshLayouts]);
+export const SKILLS: readonly Skill[] = load([justListed, openHouseFlyer, soldAnnouncement, priceImproved, freshLayouts]);
 export const getSkill = (id: string): Skill | undefined => SKILLS.find(skill => skill.id === id);
 export const summarizeSkill = ({ id, name, description, icon, steps, inputs, action }: Skill): SkillSummary =>
   ({ id, name, description, icon, steps, inputs, actionId: action.actionId });
