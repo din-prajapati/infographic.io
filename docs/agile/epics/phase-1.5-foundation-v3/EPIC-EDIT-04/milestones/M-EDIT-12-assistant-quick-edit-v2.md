@@ -33,11 +33,11 @@ requests on one element with a handoff to the Assistant panel, and move conversa
 | 2 | [US-EDIT-055](../stories/US-EDIT-055/STORY.md) | Panel on message storage + History with Quick edits by session (C2-6) and the shared activity group (C2-7) | M | 054 | ✅ Done (milestone branch) |
 | 3 | [US-EDIT-056](../stories/US-EDIT-056/STORY.md) | Design \| ✦ AI switch in one element toolbar (C2-1) | M | — | ✅ Done (milestone branch) |
 | 4 | [US-EDIT-057](../stories/US-EDIT-057/STORY.md) | Run on click, preview bar with options, Keep / Discard, hold B (C2-2) | M | 056 | ✅ Done (milestone branch) |
-| 5 | US-EDIT-058 | Paid confirm (generic, stubbed), linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | 🔲 |
+| 5 | [US-EDIT-058](../stories/US-EDIT-058/STORY.md) | Paid confirm (generic, stubbed) with the credit cost table, linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | 🟡 In progress |
 | 6 | US-EDIT-059 | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | 🔲 |
 | 7 | US-EDIT-060 | Ask → Assistant handoff, "Continued in Assistant" marker (C2-5) | S | 055, 059 | 🔲 |
 
-Story cards for 055–060 are written (STORY.md + TASKS.md) when each story starts.
+Story cards for 059–060 are written (STORY.md + TASKS.md) when each story starts.
 
 ## Agreed scope additions (2026-12-04)
 
@@ -51,12 +51,24 @@ Story cards for 055–060 are written (STORY.md + TASKS.md) when each story star
   operations move to their own milestone.
 - Multi-select preview moves to a later milestone; the preview is stored as a list of per-element changes now.
 - Quick edits are runs, not conversations, and appear in History grouped by session (ADR-005 rule 2).
-- **Open:** credits vs. generations quota (item #2) — affects US-EDIT-058 only.
+- **Settled 2026-12-04:** credits are the only meter (item #2), per "Buildographic — Credits, Pricing & Margin"
+  (proposal). Costs live in one shared table (`shared/credits.ts`). Until the billing milestone moves `PLAN_CONFIG` to
+  credits, paid confirms show the cost only, never a balance, and allowance texts say "AI designs", which is what the
+  server counts.
+
+## Credit notes for US-EDIT-059 (to go into its card)
+
+- An Ask that resolves to a paid action goes through US-EDIT-058's confirm before it runs.
+- "Run N asks": when any of them is paid, one confirm shows the total credits before anything runs.
+- Free Asks will count toward the daily fair-use cap; enforcement belongs to the billing milestone, so the Ask run only
+  needs its surface recorded (`ask`) for now.
+- US-EDIT-060 is unchanged: a handoff creates no run and charges nothing.
 
 ## Out of Scope
 
 - Layout-edit action, place-photo action, "Duplicate as format" (next milestone)
 - Image generation, upscale, AI crop
+- Credits migration of `PLAN_CONFIG`, credit balance, charging, usage ledger, fair-use caps (billing milestone)
 - Multi-select preview
 - Items deferred from #113: Sold badge styles, single-variant thumbnails, grouped More menu, brand/template/conversation
   mentions, WhatsApp caption skill
