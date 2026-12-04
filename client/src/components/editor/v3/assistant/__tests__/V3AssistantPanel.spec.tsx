@@ -1239,3 +1239,66 @@ describe('M-EDIT-11 skills match mockups K and L', () => {
     expect(node.querySelector('.v3-assistant-chip-skill')?.textContent).toBe('/ Just listed');
   });
 });
+
+// US-EDIT-055 AC4–AC6 (board C2-6): History tabs; quick edits are runs grouped by session, never conversations.
+describe('US-EDIT-055 History: Chats and Quick edits', () => {
+  const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const at = (minute: number) => new Date(Date.now() - (60 - minute) * 60_000).toISOString();
+  const headline = { ...createTextElement(10, 10, 'Spacious 3 BHK'), id: 'el-headline', name: 'Headline' };
+  const runs = [
+    { id: 'r1', surface: 'quick-edit', requestKind: 'action', actionId: 'rewrite-text', skillId: null, elementId: 'el-headline', variant: 'shorter', decision: 'kept', outcome: 'ok', credits: 0, createdAt: at(50) },
+    { id: 'r2', surface: 'quick-edit', requestKind: 'action', actionId: 'rewrite-text', skillId: null, elementId: 'el-headline', variant: 'premium', decision: 'discarded', outcome: 'ok', credits: 0, createdAt: at(52) },
+    { id: 'r3', surface: 'quick-edit', requestKind: 'local', actionId: null, skillId: null, elementId: 'el-gone', variant: 'fit', decision: 'kept', outcome: 'ok', credits: 0, createdAt: at(10) },
+  ];
+  const tab = (name: string) => Array.from(node.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(b => b.textContent?.startsWith(name))!;
+  const openHistory = async () => { await act(async () => find('History')!.click()); await flush(); };
+
+  beforeEach(() => {
+    useCanvasStore.setState({ elements: [headline as never], selectedElementIds: [] });
+    fetchMock.mockImplementation(async (u: unknown) => {
+      const url = String(u);
+      if (isQuotaUrl(u)) return quotaResponse();
+      if (url.includes('/assistant/runs?designId=d1')) return json(runs);
+      if (url.includes('/assistant/conversations?designId=d1')) return json([{ id: 'c_server000003', title: 'Sold version', designId: 'd1', updatedAt: at(55), messageCount: 2 }]);
+      return sse([{ type: 'done' }]);
+    });
+  });
+
+  it('TC-01 All shows Chats and Quick edits; the runs are loaded for this design as quick edits', async () => {
+    await openHistory();
+    expect(Array.from(node.querySelectorAll('[role="tab"]')).map(b => b.textContent)).toEqual(['All', 'Chats · 1', 'Quick edits']);
+    expect(tab('All').getAttribute('aria-selected')).toBe('true');
+    expect(node.querySelector('.v3-assistant-history')?.textContent).toContain('Sold version');
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/assistant/runs?designId=d1&surface=quick-edit'))).toBe(true);
+    const groups = Array.from(node.querySelectorAll('.v3-activity'));
+    expect(groups.map(group => group.querySelector('.v3-activity-title')?.textContent)).toEqual(['Edited Headline', 'Fit to box · Removed element']);
+    expect(groups[0].querySelector('.v3-activity-fold')?.textContent).toContain('Made 2 quick edits(1 discarded)');
+  });
+
+  it('TC-02 Chats hides quick edits; Quick edits hides chats', async () => {
+    await openHistory();
+    await act(async () => tab('Chats').click());
+    expect(node.querySelector('.v3-activity')).toBeNull();
+    expect(node.textContent).toContain('Sold version');
+    await act(async () => tab('Quick edits').click()); await flush();
+    expect(node.querySelector('.v3-activity')).not.toBeNull();
+    expect(node.querySelector('.v3-assistant-history-group')).toBeNull();
+  });
+
+  it('TC-03 Locate selects the element; a removed element cannot be located or repeated', async () => {
+    await openHistory();
+    await act(async () => find('Locate Headline')!.click());
+    expect(useCanvasStore.getState().selectedElementIds).toEqual(['el-headline']);
+    await act(async () => (node.querySelectorAll<HTMLButtonElement>('.v3-activity-fold')[1]).click());
+    expect(find('Locate Removed element')!.disabled).toBe(true);
+    expect(find('Again: Fit to box on Removed element')!.disabled).toBe(true);
+  });
+
+  it('TC-04 Chat ↗ starts a new chat with the element selected and the action in the box', async () => {
+    await openHistory();
+    await act(async () => find('Chat about Shorter on Headline')!.click()); await flush();
+    expect(node.querySelector('.v3-assistant-history')).toBeNull();
+    expect(input().value).toBe('Shorter');
+    expect(useCanvasStore.getState().selectedElementIds).toEqual(['el-headline']);
+  });
+});
