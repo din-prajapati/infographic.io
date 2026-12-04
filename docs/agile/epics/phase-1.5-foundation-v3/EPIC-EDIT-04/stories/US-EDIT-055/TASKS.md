@@ -34,8 +34,8 @@ updated: 2026-12-04
 **Effort:** M
 
 ### T3 — ActivityGroup and quick-edit sessions
-- [ ] `ActivityGroup.tsx` + CSS (shared, C2-7).
-- [ ] `quickEditHistory.ts`: session grouping, summaries, labels (pure).
+- [x] `ActivityGroup.tsx` + CSS (shared, C2-7).
+- [x] `quickEditHistory.ts`: session grouping, summaries, labels (pure).
 **Effort:** S
 
 ### T4 — History tabs and quick-edit decisions
