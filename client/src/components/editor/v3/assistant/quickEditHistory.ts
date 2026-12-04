@@ -98,3 +98,14 @@ export function sessionTime(at: number, now = Date.now()): string {
   if (diff === 1) return `Yesterday ${time}`;
   return `${date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${time}`;
 }
+
+/** The Quick edit menu label that runs a preset again ("↻ Again"), or null for anything that cannot be repeated. */
+export function menuOptionLabel(variant: string | null): string | null {
+  if (!variant) return null;
+  if (variant.startsWith('translate:')) return variant.slice('translate:'.length);
+  if (variant === 'recentre-home' || variant === 'recentre-face') return 'Re-centre on the home';
+  return VARIANT_LABELS[variant] ?? null;
+}
+
+/** Fired after a quick edit's decision is saved, so an open History refreshes. */
+export const QUICK_EDIT_RECORDED_EVENT = 'v3:quick-edit-recorded';
