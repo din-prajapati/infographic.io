@@ -1230,6 +1230,20 @@ describe('M-EDIT-11 skills match mockups K and L', () => {
     expect(Array.from(node.querySelectorAll('[aria-label="Skills"] [role="option"] strong')).map(o => o.textContent)).toEqual(['/just-listed']);
   });
 
+  // US-EDIT-058 AC7: each skill says what it does to the design; today's skills all change this design.
+  it('every row and the detail card say what the skill does to the design', async () => {
+    type('/');
+    const rows = Array.from(node.querySelectorAll<HTMLElement>('[aria-label="Skills"] [role="option"]:not([aria-disabled="true"])'));
+    const effectOf = (id: string) => rows.find(row => row.querySelector('strong')?.textContent === id)?.querySelector('.v3-assistant-skill-effect')?.textContent;
+    expect(effectOf('/just-listed')).toBe('Changes this design');
+    expect(effectOf('/fresh-layouts')).toBe('Changes this design');
+    expect(rows.every(row => row.querySelector('.v3-assistant-skill-effect'))).toBe(true);
+    expect(node.textContent).not.toContain('A copy of this design');
+    const detail = node.querySelector('.v3-assistant-skill-detail')!;
+    expect(Array.from(detail.querySelectorAll('dt')).map(dt => dt.textContent)).toContain('Result');
+    expect(detail.textContent).toContain('ResultChanges this design');
+  });
+
   it('a skill run says "Use the … skill", titles the chat by the skill, and shows the skill chip', async () => {
     type('/just'); 
     await act(async () => { input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });

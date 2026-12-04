@@ -1,6 +1,6 @@
 import React from 'react';
 import { Star } from 'lucide-react';
-import type { SkillGroup } from '@shared/skills';
+import { SKILL_EFFECT_LABELS, type SkillEffect, type SkillGroup } from '@shared/skills';
 
 export interface SkillEntry {
   id: string;
@@ -10,6 +10,8 @@ export interface SkillEntry {
   steps: string[];
   needs: string;
   cost: string;
+  /** US-EDIT-058: what running it does to the design, shown on the row and in the detail card. */
+  effect: SkillEffect | 'none';
   version: number;
   /** Runnable now; otherwise shown with its note ("Coming soon", "In AI Studio"). */
   available: boolean;
@@ -46,6 +48,7 @@ export function SkillsMenu({ entries, unavailable, active, tab, favourites, onTa
           className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => onHover(index)} onClick={() => onRun(entry)}>
           <span className="v3-assistant-mention-text"><strong>/{entry.id}</strong><span>{entry.name} · {entry.description}</span></span>
           {favourites.includes(entry.id) && <Star className="v3-assistant-skill-star" aria-label="Favourite" />}
+          <span className={`v3-assistant-skill-effect v3-assistant-skill-effect--${entry.effect}`}>{SKILL_EFFECT_LABELS[entry.effect]}</span>
           <span className={entry.cost === 'Free' ? 'v3-assistant-skill-free' : 'v3-assistant-cost'}>{entry.cost}</span>
         </div>)}
       </div>)}
@@ -62,6 +65,7 @@ export function SkillsMenu({ entries, unavailable, active, tab, favourites, onTa
       <dl>
         <div><dt>Needs</dt><dd>{current.needs}</dd></div>
         <div><dt>Makes</dt><dd>{current.description}</dd></div>
+        <div><dt>Result</dt><dd>{SKILL_EFFECT_LABELS[current.effect]}</dd></div>
         <div><dt>Steps</dt><dd>{current.steps.join(' → ')}</dd></div>
         <div><dt>Cost</dt><dd>{current.cost}</dd></div>
       </dl>
