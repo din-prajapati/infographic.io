@@ -327,6 +327,8 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-skill-free{flex-shrink:0;padding:1px 7px;border-radius:9px;background:var(--v3-pass-bg);color:var(--v3-pass-ink);font-size:11px}
 .v3-assistant-skill-star{flex-shrink:0;width:13px;height:13px;color:#d97706;fill:currentColor}
 .v3-assistant-skill-soon{opacity:.6;cursor:default}
+.v3-assistant-skill-effect{flex-shrink:0;font-size:11px;color:var(--v3-muted);white-space:nowrap}
+.v3-assistant-skill-effect--creates-copy{color:var(--v3-ink)}
 .v3-assistant-skill-note{flex-shrink:0;font-size:11px;color:var(--v3-muted);white-space:nowrap}
 .v3-assistant-skill-detail{display:grid;gap:6px;padding:8px 10px;border-radius:10px;background:var(--v3-workspace);font-size:12px}
 .v3-assistant-skill-detail-head{display:flex;align-items:center;justify-content:space-between}
