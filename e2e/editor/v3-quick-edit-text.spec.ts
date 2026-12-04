@@ -49,20 +49,28 @@ const chooseAi = async (page: Page, option: string) => {
 };
 const runTyped = async (page: Page, text: string) => { await describe(page).fill(text); await describe(page).press('Enter'); };
 
-test('TC-01 Wording > Shorter previews three options, Keep is one undo step', async ({ page }) => {
+// US-EDIT-057 (board C2-2): results preview on the canvas with a floating bar — ‹ › / ← → flip options, Enter keeps,
+// holding B shows the element before the change.
+test('TC-01 Shorter previews three options on the canvas; → flips, B shows before, Enter keeps as one undo step', async ({ page }) => {
   const api = await setup(page);
   api.respond(sse([RESULT, { type: 'done' }]));
   await select(page, 'headline');
   await openQuickEdit(page);
   await expect(page.locator('[data-v3-ai-bar] .v3-ai-chip')).toHaveText(['Shorter', 'More premium', 'Translate']);
   await page.locator('[data-v3-ai-bar]').getByRole('button', { name: 'Shorter', exact: true }).click();
-  await expect(box(page).locator('.v3-result-card')).toBeVisible();
+  await expect(box(page)).toHaveAttribute('aria-label', 'Preview of Shorter');
+  await expect(box(page)).toContainText('Option 1 of 3');
   expect(api.runs).toHaveLength(1);
   expect(api.runs[0]).toMatchObject({ surface: 'quick-edit', designId: id, request: { kind: 'action', actionId: 'rewrite-text', args: { targetId: 'headline', tone: 'shorter' } } });
   await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
-  await box(page).locator('.v3-result-options button').nth(1).click();
+  await page.keyboard.press('ArrowRight');
   await expect(art(page, 'headline')).toContainText(VARIANTS[1]);
-  await box(page).getByRole('button', { name: 'Keep', exact: true }).click();
+  await expect(box(page)).toContainText('Option 2 of 3');
+  await page.keyboard.down('b');
+  await expect(art(page, 'headline')).toContainText(ORIGINAL);
+  await page.keyboard.up('b');
+  await expect(art(page, 'headline')).toContainText(VARIANTS[1]);
+  await page.keyboard.press('Enter');
   await expect(box(page)).toHaveCount(0);
   await expect(art(page, 'headline')).toContainText(VARIANTS[1]);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -105,7 +113,8 @@ test('TC-03 a whole-design request hands over to the Assistant panel and runs no
   expect(api.runs).toHaveLength(1);
 });
 
-test('TC-05 Escape and a selection change discard an unkept preview', async ({ page }) => {
+// US-EDIT-057 AC4 (board C2-2): Escape discards; clicking away keeps.
+test('TC-05 Escape discards an unkept preview; selecting another element keeps it', async ({ page }) => {
   const api = await setup(page);
   api.respond(sse([RESULT, { type: 'done' }]));
   await select(page, 'headline');
@@ -120,6 +129,8 @@ test('TC-05 Escape and a selection change discard an unkept preview', async ({ p
   await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
   await pick(page, 'price');
   await expect(box(page)).toHaveCount(0);
+  await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(art(page, 'headline')).toContainText(ORIGINAL);
 });
 
