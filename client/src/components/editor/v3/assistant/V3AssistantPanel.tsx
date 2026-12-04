@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
@@ -30,7 +30,8 @@ import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { setConversationStatus } from '../../../../hooks/useV3Assistant';
 import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
-import { assistantConversationsApi, type SaveConversationBody } from '../../../../lib/assistantApi';
+import { assistantConversationsApi } from '../../../../lib/assistantApi';
+import { createConversationSync, fromServerMessages, type ExportedThread } from './conversationSync';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
@@ -701,20 +702,18 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
 
   // Persist the settled thread of the active conversation in the store, so a remounted panel can rebuild it (AC7).
   // Saved only while the main thread is the one that conversation owns: mid-switch, they briefly disagree.
-  // M-EDIT-10: the same snapshot is saved on the server (saved designs only), shortly after the turn settles.
-  const serverSave = useRef<{ timer?: ReturnType<typeof setTimeout>; last?: string; pending?: { id: string; body: SaveConversationBody } }>({});
-  const flushServerSave = () => {
-    const state = serverSave.current;
+  // US-EDIT-055 (ADR-005): on a saved design the server gets only what it lacks — new messages and the current branch.
+  // Sent shortly after the turn settles, so quick branch flips are one pass; flushed on switch and unmount.
+  const conversationSync = useMemo(() => createConversationSync(assistantConversationsApi), []);
+  const pendingSync = useRef<{ timer?: ReturnType<typeof setTimeout>; job?: { id: string; designId: string; title: string; thread: ExportedThread } }>({});
+  const flushSync = () => {
+    const state = pendingSync.current;
     clearTimeout(state.timer);
-    const job = state.pending;
-    if (!job) return;
-    state.pending = undefined;
-    const key = JSON.stringify([job.id, job.body]);
-    if (key === state.last) return;
-    state.last = key;
-    void assistantConversationsApi.save(job.id, job.body).catch(() => { if (serverSave.current.last === key) serverSave.current.last = undefined; });
+    const job = state.job;
+    state.job = undefined;
+    if (job) void conversationSync.sync(job.id, job);
   };
-  useEffect(() => () => flushServerSave(), []);
+  useEffect(() => () => flushSync(), []);
   useEffect(() => {
     if (!activeId || thread.isRunning || thread.messages.length === 0) return;
     if (threadIds.current.get(activeId) !== runtime.threads.getState().mainThreadId) return;
@@ -722,12 +721,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     saveConversationThread(activeId, exported);
     if (!designId) return;
     const title = useV3Assistant.getState().conversations.find(conversation => conversation.id === activeId)?.title ?? 'New conversation';
-    const state = serverSave.current;
-    if (state.pending && state.pending.id !== activeId) flushServerSave();
-    state.pending = { id: activeId, body: { designId, title, thread: exported } };
+    const state = pendingSync.current;
+    if (state.job && state.job.id !== activeId) flushSync();
+    state.job = { id: activeId, designId, title, thread: exported as unknown as ExportedThread };
     clearTimeout(state.timer);
-    state.timer = setTimeout(flushServerSave, SERVER_SAVE_DELAY_MS);
-  }, [activeId, thread.isRunning, thread.messages, runtime, designId]);
+    state.timer = setTimeout(flushSync, SERVER_SAVE_DELAY_MS);
+  }, [activeId, thread.isRunning, thread.messages, runtime, designId, conversationSync]);
 
   // History lists this design's saved conversations as well as this session's.
   useEffect(() => {
@@ -742,12 +741,16 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     if (known) { await runtime.threads.switchToThread(known); selectConversation(id); return; }
     let saved = getConversationThread(id) as ExportedMessageRepository | undefined;
     if (!saved && designId) {
-      // US-EDIT-054: conversations saved message by message carry no legacy thread; US-EDIT-055 reads their messages.
-      const thread = (await assistantConversationsApi.get(id)).thread;
-      if (thread) {
-        saved = fromServerThread(thread);
-        saveConversationThread(id, saved);
+      // US-EDIT-055: rebuilt from its messages on the branch that was current; a legacy conversation from its thread.
+      const detail = await assistantConversationsApi.get(id);
+      if (detail.messages?.length) {
+        saved = fromServerMessages(detail) as unknown as ExportedMessageRepository;
+        conversationSync.adopt(id, detail.messages.map(message => message.id), detail.currentLeafId, detail.title);
+      } else if (detail.thread) {
+        saved = fromServerThread(detail.thread);
+        conversationSync.adopt(id, detail.thread.messages.map(({ message }) => message.id), detail.thread.headId ?? null, detail.title);
       }
+      if (saved) saveConversationThread(id, saved);
     }
     if (!saved) return;
     await runtime.threads.switchToNewThread();
@@ -859,7 +862,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   };
   const remove = async (id: string) => {
     if (useV3Assistant.getState().activeId === id) await startNew();
-    if (serverSave.current.pending?.id === id) { clearTimeout(serverSave.current.timer); serverSave.current.pending = undefined; }
+    if (pendingSync.current.job?.id === id) { clearTimeout(pendingSync.current.timer); pendingSync.current.job = undefined; }
+    conversationSync.forget(id);
     threadIds.current.delete(id);
     removeConversation(id);
     if (designId) void assistantConversationsApi.remove(id).catch(() => {});
