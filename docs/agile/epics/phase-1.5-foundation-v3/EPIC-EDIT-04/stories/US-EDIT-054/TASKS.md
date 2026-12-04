@@ -20,20 +20,21 @@ updated: 2026-12-04
 ## Tasks
 
 ### T1 — Schema and contract
-- [ ] Prisma: `AssistantMessage`; new `AssistantConversation` columns; `AssistantRun.conversationId` / `elementId`; migration `20261204000000_assistant_messages`.
-- [ ] `shared/assistant.ts`: conversation surfaces and statuses, message / create / patch / continue schemas, detail and summary types, size limits.
+- [x] Prisma: `AssistantMessage`; new `AssistantConversation` columns; `AssistantRun.conversationId` / `elementId`; migration `20261204000000_assistant_messages`.
+- [x] `shared/assistant.ts`: conversation surfaces and statuses, message / create / patch / continue schemas, detail and summary types, size limits.
 **Effort:** S
 
 ### T2 — Service and endpoints
-- [ ] `assistant-conversations.service.ts`: create, append (idempotent, legacy conversion), get with messages, list by surface, patch, continue, PUT guard.
-- [ ] `assistant-runs-history.service.ts` (new): list runs for a design.
-- [ ] `assistant.service.ts`: record `elementId` on quick-edit runs.
-- [ ] `assistant.controller.ts`: new routes.
+- [x] `assistant-conversations.service.ts`: create, append (idempotent, legacy conversion), get with messages, list by surface, patch, continue, PUT guard.
+- [x] Runs history: `listRuns` in `assistant-conversations.service.ts` (no new provider).
+- [x] `assistant.service.ts`: record `elementId` on quick-edit runs.
+- [x] `assistant.controller.ts`: new routes.
 **Effort:** M
+> T1 and T2 land in one commit: the contract change does not type-check without the service.
 
 ### T3 — Tests and Gate 1
-- [ ] Extend `assistant-conversations.spec.ts`; new `assistant-runs-history.spec.ts`; run-record test for `elementId`.
-- [ ] `npm run check && npm run test:unit`.
+- [x] New `assistant-conversation-messages.spec.ts`; fixture + TC-01 update in `assistant-conversations.spec.ts`; run-record test for `elementId`; HTTP auth tests for the new routes.
+- [x] `npm run check && npm run test:unit`.
 **Effort:** S
 
 ## File → Task Map
@@ -44,12 +45,12 @@ updated: 2026-12-04
 | `api/prisma/migrations/20261204000000_assistant_messages/migration.sql` | T1 | new |
 | `shared/assistant.ts` | T1 | extend |
 | `api/src/modules/assistant/assistant-conversations.service.ts` | T2 | extend |
-| `api/src/modules/assistant/assistant-runs-history.service.ts` | T2 | new |
 | `api/src/modules/assistant/assistant.service.ts` | T2 | extend |
 | `api/src/modules/assistant/assistant.controller.ts` | T2 | extend |
-| `api/src/modules/assistant/assistant.module.ts` | T2 | extend |
+| `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | guard (legacy `thread` now optional) |
 | `api/tests/assistant/assistant-conversations.spec.ts` | T3 | extend |
-| `api/tests/assistant/assistant-runs-history.spec.ts` | T3 | new |
+| `api/tests/assistant/assistant-conversation-messages.spec.ts` | T3 | new |
+| `api/tests/assistant/assistant.http.spec.ts` | T3 | extend |
 | `api/tests/assistant/assistant-runs.spec.ts` | T3 | extend |
 
 ## Test Commands
