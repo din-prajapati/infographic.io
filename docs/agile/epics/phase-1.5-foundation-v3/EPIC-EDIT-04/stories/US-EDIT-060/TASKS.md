@@ -12,26 +12,26 @@ updated: 2026-12-04
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — board C2-5 (Ask → Assistant panel); ADR-005 rule 3.
-- [ ] **Muscle** — Gate 1 green after US-EDIT-059.
-- [ ] **Map** — files below.
-- [ ] **Env** — Node only; server route exists (US-EDIT-054), no migration.
+- [x] **Brain** — board C2-5 (Ask → Assistant panel); ADR-005 rule 3.
+- [x] **Muscle** — Gate 1 green after US-EDIT-059.
+- [x] **Map** — files below.
+- [x] **Env** — Node only; server route exists (US-EDIT-054), no migration.
 
 ## Tasks
 
 ### T1 — Handoff
-- [ ] `asks/askHandoff.ts`: store the Ask, `continueInPanel` with a new panel id (or open the one it continued in),
+- [x] `asks/askHandoff.ts`: store the Ask, `continueInPanel` with a new panel id (or open the one it continued in),
   mark it continued, ask the panel to open it.
-- [ ] `useV3Assistant.ts`: a handoff request (conversation, element chip, option, draft) the panel consumes.
-- [ ] `V3AssistantPanel.tsx`: open the conversation from the server, add the @element chip, draft, pick the option.
-- [ ] `V3Editor.tsx`: the dock shows the Assistant tab on a handoff.
-- [ ] `AskCard.tsx`, `AskLayer.tsx`: Open in Assistant ↗, Continue in Assistant ↗, continued marker.
-- [ ] Unit tests.
+- [x] `useV3Assistant.ts`: a handoff request (conversation, element chip, option, draft) the panel consumes.
+- [x] `V3AssistantPanel.tsx`: open the conversation from the server, add the @element chip, draft, pick the option.
+- [x] `V3Editor.tsx`: the dock shows the Assistant tab on a handoff.
+- [x] `AskCard.tsx`, `AskLayer.tsx`: Open in Assistant ↗, Continue in Assistant ↗, continued marker.
+- [x] Unit tests.
 **Effort:** S
 
 ### T2 — e2e, gates
-- [ ] `e2e/editor/v3-ask.spec.ts`: handoff opens the panel with the thread and chip; no run; marker; idempotent.
-- [ ] Gate 1; assistant + Ask + quick-edit e2e; full `e2e/editor`.
+- [x] `e2e/editor/v3-ask.spec.ts`: handoff opens the panel with the thread and chip; no run; marker; idempotent.
+- [x] Gate 1; assistant + Ask + quick-edit e2e; full `e2e/editor`.
 **Effort:** S
 
 ## File → Task Map
