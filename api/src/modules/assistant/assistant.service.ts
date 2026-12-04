@@ -8,8 +8,7 @@ import {
   type AssistantActionId,
   type AssistantEvent,
   type AssistantRunRequest,
-  type AssistantSelectionItem,
-} from '@shared/assistant';
+  type AssistantSelectionItem, quickEditVariantOf } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
@@ -188,6 +187,8 @@ export class AssistantService {
           idempotencyKey: body.idempotencyKey,
           // ADR-005 rule 2: a quick edit on one element records it, so History can list Quick edits per element.
           ...(body.surface === 'quick-edit' && body.selection.length === 1 ? { elementId: body.selection[0].id } : {}),
+          // US-EDIT-055: the preset from a fixed list, so History can say "Shorter"; never typed text.
+          ...(body.surface === 'quick-edit' && quickEditVariantOf(body.request) ? { variant: quickEditVariantOf(body.request) } : {}),
         },
         select: { id: true },
       });

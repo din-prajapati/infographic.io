@@ -478,6 +478,10 @@ model AssistantRun {
   conversationId String?
   /// M-EDIT-12 (ADR-005) — the one element a quick edit changed, for Quick edits in History.
   elementId      String?
+  /// M-EDIT-12 — the quick-edit preset, from a fixed list (shorter, translate:हिन्दी, fit, brighten…); never typed text.
+  variant        String?
+  /// M-EDIT-12 — what the person did with a previewed quick edit: kept | discarded.
+  decision       String?
   createdAt      DateTime            @default(now())
   finishedAt     DateTime?
   feedback       AssistantFeedback[]
