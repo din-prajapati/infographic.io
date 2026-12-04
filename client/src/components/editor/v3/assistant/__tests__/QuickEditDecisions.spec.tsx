@@ -83,14 +83,16 @@ describe('server runs', () => {
     expect(decisions()).toEqual([['PATCH', '/runs/run-1', { decision: 'discarded' }]]);
   });
 
-  it('TC-03 running another preset over a preview discards the first', async () => {
+  // US-EDIT-057 AC4 (board C2-2): starting the next action keeps the open preview first.
+  it('TC-03 running another preset over a preview keeps the first', async () => {
     mount(); await openBox(); await choose('Wording', 'Shorter');
+    const second = { ...variants(element.id), data: { kind: 'element-patches', variants: [{ name: 'Option 1', patches: [{ id: element.id, patch: { content: 'Park-facing premium 3 BHK' } }] }] } };
     fetchMock.mockImplementation(async (url: unknown) => String(url).includes('/assistant/runs/')
-      ? json({ decision: 'discarded' })
-      : sse([{ type: 'meta', runId: 'run-2' }, variants(element.id), { type: 'done' }]));
+      ? json({ decision: 'kept' })
+      : sse([{ type: 'meta', runId: 'run-2' }, second, { type: 'done' }]));
     await choose('Wording', 'More premium');
     await click(labelled(box()!, 'Keep')!); await flush();
-    expect(decisions()).toEqual([['PATCH', '/runs/run-1', { decision: 'discarded' }], ['PATCH', '/runs/run-2', { decision: 'kept' }]]);
+    expect(decisions()).toEqual([['PATCH', '/runs/run-1', { decision: 'kept' }], ['PATCH', '/runs/run-2', { decision: 'kept' }]]);
   });
 
   it('TC-04 a result with no preview records nothing', async () => {

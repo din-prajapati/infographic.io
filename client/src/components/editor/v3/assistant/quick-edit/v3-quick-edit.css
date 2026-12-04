@@ -67,3 +67,26 @@
 .v3-editor .v3-element-toolbar .v3-toolbar-mode--compact button{padding:0 8px}
 .v3-editor .v3-element-toolbar .v3-toolbar-mode--compact .v3-toolbar-mode-text{display:none}
 .v3-editor .v3-element-toolbar .v3-toolbar-mode--compact .v3-toolbar-mode-icon{display:inline}
+/* US-EDIT-057 (board C2-2): the floating preview bar. Dark in both themes (ink on surface swapped). Tokens only. */
+.v3-preview-bar{position:fixed;z-index:30;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 24px);padding:5px 5px 5px 12px;border-radius:12px;background:var(--v3-ink);color:var(--v3-surface);box-shadow:var(--v3-shadow);font-family:var(--v3-font);font-size:12px;white-space:nowrap}
+.v3-preview-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--v3-pass-bg)}
+.v3-preview-bar--running .v3-preview-dot{background:var(--v3-accent);animation:v3-preview-pulse 1s ease-in-out infinite}
+.v3-preview-bar--error .v3-preview-dot{background:var(--v3-warn-bg)}
+.v3-preview-title{font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.v3-preview-meta{opacity:.8}
+.v3-preview-message{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:normal;line-height:1.35}
+.v3-preview-message--error{color:var(--v3-warn-bg);font-weight:600}
+.v3-preview-note{display:inline-flex;align-items:center;gap:4px;opacity:.9}
+.v3-preview-divider{width:1px;height:18px;background:currentColor;opacity:.25}
+.v3-preview-bar button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.v3-preview-bar button:focus-visible{outline:2px solid var(--v3-accent);outline-offset:2px}
+.v3-preview-bar .v3-preview-nav{width:26px;padding:0;justify-content:center;border-color:currentColor;opacity:.85}
+.v3-preview-bar .v3-preview-nav svg{width:14px;height:14px}
+.v3-preview-bar .v3-preview-keep{background:var(--v3-surface);color:var(--v3-ink);font-weight:600}
+.v3-preview-bar .v3-preview-secondary{border-color:currentColor;opacity:.9}
+.v3-preview-bar .v3-preview-inline{height:24px;padding:0 8px;border-color:currentColor}
+.v3-preview-bar kbd{padding:0 4px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:10px;opacity:.75}
+.v3-preview-hint{padding:0 6px 0 2px;opacity:.7}
+@keyframes v3-preview-pulse{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.v3-preview-bar--running .v3-preview-dot{animation:none}}
+@media (max-width:720px){.v3-preview-hint{display:none}}
