@@ -32,6 +32,8 @@ export interface Ask {
   index: number;
   continuedInId: string | null;
   running: boolean;
+  /** Reply text typed but not sent; closing the card keeps it as "Written, not run". Browser only. */
+  draft: string;
   /** A paid request waiting for its one confirm (US-EDIT-058). */
   pending: { request: AskRequest; label: string; credits: number } | null;
   createdAt: number;
@@ -93,7 +95,7 @@ export function startAsk(elementId: string, anchor: { x: number; y: number }): s
   closeOpenDraft();
   useV3Asks.setState(state => ({
     armed: false, hint: null, openId: id,
-    asks: [...state.asks, { id, elementId, anchor, title: 'Ask', status: 'draft', messages: [], index: 0, continuedInId: null, running: false, pending: null, createdAt: Date.now() }],
+    asks: [...state.asks, { id, elementId, anchor, title: 'Ask', status: 'draft', messages: [], index: 0, continuedInId: null, running: false, draft: '', pending: null, createdAt: Date.now() }],
   }));
   return id;
 }
@@ -107,10 +109,19 @@ export function closeAsk(): void {
   closeOpenDraft();
   useV3Asks.setState({ openId: null });
 }
+/** Closing a card: typed words become a written message waiting to run; an Ask with nothing asked goes. */
 function closeOpenDraft() {
   const open = getAsk(useV3Asks.getState().openId);
-  if (open && open.status === 'draft' && open.messages.length === 0) removeAsk(open.id);
+  if (!open) return;
+  const words = open.draft.trim();
+  if (words && (open.status === 'open' || open.status === 'draft') && !open.running) {
+    updateAsk(open.id, { draft: '' });
+    addAskMessage(open.id, { id: newAskMessageId(), role: 'user', content: [{ type: 'text', text: words }], createdAt: Date.now() });
+    return;
+  }
+  if (open.status === 'draft' && open.messages.length === 0) removeAsk(open.id);
 }
+export function setAskDraft(id: string, draft: string): void { updateAsk(id, { draft }); }
 export function removeAsk(id: string): void {
   useV3Asks.setState(state => ({ asks: state.asks.filter(ask => ask.id !== id), openId: state.openId === id ? null : state.openId }));
 }

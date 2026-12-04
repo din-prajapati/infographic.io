@@ -2,14 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
-import { disarmAsk, isWritten, useV3Asks, visibleAsks, type Ask } from './askStore';
+import { closeAsk, disarmAsk, isWritten, useV3Asks, visibleAsks, type Ask } from './askStore';
+import { AskCard } from './AskCard';
 import { askOnElement, canAsk, isTyping, openAskMarker, toggleAskEntry, ASK_SHORTCUT_LABEL } from './askEntry';
 import './v3-ask.css';
 
 /**
  * US-EDIT-059 (board C2-5) — Asks on the canvas: numbered ✦ diamond markers (never round avatar pins, which belong to
- * people's comments later), the Ask-mode hint, the right-click entry and the Ctrl / ⌘ J shortcut. `children` is the
- * open Ask's card.
+ * people's comments later), the Ask-mode hint, the right-click entry and the Ctrl / ⌘ J shortcut, and the open Ask's
+ * card.
  */
 export function askMarkerState(ask: Ask): 'open' | 'written' | 'kept' | 'continued' | 'draft' {
   if (ask.status === 'kept' || ask.status === 'continued' || ask.status === 'draft') return ask.status;
@@ -22,11 +23,17 @@ export function askNumbers(asks: Ask[]): Map<string, number> {
   return new Map(asks.filter(ask => ask.status !== 'discarded').sort((a, b) => a.createdAt - b.createdAt).map((ask, index) => [ask.id, index + 1]));
 }
 
-export function AskLayer({ zoom, children }: { zoom: number; children?: React.ReactNode }) {
+export function AskLayer({ zoom }: { zoom: number }) {
   const asks = useV3Asks(state => state.asks);
   const showAsks = useV3Asks(state => state.showAsks);
   const openId = useV3Asks(state => state.openId);
   const elements = useCanvasStore(state => state.elements);
+  const selectedIds = useCanvasStore(state => state.selectedElementIds);
+  const open = asks.find(ask => ask.id === openId);
+  const openElement = open && elements.find(item => item.id === open.elementId);
+  const openSelected = !!open && selectedIds.length === 1 && selectedIds[0] === open.elementId;
+  // Selecting something else (or deleting the element) closes the card; the Ask stays.
+  useEffect(() => { if (open && (!openElement || !openSelected)) closeAsk(); }, [open?.id, !!openElement, openSelected]);
   const numbers = useMemo(() => askNumbers(asks), [asks]);
   const shown = visibleAsks({ asks, showAsks });
 
@@ -62,7 +69,7 @@ export function AskLayer({ zoom, children }: { zoom: number; children?: React.Re
         <span className="v3-ask-number" aria-hidden="true">{state === 'kept' ? <Check /> : number}</span>
       </button>;
     })}
-    {children}
+    {open && openElement && openSelected && <AskCard key={open.id} ask={open} />}
   </div>;
 }
 
