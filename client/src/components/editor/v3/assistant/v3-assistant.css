@@ -158,7 +158,7 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 /* Canvas marker for a context chip: purple dashed outer ring, separate from Show links' teal binding outline. */
 [data-v3-mention=true]{outline:2px dashed #7c3aed!important;outline-offset:6px!important}
 .v3-assistant-panel .v3-result-card{box-shadow:none}
-@media(max-width:1099px){
+@media(max-width:1279px){
   .v3-editor .v3-dock-resizer{display:none}
   .v3-editor .v3-dock{position:absolute;right:12px;top:118px;bottom:64px;width:min(400px,calc(100% - 24px));z-index:26;border:1px solid var(--v3-border);border-radius:12px;box-shadow:var(--v3-shadow);overflow:hidden}
   .v3-editor .v3-dock.v3-dock-fields-only{width:min(280px,calc(100% - 24px))}
@@ -286,3 +286,16 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-credits div{display:flex;gap:12px;align-items:center;margin-top:4px}
 .v3-assistant-credits-plans{color:var(--v3-accent);font-weight:600}
 .v3-assistant-panel .v3-assistant-credits button{border:0;background:transparent;padding:0;color:var(--v3-muted);font-size:12px}
+/* M-EDIT-11 H: dock tab bar, running dot, banner, canvas fit pill. */
+.v3-dock-tabbar{display:flex;align-items:center;gap:2px;padding-right:6px;border-bottom:1px solid var(--v3-border)}
+.v3-dock-tabbar .v3-dock-tabs{flex:1;min-width:0;border-bottom:0}
+.v3-dock-tabbar>button{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--v3-muted);cursor:pointer}
+.v3-dock-tabbar>button:hover{background:var(--v3-hover);color:var(--v3-ink)}
+.v3-dock-tabbar>button:focus-visible{outline:2px solid var(--v3-accent);outline-offset:1px}
+.v3-dock-tabbar>button svg{width:15px;height:15px}
+.v3-dock-running{width:7px;height:7px;margin-left:2px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 3px color-mix(in srgb,#16a34a 22%,transparent);animation:v3-dock-pulse 1.4s ease-in-out infinite}
+@keyframes v3-dock-pulse{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.v3-dock-running{animation:none}}
+.v3-dock-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 10px 0;padding:8px 10px;border-radius:8px;background:var(--v3-tint);color:var(--v3-ink);font-size:12px}
+.v3-dock-banner button{border:0;background:transparent;padding:0;color:var(--v3-accent);font:inherit;font-weight:600;cursor:pointer}
+.v3-canvas-fit-pill{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:19;margin:0;padding:6px 12px;border-radius:999px;background:var(--v3-ink);color:var(--v3-surface);font-size:12px;box-shadow:var(--v3-shadow);pointer-events:none}
