@@ -16,6 +16,8 @@ const VARIANT_LABELS: Record<string, string> = {
   fit: 'Fit to box',
   brighten: 'Brighten',
   'warmer-tone': 'Warmer tone',
+  bolder: 'Bolder',
+  lighter: 'Lighter',
   'recentre-home': 'Re-centre on the home',
   'recentre-face': 'Re-centre on the face',
 };

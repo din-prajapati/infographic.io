@@ -343,6 +343,16 @@ describe('US-EDIT-055 — quick-edit decisions and local presets', () => {
     expect(item).toMatchObject({ id: 'run-9', variant: 'brighten', decision: 'kept', createdAt: at.toISOString() });
   });
 
+  it('US-EDIT-058 records Bolder and Lighter as text presets with no photo action', async () => {
+    db.assistantRun.findFirst.mockResolvedValue(null);
+    db.assistantRun.create.mockImplementation(async ({ data }: any) => ({ id: 'run-10', skillId: null, ...data, createdAt: at }));
+    for (const variant of ['bolder', 'lighter']) {
+      await service.recordLocalRun(user, { designId: 'd1', elementId: 'el-price', variant, decision: 'discarded', idempotencyKey: `local-${variant}` });
+    }
+    expect(db.assistantRun.create.mock.calls.map((call: any) => [call[0].data.variant, call[0].data.actionId, call[0].data.credits]))
+      .toEqual([['bolder', null, 0], ['lighter', null, 0]]);
+  });
+
   it('TC-33 a repeated key returns the first record; typed text, unknown presets and foreign designs are refused', async () => {
     db.assistantRun.findFirst.mockResolvedValue({ id: 'run-9', surface: 'quick-edit', requestKind: 'local', actionId: null, skillId: null, elementId: 'el-h', variant: 'fit', decision: 'kept', outcome: 'ok', credits: 0, createdAt: at });
     await expect(service.recordLocalRun(user, { designId: 'd1', elementId: 'el-h', variant: 'fit', decision: 'kept', idempotencyKey: 'local-1' })).resolves.toMatchObject({ id: 'run-9' });
