@@ -1110,3 +1110,28 @@ describe('M-EDIT-11 home matches mockup A', () => {
     expect(node.querySelector('.v3-assistant-hint')?.textContent).toContain('to send');
   });
 });
+
+// M-EDIT-11 Screens B/F/G parity: header title, sent-with chips, folded steps, Regenerate.
+describe('M-EDIT-11 thread matches mockups B, F and G', () => {
+  const reply = () => sse([{ type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Writing' }, { type: 'text', text: 'Here you go' }, { type: 'done' }]);
+  it('titles the header with the conversation, shows what the request carried, and folds settled steps', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : reply()));
+    type('Make it warmer');
+    send();
+    await flush();
+    expect(node.querySelector('.v3-assistant-title')?.textContent).toBe('Make it warmer');
+    expect(node.querySelector('.v3-assistant-user-context')?.textContent).toContain('12 Oak');
+    expect(node.querySelector('.v3-assistant-steps-done summary')?.textContent).toContain('Done · 2 steps');
+  });
+
+  it('Regenerate replays the same request once', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : reply()));
+    type('Make it warmer');
+    send();
+    await flush();
+    await act(async () => find('Regenerate')!.click());
+    await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toEqual(bodyOf(0).request);
+  });
+});
