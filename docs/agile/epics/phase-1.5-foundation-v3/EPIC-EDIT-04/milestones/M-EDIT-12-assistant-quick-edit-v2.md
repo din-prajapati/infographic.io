@@ -32,7 +32,7 @@ requests on one element with a handoff to the Assistant panel, and move conversa
 | 1 | [US-EDIT-054](../stories/US-EDIT-054/STORY.md) | Storage: message rows, conversation surfaces, runs history API (ADR-005) | M | — | ✅ Done (milestone branch) |
 | 2 | [US-EDIT-055](../stories/US-EDIT-055/STORY.md) | Panel on message storage + History with Quick edits by session (C2-6) and the shared activity group (C2-7) | M | 054 | ✅ Done (milestone branch) |
 | 3 | [US-EDIT-056](../stories/US-EDIT-056/STORY.md) | Design \| ✦ AI switch in one element toolbar (C2-1) | M | — | ✅ Done (milestone branch) |
-| 4 | US-EDIT-057 | Run on click, preview bar with options, Keep / Discard, hold B (C2-2) | M | 056 | 🔲 |
+| 4 | [US-EDIT-057](../stories/US-EDIT-057/STORY.md) | Run on click, preview bar with options, Keep / Discard, hold B (C2-2) | M | 056 | ✅ Done (milestone branch) |
 | 5 | US-EDIT-058 | Paid confirm (generic, stubbed), linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | 🔲 |
 | 6 | US-EDIT-059 | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | 🔲 |
 | 7 | US-EDIT-060 | Ask → Assistant handoff, "Continued in Assistant" marker (C2-5) | S | 055, 059 | 🔲 |

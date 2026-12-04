@@ -26,9 +26,9 @@ updated: 2026-12-04
 **Effort:** M
 
 ### T2 — Tests and gates
-- [ ] Unit: new `PreviewBar.spec.tsx`; Quick edit specs read the bar instead of the result card.
-- [ ] e2e: quick-edit text / fit / photo, canvas geometry.
-- [ ] Gate 1; mocked editor e2e.
+- [x] Unit: new `PreviewBar.spec.tsx`; Quick edit specs read the bar instead of the result card.
+- [x] e2e: quick-edit text / fit / photo, canvas geometry.
+- [x] Gate 1; mocked editor e2e.
 **Effort:** M
 
 ## File → Task Map
