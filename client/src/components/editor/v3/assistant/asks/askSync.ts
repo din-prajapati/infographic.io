@@ -65,7 +65,7 @@ export function askFromServer(summary: AssistantConversationSummary, detail: Ass
   return {
     id: summary.id, elementId: summary.anchor.elementId, anchor: { x: summary.anchor.x, y: summary.anchor.y },
     title: summary.title, status: summary.status as AskStatus, messages, index: 0,
-    continuedInId: summary.continuedInId, running: false, pending: null, createdAt: messages[0]?.createdAt ?? (Date.parse(summary.updatedAt) || Date.now()),
+    continuedInId: summary.continuedInId, running: false, draft: '', pending: null, createdAt: messages[0]?.createdAt ?? (Date.parse(summary.updatedAt) || Date.now()),
   };
 }
 
@@ -110,3 +110,12 @@ export function switchAskDesign(designId: string | null): void {
 export function useAsksForDesign(designId: string | null): void {
   useEffect(() => { switchAskDesign(designId); }, [designId]);
 }
+
+// Every change to an Ask's messages or status is stored (the sync sends only what the server lacks).
+useV3Asks.subscribe((state, previous) => {
+  if (state.asks === previous.asks) return;
+  for (const ask of state.asks) {
+    const before = previous.asks.find(item => item.id === ask.id);
+    if (!before || before.messages !== ask.messages || before.status !== ask.status) void persistAsk(ask.id);
+  }
+});
