@@ -10,7 +10,10 @@ import { clearElementPreview, previewElementPatch } from '../../../../../hooks/u
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { openAssistant } from '../../../../../hooks/useV3Assistant';
 import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
-import { streamAssistantRun, type AssistantPart } from '../assistantAdapter';
+import { runIdOf, streamAssistantRun, type AssistantPart } from '../assistantAdapter';
+import { assistantRunsApi } from '../../../../../lib/assistantApi';
+import { QUICK_EDIT_RECORDED_EVENT } from '../quickEditHistory';
+import type { AssistantRunDecision, QuickEditLocalVariant } from '@shared/assistant';
 import { getAssistantContext } from '../assistantContext';
 import { ResultCard } from '../ResultCard';
 import { costLabelFor, isPaidAction } from '../assistantCost';
@@ -92,7 +95,24 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   const run = useRef<AbortController | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
+  // US-EDIT-055 AC7: what happens to the previewed result is recorded once — kept, or discarded when the preview is
+  // reset or replaced. A server run is marked by id; a preset that ran in the browser is recorded as a local run.
+  const decision = useRef<{ runId?: string; local?: QuickEditLocalVariant } | null>(null);
+  const record = useCallback((outcome: AssistantRunDecision) => {
+    const pending = decision.current;
+    decision.current = null;
+    if (!pending) return;
+    const designId = getAssistantContext({ designId: new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('designId') }).designId;
+    const saved = pending.runId
+      ? assistantRunsApi.decide(pending.runId, outcome)
+      : pending.local && designId
+        ? assistantRunsApi.recordLocal({ designId, elementId: element.id, variant: pending.local, decision: outcome, idempotencyKey: newKey() })
+        : null;
+    void saved?.then(() => window.dispatchEvent(new CustomEvent(QUICK_EDIT_RECORDED_EVENT)), () => { /* History is best effort. */ });
+  }, [element.id]);
+
   const reset = useCallback(() => {
+    record('discarded');
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
     setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null); setPhotoRetry(null);
@@ -154,7 +174,12 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     if (failure) { setError(true); return; }
     if (tool) {
       const found = readVariants(tool.result, element.id);
-      if (found.length && previewElementPatch(element.id, { content: found[0].content })) { setResult({ variants: found, index: 0 }); return; }
+      if (found.length && previewElementPatch(element.id, { content: found[0].content })) {
+        const runId = runIdOf(parts);
+        decision.current = runId ? { runId } : null;
+        setResult({ variants: found, index: 0 });
+        return;
+      }
       setError(true);
       return;
     }
@@ -174,6 +199,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       setNotice('Too long to rewrite here. Shorten the text to 5,000 characters or fewer first.');
       return;
     }
+    record('discarded');
     run.current?.abort();
     const controller = new AbortController();
     run.current = controller;
@@ -211,28 +237,33 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
     setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null);
+    // Fitting a previewed rewrite keeps that rewrite's run pending: keeping the fitted text keeps the rewrite too.
+    const carried = content === undefined ? null : decision.current;
+    if (!carried) record('discarded');
     const fitted = fitTextToBox(source);
     if (fitted.status === 'error') { setNotice("Couldn't measure this text yet"); return; }
     if (fitted.status === 'already-fits') { setNotice('It already fits'); return; }
     const patch = { fontSize: fitted.fontSize, ...(content === undefined ? {} : { content }) };
     if (!previewElementPatch(element.id, patch)) { setNotice("Couldn't measure this text yet"); return; }
+    decision.current = carried ?? { local: 'fit' };
     setFitResult(patch);
     if (fitted.status === 'too-long') setNotice('Still longer than the box at the smallest size');
   };
 
   const adjustPhoto = async (title: string) => {
     if (element.type !== 'image' || element.icon) return;
+    record('discarded');
     run.current?.abort();
     const controller = new AbortController();
     run.current = controller;
     clearElementPreview(element.id);
     setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setPhotoResult(null); setMenuOpen(null); setPhotoRetry(null);
-    const show = (patch: Partial<ImageElement>) => {
+    const show = (patch: Partial<ImageElement>, pending: { runId?: string; local?: QuickEditLocalVariant } | null) => {
       if (!controller.signal.aborted && useCanvasStore.getState().elements.find(item => item.id === element.id) === element
-        && previewElementPatch(element.id, patch)) setPhotoResult({ patch, title });
+        && previewElementPatch(element.id, patch)) { decision.current = pending; setPhotoResult({ patch, title }); }
     };
     if (title === 'Brighten' || title === 'Warmer tone') {
-      show(title === 'Brighten' ? brightenPatch(element) : warmerPatch(element));
+      show(title === 'Brighten' ? brightenPatch(element) : warmerPatch(element), { local: title === 'Brighten' ? 'brighten' : 'warmer-tone' });
       run.current = null;
       return;
     }
@@ -274,7 +305,8 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
       const data = tool?.type === 'tool-call' ? tool.result as { kind?: unknown; focalPoint?: { x: number; y: number } } | null : null;
       const crop = data?.kind === 'photo-adjust' && data.focalPoint ? focalPointToCrop(data.focalPoint, natural, element) : null;
       if (last.some(part => part.type === 'error') || !crop) { setNotice(PHOTO_ERROR); setPhotoRetry(title); return; }
-      show({ crop });
+      const runId = runIdOf(last);
+      show({ crop }, runId ? { runId } : null);
     } catch {
       if (!controller.signal.aborted) { setNotice(PHOTO_ERROR); setPhotoRetry(title); }
     } finally {
@@ -309,7 +341,7 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     const patch = photoResult?.patch ?? fitResult ?? (result ? { content: result.variants[result.index].content } : null);
     if (!patch) return { kept: false };
     const kept = commitElementPatch(element.id, patch);
-    if (kept) reset();
+    if (kept) { record('kept'); reset(); }
     return { kept };
   };
   const openListing = () => {
