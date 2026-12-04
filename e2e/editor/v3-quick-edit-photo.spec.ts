@@ -25,18 +25,24 @@ async function setup(page: Page) {
 }
 const art = (page: Page) => page.getByTestId('design-canvas').locator('[data-element-id="photo"]');
 const box = (page: Page) => page.locator('[data-v3-quick-edit]');
+// US-EDIT-056 (board C2-1): Quick edit is the toolbar's ✦ AI mode; options sit in "⋯ All AI actions".
+const openAi = async (page: Page) => { await page.getByRole('radiogroup', { name: 'Toolbar mode' }).getByRole('radio', { name: 'AI' }).click(); };
+const chooseAi = async (page: Page, option: string) => {
+  await page.getByRole('button', { name: 'All AI actions' }).click();
+  await page.getByRole('menu', { name: 'All AI actions' }).getByRole('menuitem', { name: option, exact: true }).click();
+};
+
 const look = (page: Page) => art(page).evaluate(node => node.innerHTML);
 
-test('TC-05 Photo -> Quick edit -> Re-centre on the home (mocked focal point) -> Keep -> Undo', async ({ page }) => {
+test('TC-05 Photo -> AI mode -> Re-centre on the home (mocked focal point) -> Keep -> Undo', async ({ page }) => {
   const api = await setup(page);
   await art(page).dispatchEvent('click', {});
   await expect(page.getByRole('toolbar')).toBeVisible();
   const before = await look(page);
-  await page.getByRole('button', { name: 'Quick edit', exact: true }).click();
-  await expect(box(page)).toBeVisible();
-  await expect(box(page)).toContainText("Listing photo. I can re-frame it and adjust the light. I won't add, remove or re-angle anything.");
-  await box(page).getByRole('button', { name: 'Framing' }).click();
-  await page.getByRole('menuitem', { name: 'Re-centre on the home' }).click();
+  await openAi(page);
+  await page.getByRole('button', { name: 'All AI actions' }).click();
+  await expect(page.getByRole('menu', { name: 'All AI actions' })).toContainText("Listing photo. I can re-frame it and adjust the light. I won't add, remove or re-angle anything.");
+  await page.getByRole('menu', { name: 'All AI actions' }).getByRole('menuitem', { name: 'Re-centre on the home', exact: true }).click();
   await expect.poll(() => look(page)).not.toBe(before);
   expect(api.runs).toHaveLength(1);
   expect(api.runs[0]).toMatchObject({ surface: 'quick-edit', designId: id, request: { kind: 'action', actionId: 'photo-adjust', args: { elementId: 'photo', subject: 'home', imageUrl: 'https://cdn.example.test/home.svg' } } });
@@ -52,9 +58,8 @@ test('TC-01 Light > Brighten makes no request, Keep then Undo', async ({ page })
   await art(page).dispatchEvent('click', {});
   await expect(page.getByRole('toolbar')).toBeVisible();
   const before = await look(page);
-  await page.getByRole('button', { name: 'Quick edit', exact: true }).click();
-  await box(page).getByRole('button', { name: 'Light' }).click();
-  await page.getByRole('menuitem', { name: 'Brighten' }).click();
+  await openAi(page);
+  await chooseAi(page, 'Brighten');
   await expect.poll(() => look(page)).not.toBe(before);
   await box(page).getByRole('button', { name: 'Keep', exact: true }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
