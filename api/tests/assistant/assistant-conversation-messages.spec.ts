@@ -296,14 +296,14 @@ describe('PUT /assistant/conversations/:id — legacy save guard (AC10)', () => 
 
 describe('GET /assistant/runs — runs history (AC7)', () => {
   it('TC-28 lists the caller runs for one design, newest first, capped, scoped', async () => {
-    db.assistantRun.findMany.mockResolvedValue([{ id: 'run-1', surface: 'quick-edit', requestKind: 'action', actionId: 'rewrite-text', skillId: null, elementId: 'el-headline', outcome: 'ok', credits: 0, createdAt: at }]);
+    db.assistantRun.findMany.mockResolvedValue([{ id: 'run-1', surface: 'quick-edit', requestKind: 'action', actionId: 'rewrite-text', skillId: null, elementId: 'el-headline', variant: null, decision: null, outcome: 'ok', credits: 0, createdAt: at }]);
     const runs = await service.listRuns(user, 'd1', 'quick-edit');
     const call = db.assistantRun.findMany.mock.calls[0][0];
     expect(call.where).toEqual({ userId: 'user-1', organizationId: 'org-1', designId: 'd1', surface: 'quick-edit' });
     expect(call.orderBy).toEqual({ createdAt: 'desc' });
     expect(call.take).toBe(100);
     expect(Object.keys(call.select)).not.toContain('idempotencyKey');
-    expect(runs).toEqual([{ id: 'run-1', surface: 'quick-edit', requestKind: 'action', actionId: 'rewrite-text', skillId: null, elementId: 'el-headline', outcome: 'ok', credits: 0, createdAt: at.toISOString() }]);
+    expect(runs).toEqual([{ id: 'run-1', surface: 'quick-edit', requestKind: 'action', actionId: 'rewrite-text', skillId: null, elementId: 'el-headline', variant: null, decision: null, outcome: 'ok', credits: 0, createdAt: at.toISOString() }]);
   });
 
   it('TC-29 needs a design and a known surface', async () => {
@@ -319,5 +319,43 @@ describe('threadToMessages (shared with the backfill script)', () => {
     const { rows, leaf } = threadToMessages(thread, ID, at);
     expect(leaf).toBe('u1');
     expect(rows[0]).toMatchObject({ conversationId: ID, id: 'u1', parts: [], meta: undefined });
+  });
+});
+
+describe('US-EDIT-055 — quick-edit decisions and local presets', () => {
+  it('TC-31 records kept or discarded on the caller own quick-edit run only', async () => {
+    db.assistantRun.updateMany.mockResolvedValue({ count: 1 });
+    await expect(service.decideRun(user, 'run-1', { decision: 'kept' })).resolves.toEqual({ decision: 'kept' });
+    expect(db.assistantRun.updateMany.mock.calls[0][0]).toEqual({ where: { id: 'run-1', userId: 'user-1', organizationId: 'org-1', surface: 'quick-edit' }, data: { decision: 'kept' } });
+    db.assistantRun.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.decideRun(user, 'run-x', { decision: 'discarded' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.decideRun(user, 'run-1', { decision: 'maybe' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('TC-32 records a browser preset as a free, finished quick-edit run with its decision', async () => {
+    db.assistantRun.findFirst.mockResolvedValue(null);
+    db.assistantRun.create.mockImplementation(async ({ data }: any) => ({ id: 'run-9', skillId: null, ...data, createdAt: at }));
+    const item = await service.recordLocalRun(user, { designId: 'd1', elementId: 'el-photo', variant: 'brighten', decision: 'kept', idempotencyKey: 'local-1' });
+    expect(db.assistantRun.create.mock.calls[0][0].data).toMatchObject({
+      userId: 'user-1', organizationId: 'org-1', designId: 'd1', surface: 'quick-edit', requestKind: 'local', actionId: 'photo-adjust',
+      elementId: 'el-photo', variant: 'brighten', decision: 'kept', outcome: 'ok', credits: 0, idempotencyKey: 'local-1',
+    });
+    expect(item).toMatchObject({ id: 'run-9', variant: 'brighten', decision: 'kept', createdAt: at.toISOString() });
+  });
+
+  it('TC-33 a repeated key returns the first record; typed text, unknown presets and foreign designs are refused', async () => {
+    db.assistantRun.findFirst.mockResolvedValue({ id: 'run-9', surface: 'quick-edit', requestKind: 'local', actionId: null, skillId: null, elementId: 'el-h', variant: 'fit', decision: 'kept', outcome: 'ok', credits: 0, createdAt: at });
+    await expect(service.recordLocalRun(user, { designId: 'd1', elementId: 'el-h', variant: 'fit', decision: 'kept', idempotencyKey: 'local-1' })).resolves.toMatchObject({ id: 'run-9' });
+    expect(db.assistantRun.create).not.toHaveBeenCalled();
+    await expect(service.recordLocalRun(user, { designId: 'd1', elementId: 'el-h', variant: 'make it calmer', decision: 'kept', idempotencyKey: 'k' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.recordLocalRun(user, { designId: 'd1', elementId: 'el-h', variant: 'fit', decision: 'kept', idempotencyKey: 'k', text: 'x' })).rejects.toBeInstanceOf(BadRequestException);
+    db.infographic.findFirst.mockResolvedValue(null);
+    await expect(service.recordLocalRun(user, { designId: 'd-other', elementId: 'el-h', variant: 'fit', decision: 'kept', idempotencyKey: 'k2' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('TC-34 an appended message keeps its client meta', async () => {
+    db.assistantConversation.findFirst.mockResolvedValue({ id: ID, thread: null, currentLeafId: null });
+    await service.appendMessage(user, ID, { id: 'u1', parentId: null, role: 'user', parts: [], meta: { message: { createdAt: '2026-12-04T10:00:00Z' } } });
+    expect(db.assistantMessage.create.mock.calls[0][0].data.meta).toEqual({ message: { createdAt: '2026-12-04T10:00:00Z' } });
   });
 });

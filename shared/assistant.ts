@@ -230,6 +230,8 @@ export const assistantMessageCreateSchema = z.object({
   parts: z.array(assistantMessagePartSchema).max(ASSISTANT_MESSAGE_MAX_PARTS),
   request: z.record(z.unknown()).optional(),
   runId: shortText(100).optional(),
+  /** Client bookkeeping kept with the message (assistant-ui createdAt, status, metadata). Never rendered by the server. */
+  meta: z.record(z.unknown()).optional(),
 }).strict();
 export type AssistantMessageCreate = z.infer<typeof assistantMessageCreateSchema>;
 
@@ -276,7 +278,39 @@ export interface AssistantConversationDetail extends AssistantConversationSummar
   thread?: z.infer<typeof assistantThreadSchema>;
 }
 
-/** One run, as History's Quick edits list shows it. Ids, outcome and credits only; never request text. */
+/**
+ * US-EDIT-055 — quick-edit presets a run may record as `variant`: a rewrite tone (shorter, premium, warmer,
+ * translate:<language>), a photo re-centre, or a preset that runs in the browser. Never typed text.
+ */
+export const QUICK_EDIT_LOCAL_VARIANTS = ['fit', 'brighten', 'warmer-tone'] as const;
+export type QuickEditLocalVariant = (typeof QUICK_EDIT_LOCAL_VARIANTS)[number];
+export const QUICK_EDIT_PHOTO_VARIANTS = ['recentre-home', 'recentre-face'] as const;
+export const isQuickEditVariant = (value: string): boolean =>
+  (QUICK_EDIT_LOCAL_VARIANTS as readonly string[]).includes(value)
+  || (QUICK_EDIT_PHOTO_VARIANTS as readonly string[]).includes(value)
+  || isRewriteTone(value);
+/** The preset a quick-edit request used, or null for a typed change or anything outside the fixed list. */
+export function quickEditVariantOf(request: AssistantRunRequest['request']): string | null {
+  if (request.kind !== 'action' || !request.args || typeof request.args !== 'object') return null;
+  const args = request.args as { tone?: unknown; subject?: unknown };
+  if (request.actionId === 'rewrite-text' && typeof args.tone === 'string' && isRewriteTone(args.tone)) return args.tone;
+  if (request.actionId === 'photo-adjust' && (args.subject === 'home' || args.subject === 'face')) return `recentre-${args.subject}`;
+  return null;
+}
+export const ASSISTANT_RUN_DECISIONS = ['kept', 'discarded'] as const;
+export type AssistantRunDecision = (typeof ASSISTANT_RUN_DECISIONS)[number];
+export const assistantRunDecisionSchema = z.object({ decision: z.enum(ASSISTANT_RUN_DECISIONS) }).strict();
+/** A preset that ran in the browser (no server run), recorded when the person keeps or discards it. */
+export const assistantLocalRunSchema = z.object({
+  designId: shortText(100),
+  elementId: shortText(200),
+  variant: z.enum(QUICK_EDIT_LOCAL_VARIANTS),
+  decision: z.enum(ASSISTANT_RUN_DECISIONS),
+  idempotencyKey: shortText(200),
+}).strict();
+export type AssistantLocalRun = z.infer<typeof assistantLocalRunSchema>;
+
+/** One run, as History's Quick edits list shows it. Ids, presets, outcome and credits only; never request text. */
 export interface AssistantRunHistoryItem {
   id: string;
   surface: string;
@@ -284,6 +318,8 @@ export interface AssistantRunHistoryItem {
   actionId: string | null;
   skillId: string | null;
   elementId: string | null;
+  variant: string | null;
+  decision: AssistantRunDecision | null;
   outcome: string;
   credits: number;
   createdAt: string;
