@@ -21,7 +21,7 @@ export interface ConversationTransport {
   patch(id: string, body: AssistantConversationPatch): Promise<unknown>;
 }
 
-interface Entry { created: boolean; sent: Set<string>; leaf: string | null; title: string; queue: Promise<void> }
+interface Entry { created: boolean; sent: Set<string>; leaf: string | null; title: string; status: string | null; queue: Promise<void> }
 
 export const TOO_LARGE_TEXT = 'This result was too large to save.';
 const ROLES = new Set(['user', 'assistant', 'system']);
@@ -82,28 +82,38 @@ export function createConversationSync(api: ConversationTransport) {
   const entries = new Map<string, Entry>();
   const entry = (id: string, title = '') => {
     let found = entries.get(id);
-    if (!found) { found = { created: false, sent: new Set(), leaf: null, title, queue: Promise.resolve() }; entries.set(id, found); }
+    if (!found) { found = { created: false, sent: new Set(), leaf: null, title, status: null, queue: Promise.resolve() }; entries.set(id, found); }
     return found;
   };
 
   return {
     /** A conversation read from the server: it exists, and these messages are stored. */
-    adopt(id: string, messageIds: string[], leaf: string | null, title: string) {
+    adopt(id: string, messageIds: string[], leaf: string | null, title: string, status: string | null = null) {
       const found = entry(id, title);
       found.created = true;
       messageIds.forEach(messageId => found.sent.add(messageId));
       found.leaf = leaf;
       found.title = title;
+      found.status = status;
     },
     forget(id: string) { entries.delete(id); },
-    /** Sends whatever of `thread` the server does not have yet. Resolves when this pass is done (or has failed). */
-    sync(id: string, { designId, title, thread }: { designId: string; title: string; thread: ExportedThread }): Promise<void> {
+    /**
+     * Sends whatever of `thread` the server does not have yet. Resolves when this pass is done (or has failed).
+     * US-EDIT-059: an Ask passes its create body (surface and anchor) and its status (kept, discarded), which goes in
+     * the same queue after its messages.
+     */
+    sync(id: string, { designId, title, thread, create, status }: {
+      designId: string; title: string; thread: ExportedThread;
+      create?: Pick<AssistantConversationCreate, 'surface' | 'anchor'>;
+      status?: NonNullable<AssistantConversationPatch['status']>;
+    }): Promise<void> {
       const found = entry(id, title);
       const pass = async () => {
         if (!found.created) {
-          await api.create({ id, designId, title });
+          await api.create({ id, designId, title, ...create });
           found.created = true;
           found.title = title;
+          if (create?.surface === 'ask') found.status = 'open';
         }
         for (const { message, parentId } of parentsFirst(thread.messages, found.sent)) {
           if (found.sent.has(message.id)) continue;
@@ -122,11 +132,13 @@ export function createConversationSync(api: ConversationTransport) {
         const patch: AssistantConversationPatch = {
           ...(head && head !== found.leaf && found.sent.has(head) ? { currentLeafId: head } : {}),
           ...(title && title !== found.title ? { title } : {}),
+          ...(status && status !== found.status ? { status } : {}),
         };
         if (Object.keys(patch).length) {
           await api.patch(id, patch);
           if (patch.currentLeafId) found.leaf = patch.currentLeafId;
           if (patch.title) found.title = patch.title;
+          if (patch.status) found.status = patch.status;
         }
       };
       found.queue = found.queue.then(pass).catch(() => { /* Retried on the next pass (AC3). */ });
