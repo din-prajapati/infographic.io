@@ -3,7 +3,7 @@ import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import { ArrowUp, Check, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, RotateCcw, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
@@ -13,14 +13,15 @@ import { ASSISTANT_ACTION_IDS, type AssistantActionId, type AssistantMention } f
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
-import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
+import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRequestInfo, type AssistantRunConfigCustom } from './assistantAdapter';
 import { elementSummary, getAssistantContext } from './assistantContext';
 import { SKILLS, type Skill } from '@shared/skills';
 import { canAddMention, defaultRole, insertMention, mentionOptions, mentionQueryAt, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
 import { ResultCard } from './ResultCard';
 import { AssistantIcon } from './AssistantIcon';
-import { ExportCheckCard } from './ExportCheckCard';
+import { ExportCheckCard, useExportFixCount } from './ExportCheckCard';
+import { registerPreviewPill, releasePreviewPill } from './AssistantPreviewPill';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
@@ -70,11 +71,34 @@ function versionStarter(version: (typeof VERSIONS)[number], label: string = vers
   const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
   return { label, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } };
 }
+const article = (word: string) => /^[aeiou]/i.test(word) ? 'an' : 'a';
 /** Follow-up suggestions under a result: the next steps that usually come after it. */
 function nextSteps(toolName: string, title: string): Starter[] {
   if (toolName !== 'make-version' && toolName !== 'design-ideas') return [];
   const current = title.toLowerCase();
-  return VERSIONS.filter(version => !current.startsWith(version.toLowerCase())).map(version => versionStarter(version, `${version} version`));
+  return VERSIONS.filter(version => !current.startsWith(version.toLowerCase())).map(version => versionStarter(version, `Make ${article(version)} ${version} version`));
+}
+/** Runs a Quick edit option on an element: select it, then ask Quick edit once its toolbar has mounted. */
+function quickEditElement(elementId: string, option: string) {
+  useCanvasStore.getState().selectElement(elementId);
+  requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(
+    new CustomEvent<QuickEditRunDetail>(QUICK_EDIT_RUN_EVENT, { detail: { elementId, option } }))));
+}
+const TRANSLATIONS = [['Hindi', 'हिन्दी'], ['Gujarati', 'ગુજરાતી'], ['Marathi', 'मराठी']] as const;
+/** The canvas selection as a short name: the element's name, else its type, else "N elements". */
+function selectionLabel(): string {
+  const { elements, selectedElementIds } = useCanvasStore.getState();
+  if (selectedElementIds.length > 1) return `${selectedElementIds.length} elements`;
+  const element = elements.find(el => el.id === selectedElementIds[0]);
+  return element ? (element.name?.trim() || element.type) : '';
+}
+/** Suggestion wording for a selected element: its listing slot when it has one. */
+function slotNoun(slot: string, type: string): string {
+  const key = slot.replace(/^(property|agent)\./, '');
+  if (/headline|title/.test(key)) return 'headline';
+  if (/price|amount/.test(key)) return 'price';
+  if (type === 'image') return 'photo';
+  return key && key !== 'status' ? key : 'text';
 }
 
 /** The design's headline: the element linked to the headline fact, else the largest text. */
@@ -98,6 +122,11 @@ function useThreadState(runtime: AssistantRuntime) {
 function StepsPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'steps' }>>) {
   const running = useAuiState(state => state.message.status?.type === 'running');
   const steps = data.steps as string[];
+  // Settled steps fold into one line; the list stays one click away (mockup B).
+  if (!running && steps.length > 1) return <details className="v3-assistant-steps-done">
+    <summary><Check aria-hidden="true" />Done · {steps.length} steps<ChevronDown aria-hidden="true" /></summary>
+    <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => <li key={index}><Check aria-hidden="true" /><AssistantText text={step} /></li>)}</ol>
+  </details>;
   return <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => {
     const working = running && index === steps.length - 1;
     return <li key={index} data-working={working || undefined}>{working ? <span className="v3-assistant-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}<AssistantText text={step} /></li>;
@@ -140,6 +169,22 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
 // Which result card owns the live preview; only that card may Keep it.
 let previewOwner: object | null = null;
 
+/** Replays the request that produced an assistant message (its own action, skill or wording), not just the latest text. */
+function useReplay(messageId: string | null) {
+  const runtime = useRuntime();
+  const requests = React.useContext(RequestsContext);
+  return () => {
+    discardPreview();
+    const thread = runtime.thread.getState();
+    const lastUser = [...thread.messages].reverse().find(message => message.role === 'user');
+    const at = thread.messages.findIndex(message => message.id === messageId);
+    const source = (at >= 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined) ?? lastUser;
+    if (!source) return;
+    const custom = requests.current.get(source.id);
+    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(source) }], ...(custom?.actionId || custom?.skillId ? { runConfig: { custom: custom as Record<string, unknown> } } : {}) });
+  };
+}
+
 function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   const owner = useRef({}).current;
   const messageId = React.useContext(MessageIdContext);
@@ -169,17 +214,23 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     } else accept(value);
     return () => { cancelled = true; };
   }, [toolName, resultKey, owner]);
-  const retry = () => {
-    discardPreview();
+  const retry = useReplay(messageId);
+  const keepRef = useRef<(() => void) | null>(null);
+  const ownsLive = useV3DesignPreview(state => !!state.document && !state.stale && state.variants.length > 0) && previewOwner === owner;
+  const title = resolved?.status === 'ready' ? resolved.title : '';
+  useEffect(() => {
+    if (!ownsLive || !title) { releasePreviewPill(owner); return; }
+    registerPreviewPill(owner, title, () => keepRef.current?.(), () => { if (previewOwner === owner) discardPreview(); });
+  }, [ownsLive, title, owner]);
+  useEffect(() => () => releasePreviewPill(owner), [owner]);
+  const request = (() => {
     const thread = runtime.thread.getState();
-    const lastUser = [...thread.messages].reverse().find(message => message.role === 'user');
-    // Replay the request that produced this card, not just the latest wording.
     const at = thread.messages.findIndex(message => message.id === messageId);
-    const source = (at >= 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined) ?? lastUser;
-    if (!source) return;
-    const custom = requests.current.get(source.id);
-    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(source) }], ...(custom?.actionId ? { runConfig: { custom: custom as Record<string, unknown> } } : {}) });
-  };
+    const source = at > 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined;
+    return source ? requests.current.get(source.id) : undefined;
+  })();
+  const skill = request?.skillId ? SKILLS.find(item => item.id === request.skillId) : undefined;
+  const headlineId = headlineElementId();
   if (!resolved) return current ? <p className="v3-assistant-reply" role="status">Loading result…</p> : null;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
@@ -197,12 +248,15 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       setKeepNotice((outcome as { message?: string }).message ?? null);
       return outcome;
     }} onDiscard={() => { if (previewOwner === owner) discardPreview(); }}
-    onRetry={retry} onLocate={() => scheduleFitCanvasZoomToViewport()} />
+    onRetry={retry} onLocate={() => scheduleFitCanvasZoomToViewport()} keepRef={keepRef}
+    meta={skill ? `Skill: ${skill.name} · v1 · ${resolved.costLabel ?? 'Free'}` : undefined} />
     {keepNotice && <div className="v3-assistant-error" role="alert"><p>{keepNotice}</p>{resolved.status === 'ready' && <button type="button" onClick={retry}>Try again</button>}</div>}
     {resolved.note && <p className="v3-assistant-reply">{resolved.note}</p>}
     {nextSteps(toolName, resolved.title).length > 0 && <div className="v3-assistant-next" role="group" aria-label="Next">
       <span>Next</span>
-      <div>{nextSteps(toolName, resolved.title).map(step => <button type="button" key={step.label} onClick={() => runStarter(step)}>{step.label}</button>)}</div>
+      <div>{nextSteps(toolName, resolved.title).map(step => <button type="button" key={step.label} onClick={() => runStarter(step)}>{step.label}</button>)}
+        {headlineId && <button type="button" onClick={() => quickEditElement(headlineId, 'Shorter')}>Shorter headline</button>}
+        {headlineId && <button type="button" onClick={() => quickEditElement(headlineId, 'हिन्दी')}>Translate to Hindi</button>}</div>
     </div>}
   </>;
 }
@@ -219,10 +273,30 @@ function useRuntime() {
 }
 
 const textComponent = ({ text }: { text: string }) => <AssistantText text={text} />;
+/** What the request carried, read from the reply that answered it (so it survives History). */
+function useRequestInfo(messageId: string): AssistantRequestInfo | undefined {
+  const runtime = useRuntime();
+  const thread = useThreadState(runtime);
+  const at = thread.messages.findIndex(message => message.id === messageId);
+  const reply = at >= 0 ? thread.messages[at + 1] : undefined;
+  return reply?.role === 'assistant' ? (reply.metadata?.custom as { request?: AssistantRequestInfo } | undefined)?.request : undefined;
+}
 function UserMessage() {
+  const id = useAuiState(state => state.message.id);
+  const edited = useAuiState(state => state.message.branchCount > 1);
+  const request = useRequestInfo(id);
+  const chips = [
+    ...(request?.skill ? [{ key: 'skill', className: 'v3-assistant-chip-skill', label: `/ ${request.skill}` }] : []),
+    ...(request?.selection ? [{ key: 'selection', className: 'v3-assistant-chip-target', label: request.selection }] : []),
+    ...(request?.mentions ?? []).map(label => ({ key: `@${label}`, className: 'v3-assistant-chip-sent', label: `@${label}` })),
+    ...(request?.listing ? [{ key: 'listing', className: 'v3-assistant-chip-facts', label: request.listing }] : []),
+  ];
   return <MessagePrimitive.Root className="v3-assistant-user-row">
+    {chips.length > 0 && <div className="v3-assistant-user-context" aria-label="Sent with">{chips.map(chip => <span key={chip.key} className={`v3-assistant-chip ${chip.className}`}>
+      {chip.key === 'listing' && <House aria-hidden="true" />}{chip.label}</span>)}</div>}
     <div className="v3-assistant-user"><MessagePrimitive.Parts components={{ Text: textComponent }} /></div>
     <div className="v3-assistant-user-meta">
+      {edited && <span className="v3-assistant-edited">Edited</span>}
       <BranchPickerPrimitive.Root hideWhenSingleBranch className="v3-assistant-branches" aria-label="Versions of this message">
         <BranchPickerPrimitive.Previous aria-label="Previous version" onClick={discardPreview}><ChevronLeft aria-hidden="true" /></BranchPickerPrimitive.Previous>
         <span><BranchPickerPrimitive.Number /> / <BranchPickerPrimitive.Count /></span>
@@ -240,7 +314,7 @@ function UserEditComposer() {
   return <ComposerPrimitive.Root className="v3-assistant-edit">
     <span className="v3-assistant-edit-label">Editing your message</span>
     <ComposerPrimitive.Input aria-label="Edit your message" rows={2} maxRows={6} submitMode="enter" />
-    <p className="v3-assistant-edit-note">Replaces a preview you haven't kept. Kept changes stay — use Undo to remove them.</p>
+    <p className="v3-assistant-edit-note">Replaces the preview not kept yet. Kept changes stay (use Undo).</p>
     <div className="v3-assistant-edit-actions">
       <ComposerPrimitive.Cancel>Cancel</ComposerPrimitive.Cancel>
       <ComposerPrimitive.Send onClick={discardPreview}>Save &amp; resend</ComposerPrimitive.Send>
@@ -258,6 +332,8 @@ function AssistantMessage() {
   const runId = useAuiState(state => (state.message.metadata?.custom as { runId?: unknown } | undefined)?.runId);
   const settled = useAuiState(state => state.message.status?.type !== 'running');
   const answered = useAuiState(state => state.message.content.some(part => part.type === 'text' || part.type === 'tool-call'));
+  const isLast = useAuiState(state => state.message.isLast);
+  const regenerate = useReplay(id);
   return <MessageIdContext.Provider value={id}><MessagePrimitive.Root className="v3-assistant-message">
     <span className="v3-assistant-mark" aria-hidden="true"><AssistantIcon /></span>
     <div className="v3-assistant-body">
@@ -271,6 +347,7 @@ function AssistantMessage() {
         {hasText && <ActionBarPrimitive.Root hideWhenRunning className="v3-assistant-msg-actions v3-assistant-reply-actions" aria-label="Reply actions">
           <ActionBarPrimitive.Copy aria-label="Copy reply" title="Copy"><Copy aria-hidden="true" /></ActionBarPrimitive.Copy>
         </ActionBarPrimitive.Root>}
+        {settled && answered && isLast && <button type="button" className="v3-assistant-regenerate" aria-label="Regenerate" title="Regenerate" onClick={regenerate}><RotateCcw aria-hidden="true" /></button>}
         {typeof runId === 'string' && settled && answered && <FeedbackBar runId={runId} />}
       </div>
     </div>
@@ -321,6 +398,13 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
       const text = userText(lastUser);
       // Restore the whole request, not just its words: a paid action stays that action with its cost on Send (AC4/AC6).
       if (text) recoverRef.current?.(text, options.runConfig?.custom as AssistantRunConfigCustom | undefined);
+    },
+    options => {
+      const custom = options.runConfig?.custom as AssistantRunConfigCustom | undefined;
+      const selection = excludeSelection.current ? '' : selectionLabel();
+      const mentions = mentionsRef.current.map(mention => mention.label);
+      const listing = !excludeListing.current ? latest.current.listingName : undefined;
+      return { ...(listing ? { listing } : {}), ...(selection ? { selection } : {}), ...(mentions.length ? { mentions } : {}), ...(custom?.skillId ? { skill: custom.skillId } : {}) };
     },
   ));
   const runtime = useLocalRuntime(adapter);
@@ -391,6 +475,10 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const home = view === 'chat' && thread.messages.length === 0;
+  const activeTitle = conversations.find(conversation => conversation.id === activeId)?.title ?? '';
+  const [translateOpen, setTranslateOpen] = useState(false);
+  const [fixesOpen, setFixesOpen] = useState(false);
+  const fixCount = useExportFixCount(!emptyCanvas);
   const [mentions, setMentions] = useState<AssistantMention[]>([]);
   mentionsRef.current = mentions;
   mentionsSent.current = () => setMentions([]);
@@ -676,12 +764,14 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   type Suggestion = { label: string; run: () => void };
   let suggestLabel = '';
   let suggestions: Suggestion[] = [];
+  let translatable = false;
   if (selected && showSelection) {
-    const noun = selectionName.toLowerCase();
+    const noun = slotNoun(linkedSlot, selected.type);
     if (selected.type === 'text') {
       suggestLabel = `For the selected ${noun}`;
+      translatable = !linkedSlot;
       suggestions = linkedSlot ? [{ label: 'Fit to box', run: () => quick('Fit to box') }]
-        : [['Shorter', 'Shorter'], ['More premium', 'More premium'], ['Translate to हिन्दी', 'हिन्दी'], ['Fit to box', 'Fit to box']].map(([label, option]) => ({ label, run: () => quick(option) }));
+        : [['Shorter', 'Shorter'], ['More premium', 'More premium'], ['Fit to box', 'Fit to box']].map(([label, option]) => ({ label, run: () => quick(option) }));
     } else if (selected.type === 'image' && !selected.icon) {
       suggestLabel = `For the selected ${noun}`;
       suggestions = [['Re-centre', 'Re-centre on the home'], ['Brighten', 'Brighten'], ['Warmer tone', 'Warmer tone']].map(([label, option]) => ({ label, run: () => quick(option) }));
@@ -690,7 +780,11 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     // A result already offers its own Next steps; design-level chips appear only after a plain reply.
     && !lastAssistant?.content.some(part => part.type === 'tool-call')) {
     suggestLabel = 'Suggested';
-    suggestions = VERSIONS.map(version => ({ label: `${version} version`, run: () => runStarter(versionStarter(version)) }));
+    suggestions = [
+      { label: 'Open house version', run: () => runStarter(versionStarter('Open house')) },
+      { label: 'Design ideas', run: () => actions['design-ideas']() },
+      ...(fixCount > 0 ? [{ label: `Fix ${fixCount} ${fixCount === 1 ? 'thing' : 'things'}`, run: () => setFixesOpen(value => !value) }] : []),
+    ];
   }
   const placeholder = selected && showSelection ? `Ask about the selected ${selectionName.toLowerCase()}…`
     : listingName ? `Ask about ${listingName}, or select an element…` : 'Ask for a change, or select an element…';
@@ -707,7 +801,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
 
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
-      <h2><AssistantIcon />AI Assistant</h2>
+      <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'AI Assistant'}</span></h2>
       {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited credits' : `${quota.remaining} of ${quota.limit} credits`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
@@ -762,9 +856,16 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>}
     <div className="v3-assistant-compose">
+      {fixesOpen && !home && suggestLabel === 'Suggested' && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
       {suggestions.length > 0 && <div className="v3-assistant-suggest" role="group" aria-label={suggestLabel}>
         <span>{suggestLabel}</span>
-        <div>{suggestions.map(suggestion => <button type="button" key={suggestion.label} onClick={suggestion.run}>{suggestion.label}</button>)}</div>
+        <div>{suggestions.map(suggestion => <button type="button" key={suggestion.label} onClick={suggestion.run}>{suggestion.label}</button>)}
+          {translatable && <span className="v3-assistant-translate" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTranslateOpen(false); }}>
+            <button type="button" aria-haspopup="menu" aria-expanded={translateOpen} onClick={() => setTranslateOpen(value => !value)}>Translate<ChevronDown aria-hidden="true" /></button>
+            {translateOpen && <span role="menu" aria-label="Translate to" className="v3-assistant-translate-menu">
+              {TRANSLATIONS.map(([name, option]) => <button type="button" role="menuitem" key={option} onClick={() => { setTranslateOpen(false); quick(option); }}>{name} <span lang={name === 'Gujarati' ? 'gu' : name === 'Marathi' ? 'mr' : 'hi'}>{option}</span></button>)}
+            </span>}
+          </span>}</div>
       </div>}
       <ComposerPrimitive.Root className="v3-assistant-composer">
         {skillOptions.length > 0 && <div className="v3-assistant-mentions v3-assistant-skills" role="listbox" id="v3-assistant-skill-list" aria-label="Skills">

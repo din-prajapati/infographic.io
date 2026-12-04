@@ -35,17 +35,23 @@ export function exportFixes(findings: ExportFinding[]): ExportFix[] {
 }
 
 /** Reads the same findings as Export review. Overflow needs the rendered canvas, so it is measured after paint. */
-function useExportFindings(): ExportFinding[] {
+function useExportFindings(enabled = true): ExportFinding[] {
   const elements = useCanvasStore(state => state.elements);
   const width = useCanvasStore(state => state.canvasWidth);
   const height = useCanvasStore(state => state.canvasHeight);
   const listing = useV3ListingStore(state => state.snapshot);
   const [findings, setFindings] = useState<ExportFinding[]>([]);
   useEffect(() => {
+    if (!enabled) { setFindings([]); return; }
     const frame = requestAnimationFrame(() => setFindings(reviewV3Export(captureCanvasData(), overflowingV3TextIds())));
     return () => cancelAnimationFrame(frame);
-  }, [elements, width, height, listing]);
+  }, [elements, width, height, listing, enabled]);
   return findings;
+}
+
+/** How many fixes the design needs before export (the "Fix N things" chip). */
+export function useExportFixCount(enabled = true): number {
+  return exportFixes(useExportFindings(enabled)).length;
 }
 
 function selectOnCanvas(id: string): boolean {
@@ -55,9 +61,9 @@ function selectOnCanvas(id: string): boolean {
   return true;
 }
 
-export function ExportCheckCard({ onOpenListing }: { onOpenListing: () => void }) {
+export function ExportCheckCard({ onOpenListing, defaultExpanded = false }: { onOpenListing: () => void; defaultExpanded?: boolean }) {
   const fixes = exportFixes(useExportFindings());
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [notice, setNotice] = useState('');
   if (fixes.length === 0) return null;
   const applyUpdates = () => {
