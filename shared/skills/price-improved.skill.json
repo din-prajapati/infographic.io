@@ -1,8 +1,9 @@
 {
   "id": "price-improved",
   "name": "Price improved",
-  "description": "A copy of this design showing the new price",
+  "description": "Shows the new price on this design",
   "icon": "tag",
+  "effect": "changes-design",
   "steps": [
     "Read the listing",
     "Show the new price",

@@ -593,19 +593,19 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   // Built-in skills: the server recipes, plus editor-side ones (headline translations, export check) and what is coming.
   const skillHeadline = useCanvasStore(state => { void state.elements; return headlineElementId(); });
   const serverEntries: SkillEntry[] = SKILLS.map(skill => ({ id: skill.id, name: skill.name, description: skill.description, group: skill.group,
-    steps: skill.steps, version: skill.version, available: true,
+    steps: skill.steps, version: skill.version, available: true, effect: skill.effect,
     needs: skill.inputs.length ? skill.inputs.map(input => input.label.replace(/\?$/, '')).join(', ') : 'Your listing facts',
     cost: isPaidAction(skill.action.actionId) ? costLabelFor(skill.action.actionId) : 'Free' }));
   const localEntries: SkillEntry[] = [
     ...(skillHeadline ? TRANSLATIONS.map(([name]) => ({ id: `headline-${name.toLowerCase()}`, name: `Headline in ${name}`, description: `Rewrites the headline in ${name}`,
-      group: 'copy' as const, steps: ['Read the headline', `Write it in ${name}`, 'Preview options'], version: 1, available: true, needs: 'A headline on the design', cost: costLabelFor('rewrite-text') })) : []),
+      group: 'copy' as const, steps: ['Read the headline', `Write it in ${name}`, 'Preview options'], version: 1, available: true, needs: 'A headline on the design', cost: costLabelFor('rewrite-text'), effect: 'changes-design' as const })) : []),
     ...(!emptyCanvas ? [{ id: 'fix-before-export', name: 'Fix before export', description: 'Lists what to fix before you export, each with its fix', group: 'quality' as const,
-      steps: ['Check the design', 'List the fixes'], version: 1, available: true, needs: 'This design', cost: 'Free' }] : []),
+      steps: ['Check the design', 'List the fixes'], version: 1, available: true, needs: 'This design', cost: 'Free', effect: 'none' as const }] : []),
   ];
   const unavailableSkills: SkillEntry[] = [
-    { id: 'whatsapp-caption', name: 'WhatsApp caption', description: 'A caption to share this design', group: 'copy', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
-    { id: 'festival-greeting', name: 'Festival greeting', description: 'A seasonal greeting from your brand', group: 'seasonal', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
-    { id: 'listing-kit', name: 'Listing kit', description: 'Flyer, story and post in one go', group: 'lifecycle', steps: [], version: 1, available: false, note: 'In AI Studio', needs: '', cost: 'Free' },
+    { id: 'whatsapp-caption', name: 'WhatsApp caption', description: 'A caption to share this design', group: 'copy', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free', effect: 'none' },
+    { id: 'festival-greeting', name: 'Festival greeting', description: 'A seasonal greeting from your brand', group: 'seasonal', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free', effect: 'creates-copy' },
+    { id: 'listing-kit', name: 'Listing kit', description: 'Flyer, story and post in one go', group: 'lifecycle', steps: [], version: 1, available: false, note: 'In AI Studio', needs: '', cost: 'Free', effect: 'creates-copy' },
   ];
   const skillQuery = slash?.[1].toLowerCase() ?? '';
   const matchesQuery = (entry: SkillEntry) => !skillQuery || entry.id.includes(skillQuery) || entry.name.toLowerCase().includes(skillQuery);
@@ -1012,7 +1012,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
         </> : <>
           <div className="v3-assistant-card v3-assistant-card-group">
             <span className="v3-assistant-card-icon" aria-hidden="true"><Layers /></span>
-            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Make a version</span><span className="v3-assistant-card-desc">A copy of this design for the next step of the sale</span>
+            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Make a version</span><span className="v3-assistant-card-desc">Updates this design for the next step of the sale</span>
               <span className="v3-assistant-versions" role="group" aria-label="Make a version">
                 {VERSIONS.map(version => <button type="button" key={version} onClick={() => runStarter(versionStarter(version))}>{version}</button>)}
               </span>

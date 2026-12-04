@@ -15,6 +15,17 @@ export const SKILL_ICONS = ['calendar', 'badge', 'tag', 'layout', 'sparkles', 't
 /** How the Skills panel groups skills (mockup K). */
 export const SKILL_GROUPS = ['lifecycle', 'copy', 'quality', 'seasonal'] as const;
 export type SkillGroup = (typeof SKILL_GROUPS)[number];
+/**
+ * US-EDIT-058 — what a skill does to the design, said before it runs. Every built-in skill today edits the open design
+ * (a version keeps the same file); `creates-copy` is for skills that leave it untouched and make new designs.
+ */
+export const SKILL_EFFECTS = ['changes-design', 'creates-copy'] as const;
+export type SkillEffect = (typeof SKILL_EFFECTS)[number];
+export const SKILL_EFFECT_LABELS: Readonly<Record<SkillEffect | 'none', string>> = {
+  'changes-design': 'Changes this design',
+  'creates-copy': 'Creates a copy',
+  none: 'Changes nothing',
+};
 export const skillInputSchema = z.object({
   arg: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,30}$/),
   label: z.string().trim().min(1).max(120),
@@ -28,6 +39,7 @@ export const skillSchema = z.object({
   description: z.string().trim().min(1).max(120),
   icon: z.enum(SKILL_ICONS),
   group: z.enum(SKILL_GROUPS).default('lifecycle'),
+  effect: z.enum(SKILL_EFFECTS),
   /** Recipe version, shown on results ("Skill: Open house · v1"). */
   version: z.number().int().min(1).default(1),
   steps: z.array(z.string().trim().min(1).max(80)).min(1).max(6),
@@ -44,7 +56,7 @@ export const skillSchema = z.object({
 });
 export type Skill = z.infer<typeof skillSchema>;
 /** What GET /assistant/skills returns: everything the / menu needs, never the action args. */
-export type SkillSummary = Pick<Skill, 'id' | 'name' | 'description' | 'icon' | 'steps' | 'inputs'> & { actionId: AssistantActionId };
+export type SkillSummary = Pick<Skill, 'id' | 'name' | 'description' | 'icon' | 'steps' | 'inputs' | 'effect'> & { actionId: AssistantActionId };
 
 function load(raw: unknown[]): Skill[] {
   const skills = raw.map(entry => skillSchema.parse(entry));
@@ -58,8 +70,8 @@ function load(raw: unknown[]): Skill[] {
 
 export const SKILLS: readonly Skill[] = load([justListed, openHouseFlyer, soldAnnouncement, priceImproved, freshLayouts]);
 export const getSkill = (id: string): Skill | undefined => SKILLS.find(skill => skill.id === id);
-export const summarizeSkill = ({ id, name, description, icon, steps, inputs, action }: Skill): SkillSummary =>
-  ({ id, name, description, icon, steps, inputs, actionId: action.actionId });
+export const summarizeSkill = ({ id, name, description, icon, steps, inputs, effect, action }: Skill): SkillSummary =>
+  ({ id, name, description, icon, steps, inputs, effect, actionId: action.actionId });
 
 /** Preset args plus answers for the skill's declared inputs only; undeclared answers are ignored. */
 export function skillArgs(skill: Skill, inputs: Record<string, string> = {}): Record<string, unknown> {

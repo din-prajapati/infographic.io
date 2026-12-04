@@ -39,7 +39,7 @@ describe('skill registry', () => {
   });
 
   it('TC-02 rejects a skill whose action or args the action schema would not accept', () => {
-    const base = { id: 'bad-one', name: 'Bad', description: 'x', icon: 'tag', steps: ['a'], inputs: [] };
+    const base = { id: 'bad-one', name: 'Bad', description: 'x', icon: 'tag', effect: 'changes-design', steps: ['a'], inputs: [] };
     expect(skillSchema.safeParse({ ...base, action: { actionId: 'delete-everything', args: {} } }).success).toBe(false);
     expect(skillSchema.safeParse({ ...base, action: { actionId: 'make-version', args: { kind: 'demolished' } } }).success).toBe(false);
     expect(skillSchema.safeParse({ ...base, action: { actionId: 'make-version', args: { kind: 'sold' } }, extra: 1 }).success).toBe(false);
@@ -50,6 +50,17 @@ describe('skill registry', () => {
     expect(summary).not.toHaveProperty('action');
     expect(summary.actionId).toBe('make-version');
     expect(skillArgs(getSkill('open-house-flyer')!, { time: ' Sat 11am ', kind: 'sold' })).toEqual({ kind: 'open-house', time: 'Sat 11am' });
+  });
+
+  it('US-EDIT-058 every skill says what it does to the design, and the summary carries it', () => {
+    const base = { id: 'ok-one', name: 'Ok', description: 'x', icon: 'tag', steps: ['a'], inputs: [], action: { actionId: 'make-version', args: { kind: 'sold' } } };
+    expect(skillSchema.safeParse({ ...base, effect: 'creates-copy' }).success).toBe(true);
+    expect(skillSchema.safeParse(base).success).toBe(false);
+    expect(skillSchema.safeParse({ ...base, effect: 'deletes-design' }).success).toBe(false);
+    // Built-in skills edit the open design today, so none may claim to make a copy.
+    expect(SKILLS.map(skill => [skill.id, skill.effect])).toEqual(SKILLS.map(skill => [skill.id, 'changes-design']));
+    expect(SKILLS.filter(skill => /copy/i.test(skill.description))).toEqual([]);
+    expect(summarizeSkill(getSkill('sold-announcement')!).effect).toBe('changes-design');
   });
 
   it('TC-04 the request schema accepts kind skill with a well-formed id only', () => {
