@@ -15,13 +15,15 @@ import { assistantRunsApi } from '../../../../../lib/assistantApi';
 import { QUICK_EDIT_RECORDED_EVENT } from '../quickEditHistory';
 import type { AssistantRunDecision, QuickEditLocalVariant } from '@shared/assistant';
 import { getAssistantContext } from '../assistantContext';
-import { costLabelFor, isPaidAction } from '../assistantCost';
+import { costLabelFor, creditsOf, isPaidAction } from '../assistantCost';
+import { creditsLabel, designsWorth } from '@shared/credits';
+import { useAssistantQuota } from '../../../../../hooks/useAssistantQuota';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from '../quickEditEvents';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
 import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
 import { fitTopActions, topActions } from './aiActions';
-import { PreviewBar, type PreviewBarState } from './PreviewBar';
+import { PreviewBar, type PreviewBarProps, type PreviewBarState } from './PreviewBar';
 import './v3-quick-edit.css';
 
 export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
@@ -66,6 +68,18 @@ function menusFor(element: CanvasElement): QuickEditMenu[] {
 // Costs appear only on paid options; a free option shows none.
 const isLocalOption = (option: QuickEditOption) => isFitOption(option) || (isPhotoOption(option) && option.action.args.subject === undefined);
 const optionCost = (option: QuickEditOption) => isLocalOption(option) || !isPaidAction(option.action.actionId) ? '' : costLabelFor(option.action.actionId);
+/** US-EDIT-058: credits an option costs; a paid option asks once before it runs. */
+const optionCredits = (option: QuickEditOption) => isLocalOption(option) ? 0 : creditsOf(option.action.actionId);
+
+/**
+ * The quote reads the monthly allowance only while it shows (the server still counts designs, so the bar shows the
+ * cost, never a balance). Free options never mount this, so they never wait on or are blocked by the allowance.
+ */
+const QuoteBar = React.forwardRef<HTMLDivElement, PreviewBarProps & { state: Extract<PreviewBarState, { kind: 'confirm' }> }>(function QuoteBar(props, ref) {
+  const quota = useAssistantQuota();
+  const blocked = !!quota && !quota.unlimited && !quota.stale && quota.remaining === 0;
+  return <PreviewBar ref={ref} {...props} state={{ ...props.state, blocked }} />;
+});
 /** The last option used per element kind, offered next to the Quick edit button (session memory only). */
 const lastUsedByKind = new Map<string, string>();
 const kindOf = (element: CanvasElement, linked: boolean) => element.type === 'text' ? (linked ? 'linked-text' : 'text') : 'photo';
@@ -93,6 +107,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
   const [photoResult, setPhotoResult] = useState<{ patch: Partial<ImageElement>; title: string } | null>(null);
   const [photoRetry, setPhotoRetry] = useState<string | null>(null);
+  const [quote, setQuote] = useState<QuickEditOption | null>(null);
   // US-EDIT-057: the action the floating bar names, how to run it again, and the typed text behind the open preview.
   const [runTitle, setRunTitle] = useState('Quick edit');
   const retry = useRef<(() => void) | null>(null);
@@ -128,7 +143,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     record('discarded');
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
-    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null); setPhotoRetry(null);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null); setPhotoRetry(null); setQuote(null);
     submitted.current = null; holdingRef.current = false; setHolding(false);
   }, [element.id]);
 
@@ -178,7 +193,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     measure();
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
-  }, [open, host, element.id, result, fitResult, photoResult, error, notice, busy, linkedSlot]);
+  }, [open, host, element.id, result, fitResult, photoResult, error, notice, busy, linkedSlot, quote]);
 
   /** The change the open preview would make, or null when nothing is previewed. */
   const currentPatch = (): Partial<CanvasElement> | null =>
@@ -441,11 +456,21 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const allOptions = menus.flatMap(menu => menu.options);
   const optionLabel = (option: QuickEditOption) => isPhotoOption(option) && option.action.args.subject !== undefined && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label;
   /** Runs one option (from the menus, the "Again" button or a panel suggestion). */
-  const runOption = (option: QuickEditOption) => {
+  const runOption = (option: QuickEditOption, confirmed = false) => {
     // Every run previews on the canvas, with Keep and Discard in the floating bar.
     setOpen(true);
     setRunTitle(optionLabel(option));
     submitted.current = null;
+    // US-EDIT-058 AC2: a paid option shows its quote first and runs only on Run. Opening the quote is the next action,
+    // so an open preview is kept (US-EDIT-057 AC4).
+    if (!confirmed && optionCredits(option) > 0) {
+      commitPending();
+      run.current?.abort(); run.current = null;
+      setBusy(false); setError(false); setNotice(null); setMenuOpen(null);
+      setQuote(option);
+      return;
+    }
+    setQuote(null);
     const kind = kindOf(element, !!linkedSlot);
     lastUsedByKind.set(kind, option.label);
     setLastUsed(option.label);
@@ -552,7 +577,10 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       </>}
   </div>, host);
 
-  const barState: PreviewBarState = busy ? { kind: 'running' }
+  const quoteCredits = quote ? optionCredits(quote) : 0;
+  const barState: PreviewBarState = quote ? { kind: 'confirm', cost: creditsLabel(quoteCredits), worth: designsWorth(quoteCredits),
+      runLabel: optionLabel(quote), onRun: () => runOption(quote, true) }
+    : busy ? { kind: 'running' }
     : error ? { kind: 'error', message: QUICK_EDIT_ERROR, onRetry: retry.current ?? undefined }
     : result && current ? { kind: 'result', index: result.index, count: result.variants.length,
       note: overflowsBox(element, current.content) ? <>Longer than the box · <button type="button" className="v3-preview-inline" onClick={fit}>Fit to box</button></> : undefined }
@@ -568,9 +596,12 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     <span ref={trigger} className="v3-quick-edit-anchor" hidden />
     {bar}
     {menu}
-    {open && host && createPortal(<PreviewBar ref={boxRef} title={runTitle} state={barState} changes={barChanges} style={place ?? undefined}
-      onPrevious={() => result && pickVariant(result.index - 1)} onNext={() => result && pickVariant(result.index + 1)}
-      onKeep={() => keep()} onDiscard={() => { reset(); input.current?.focus(); }} />, host)}
+    {open && host && createPortal(barState.kind === 'confirm'
+      ? <QuoteBar ref={boxRef} title={runTitle} state={barState} style={place ?? undefined}
+        onPrevious={() => {}} onNext={() => {}} onKeep={() => {}} onDiscard={() => { reset(); input.current?.focus(); }} />
+      : <PreviewBar ref={boxRef} title={runTitle} state={barState} changes={barChanges} style={place ?? undefined}
+        onPrevious={() => result && pickVariant(result.index - 1)} onNext={() => result && pickVariant(result.index + 1)}
+        onKeep={() => keep()} onDiscard={() => { reset(); input.current?.focus(); }} />, host)}
     {toast && host && createPortal(<p className="v3-quick-edit-toast" role="status">{toast}</p>, host)}
   </>;
 }
