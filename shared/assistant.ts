@@ -182,5 +182,109 @@ export const assistantConversationSaveSchema = z.object({
   thread: assistantThreadSchema,
 }).strict();
 export const assistantConversationRenameSchema = z.object({ title: shortText(80) }).strict();
-export interface AssistantConversationSummary { id: string; title: string; designId: string | null; updatedAt: string; messageCount: number }
-export interface AssistantConversationDetail extends AssistantConversationSummary { thread: z.infer<typeof assistantThreadSchema> }
+
+/**
+ * M-EDIT-12 (ADR-005) — messages as rows. A panel conversation is about the whole design; an Ask is a short thread
+ * anchored to one element by a ✦ marker. Quick edits are runs, never conversations. `studio` (AI Studio kits) is
+ * reserved in ADR-005 and not accepted yet.
+ */
+export const ASSISTANT_CONVERSATION_SURFACES = ['panel', 'ask'] as const;
+export type AssistantConversationSurface = (typeof ASSISTANT_CONVERSATION_SURFACES)[number];
+export const ASSISTANT_CONVERSATION_STATUSES = ['open', 'kept', 'discarded', 'continued'] as const;
+export type AssistantConversationStatus = (typeof ASSISTANT_CONVERSATION_STATUSES)[number];
+/** Statuses a client may set with PATCH; `continued` is set only by the handoff endpoint. */
+export const ASSISTANT_SETTABLE_STATUSES = ['open', 'kept', 'discarded'] as const;
+export const ASSISTANT_MESSAGE_ROLES = ['user', 'assistant', 'system'] as const;
+export type AssistantMessageRole = (typeof ASSISTANT_MESSAGE_ROLES)[number];
+export const ASSISTANT_MESSAGE_MAX_BYTES = 256_000;
+export const ASSISTANT_MESSAGE_MAX_PARTS = 50;
+export const ASSISTANT_RUNS_HISTORY_LIMIT = 100;
+
+export const assistantMessageIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,200}$/);
+/** One typed content part. The server checks the shape and size only; parts are rendered by the client. */
+export const assistantMessagePartSchema = z.object({ type: z.string().min(1).max(50) }).passthrough();
+export const assistantAskAnchorSchema = z.object({
+  elementId: shortText(200),
+  x: z.number().finite(),
+  y: z.number().finite(),
+}).strict();
+export type AssistantAskAnchor = z.infer<typeof assistantAskAnchorSchema>;
+
+export const assistantConversationCreateSchema = z.object({
+  id: assistantConversationIdSchema,
+  designId: shortText(100).nullable().optional(),
+  surface: z.enum(ASSISTANT_CONVERSATION_SURFACES).default('panel'),
+  title: shortText(80).optional(),
+  anchor: assistantAskAnchorSchema.optional(),
+}).strict()
+  .refine(value => value.surface === 'ask' ? Boolean(value.anchor && value.designId) : value.anchor === undefined, {
+    message: 'An Ask needs a design and an anchor; a panel conversation has no anchor',
+    path: ['anchor'],
+  });
+export type AssistantConversationCreate = z.input<typeof assistantConversationCreateSchema>;
+
+export const assistantMessageCreateSchema = z.object({
+  id: assistantMessageIdSchema,
+  parentId: assistantMessageIdSchema.nullable(),
+  role: z.enum(ASSISTANT_MESSAGE_ROLES),
+  parts: z.array(assistantMessagePartSchema).max(ASSISTANT_MESSAGE_MAX_PARTS),
+  request: z.record(z.unknown()).optional(),
+  runId: shortText(100).optional(),
+}).strict();
+export type AssistantMessageCreate = z.infer<typeof assistantMessageCreateSchema>;
+
+export const assistantConversationPatchSchema = z.object({
+  title: shortText(80).optional(),
+  status: z.enum(ASSISTANT_SETTABLE_STATUSES).optional(),
+  currentLeafId: assistantMessageIdSchema.optional(),
+  anchor: assistantAskAnchorSchema.optional(),
+}).strict().refine(value => Object.keys(value).length > 0, { message: 'Nothing to change' });
+export type AssistantConversationPatch = z.infer<typeof assistantConversationPatchSchema>;
+
+/** Ask → panel handoff. `targetId` is a new panel conversation id chosen by the client, or an existing one to reuse. */
+export const assistantConversationContinueSchema = z.object({
+  targetId: assistantConversationIdSchema,
+  title: shortText(80).optional(),
+}).strict();
+export type AssistantConversationContinue = z.infer<typeof assistantConversationContinueSchema>;
+
+export interface AssistantConversationSummary {
+  id: string;
+  title: string;
+  designId: string | null;
+  updatedAt: string;
+  messageCount: number;
+  surface: AssistantConversationSurface;
+  status: AssistantConversationStatus;
+  currentLeafId: string | null;
+  anchor: AssistantAskAnchor | null;
+  continuedInId: string | null;
+}
+export interface AssistantMessageRecord {
+  id: string;
+  parentId: string | null;
+  role: AssistantMessageRole;
+  parts: Record<string, unknown>[];
+  request: Record<string, unknown> | null;
+  runId: string | null;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+}
+/** `messages` for conversations saved from M-EDIT-12 on; `thread` only for a legacy conversation with no messages. */
+export interface AssistantConversationDetail extends AssistantConversationSummary {
+  messages: AssistantMessageRecord[];
+  thread?: z.infer<typeof assistantThreadSchema>;
+}
+
+/** One run, as History's Quick edits list shows it. Ids, outcome and credits only; never request text. */
+export interface AssistantRunHistoryItem {
+  id: string;
+  surface: string;
+  requestKind: string;
+  actionId: string | null;
+  skillId: string | null;
+  elementId: string | null;
+  outcome: string;
+  credits: number;
+  createdAt: string;
+}

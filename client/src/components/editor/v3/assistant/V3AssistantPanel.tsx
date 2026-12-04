@@ -742,8 +742,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     if (known) { await runtime.threads.switchToThread(known); selectConversation(id); return; }
     let saved = getConversationThread(id) as ExportedMessageRepository | undefined;
     if (!saved && designId) {
-      saved = fromServerThread((await assistantConversationsApi.get(id)).thread);
-      saveConversationThread(id, saved);
+      // US-EDIT-054: conversations saved message by message carry no legacy thread; US-EDIT-055 reads their messages.
+      const thread = (await assistantConversationsApi.get(id)).thread;
+      if (thread) {
+        saved = fromServerThread(thread);
+        saveConversationThread(id, saved);
+      }
     }
     if (!saved) return;
     await runtime.threads.switchToNewThread();

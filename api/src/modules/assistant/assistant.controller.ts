@@ -9,6 +9,8 @@ import { AssistantFeedbackService } from './assistant-feedback.service';
 import { AssistantConversationsService } from './assistant-conversations.service';
 import { SKILLS, summarizeSkill } from '@shared/skills';
 
+const queryText = (value: unknown): string | undefined => (typeof value === 'string' && value ? value.slice(0, 100) : undefined);
+
 type AuthedUser = { id: string; organizationId?: string | null; organization?: { planTier?: string | null } | null };
 
 @ApiTags('assistant')
@@ -34,11 +36,45 @@ export class AssistantController {
     return SKILLS.map(summarizeSkill);
   }
 
-  /** The caller's saved conversations, newest first; filtered to one design when designId is given. */
+  /** The caller's saved conversations, newest first; filtered to one design when designId is given. Panel by default. */
   @Get('conversations')
   @ApiOperation({ summary: 'List saved Assistant conversations' })
-  listConversations(@Req() req: Request, @Query('designId') designId?: string) {
-    return this.conversations.list(this.caller(req), typeof designId === 'string' && designId ? designId.slice(0, 100) : undefined);
+  listConversations(@Req() req: Request, @Query('designId') designId?: string, @Query('surface') surface?: string) {
+    return this.conversations.list(this.caller(req), queryText(designId), queryText(surface));
+  }
+
+  /** M-EDIT-12 (ADR-005): create a panel conversation or an Ask with its anchor. Idempotent on the client id. */
+  @Post('conversations')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Create an Assistant conversation or Ask' })
+  createConversation(@Req() req: Request, @Body() body: unknown) {
+    return this.conversations.create(this.caller(req), body);
+  }
+
+  /** M-EDIT-12 (ADR-005): append one message. Idempotent on the message id. */
+  @Post('conversations/:id/messages')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Append one message to an Assistant conversation' })
+  appendMessage(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.conversations.appendMessage(this.caller(req), id, body);
+  }
+
+  /** M-EDIT-12 (ADR-005): Ask → Assistant panel handoff. Nothing is re-run or charged. */
+  @Post('conversations/:id/continue')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Continue an Ask in an Assistant panel conversation' })
+  continueConversation(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.conversations.continueInPanel(this.caller(req), id, body);
+  }
+
+  /** M-EDIT-12 (ADR-005): the caller's runs on one design, for Quick edits in History. */
+  @Get('runs')
+  @ApiOperation({ summary: 'List the caller runs on one design' })
+  listRuns(@Req() req: Request, @Query('designId') designId?: string, @Query('surface') surface?: string) {
+    return this.conversations.listRuns(this.caller(req), queryText(designId), queryText(surface));
   }
 
   @Get('conversations/:id')
@@ -55,9 +91,9 @@ export class AssistantController {
   }
 
   @Patch('conversations/:id')
-  @ApiOperation({ summary: 'Rename one saved Assistant conversation' })
-  renameConversation(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
-    return this.conversations.rename(this.caller(req), id, body);
+  @ApiOperation({ summary: 'Update the title, status, current message or Ask anchor of one conversation' })
+  patchConversation(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.conversations.patch(this.caller(req), id, body);
   }
 
   @Delete('conversations/:id')
