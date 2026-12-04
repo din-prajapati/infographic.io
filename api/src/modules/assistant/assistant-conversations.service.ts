@@ -14,7 +14,9 @@ import {
   assistantConversationIdSchema,
   assistantConversationPatchSchema,
   assistantConversationSaveSchema,
+  assistantLocalRunSchema,
   assistantMessageCreateSchema,
+  assistantRunDecisionSchema,
   assistantThreadSchema,
   type AssistantConversationDetail,
   type AssistantConversationStatus,
@@ -22,6 +24,7 @@ import {
   type AssistantConversationSurface,
   type AssistantMessageRecord,
   type AssistantMessageRole,
+  type AssistantRunDecision,
   type AssistantRunHistoryItem,
 } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
@@ -34,6 +37,16 @@ const SUMMARY = {
 } as const;
 const MESSAGE = { id: true, parentId: true, role: true, parts: true, request: true, runId: true, meta: true, createdAt: true } as const;
 const LIST_LIMIT = 50;
+const RUN_HISTORY = {
+  id: true, surface: true, requestKind: true, actionId: true, skillId: true, elementId: true,
+  variant: true, decision: true, outcome: true, credits: true, createdAt: true,
+} as const;
+type RunHistoryRow = Omit<AssistantRunHistoryItem, 'createdAt' | 'decision'> & { decision: string | null; createdAt: Date };
+const runItem = (row: RunHistoryRow): AssistantRunHistoryItem => ({
+  ...row,
+  decision: row.decision === 'kept' || row.decision === 'discarded' ? row.decision : null,
+  createdAt: row.createdAt.toISOString(),
+});
 const DEFAULT_TITLE: Record<AssistantConversationSurface, string> = { panel: 'New chat', ask: 'Ask' };
 
 type SummaryRow = {
@@ -238,6 +251,7 @@ export class AssistantConversationsService {
             parts: message.parts as Prisma.InputJsonValue,
             ...(message.request ? { request: message.request as Prisma.InputJsonValue } : {}),
             runId: message.runId ?? null,
+            ...(message.meta ? { meta: message.meta as Prisma.InputJsonValue } : {}),
           },
           select: MESSAGE,
         });
@@ -395,8 +409,48 @@ export class AssistantConversationsService {
       where: { ...this.scope(user), designId, ...(surface ? { surface } : {}) },
       orderBy: { createdAt: 'desc' },
       take: ASSISTANT_RUNS_HISTORY_LIMIT,
-      select: { id: true, surface: true, requestKind: true, actionId: true, skillId: true, elementId: true, outcome: true, credits: true, createdAt: true },
+      select: RUN_HISTORY,
     });
-    return rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() }));
+    return rows.map(runItem);
+  }
+
+  /** US-EDIT-055: what the person did with a previewed quick edit. Only the caller's own quick-edit runs. */
+  async decideRun(user: ConversationUser, rawRunId: string, body: unknown): Promise<{ decision: AssistantRunDecision }> {
+    const input = this.parse(assistantRunDecisionSchema, body);
+    const runId = typeof rawRunId === 'string' ? rawRunId.slice(0, 100) : '';
+    const result = await prisma.assistantRun.updateMany({ where: { id: runId, ...this.scope(user), surface: 'quick-edit' }, data: { decision: input.decision } });
+    if (result.count === 0) throw new NotFoundException('Not found');
+    return { decision: input.decision };
+  }
+
+  /**
+   * US-EDIT-055: a quick-edit preset that ran in the browser (Fit to box, Brighten, Warmer tone) is recorded as a
+   * finished, free quick-edit run when it is kept or discarded. Idempotent on the client's key.
+   */
+  async recordLocalRun(user: ConversationUser, body: unknown): Promise<AssistantRunHistoryItem> {
+    const input = this.parse(assistantLocalRunSchema, body);
+    await this.assertDesign(user, input.designId);
+    const existing = await prisma.assistantRun.findFirst({ where: { userId: user.id, idempotencyKey: input.idempotencyKey }, select: RUN_HISTORY });
+    if (existing) return runItem(existing);
+    const now = new Date();
+    const row = await prisma.assistantRun.create({
+      data: {
+        ...this.scope(user),
+        designId: input.designId,
+        surface: 'quick-edit',
+        requestKind: 'local',
+        actionId: input.variant === 'fit' ? null : 'photo-adjust',
+        elementId: input.elementId,
+        variant: input.variant,
+        decision: input.decision,
+        outcome: 'ok',
+        credits: 0,
+        latencyMs: 0,
+        idempotencyKey: input.idempotencyKey,
+        finishedAt: now,
+      },
+      select: RUN_HISTORY,
+    });
+    return runItem(row);
   }
 }

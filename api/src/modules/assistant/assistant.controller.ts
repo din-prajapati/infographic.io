@@ -70,6 +70,23 @@ export class AssistantController {
     return this.conversations.continueInPanel(this.caller(req), id, body);
   }
 
+  /** US-EDIT-055: record a quick-edit preset that ran in the browser, when it is kept or discarded. */
+  @Post('runs/local')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Record a quick-edit preset that ran in the browser' })
+  recordLocalRun(@Req() req: Request, @Body() body: unknown) {
+    return this.conversations.recordLocalRun(this.caller(req), body);
+  }
+
+  /** US-EDIT-055: kept or discarded, for one of the caller's quick-edit runs. */
+  @Patch('runs/:id')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Record whether a quick edit was kept or discarded' })
+  decideRun(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.conversations.decideRun(this.caller(req), id, body);
+  }
+
   /** M-EDIT-12 (ADR-005): the caller's runs on one design, for Quick edits in History. */
   @Get('runs')
   @ApiOperation({ summary: 'List the caller runs on one design' })
