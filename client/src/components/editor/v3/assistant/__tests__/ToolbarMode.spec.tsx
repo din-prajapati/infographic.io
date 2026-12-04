@@ -177,3 +177,29 @@ describe('keyboard and menus', () => {
     expect(Array.from(document.querySelectorAll('[role="menu"][aria-label="Translate"] [role="menuitem"]')).map(item => item.textContent)).toEqual(['हिन्दी', 'मराठी', 'ગુજરાતી', 'Hinglish']);
   });
 });
+
+// US-EDIT-059 AC1: Design mode offers ✦ Ask for one text (it gives way first when the toolbar is short); AI mode and
+// photos do not.
+describe('✦ Ask button', () => {
+  const askButton = () => node.querySelector<HTMLButtonElement>('button[aria-label="Ask Buildographic"]');
+  it('TC-ASK-01 one text in Design mode shows "✦ Ask Ctrl J"; clicking it opens an Ask on that text', async () => {
+    const { useV3Asks, resetAsks } = await import('../asks/askStore');
+    resetAsks();
+    const text = createTextElement(0, 0, 'Spacious 3 BHK');
+    select([text]); render(text);
+    expect(askButton()?.textContent).toMatch(/✦Ask(Ctrl|⌘) J/);
+    await click(askButton()!);
+    expect(useV3Asks.getState().asks.map(ask => ask.elementId)).toEqual([text.id]);
+    expect(useV3Asks.getState().openId).toBe(useV3Asks.getState().asks[0].id);
+  });
+  it('TC-ASK-02 no Ask button in AI mode or for a photo', async () => {
+    const text = createTextElement(0, 0, 'Spacious 3 BHK');
+    setToolbarMode('ai');
+    select([text]); render(text);
+    expect(askButton()).toBeNull();
+    setToolbarMode('design');
+    const photo = createImageElement('https://example.test/a.jpg');
+    select([photo]); render(photo);
+    expect(askButton()).toBeNull();
+  });
+});

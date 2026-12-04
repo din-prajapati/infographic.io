@@ -1,0 +1,26 @@
+/* US-EDIT-059 (board C2-5) — ✦ Ask. Teal diamonds, never round pins: people's comments will use round avatar pins. */
+.v3-ask-layer{position:absolute;inset:0;pointer-events:none;z-index:24}
+.v3-ask-marker{position:absolute;pointer-events:auto;width:26px;height:26px;margin:-13px 0 0 -13px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer}
+.v3-ask-marker:focus-visible{outline:2px solid var(--v3-accent);outline-offset:3px;border-radius:4px}
+.v3-ask-diamond{position:absolute;inset:4px;transform:rotate(45deg);border-radius:4px;background:var(--v3-accent);border:2px solid var(--v3-accent);box-shadow:0 2px 6px #0b3b3b40}
+.v3-ask-number{position:relative;font-size:11px;font-weight:700;line-height:1;color:var(--v3-on-accent)}
+.v3-ask-number svg{width:12px;height:12px}
+.v3-ask-marker--written .v3-ask-diamond{background:var(--v3-surface);border-style:dashed}
+.v3-ask-marker--written .v3-ask-number,.v3-ask-marker--kept .v3-ask-number,.v3-ask-marker--continued .v3-ask-number{color:var(--v3-accent)}
+.v3-ask-marker--kept .v3-ask-diamond,.v3-ask-marker--continued .v3-ask-diamond{background:var(--v3-selected)}
+.v3-ask-marker--draft .v3-ask-diamond{background:var(--v3-surface)}
+.v3-ask-marker--draft .v3-ask-number{color:var(--v3-accent)}
+.v3-ask-marker--active .v3-ask-diamond{box-shadow:0 0 0 3px var(--v3-selected),0 2px 6px #0b3b3b40}
+.v3-ask-armed .v3-artboard,.v3-ask-armed .v3-artboard *{cursor:crosshair!important}
+.v3-ask-hint{position:absolute;z-index:26;top:12px;left:50%;transform:translateX(-50%);margin:0;padding:7px 12px;border:1px solid var(--v3-tint-border);border-radius:999px;background:var(--v3-tint);color:var(--v3-ink);font-size:12px;white-space:nowrap;box-shadow:var(--v3-shadow)}
+.v3-ask-hint span{color:var(--v3-accent)}
+.v3-ask-context{position:fixed;z-index:60;min-width:210px;padding:5px;border:1px solid var(--v3-border);border-radius:10px;background:var(--v3-surface);color:var(--v3-ink);box-shadow:var(--v3-shadow)}
+.v3-ask-context button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.v3-ask-context button:hover,.v3-ask-context button:focus-visible{background:var(--v3-hover);outline:none}
+.v3-ask-context kbd,.v3-ask-button kbd{font-size:11px;color:var(--v3-muted);font-family:inherit}
+.v3-ask-glyph{color:var(--v3-accent)}
+.v3-element-toolbar .v3-ask-button{display:inline-flex;align-items:center;gap:6px;color:var(--v3-accent);white-space:nowrap}
+.v3-ask-status{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.v3-ask-status>span{color:var(--v3-muted)}
+.v3-ask-status button[aria-pressed=true]{background:var(--v3-selected);color:var(--v3-accent);border-color:var(--v3-accent)}
+.v3-ask-status .v3-ask-run{color:var(--v3-accent);font-weight:600}

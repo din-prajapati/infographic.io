@@ -14,6 +14,8 @@ import { ImageElement } from '../../canvas/ImageElement';
 import { LineElement } from '../../canvas/LineElement';
 import { RotationHandle } from '../../canvas/RotationHandle';
 import { V3ElementToolbar } from './V3ElementToolbar';
+import { AskHint, AskLayer, useAskCanvasEntry } from './assistant/asks/AskLayer';
+import { disarmAsk } from './assistant/asks/askStore';
 import { createLineElement, linePath, snapLineEnd, type LinePoint } from '../../../lib/lineGeometry';
 import type { CanvasElement, LineElement as LineElementType, LineType } from '../../../lib/canvasTypes';
 
@@ -47,6 +49,8 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
   const drawing=useRef<{start:LinePoint;clientX:number;clientY:number;type:LineType}|null>(null);
   const [drawPreview,setDrawPreview]=useState<LineElementType|null>(null);
   const suppressClick=useRef(false);
+  // US-EDIT-059: Ask mode (the next click on a text opens an Ask) and right-click › Ask Buildographic.
+  const askEntry=useAskCanvasEntry(artboard,zoom);
   const drawType:LineType|null=store.activeTool==='line-straight'?'straight':store.activeTool==='line-curved'?'curved':store.activeTool==='line-elbow'?'elbow':null;
   const cancelDrawing=()=>{drawing.current=null;setDrawPreview(null);};
   useEffect(()=>{const cancel=(event:KeyboardEvent)=>{if(event.key==='Escape'&&drawing.current){event.preventDefault();cancelDrawing();useCanvasStore.getState().setActiveTool('select');}};window.addEventListener('keydown',cancel);return()=>window.removeEventListener('keydown',cancel);},[]);
@@ -65,8 +69,9 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
   },[canvasWidth,canvasHeight,isPreviewMode]);
   const toggle=(name:typeof popover)=>{setPopover(popover===name?null:name);if(name==='settings')setSettings({width:canvasWidth,height:canvasHeight});};
   return <main aria-label={isPreviewMode?'Design preview':'Canvas workspace'} className="v3-workspace">
-    <div data-canvas-viewport className={`v3-viewport ${isPreviewMode?'v3-preview':''}`} style={{cursor:store.activeTool==='hand'?'grab':undefined}}
-      onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}if(!isPreviewMode&&store.activeTool!=='hand'&&!drawType)clearSelection();}}
+    {!isPreviewMode&&<AskHint/>}{!isPreviewMode&&askEntry.contextMenu}
+    <div data-canvas-viewport className={`v3-viewport ${isPreviewMode?'v3-preview':''}${askEntry.armed&&!isPreviewMode?' v3-ask-armed':''}`} style={{cursor:store.activeTool==='hand'?'grab':undefined}}
+      onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}if(askEntry.armed){disarmAsk();return;}if(!isPreviewMode&&store.activeTool!=='hand'&&!drawType)clearSelection();}}
       onPointerDown={event=>{if(!isPreviewMode&&store.activeTool==='hand'){event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);pan.current={x:event.clientX,y:event.clientY,left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};}}}
       onPointerMove={event=>{if(pan.current){event.currentTarget.scrollLeft=pan.current.left-event.clientX+pan.current.x;event.currentTarget.scrollTop=pan.current.top-event.clientY+pan.current.y;}}}
       onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
@@ -74,7 +79,8 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
         {designPreview&&<div className="v3-canvas-caption">Preview · not kept yet</div>}
         {!isPreviewMode&&<div className="v3-canvas-caption"><span>Design canvas</span><span>{canvasWidth} × {canvasHeight}</span></div>}
         <div ref={artboard} data-canvas-container data-canvas-content="true" data-testid="design-canvas" data-preview={isPreviewMode} role={isPreviewMode?'img':'application'} aria-label="Design canvas"
-          className="v3-artboard" style={{width:canvasWidth,height:canvasHeight,background:canvasBackground,transform:`scale(${zoom})`,pointerEvents:isPreviewMode||store.activeTool==='hand'?'none':undefined}}>
+          className="v3-artboard" style={{width:canvasWidth,height:canvasHeight,background:canvasBackground,transform:`scale(${zoom})`,pointerEvents:isPreviewMode||store.activeTool==='hand'?'none':undefined}}
+          onClickCapture={isPreviewMode?undefined:askEntry.onClickCapture} onContextMenu={isPreviewMode?undefined:askEntry.onContextMenu}>
           {/* A real box, not display:contents: react-rnd positions elements from its parent's rect, and a contents box has none, so every element was drawn shifted by the artboard's screen offset (found in manual testing 2026-12-02). */}
           <div key={designPreview?'assistant-preview':'committed'} style={{position:'absolute',inset:0}} ref={node=>{if(node)node.inert=!!designPreview;}}>
           {[...elements].sort((a,b)=>a.zIndex-b.zIndex).map(committed=>{
@@ -99,6 +105,7 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
         </div>
         {!isPreviewMode&&toolbarElement&&<V3ElementToolbar element={toolbarElement} onEditImage={onEditImage??(()=>{})} onEditEffects={onEditEffects} onBrowseElements={onBrowseElements} onLinkField={onLinkField}/>}
         {!isPreviewMode&&selected&&<RotationHandle element={selected} onPreview={onRotationPreview}/>}
+        {!isPreviewMode&&<AskLayer zoom={zoom}/>}
       </div></div>
     </div>
     {!isPreviewMode&&<><div className="v3-canvas-bottom">{selectedElementIds.length>0?<output aria-label="Selection geometry">{selectedElementIds.length===1&&geometry?`${Math.round(geometry.width)} × ${Math.round(geometry.height)} px · x ${Math.round(geometry.x)}, y ${Math.round(geometry.y)}`:`${selectedElementIds.length} elements selected`}</output>:<span/>}</div>
