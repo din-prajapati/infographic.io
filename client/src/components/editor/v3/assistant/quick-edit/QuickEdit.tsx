@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import type { CanvasElement, TextElement, ImageElement } from '../../../../../lib/canvasTypes';
 import { brightenPatch, warmerPatch, focalPointToCrop } from '../../../../../lib/v3PhotoAdjust';
 import { measureTextElementHeight } from '../../../../../lib/canvasExport';
@@ -347,12 +347,69 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
     return () => window.removeEventListener(QUICK_EDIT_RUN_EVENT, onRun);
   }, [active, element.id]);
   const lastOption = lastUsed ? optionByLabel(lastUsed) : undefined;
+  // "/" or Ctrl/Cmd+K opens Quick edit for the selected element (never while typing).
+  const openBox = useRef<() => void>(() => {});
+  openBox.current = () => { setCaret(null); setOpen(true); requestAnimationFrame(() => input.current?.focus()); };
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (event.defaultPrevented || target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+      const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const commandK = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k';
+      if (!slash && !commandK) return;
+      event.preventDefault();
+      openBox.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+  // The caret beside the button: the common edits for this element, one click each.
+  const [caret, setCaret] = useState<{ left: number; top: number } | null>(null);
+  const [subOpen, setSubOpen] = useState(false);
+  const caretRef = useRef<HTMLButtonElement>(null);
+  const toggleCaret = () => {
+    if (caret) { setCaret(null); return; }
+    const rect = caretRef.current?.getBoundingClientRect();
+    setSubOpen(false);
+    setCaret(rect ? { left: Math.max(8, Math.min(rect.left, window.innerWidth - 248)), top: rect.bottom + 6 } : { left: 12, top: 60 });
+  };
+  const caretOptions: QuickEditOption[] = element.type === 'image'
+    ? allOptions
+    : (['Shorter', 'More premium', 'Fit to box'].map(optionByLabel).filter(Boolean) as QuickEditOption[]);
+  const languages = !linkedSlot && element.type === 'text' ? QUICK_EDIT_MENUS.text.find(menu => menu.label === 'Language')?.options ?? [] : [];
+  const askInAssistant = () => {
+    setCaret(null);
+    reset();
+    openAssistant({ draft: `Change the selected ${element.name?.trim() || (element.type === 'image' ? 'photo' : 'text')}: ` });
+  };
+  const pickFromCaret = (option: QuickEditOption) => { setCaret(null); runOption(option); };
   const linkedValue = element.type === 'text' ? element.content : '';
   const current = result?.variants[result.index];
 
   return <>
-    <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit" aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
+    <span className="v3-quick-edit-split">
+      <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit (/ or Ctrl+K)" aria-haspopup="dialog" aria-expanded={open}
+        onClick={() => (open ? reset() : setOpen(true))}><Sparkles /><span className="v3-quick-edit-label" aria-hidden="true">Quick edit</span></button>
+      <button ref={caretRef} type="button" className="v3-quick-edit-caret" aria-label="Suggested edits" title="Suggested edits" aria-haspopup="menu" aria-expanded={!!caret}
+        onClick={toggleCaret}><ChevronDown /></button>
+    </span>
+    {lastOption && <button type="button" className="v3-quick-edit-last" title={`Again: ${optionLabel(lastOption)}`} onClick={() => runOption(lastOption)}>{optionLabel(lastOption)}</button>}
+    {caret && host && createPortal(<div className="v3-quick-edit-caret-menu" role="menu" aria-label="Suggested edits" style={caret}
+      onPointerDown={event => event.stopPropagation()}
+      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setCaret(null); caretRef.current?.focus(); } }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== caretRef.current) setCaret(null); }}>
+      <button type="button" role="menuitem" autoFocus onClick={() => openBox.current()}><span>Quick edit…</span><kbd>/</kbd></button>
+      <div role="separator" />
+      {caretOptions.map(option => <button key={option.label} type="button" role="menuitem" onClick={() => pickFromCaret(option)}>
+        <span>{optionLabel(option)}</span>{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>)}
+      {languages.length > 0 && <div className="v3-quick-edit-sub">
+        <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={subOpen} onClick={() => setSubOpen(value => !value)}><span>Translate</span><ChevronRight /></button>
+        {subOpen && <div role="menu" aria-label="Translate">{languages.map(option => <button key={option.label} type="button" role="menuitem" onClick={() => pickFromCaret(option)}><span>{option.label}</span></button>)}</div>}
+      </div>}
+      <div role="separator" />
+      <button type="button" role="menuitem" onClick={askInAssistant}><span>Ask in Assistant</span><span aria-hidden="true">→</span></button>
+    </div>, host)}
     {open && host && createPortal(
       <div ref={boxRef} className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}

@@ -22,6 +22,7 @@ import { ResultCard } from './ResultCard';
 import { AssistantIcon } from './AssistantIcon';
 import { ExportCheckCard, useExportFixCount } from './ExportCheckCard';
 import { registerPreviewPill, releasePreviewPill } from './AssistantPreviewPill';
+import { setAssistantActivity } from './assistantActivity';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { setConversationStatus } from '../../../../hooks/useV3Assistant';
@@ -518,6 +519,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const home = view === 'chat' && thread.messages.length === 0;
   const activeTitle = conversations.find(conversation => conversation.id === activeId)?.title ?? '';
+  useEffect(() => { setAssistantActivity(thread.isRunning, activeTitle); }, [thread.isRunning, activeTitle]);
+  useEffect(() => () => setAssistantActivity(false, ''), []);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
   const historyMatches = conversations.filter(conversation => conversation.title.toLowerCase().includes(historyQuery.trim().toLowerCase()));
