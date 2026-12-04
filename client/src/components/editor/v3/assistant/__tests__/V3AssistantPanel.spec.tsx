@@ -372,9 +372,9 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
 });
 
 // ---- US-EDIT-008 cost + monthly allowance ----
-// AC2 Contract: header text "N of M left this month" from GET /infographics/generations/usage/quota (location: panel header)
-// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 left this month · See plans" is a link to /pricing; free pills stay enabled
-// AC5 Contract: quota 500 => no "left this month" text anywhere, every pill enabled
+// AC2 Contract: header text "N of M credits" from GET /infographics/generations/usage/quota (location: panel header)
+// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 credits left · See plans" is a link to /pricing; free pills stay enabled
+// AC5 Contract: quota 500 => no "N of M credits" text anywhere, every pill enabled
 // AC6 Contract: typing "a Diwali backdrop" => Send shows "1 credit", no POST until Send is pressed
 describe('US-EDIT-008 cost labels and monthly allowance', () => {
   const remount = async (response: () => Response | Promise<Response>) => {
@@ -386,22 +386,22 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
   };
   const quotaCalls = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
 
-  it('AC1/AC2: the paid card carries 1 credit, free cards carry no cost, and the header reads "3 of 3 left this month"', async () => {
+  it('AC1/AC2: the paid card carries 1 credit, free cards carry no cost, and the header reads "3 of 3 credits"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 left this month');
+    expect(node.textContent).toContain('3 of 3 credits');
     expect(find('Design ideas from my listing')!.textContent).not.toMatch(/Free|credit/);
     expect(find('Generate a background')!.textContent).toContain('1 credit');
     expect(quotaCalls()).toBeGreaterThanOrEqual(1);
   });
-  it('AC2: shows the server numbers, not constants ("1 of 50 left this month")', async () => {
+  it('AC2: shows the server numbers, not constants ("1 of 50 credits")', async () => {
     await remount(() => quotaJson(1, 50));
-    expect(node.textContent).toContain('1 of 50 left this month');
+    expect(node.textContent).toContain('1 of 50 credits');
     expect(node.textContent).not.toContain('3 of 3');
   });
   it('AC4: 0 left disables the paid pill with a See plans link to /pricing; free pills stay enabled', async () => {
     await remount(() => quotaJson(0, 3));
     expect(find('Generate a background')!.disabled).toBe(true);
-    const link = Array.from(node.querySelectorAll('a')).find(a => /0 left this month/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
+    const link = Array.from(node.querySelectorAll('a')).find(a => /0 credits left/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
     expect(link, 'See plans link').toBeDefined();
     expect(link!.getAttribute('href')).toBe('/pricing');
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
@@ -421,21 +421,21 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
     expect(node.textContent).not.toContain('See plans');
   });
   // AC2 (Codex round 3): unlimited plans report remaining = limit = -1.
-  it('AC2: an unlimited plan shows "Unlimited this month" and keeps paid actions enabled', async () => {
+  it('AC2: an unlimited plan shows "Unlimited credits" and keeps paid actions enabled', async () => {
     await remount(() => quotaJson(-1, -1));
-    expect(node.textContent).toContain('Unlimited this month');
+    expect(node.textContent).toContain('Unlimited credits');
     expect(node.textContent).not.toMatch(/-1 of -1/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC5: quota endpoint 500 => no count text, actions enabled', async () => {
     await remount(() => new Response('{"message":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
-    expect(node.textContent).not.toMatch(/left this month/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
     expect(find('Generate a background')!.disabled).toBe(false);
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
   });
   it('AC5: quota request that never answers => no count text, actions enabled', async () => {
     await remount(() => new Promise<Response>(() => {}));
-    expect(node.textContent).not.toMatch(/left this month/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC6: typing "a Diwali backdrop" puts "1 credit" on Send and starts nothing until Send', async () => {
@@ -717,7 +717,7 @@ describe('US-EDIT-008 PR #106 review', () => {
   });
   it('AC3: a completed paid run refetches quota and the header reads "2 of 3"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 left this month');
+    expect(node.textContent).toContain('3 of 3 credits');
     const before = quotaCount();
     quotaResponse = () => quotaJson(2, 3);
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background', data: { kind: 'background' } }, { type: 'done' }]));
@@ -725,7 +725,7 @@ describe('US-EDIT-008 PR #106 review', () => {
     send(); await flush();
     expect(posts()).toHaveLength(1);
     expect(quotaCount()).toBeGreaterThan(before);
-    expect(node.textContent).toContain('2 of 3 left this month');
+    expect(node.textContent).toContain('2 of 3 credits');
   });
   it('AC3 negative: a free completion (design-ideas) causes no extra quota fetch', async () => {
     await flush();
@@ -770,12 +770,12 @@ describe('US-EDIT-008 Codex round 2', () => {
 
   it('AC5: a refetch stalled past 1500 ms hides the header count; paid controls stay enabled', async () => {
     await remountWith(() => quotaJson(1, 3));
-    expect(node.textContent).toContain('1 of 3 left this month');
+    expect(node.textContent).toContain('1 of 3 credits');
     vi.useFakeTimers();
     quotaResponse = () => new Promise<Response>(() => {});
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-    expect(node.textContent).not.toMatch(/left this month/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
     expect(find('Generate a background')!.disabled).toBe(false);
     type('a Diwali backdrop');
     expect(sendBtn().disabled).toBe(false);
@@ -788,11 +788,11 @@ describe('US-EDIT-008 Codex round 2', () => {
     quotaResponse = () => new Promise<Response>(r => { release = () => r(quotaJson(1, 3)); });
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    expect(node.textContent).toContain('1 of 3 left this month');
+    expect(node.textContent).toContain('1 of 3 credits');
     expect(find('Generate a background')!.disabled).toBe(false);
     release();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
-    expect(node.textContent).toContain('1 of 3 left this month');
+    expect(node.textContent).toContain('1 of 3 credits');
   });
 });
 
@@ -1073,5 +1073,40 @@ describe('M-EDIT-10 / skills', () => {
     expect(input().value).toBe('/sold');
     type('make it /sold');
     expect(skillList()).toBeNull();
+  });
+});
+
+// M-EDIT-11 Screen A parity: listing chip ×, Rewrite the headline, home hint.
+describe('M-EDIT-11 home matches mockup A', () => {
+  it('removing the listing chip sends the next request without the listing; a new chat brings it back', async () => {
+    await flush();
+    act(() => find("Don't use 12 Oak")!.click());
+    expect(find("Don't use 12 Oak")).toBeUndefined();
+    type('Make it brighter');
+    await flush();
+    send();
+    await flush();
+    expect(bodyOf(0).designId).toBe("d1");
+    expect(bodyOf(0).propertyId).toBeUndefined();
+    await act(async () => find('New chat')!.click());
+    await flush();
+    expect(find("Don't use 12 Oak")).toBeTruthy();
+  });
+
+  it('Rewrite the headline selects the largest text so its suggestions show', async () => {
+    const small = { ...createTextElement(0, 0, 'Call now'), fontSize: 12 };
+    const big = { ...createTextElement(0, 40, '3 BHK by the park'), fontSize: 48 };
+    act(() => useCanvasStore.setState({ elements: [small, big], selectedElementIds: [] }));
+    await flush();
+    act(() => find('Rewrite the headline')!.click());
+    await flush();
+    expect(useCanvasStore.getState().selectedElementIds).toEqual([big.id]);
+    expect(node.querySelector('.v3-assistant-suggest')?.textContent).toContain('Shorter');
+    act(() => useCanvasStore.setState({ elements: [], selectedElementIds: [] }));
+  });
+
+  it('shows the Enter to send hint on home', async () => {
+    await flush();
+    expect(node.querySelector('.v3-assistant-hint')?.textContent).toContain('to send');
   });
 });
