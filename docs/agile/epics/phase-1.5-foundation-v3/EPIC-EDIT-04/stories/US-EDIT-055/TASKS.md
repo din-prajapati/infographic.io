@@ -39,13 +39,13 @@ updated: 2026-12-04
 **Effort:** S
 
 ### T4 — History tabs and quick-edit decisions
-- [ ] History: All · Chats · Quick edits; Locate, Again, Chat.
-- [ ] `QuickEdit.tsx`: report kept / discarded for server runs and local presets.
+- [x] History: All · Chats · Quick edits; Locate, Again, Chat.
+- [x] `QuickEdit.tsx`: report kept / discarded for server runs and local presets.
 **Effort:** M
 
 ### T5 — Tests and gates
-- [ ] Unit tests for sync, sessions, ActivityGroup, History tabs, QuickEdit decisions.
-- [ ] Gate 1; Assistant panel e2e.
+- [x] Unit tests for sync, sessions, ActivityGroup, History tabs, QuickEdit decisions.
+- [x] Gate 1; Assistant panel e2e.
 **Effort:** S
 
 ## File → Task Map
@@ -67,6 +67,7 @@ updated: 2026-12-04
 | `client/src/components/editor/v3/assistant/QuickEditsHistory.tsx` | T4 | new |
 | `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx` | T4 | extend |
 | `client/src/components/editor/v3/assistant/v3-assistant.css` | T4 | extend |
+| `e2e/editor/v3-assistant-panel.spec.ts` | T5 | TC-12 mock speaks the append protocol |
 | `api/tests/assistant/*` | T1 | extend / new |
 | `client/src/components/editor/v3/assistant/__tests__/*` | T5 | extend / new |
 
