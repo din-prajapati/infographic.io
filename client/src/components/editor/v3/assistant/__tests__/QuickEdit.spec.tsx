@@ -156,17 +156,19 @@ describe('AC2 free text menus', () => {
     expect(bodyOf(0)).toMatchObject({ surface: 'quick-edit', request: { kind: 'message', text: 'make it punchier' } });
   });
 
-  // Contract: result previews variant 0 in place via ResultCard; Keep commits exactly one undo step; element content becomes the variant
+  // Contract: result previews variant 0 in place; the floating bar (US-EDIT-057) offers Keep, which commits exactly one
+  // undo step; element content becomes the variant
   it('previews the variants inline and Keep commits one undo step', async () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
     mount(); await openBox();
     await pickAi('Warmer');
-    const card = document.querySelector('.v3-result-card');
-    expect(card).not.toBeNull();
+    const card = box();
+    expect(card?.getAttribute('aria-label')).toBe('Preview of Warmer');
+    expect(card!.textContent).toContain('Option 1 of 3');
     expect(useV3ElementPreview.getState().preview?.patch).toEqual({ content: VARIANTS[0] });
     expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: ORIGINAL });
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
-    await click(Array.from(card!.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Keep')!); await flush();
+    await click(labelled(card!, 'Keep')!); await flush();
     expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: VARIANTS[0] });
     expect(useCanvasStore.getState().history.past).toHaveLength(1);
     expect(useV3ElementPreview.getState().preview).toBeNull();
@@ -176,9 +178,9 @@ describe('AC2 free text menus', () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
     mount(); await openBox();
     await pickAi('Warmer');
-    const options = document.querySelectorAll('.v3-result-card [role="group"] button');
-    expect(options).toHaveLength(3);
-    await click(options[2]);
+    await click(labelled(box()!, 'Next option')!);
+    await click(labelled(box()!, 'Next option')!);
+    expect(box()!.textContent).toContain('Option 3 of 3');
     expect(useV3ElementPreview.getState().preview?.patch).toEqual({ content: VARIANTS[2] });
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
@@ -323,7 +325,7 @@ describe('AC6 Escape and selection change', () => {
 
   it('Escape discards the unkept preview, closes the box and leaves the element and history untouched', async () => {
     await withPreview();
-    await escape(document.querySelector('.v3-result-card')!); await flush();
+    await escape(box()!); await flush();
     expect(useV3ElementPreview.getState().preview).toBeNull();
     expect(box()).toBeNull();
     expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: ORIGINAL });
@@ -337,14 +339,16 @@ describe('AC6 Escape and selection change', () => {
     expect(aiRadio()!.getAttribute('aria-checked')).toBe('false');
   });
 
-  it('changing the selection closes the box and discards the preview', async () => {
+  // US-EDIT-057 AC4 (board C2-2): clicking away counts as Keep — one undo step, and Undo still restores.
+  it('changing the selection closes the bar and keeps the preview as one undo step', async () => {
     await withPreview();
     const other = createTextElement(0, 0, 'other');
-    await act(async () => { useCanvasStore.setState({ elements: [element, other], selectedElementIds: [other.id] }); });
+    await act(async () => { useCanvasStore.setState(state => ({ elements: [...state.elements, other], selectedElementIds: [other.id] })); });
     await flush();
     expect(useV3ElementPreview.getState().preview).toBeNull();
     expect(box()).toBeNull();
-    expect(useCanvasStore.getState().elements.find(e => e.id === element.id)).toMatchObject({ content: ORIGINAL });
+    expect(useCanvasStore.getState().elements.find(e => e.id === element.id)).toMatchObject({ content: VARIANTS[0] });
+    expect(useCanvasStore.getState().history.past).toHaveLength(1);
   });
 });
 
@@ -486,7 +490,7 @@ describe('AC7 error after variants', () => {
   };
   const expectFailed = () => {
     expect(box()!.textContent).toContain(ERROR);
-    expect(document.querySelector('.v3-result-card')).toBeNull();
+    expect(labelled(box()!, 'Keep')).toBeUndefined();
     expect(Array.from(document.querySelectorAll('button')).some(b => b.textContent?.trim() === 'Keep')).toBe(false);
     expect(useV3ElementPreview.getState().preview).toBeNull();
     expect(useCanvasStore.getState().history.past).toHaveLength(0);

@@ -214,8 +214,8 @@ describe('AC5 linked fact', () => {
 });
 
 // AC7 Contract:
-//   Expected: overflowing variant's option button contains "Longer than the box"; a fitting variant's does not
-//   Location: ResultCard option group (.v3-result-card [role=group] button)
+//   Expected: while an overflowing variant is on the canvas the bar says "Longer than the box" (with Fit to box); a fitting
+//   variant does not. Location: the floating preview bar (US-EDIT-057), flipped with Next option
 //   Condition: wording variants measured with the shared measureTextElementHeight
 describe('AC7 variant overflow note', () => {
   const variantResult = (contents: string[]) => ({ type: 'result', actionId: 'rewrite-text', data: { kind: 'element-patches', variants: contents.map((content, i) => ({ name: `Option ${i + 1}`, patches: [{ id: element.id, patch: { content } }] })) } });
@@ -225,11 +225,13 @@ describe('AC7 variant overflow note', () => {
     fetchMock.mockImplementationOnce(async () => sse([variantResult(['Short and sweet', 'LONG ' + 'word '.repeat(30), 'Also fine']), { type: 'done' }]));
     mount(); await openBox();
     await pickAi('Warmer');
-    const options = document.querySelectorAll('.v3-result-card [role="group"] button');
-    expect(options).toHaveLength(3);
-    expect(options[0].textContent).not.toContain('Longer than the box');
-    expect(options[1].textContent).toContain('Longer than the box');
-    expect(options[2].textContent).not.toContain('Longer than the box');
+    const next = () => click(labelled(box()!, 'Next option')!);
+    expect(box()!.textContent).not.toContain('Longer than the box');
+    await next();
+    expect(box()!.textContent).toContain('Longer than the box');
+    expect(labelled(box()!, 'Fit to box')).toBeTruthy();
+    await next();
+    expect(box()!.textContent).not.toContain('Longer than the box');
   });
 
   it('negative: all variants fit -> no option carries the note', async () => {
@@ -246,6 +248,6 @@ describe('AC7 variant overflow note', () => {
     mount(); await openBox();
     await pickAi('Shorter');
     expect(preview()?.patch).toEqual({ content: 'Too big for the box' });
-    expect(document.querySelectorAll('.v3-result-card [role="group"] button')[0].textContent).toContain('Longer than the box');
+    expect(box()!.textContent).toContain('Longer than the box');
   });
 });
