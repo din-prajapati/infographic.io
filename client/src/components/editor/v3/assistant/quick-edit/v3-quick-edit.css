@@ -87,6 +87,10 @@
 .v3-preview-bar .v3-preview-inline{height:24px;padding:0 8px;border-color:currentColor}
 .v3-preview-bar kbd{padding:0 4px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:10px;opacity:.75}
 .v3-preview-hint{padding:0 6px 0 2px;opacity:.7}
+/* US-EDIT-058 (board C2-3): the paid quote. */
+.v3-preview-bar--confirm .v3-preview-dot{background:var(--v3-accent)}
+.v3-preview-cost{padding:2px 8px;border-radius:999px;background:var(--v3-accent);color:var(--v3-surface);font-weight:600}
+.v3-preview-plans{padding:0 8px;color:inherit;font-weight:600;text-decoration:underline}
 @keyframes v3-preview-pulse{50%{opacity:.4}}
 @media (prefers-reduced-motion:reduce){.v3-preview-bar--running .v3-preview-dot{animation:none}}
 @media (max-width:720px){.v3-preview-hint{display:none}}
