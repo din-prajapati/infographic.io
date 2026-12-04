@@ -20,29 +20,29 @@ updated: 2026-12-04
 ## Tasks
 
 ### T1 — Credit cost table
-- [ ] `shared/credits.ts`: `CREDIT_COSTS`, `creditsLabel`, `designsWorth`.
-- [ ] `shared/assistant.ts`: derive `ASSISTANT_CREDITS` from it; `QUICK_EDIT_LOCAL_VARIANTS` += `bolder`, `lighter`.
-- [ ] Update tests that pinned 1 credit.
+- [x] `shared/credits.ts`: `CREDIT_COSTS`, `creditsLabel`, `designsWorth`.
+- [x] `shared/assistant.ts`: derive `ASSISTANT_CREDITS` from it; `QUICK_EDIT_LOCAL_VARIANTS` += `bolder`, `lighter`.
+- [x] Update tests that pinned 1 credit.
 **Effort:** S
 
 ### T2 — Paid confirm in the preview bar
-- [ ] `PreviewBar.tsx`: `confirm` state (cost, detail, designs' worth, Run / Cancel, allowance used up).
-- [ ] `QuickEdit.tsx`: paid options open the quote first; Enter runs, Esc cancels.
-- [ ] Unit tests with a stub paid option.
+- [x] `PreviewBar.tsx`: `confirm` state (cost, detail, designs' worth, Run / Cancel, allowance used up).
+- [x] `QuickEdit.tsx`: paid options open the quote first; Enter runs, Esc cancels.
+- [x] Unit tests with a stub paid option.
 **Effort:** M
 
 ### T3 — Linked text style actions
-- [ ] Bolder / Lighter: weight steps, preview, Keep / Discard, local-run decisions.
+- [x] Bolder / Lighter: weight steps, preview, Keep / Discard, local-run decisions.
 **Effort:** S
 
 ### T4 — Skill effect labels
-- [ ] `shared/skills`: `effect` field; version skills' descriptions.
-- [ ] `SkillsMenu.tsx`, panel entries: row label and Result line.
+- [x] `shared/skills`: `effect` field; version skills' descriptions.
+- [x] `SkillsMenu.tsx`, panel entries: row label and Result line.
 **Effort:** S
 
 ### T5 — Allowance wording, tests, gates
-- [ ] `V3AssistantPanel.tsx` wording; unit and e2e expectations.
-- [ ] Gate 1; assistant + quick-edit e2e.
+- [x] `V3AssistantPanel.tsx` wording; unit and e2e expectations.
+- [x] Gate 1; assistant + quick-edit e2e.
 **Effort:** S
 
 ## File → Task Map
