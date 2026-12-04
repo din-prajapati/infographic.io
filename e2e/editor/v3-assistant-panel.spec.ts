@@ -106,7 +106,7 @@ test('TC-06 History: two conversations, switching back restores the first thread
   await expect(p.getByText('Reply two')).toBeVisible();
   await p.getByRole('button', { name: 'History' }).click();
   const items = p.getByRole('navigation', { name: 'Conversations' }).getByRole('listitem');
-  await expect(items).toHaveText(['second thread', 'first thread']);
+  await expect(items.locator('.v3-assistant-history-title')).toHaveText(['second thread', 'first thread']);
   await items.filter({ hasText: 'first thread' }).getByRole('button', { name: 'first thread', exact: true }).click();
   await expect(p.getByText('Reply one')).toBeVisible();
   await expect(p.getByText('Reply two')).toHaveCount(0);
@@ -181,6 +181,8 @@ test('TC-10 home shows Fix N things before export with the export review finding
   await openPanel(page);
   const card = panel(page).getByRole('region', { name: /^Fix \d+ things? before export$/ });
   await expect(card).toBeVisible();
+  // M-EDIT-11: the card starts collapsed with a count and summary; the chevron lists every fix.
+  await card.getByRole('button', { name: /^Show all \d+$/ }).click();
   await expect(card.getByText('Add the property headline.')).toBeVisible();
   await expect(card.getByText('Select or enter the agent name.')).toBeVisible();
   if (process.env.SHOT_DIR) {
@@ -195,6 +197,7 @@ test('TC-10b dark theme: the Fix things card uses theme tokens', async ({ page }
   await openPanel(page);
   const card = panel(page).getByRole('region', { name: /before export$/ });
   await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /^Show all \d+$/ }).click();
   const ink = await card.locator('li span').first().evaluate(el => getComputedStyle(el).color);
   expect(ink).not.toBe('rgb(0, 0, 0)');
   if (process.env.SHOT_DIR) await card.screenshot({ path: `${process.env.SHOT_DIR}/fix-card-dark.png` });
