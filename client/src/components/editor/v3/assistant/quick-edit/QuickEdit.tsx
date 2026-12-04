@@ -126,10 +126,26 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null); setPhotoRetry(null);
   }, [element.id]);
 
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
   useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
   useEffect(() => { if (!active) reset(); }, [active, reset]);
   useEffect(() => { setLastUsed(lastUsedByKind.get(kindOf(element, !!linkedSlot)) ?? null); }, [element, linkedSlot]);
   useEffect(() => () => { run.current?.abort(); clearElementPreview(element.id); }, [element.id]);
+  // US-EDIT-056: options run from the toolbar or the ⋯ list, so focus is rarely inside the result box; Escape anywhere
+  // (outside a text field or another dialog) still discards an unkept preview.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]:not([data-v3-quick-edit]), [role="menu"]')) return;
+      event.preventDefault();
+      resetRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
 
   // Under the element (or the artboard when the element is tall); above it when there is no room; always inside the viewport.
