@@ -424,7 +424,8 @@ export class AssistantConversationsService {
   }
 
   /**
-   * US-EDIT-055: a quick-edit preset that ran in the browser (Fit to box, Brighten, Warmer tone) is recorded as a
+   * US-EDIT-055: a quick-edit preset that ran in the browser (Fit to box, Brighten, Warmer tone; US-EDIT-058 Bolder,
+   * Lighter) is recorded as a
    * finished, free quick-edit run when it is kept or discarded. Idempotent on the client's key.
    */
   async recordLocalRun(user: ConversationUser, body: unknown): Promise<AssistantRunHistoryItem> {
@@ -439,7 +440,7 @@ export class AssistantConversationsService {
         designId: input.designId,
         surface: 'quick-edit',
         requestKind: 'local',
-        actionId: input.variant === 'fit' ? null : 'photo-adjust',
+        actionId: input.variant === 'brighten' || input.variant === 'warmer-tone' ? 'photo-adjust' : null,
         elementId: input.elementId,
         variant: input.variant,
         decision: input.decision,

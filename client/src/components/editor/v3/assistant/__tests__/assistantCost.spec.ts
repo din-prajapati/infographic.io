@@ -1,7 +1,7 @@
 // US-EDIT-008 AC1 / AC6 contract (module: ../assistantCost).
 //  costLabelFor(actionId): string  - "Free" when ASSISTANT_CREDITS[id] === 0, "1 credit" when 1, "N credits" when N > 1.
 //  detectTypedCost(text): { actionId: AssistantActionId | null; label: string }
-//    paid wording (background/backdrop/diwali/festival/sunset/texture, any case) => actionId 'generate-background', label "1 credit"
+//    paid wording (background/backdrop/diwali/festival/sunset/texture, any case) => actionId 'generate-background', label "5 credits"
 //    otherwise => actionId null, label "Free".
 //  No number is hard-coded: both read ASSISTANT_CREDITS at call time.
 import { describe, expect, it, vi } from 'vitest';
@@ -21,8 +21,8 @@ describe('costLabelFor (AC1)', () => {
     const credits = ASSISTANT_CREDITS[id];
     expect(costLabelFor(id)).toBe(credits === 0 ? 'Free' : credits === 1 ? '1 credit' : `${credits} credits`);
   });
-  it('generate-background is "1 credit" and design-ideas is "Free"', () => {
-    expect(costLabelFor('generate-background')).toBe('1 credit');
+  it('generate-background is "5 credits" (US-EDIT-058 credit table; was 1) and design-ideas is "Free"', () => {
+    expect(costLabelFor('generate-background')).toBe('5 credits');
     expect(costLabelFor('design-ideas')).toBe('Free');
   });
   it('reads the table, not a constant: changing credits changes the label', () => {
@@ -41,8 +41,8 @@ describe('costLabelFor (AC1)', () => {
 
 describe('detectTypedCost (AC6)', () => {
   it.each(['background', 'backdrop'])('"%s" wording is paid generate-background', word => {
-    expect(detectTypedCost(`make me a ${word} please`)).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
-    expect(detectTypedCost(word.toUpperCase())).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
+    expect(detectTypedCost(`make me a ${word} please`)).toMatchObject({ actionId: 'generate-background', label: '5 credits' });
+    expect(detectTypedCost(word.toUpperCase())).toMatchObject({ actionId: 'generate-background', label: '5 credits' });
   });
   // Re-scoped 2026-12-02 (orchestrator, Codex round 2): theme words alone are free; only an explicit background/backdrop request is paid.
   it.each(['diwali', 'festival', 'sunset', 'texture'])('"%s" theme word alone is free', word => {
@@ -50,7 +50,7 @@ describe('detectTypedCost (AC6)', () => {
     expect(detectTypedCost(word.toUpperCase())).toEqual({ actionId: null, label: 'Free' });
   });
   it('"a Diwali backdrop" is paid', () => {
-    expect(detectTypedCost('a Diwali backdrop')).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
+    expect(detectTypedCost('a Diwali backdrop')).toMatchObject({ actionId: 'generate-background', label: '5 credits' });
   });
   it.each(['make the price bigger', 'three design ideas please', 'shorter headline', '', '   '])('"%s" is free', text => {
     expect(detectTypedCost(text)).toEqual({ actionId: null, label: 'Free' });
@@ -63,7 +63,7 @@ describe('detectTypedCost: design-ideas wording is not paid (PR #106 review)', (
     expect(detectTypedCost(text)).toEqual({ actionId: null, label: 'Free' });
   });
   it.each(['a Diwali backdrop', 'generate a background', 'a sunset background', 'Generate a Background'])('"%s" stays paid', text => {
-    expect(detectTypedCost(text)).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
+    expect(detectTypedCost(text)).toMatchObject({ actionId: 'generate-background', label: '5 credits' });
   });
 });
 
@@ -73,6 +73,6 @@ describe('detectTypedCost: theme words are free, explicit background/backdrop is
     expect(detectTypedCost(text)).toEqual({ actionId: null, label: 'Free' });
   });
   it.each(['a Diwali backdrop', 'generate a background'])('"%s" is paid', text => {
-    expect(detectTypedCost(text)).toMatchObject({ actionId: 'generate-background', label: '1 credit' });
+    expect(detectTypedCost(text)).toMatchObject({ actionId: 'generate-background', label: '5 credits' });
   });
 });

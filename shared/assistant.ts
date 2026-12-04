@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CREDIT_COSTS } from './credits';
 
 /**
  * US-EDIT-045 — the one contract shared by the V3 editor (Assistant panel, Quick edit) and the
@@ -9,13 +10,16 @@ export const ASSISTANT_ACTION_IDS = ['design-ideas', 'make-version', 'rewrite-te
 export type AssistantActionId = (typeof ASSISTANT_ACTION_IDS)[number];
 export const assistantActionIdSchema = z.enum(ASSISTANT_ACTION_IDS);
 
-/** Credits charged per action. Read by the quota stories (US-EDIT-008 / US-EDIT-051); not charged here. */
+/**
+ * Credits per Assistant action, from the shared credit cost table (US-EDIT-058). Text, style and framing actions are
+ * free within fair use; only a new background image costs credits. Shown before running; not charged here.
+ */
 export const ASSISTANT_CREDITS: Readonly<Record<AssistantActionId, number>> = {
   'design-ideas': 0,
   'make-version': 0,
   'rewrite-text': 0,
   'photo-adjust': 0,
-  'generate-background': 1,
+  'generate-background': CREDIT_COSTS['background-image'],
 };
 
 /** Actions that change the whole design; Quick edit hands these over to the panel instead of running them. */
@@ -282,7 +286,7 @@ export interface AssistantConversationDetail extends AssistantConversationSummar
  * US-EDIT-055 — quick-edit presets a run may record as `variant`: a rewrite tone (shorter, premium, warmer,
  * translate:<language>), a photo re-centre, or a preset that runs in the browser. Never typed text.
  */
-export const QUICK_EDIT_LOCAL_VARIANTS = ['fit', 'brighten', 'warmer-tone'] as const;
+export const QUICK_EDIT_LOCAL_VARIANTS = ['fit', 'brighten', 'warmer-tone', 'bolder', 'lighter'] as const;
 export type QuickEditLocalVariant = (typeof QUICK_EDIT_LOCAL_VARIANTS)[number];
 export const QUICK_EDIT_PHOTO_VARIANTS = ['recentre-home', 'recentre-face'] as const;
 export const isQuickEditVariant = (value: string): boolean =>

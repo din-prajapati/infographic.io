@@ -52,8 +52,9 @@ describe('shared contract (AC1)', () => {
   it('defines the five allowlisted action ids', () => {
     expect([...ASSISTANT_ACTION_IDS].sort()).toEqual(['design-ideas', 'generate-background', 'make-version', 'photo-adjust', 'rewrite-text']);
   });
-  it('charges 1 credit for generate-background and 0 for every other action', () => {
-    expect(ASSISTANT_CREDITS['generate-background']).toBe(1);
+  // US-EDIT-058: the background now reads the shared credit cost table (background image = 5); it was 1.
+  it('charges 5 credits for generate-background and 0 for every other action', () => {
+    expect(ASSISTANT_CREDITS['generate-background']).toBe(5);
     for (const id of ASSISTANT_ACTION_IDS.filter(i => i !== 'generate-background')) expect(ASSISTANT_CREDITS[id]).toBe(0);
   });
   it('request schema accepts both surfaces and rejects unknown surface', () => {

@@ -120,7 +120,7 @@ const renderPanel = (designId: string) => act(() => root.render(withQuery(<V3Ass
 const hang = () => new Response(new ReadableStream({ start() { /* never closes: run stays active */ } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 
 // AC4 Contract:
-//   Expected: paid pill + edited text => Send still labelled "1 credit"; ONE POST, request.kind 'action', actionId 'generate-background', edited text as args.instruction
+//   Expected: paid pill + edited text => Send still labelled "5 credits"; ONE POST, request.kind 'action', actionId 'generate-background', edited text as args.instruction
 //   Location: Send button cost + POST body.request
 //   Condition: click "Generate a background", extend the composer text, click Send
 describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
@@ -128,7 +128,7 @@ describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
     act(() => find('Generate a background')!.click());
     type('Generate a background of a sunny lounge');
     await flush();
-    expect((node.querySelector('.v3-assistant-send') as HTMLElement).textContent).toContain('1 credit');
+    expect((node.querySelector('.v3-assistant-send') as HTMLElement).textContent).toContain('5 credits');
     send();
     await flush();
     expect(posts()).toHaveLength(1);
@@ -226,14 +226,14 @@ describe('US-EDIT-023 AC8 closing never aborts or replays a run', () => {
 const sendLabel = () => (node.querySelector('.v3-assistant-send') as HTMLElement).textContent ?? '';
 
 // AC4/AC6 Contract:
-//   Expected: after a failed or aborted paid-pill run the composer holds the edited text, Send still says "1 credit", resend POSTs action/generate-background with args.instruction = edited text
+//   Expected: after a failed or aborted paid-pill run the composer holds the edited text, Send still says "5 credits", resend POSTs action/generate-background with args.instruction = edited text
 //   Location: textarea value, .v3-assistant-send text, POST body.request
 //   Condition: pill -> edit -> Send -> fetch rejects (or Stop) -> Send again
 describe('US-EDIT-023 AC4/AC6 paid pill recovery', () => {
   const EDITED = 'Generate a background of a sunny lounge';
   const resendExpectations = async () => {
     expect(input().value).toBe(EDITED);
-    expect(sendLabel()).toContain('1 credit');
+    expect(sendLabel()).toContain('5 credits');
     const before = posts().length;
     send(); await flush();
     expect(posts()).toHaveLength(before + 1);
@@ -241,14 +241,14 @@ describe('US-EDIT-023 AC4/AC6 paid pill recovery', () => {
     expect(request).toMatchObject({ kind: 'action', actionId: 'generate-background' });
     expect(request.args.instruction).toBe(EDITED);
   };
-  it('network failure: edited text kept, 1 credit label kept, resend is an action', async () => {
+  it('network failure: edited text kept, 5 credits label kept, resend is an action', async () => {
     fetchMock.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
     act(() => find('Generate a background')!.click());
     type(EDITED); send(); await flush();
     expect(posts()).toHaveLength(1);
     await resendExpectations();
   });
-  it('Stop (abort): edited text kept, 1 credit label kept, resend is an action', async () => {
+  it('Stop (abort): edited text kept, 5 credits label kept, resend is an action', async () => {
     fetchMock.mockImplementationOnce(async () => hang());
     act(() => find('Generate a background')!.click());
     type(EDITED); send(); await flush();
@@ -375,7 +375,8 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
 // AC2 Contract: header text "N of M credits" from GET /infographics/generations/usage/quota (location: panel header)
 // AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 credits left · See plans" is a link to /pricing; free pills stay enabled
 // AC5 Contract: quota 500 => no "N of M credits" text anywhere, every pill enabled
-// AC6 Contract: typing "a Diwali backdrop" => Send shows "1 credit", no POST until Send is pressed
+// AC6 Contract: typing "a Diwali backdrop" => Send shows "5 credits", no POST until Send is pressed
+// US-EDIT-058: the background now costs 5 credits (shared credit cost table); these expectations said 1 before.
 describe('US-EDIT-008 cost labels and monthly allowance', () => {
   const remount = async (response: () => Response | Promise<Response>) => {
     act(() => root.unmount()); node.remove();
@@ -386,11 +387,11 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
   };
   const quotaCalls = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
 
-  it('AC1/AC2: the paid card carries 1 credit, free cards carry no cost, and the header reads "3 of 3 credits"', async () => {
+  it('AC1/AC2: the paid card carries 5 credits, free cards carry no cost, and the header reads "3 of 3 credits"', async () => {
     await flush();
     expect(node.textContent).toContain('3 of 3 credits');
     expect(find('Design ideas from my listing')!.textContent).not.toMatch(/Free|credit/);
-    expect(find('Generate a background')!.textContent).toContain('1 credit');
+    expect(find('Generate a background')!.textContent).toContain('5 credits');
     expect(quotaCalls()).toBeGreaterThanOrEqual(1);
   });
   it('AC2: shows the server numbers, not constants ("1 of 50 credits")', async () => {
@@ -438,10 +439,10 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
     expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
-  it('AC6: typing "a Diwali backdrop" puts "1 credit" on Send and starts nothing until Send', async () => {
+  it('AC6: typing "a Diwali backdrop" puts "5 credits" on Send and starts nothing until Send', async () => {
     await flush();
     type('a Diwali backdrop'); await flush();
-    expect(sendLabel()).toContain('1 credit');
+    expect(sendLabel()).toContain('5 credits');
     expect(posts()).toHaveLength(0);
     send(); await flush();
     expect(posts()).toHaveLength(1);
@@ -702,7 +703,7 @@ describe('US-EDIT-008 PR #106 review', () => {
   it.each(['a Diwali backdrop', 'generate a background'])('AC4/AC6: 0 left, "%s" is paid and disabled', async text => {
     await remountWith(() => quotaJson(0, 3));
     type(text); await flush();
-    expect(sendLabel()).toContain('1 credit');
+    expect(sendLabel()).toContain('5 credits');
     expect(sendBtn().disabled).toBe(true);
   });
   it('AC5: cached 0 left + a refetch that stalls => paid pill and paid typed Send are enabled', async () => {
