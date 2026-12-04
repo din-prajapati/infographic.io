@@ -28,9 +28,10 @@ async function setup(page: Page, quota: Quota) {
   return panel;
 }
 
-test('TC-EDIT-008-01 free cards show no cost label and the header shows "3 of 3 credits"; no Generate a background pill (D8)', async ({ page }) => {
+// US-EDIT-058 AC8: allowance texts say AI designs, which the server counts (they said credits before).
+test('TC-EDIT-008-01 free cards show no cost label and the header shows "3 of 3 AI designs left"; no Generate a background pill (D8)', async ({ page }) => {
   const p = await setup(page, { remaining: 3, limit: 3 });
-  await expect(p.getByText('3 of 3 credits')).toBeVisible();
+  await expect(p.getByText('3 of 3 AI designs left')).toBeVisible();
   await expect(p.getByRole('button', { name: /^Design ideas from my listing/ })).toBeVisible();
   await expect(p.getByRole('button', { name: /^Design ideas from my listing/ })).not.toContainText(/Free|credit/);
   await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
@@ -43,7 +44,7 @@ test('TC-EDIT-008-02 quota 0 shows See plans; Design ideas and a typed backdrop 
   await expect(p.locator('.v3-assistant-send')).not.toContainText(/Free|credit/);
   await expect(p.locator('.v3-assistant-send')).toHaveAttribute('aria-label', 'Send');
   await expect(p.locator('.v3-assistant-send')).toBeEnabled();
-  const plans = p.getByRole('link', { name: /0 credits left.*See plans/ });
+  const plans = p.getByRole('link', { name: /No AI designs left.*See plans/ });
   await expect(plans).toBeVisible();
   await expect(plans).toHaveAttribute('href', '/pricing');
   await expect(p.getByRole('button', { name: /^Design ideas from my listing/ })).toBeEnabled();
@@ -52,5 +53,5 @@ test('TC-EDIT-008-02 quota 0 shows See plans; Design ideas and a typed backdrop 
 test('TC-EDIT-008-03 quota endpoint 500 hides the count and leaves actions enabled', async ({ page }) => {
   const p = await setup(page, 'error');
   await expect(p.getByRole('button', { name: /^Design ideas from my listing/ })).toBeEnabled();
-  await expect(p.getByText(/\d+ of \d+ credits/)).toHaveCount(0);
+  await expect(p.getByText(/\d+ of \d+ AI designs/)).toHaveCount(0);
 });
