@@ -3,7 +3,7 @@ import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
+import { ArrowUp, Check, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
@@ -75,6 +75,17 @@ function nextSteps(toolName: string, title: string): Starter[] {
   if (toolName !== 'make-version' && toolName !== 'design-ideas') return [];
   const current = title.toLowerCase();
   return VERSIONS.filter(version => !current.startsWith(version.toLowerCase())).map(version => versionStarter(version, `${version} version`));
+}
+
+/** The design's headline: the element linked to the headline fact, else the largest text. */
+function headlineElementId(): string | null {
+  const { elements } = useCanvasStore.getState();
+  const bindings = useV3ListingStore.getState().snapshot.bindings ?? {};
+  const texts = elements.filter(el => el.type === 'text' && el.visible !== false);
+  const linked = texts.find(el => (el.slot || bindings[el.id]?.slot) === 'headline');
+  if (linked) return linked.id;
+  const largest = [...texts].sort((a, b) => ((b as { fontSize?: number }).fontSize ?? 0) - ((a as { fontSize?: number }).fontSize ?? 0))[0];
+  return largest?.id ?? null;
 }
 
 const userText = (message: { content: readonly { type: string; text?: string }[] } | undefined) =>
@@ -275,6 +286,8 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const recoverRef = useRef<((text: string, custom?: AssistantRunConfigCustom) => void) | null>(null);
   // The composer's Selected chip can be removed: the next request then carries no selection.
   const excludeSelection = useRef(false);
+  // The listing chip can be removed too: requests then carry no listing until a new chat.
+  const excludeListing = useRef(false);
   // @ mentions for the next request; read once when the run starts, then cleared (M-EDIT-10).
   const mentionsRef = useRef<AssistantMention[]>([]);
   const mentionsSent = useRef<() => void>(() => {});
@@ -284,7 +297,9 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const [adapter] = useState(() => toChatModelAdapter(
     createAssistantAdapter({ getContext: () => {
       const context = getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId });
-      const base = excludeSelection.current ? { ...context, selection: [] } : context;
+      const { propertyId: _propertyId, pendingPrice: _pendingPrice, ...withoutListing } = context;
+      const scoped = excludeListing.current ? withoutListing : context;
+      const base = excludeSelection.current ? { ...scoped, selection: [] } : scoped;
       const mentions = mentionsRef.current;
       if (!mentions.length) return base;
       mentionsSent.current();
@@ -328,7 +343,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
         if (listing.getAttribute('aria-pressed') !== 'true') listing.click();
         listing.focus();
       },
-    }}><StarterOriginContext.Provider value={starterOrigin}><RequestsContext.Provider value={requests}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} excludeSelection={excludeSelection} mentionsRef={mentionsRef} mentionsSent={mentionsSent} /></RuntimeContext.Provider></RequestsContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
+    }}><StarterOriginContext.Provider value={starterOrigin}><RequestsContext.Provider value={requests}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} excludeSelection={excludeSelection} excludeListing={excludeListing} mentionsRef={mentionsRef} mentionsSent={mentionsSent} /></RuntimeContext.Provider></RequestsContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
   </AssistantRuntimeProvider>;
 }
 
@@ -344,9 +359,9 @@ function fromServerThread(thread: { headId?: string | null; messages: { message:
   } as unknown as ExportedMessageRepository;
 }
 
-function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mentionsSent, designId, listingName, photoCount, emptyCanvas, onPickTemplate, onOpenPanel }: V3AssistantPanelProps & {
+function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, mentionsRef, mentionsSent, designId, listingName, photoCount, emptyCanvas, onPickTemplate, onOpenPanel }: V3AssistantPanelProps & {
   runtime: AssistantRuntime; recoverRef: React.MutableRefObject<((text: string, custom?: AssistantRunConfigCustom) => void) | null>;
-  excludeSelection: React.MutableRefObject<boolean>;
+  excludeSelection: React.MutableRefObject<boolean>; excludeListing: React.MutableRefObject<boolean>;
   mentionsRef: React.MutableRefObject<AssistantMention[]>; mentionsSent: React.MutableRefObject<() => void>;
 }) {
   const open = useV3Assistant(state => state.open);
@@ -366,9 +381,10 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
   const linkedSlot = useV3ListingStore(state => selected ? (selected.slot || state.snapshot.bindings?.[selected.id]?.slot || '') : '');
   const listingMeta = useV3ListingStore(state => {
     const property = state.snapshot.applied?.property;
-    return property ? [formatListingPrice(property), property.transaction === 'rent' ? 'For rent' : 'For sale'].filter(Boolean).join(' · ') : '';
+    return property ? [formatListingPrice(property), property.transaction === 'rent' ? 'For rent' : 'For sale', property.status?.trim()].filter(Boolean).join(' · ') : '';
   });
   const [selectionRemoved, setSelectionRemoved] = useState(false);
+  const [listingRemoved, setListingRemoved] = useState(false);
   // A new selection is a new context: the chip comes back and the next request includes it again.
   useEffect(() => { setSelectionRemoved(false); excludeSelection.current = false; }, [selectedIds, excludeSelection]);
   const threadIds = useRef(new Map<string, string>());
@@ -582,6 +598,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => { setAnnouncement(announcementText); }, [announcementText]);
 
+  // Rewrite the headline: select it so its suggestions (Shorter, More premium, Translate) appear above the input.
+  const headlineId = useCanvasStore(state => { void state.elements; return headlineElementId(); });
+  const rewriteHeadline = () => {
+    if (!headlineId) return;
+    useCanvasStore.getState().selectElement(headlineId);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
   const collapse = () => {
     closeAssistant();
     setPlusOpen(false);
@@ -608,6 +631,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
     await runtime.threads.switchToNewThread();
     newConversation();
     setMentions([]);
+    setListingRemoved(false);
+    excludeListing.current = false;
   };
   const choose = (id: string) => {
     setView('chat');
@@ -683,12 +708,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><AssistantIcon />AI Assistant</h2>
-      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited this month' : `${quota.remaining} of ${quota.limit} left this month`}</span>}
+      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited credits' : `${quota.remaining} of ${quota.limit} credits`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
-    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">0 left this month · See plans</Link>}
+    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">0 credits left · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
       <button type="button" className="v3-assistant-new" onClick={() => void startNew()}><Plus aria-hidden="true" />New conversation</button>
@@ -723,9 +748,14 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
             </span>
           </div>
           {card({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, 'Fresh layouts using your facts', LayoutGrid)}
+          {headlineId && <button type="button" className="v3-assistant-card" onClick={rewriteHeadline}>
+            <span className="v3-assistant-card-icon" aria-hidden="true"><Type /></span>
+            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Rewrite the headline</span><span className="v3-assistant-card-desc">Shorter, more premium, Hindi or Gujarati</span></span>
+          </button>}
           {GENERATE_BACKGROUND_ENABLED && card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
         </>}
       </div>
+      <p className="v3-assistant-hint"><kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>@</kbd> context · <kbd>/</kbd> skills</p>
     </section> : <ThreadPrimitive.Root className="v3-assistant-thread">
       <ThreadPrimitive.Viewport className="v3-assistant-viewport">
         <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage, UserEditComposer }} />
@@ -752,7 +782,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
             <span className="v3-assistant-mention-text"><strong>{option.label}</strong>{option.detail && <span>{option.detail}</span>}</span>
           </div>)}
         </div>}
-        {(listingName || showSelection || mentions.length > 0) && <div className="v3-assistant-context" role="group" aria-label="Context">
+        {((listingName && !listingRemoved) || showSelection || mentions.length > 0) && <div className="v3-assistant-context" role="group" aria-label="Context">
           {showSelection && <span className="v3-assistant-chip v3-assistant-chip-target" onMouseEnter={() => markSelection(true)} onMouseLeave={() => markSelection(false)}>
             <span className="v3-assistant-chip-role">Selected</span>{selectionName}
             <button type="button" aria-label={`Remove ${selectionName} from this request`} onClick={() => { markSelection(false); setSelectionRemoved(true); excludeSelection.current = true; }}><X aria-hidden="true" /></button>
@@ -766,7 +796,9 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
             @{mention.label}
             <button type="button" aria-label={`Remove @${mention.label}`} onClick={() => removeMention(mention)}><X aria-hidden="true" /></button>
           </span>)}
-          {listingName && <span className="v3-assistant-chip v3-assistant-chip-facts" title="Facts come from this listing"><House aria-hidden="true" />{listingName}</span>}
+          {listingName && !listingRemoved && <span className="v3-assistant-chip v3-assistant-chip-facts" title="Facts come from this listing"><House aria-hidden="true" />{listingName}
+            <button type="button" aria-label={`Don't use ${listingName} in this chat`} onClick={() => { setListingRemoved(true); excludeListing.current = true; }}><X aria-hidden="true" /></button>
+          </span>}
         </div>}
         <ComposerPrimitive.Input ref={inputRef} aria-label="Ask the Assistant" placeholder={placeholder} rows={1} maxRows={6}
           aria-autocomplete="list" aria-expanded={options.length > 0 || skillOptions.length > 0}

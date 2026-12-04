@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { ArrowLeft, Cloud, CloudUpload, Copy, Download, LayoutTemplate, MousePointer2, Redo2, Save, Type, Undo2, Upload, Palette, House, Scan, X, Shapes, MoreHorizontal, ChevronUp, ChevronDown, NotebookTabs, Link2, Eye, Maximize2 } from 'lucide-react';
+import { DockResizer } from './assistant/DockResizer';
 import { AssistantIcon } from './assistant/AssistantIcon';
 import { useV3DesignSession } from '../../../hooks/useV3DesignSession';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
@@ -358,6 +359,7 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
         {!layersOpen&&!isPreviewMode&&!colorActive&&!effectsActive&&ready&&panel==='Tools'&&<V3Tools onClose={()=>setPanel(null)} onText={addText} onImage={()=>setPanel('Uploads')} onElements={()=>openElements('shapes')}/>}
       </div>
       {ready&&<div className={`v3-dock${assistant?'':' v3-dock-fields-only'}`} hidden={isPreviewMode||(!assistant&&!fieldsOpen)}>
+        {assistant&&<DockResizer/>}
         {assistant&&fieldsOpen&&<div role="tablist" aria-label="Open panels" className="v3-dock-tabs"><button type="button" role="tab" aria-selected={dockTab==='assistant'} onClick={()=>setDockTab('assistant')}><AssistantIcon/>Assistant</button><button type="button" role="tab" aria-selected={dockTab==='fields'} onClick={()=>setDockTab('fields')}><Link2/>Template Fields</button></div>}
         <div className="v3-ai-host" hidden={!assistant||(fieldsOpen&&dockTab!=='assistant')}>{assistant&&assistantError&&<p role="alert" className="v3-ai-error">{assistantError}</p>}<V3AssistantPanel designId={designId??null} propertyId={propertyId??listing.appliedListingId??null} listingName={appliedName||undefined} photoCount={listing.applied.photos.length} emptyCanvas={emptyCanvas} onPickTemplate={()=>{closeAssistant();setPanel('Templates');}} onOpenPanel={name=>{leaveLayers();setPanel(name);}}/></div>
         {!isPreviewMode&&fieldsOpen&&<aside className="v3-inspector" aria-label="Template Fields panel" hidden={assistant&&dockTab!=='fields'}><V3TemplateFields onClose={closeTemplateFields}/></aside>}
