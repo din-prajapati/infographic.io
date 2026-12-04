@@ -3,7 +3,7 @@ import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import { ArrowUp, Check, ChevronDown, RotateCcw, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, RotateCcw, Search, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
@@ -24,6 +24,7 @@ import { ExportCheckCard, useExportFixCount } from './ExportCheckCard';
 import { registerPreviewPill, releasePreviewPill } from './AssistantPreviewPill';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
+import { setConversationStatus } from '../../../../hooks/useV3Assistant';
 import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import { assistantConversationsApi, type SaveConversationBody } from '../../../../lib/assistantApi';
 import {
@@ -112,6 +113,18 @@ function headlineElementId(): string | null {
   return largest?.id ?? null;
 }
 
+/** "just now", "2 min ago", "3 h ago", or a date. */
+function ago(at: number | undefined, now = Date.now()): string {
+  if (!at) return '';
+  const minutes = Math.round((now - at) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24 && new Date(at).toDateString() === new Date(now).toDateString()) return `${hours} h ago`;
+  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+const isToday = (at: number | undefined) => !!at && new Date(at).toDateString() === new Date().toDateString();
+
 const userText = (message: { content: readonly { type: string; text?: string }[] } | undefined) =>
   (message?.content ?? []).filter(part => part.type === 'text').map(part => part.text ?? '').join('\n').trim();
 
@@ -127,16 +140,35 @@ function StepsPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type:
     <summary><Check aria-hidden="true" />Done · {steps.length} steps<ChevronDown aria-hidden="true" /></summary>
     <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => <li key={index}><Check aria-hidden="true" /><AssistantText text={step} /></li>)}</ol>
   </details>;
-  return <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => {
-    const working = running && index === steps.length - 1;
-    return <li key={index} data-working={working || undefined}>{working ? <span className="v3-assistant-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}<AssistantText text={step} /></li>;
-  })}</ol>;
+  return <>
+    <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => {
+      const working = running && index === steps.length - 1;
+      return <li key={index} data-working={working || undefined}>{working ? <span className="v3-assistant-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}<AssistantText text={step} /></li>;
+    })}</ol>
+    {running && <p className="v3-assistant-running-note">You can close the panel. The result waits here.</p>}
+  </>;
 }
 function TextNotice({ data }: DataMessagePartProps<{ text: string }>) {
   return <p className="v3-assistant-reply"><AssistantText text={data.text} /></p>;
 }
+// Errors that end a run before it finished: the card says so, says nothing was charged, and offers Try again.
+const FAILED_RUN = new Set(['ended_early', 'http', 'model_unavailable', 'internal', 'unreadable', 'rate_limited']);
 function ErrorPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'error' }>>) {
-  return <p className="v3-assistant-error" data-code={data.code}><AssistantText text={data.message} /></p>;
+  const messageId = React.useContext(MessageIdContext);
+  const retry = useReplay(messageId);
+  const isLast = useAuiState(state => state.message.isLast);
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  if (!FAILED_RUN.has(data.code)) return <p className="v3-assistant-error" data-code={data.code}><AssistantText text={data.message} /></p>;
+  return <div className="v3-assistant-error v3-assistant-failed" data-code={data.code} role="alert">
+    <p className="v3-assistant-failed-title"><CircleAlert aria-hidden="true" />Didn't finish</p>
+    <p><AssistantText text={data.message} /></p>
+    <p className="v3-assistant-failed-note">Nothing was charged.</p>
+    {isLast && <div className="v3-assistant-failed-actions">
+      <button type="button" onClick={retry}>Try again</button>
+      <button type="button" onClick={() => setDismissed(true)}>Dismiss</button>
+    </div>}
+  </div>;
 }
 
 function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: string[] }>) {
@@ -157,10 +189,18 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   // A paid answer shows its cost; free answers show none (costs appear only on paid actions).
   const paidAnswer = assistantActionIds.has(source ?? '') && isPaidAction(source as AssistantActionId);
   const cost = (label: string) => <span className="v3-cost" aria-hidden="true">{label}</span>;
+  // An answered question reads as a record: Q and the answer the user gave.
+  const at = thread.messages.findIndex(message => message.id === messageId);
+  const answer = at >= 0 && thread.messages[at + 1]?.role === 'user' ? userText(thread.messages[at + 1]) : '';
+  if (!open && answer) return <dl className="v3-assistant-qa">
+    <div><dt>Q</dt><dd><AssistantText text={data.text} /></dd></div>
+    <div><dt>A</dt><dd><AssistantText text={answer} /></dd></div>
+  </dl>;
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
       {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} />{paidAnswer && cost(costLabelFor(source as AssistantActionId))}</button>)}
+      {askingTime && <button type="button" onClick={() => document.querySelector<HTMLTextAreaElement>('.v3-assistant-composer textarea')?.focus()}>Type a time</button>}
       <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip this question</button>
     </div>}
   </div>;
@@ -246,6 +286,8 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       if (previewOwner !== owner || !useV3DesignPreview.getState().variants.length) return { kept: false, skipped: [] };
       const outcome = (resolved.commit ?? resolved.onKeep ?? keepCandidate)();
       setKeepNotice((outcome as { message?: string }).message ?? null);
+      const active = useV3Assistant.getState().activeId;
+      if (active && (outcome as { kept?: boolean }).kept !== false) setConversationStatus(active, 'Kept');
       return outcome;
     }} onDiscard={() => { if (previewOwner === owner) discardPreview(); }}
     onRetry={retry} onLocate={() => scheduleFitCanvasZoomToViewport()} keepRef={keepRef}
@@ -477,6 +519,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const home = view === 'chat' && thread.messages.length === 0;
   const activeTitle = conversations.find(conversation => conversation.id === activeId)?.title ?? '';
   const [translateOpen, setTranslateOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const historyMatches = conversations.filter(conversation => conversation.title.toLowerCase().includes(historyQuery.trim().toLowerCase()));
+  const historyGroups = [
+    { label: 'Today', items: historyMatches.filter(conversation => !conversation.updatedAt || isToday(conversation.updatedAt)) },
+    { label: 'Earlier', items: historyMatches.filter(conversation => conversation.updatedAt && !isToday(conversation.updatedAt)) },
+  ].filter(group => group.items.length > 0);
+  const [creditsDismissed, setCreditsDismissed] = useState<string | null>(null);
   const [fixesOpen, setFixesOpen] = useState(false);
   const fixCount = useExportFixCount(!emptyCanvas);
   const [mentions, setMentions] = useState<AssistantMention[]>([]);
@@ -770,7 +819,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     if (selected.type === 'text') {
       suggestLabel = `For the selected ${noun}`;
       translatable = !linkedSlot;
-      suggestions = linkedSlot ? [{ label: 'Fit to box', run: () => quick('Fit to box') }]
+      const ask = (text: string) => runtime.thread.append({ role: 'user', content: [{ type: 'text', text }] });
+      suggestions = linkedSlot ? [
+        { label: 'Fit to box', run: () => quick('Fit to box') },
+        { label: 'Make it stand out', run: () => ask(`Make the ${noun} stand out (style only, keep the wording)`) },
+        { label: 'Match brand colour', run: () => ask(`Match the ${noun} to the brand colour (style only)`) },
+      ]
         : [['Shorter', 'Shorter'], ['More premium', 'More premium'], ['Fit to box', 'Fit to box']].map(([label, option]) => ({ label, run: () => quick(option) }));
     } else if (selected.type === 'image' && !selected.icon) {
       suggestLabel = `For the selected ${noun}`;
@@ -786,6 +840,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       ...(fixCount > 0 ? [{ label: `Fix ${fixCount} ${fixCount === 1 ? 'thing' : 'things'}`, run: () => setFixesOpen(value => !value) }] : []),
     ];
   }
+  const linkedLabel = (() => { const key = linkedSlot.replace(/^(property|agent)\./, ''); return key === 'amount' ? 'Price' : key.charAt(0).toUpperCase() + key.slice(1); })();
   const placeholder = selected && showSelection ? `Ask about the selected ${selectionName.toLowerCase()}…`
     : listingName ? `Ask about ${listingName}, or select an element…` : 'Ask for a change, or select an element…';
   const plusItem = (label: string, Icon: typeof Sparkles, run: () => void) => <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); run(); }}><Icon aria-hidden="true" />{label}</button>;
@@ -810,11 +865,22 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">0 credits left · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
-      <button type="button" className="v3-assistant-new" onClick={() => void startNew()}><Plus aria-hidden="true" />New conversation</button>
-      {conversations.length === 0 ? <p>No conversations yet.</p> : <ul>{conversations.map(conversation => <li key={conversation.id}>
-        <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}><AssistantText text={conversation.title} /></button>
-        <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
-      </li>)}</ul>}
+      <div className="v3-assistant-history-top">
+        <label className="v3-assistant-history-search"><Search aria-hidden="true" />
+          <input type="search" aria-label="Search conversations" placeholder="Search conversations" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} /></label>
+        <button type="button" className="v3-assistant-new" aria-label="New conversation" onClick={() => void startNew()}><Plus aria-hidden="true" />New chat</button>
+      </div>
+      {conversations.length === 0 ? <p>No conversations yet.</p> : historyGroups.length === 0 ? <p>No conversations match “{historyQuery.trim()}”.</p>
+        : historyGroups.map(group => <section key={group.label} aria-label={group.label} className="v3-assistant-history-group">
+          <h3>{group.label}</h3>
+          <ul>{group.items.map(conversation => <li key={conversation.id}>
+            <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}>
+              <span className="v3-assistant-history-title"><AssistantText text={conversation.title} /></span>
+              {(conversation.status || conversation.updatedAt) && <span className="v3-assistant-history-sub">{[conversation.status, ago(conversation.updatedAt)].filter(Boolean).join(' · ')}</span>}
+            </button>
+            <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
+          </li>)}</ul>
+        </section>)}
     </nav> : home ? <section className="v3-assistant-home" aria-label="Start">
       <div className="v3-assistant-intro">
         <h3>What do you want to make?</h3>
@@ -857,6 +923,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     </ThreadPrimitive.Root>}
     <div className="v3-assistant-compose">
       {fixesOpen && !home && suggestLabel === 'Suggested' && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
+      {linkedSlot && showSelection && selected?.type === 'text' && <button type="button" className="v3-assistant-linked-link" onClick={() => actions['open-listing']()}>Change the {linkedLabel.toLowerCase()} in Listing →</button>}
+      {sendBlocked && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
+        <p><strong>Not enough credits</strong></p>
+        <p>This costs {sendCost}; you have 0 credits left. Free actions still work. Your request is saved.</p>
+        <div><Link href="/pricing" className="v3-assistant-credits-plans">See plans</Link><button type="button" onClick={() => setCreditsDismissed(draft)}>Not now</button></div>
+      </div>}
       {suggestions.length > 0 && <div className="v3-assistant-suggest" role="group" aria-label={suggestLabel}>
         <span>{suggestLabel}</span>
         <div>{suggestions.map(suggestion => <button type="button" key={suggestion.label} onClick={suggestion.run}>{suggestion.label}</button>)}
@@ -886,6 +958,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
         {((listingName && !listingRemoved) || showSelection || mentions.length > 0) && <div className="v3-assistant-context" role="group" aria-label="Context">
           {showSelection && <span className="v3-assistant-chip v3-assistant-chip-target" onMouseEnter={() => markSelection(true)} onMouseLeave={() => markSelection(false)}>
             <span className="v3-assistant-chip-role">Selected</span>{selectionName}
+            {linkedSlot && <span className="v3-assistant-chip-linked" title="Its wording comes from the listing">Linked · Listing → {linkedLabel}</span>}
             <button type="button" aria-label={`Remove ${selectionName} from this request`} onClick={() => { markSelection(false); setSelectionRemoved(true); excludeSelection.current = true; }}><X aria-hidden="true" /></button>
           </span>}
           {mentions.map(mention => <span key={`${mention.kind}:${mention.id}`} className={`v3-assistant-chip v3-assistant-chip-mention v3-assistant-chip-${mention.role}`}

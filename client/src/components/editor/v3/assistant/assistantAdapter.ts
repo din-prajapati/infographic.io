@@ -19,7 +19,7 @@ export const ASSISTANT_MESSAGES = {
   unavailable: "This isn't available yet",
   signIn: 'Your session has ended. Sign in again to use the Assistant.',
   rateLimited: 'Too many requests — try again in a minute',
-  network: 'Connection lost. Your request is kept — try again.',
+  network: "Connection lost. Your message is back in the box — send it when you're online.",
   unreadable: 'The Assistant sent a reply this editor could not read.',
   endedEarly: 'The reply stopped before it finished. Try again.',
   failed: 'Something went wrong. Try again.',
