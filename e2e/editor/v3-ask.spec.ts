@@ -18,7 +18,8 @@ async function setup(page: Page, saved: { summaries?: unknown[]; details?: Recor
   await page.addInitScript(() => { localStorage.setItem('auth_token', 'ask-test'); localStorage.setItem('auth_user', JSON.stringify({ id: 'ask', name: 'Tester', email: 'ask@example.test', plan: 'SOLO' })); localStorage.setItem('theme', 'light'); localStorage.removeItem('v3.toolbarMode'); });
   const document = { id, name: 'Ask', type: 'design', category: 'real-estate', tags: [], canvasData: { canvasWidth: 800, canvasHeight: 600, backgroundColor: '#FFFFFF', elements: [headline, tagline] } };
   const runs: any[] = [];
-  const stored = { created: [] as any[], appended: [] as { id: string; body: any }[], patched: [] as { id: string; body: any }[] };
+  const stored = { created: [] as any[], appended: [] as { id: string; body: any }[], patched: [] as { id: string; body: any }[], continued: [] as { id: string; body: any }[] };
+  const copies: Record<string, any> = {};
   const state = { handler: sse([result('headline'), { type: 'done' }]) };
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
@@ -27,11 +28,23 @@ async function setup(page: Page, saved: { summaries?: unknown[]; details?: Recor
     if (/\/designs(?:\/[^/]+)?$/.test(path)) return route.fulfill({ json: document });
     if (path.endsWith('/assistant/conversations') && method === 'GET') return route.fulfill({ json: url.searchParams.get('surface') === 'ask' ? saved.summaries ?? [] : [] });
     if (path.endsWith('/assistant/conversations') && method === 'POST') { const body = route.request().postDataJSON(); stored.created.push(body); return route.fulfill({ json: { ...body, messageCount: 0, status: 'open' } }); }
+    // US-EDIT-060: the handoff copies the Ask's messages into a panel conversation with new ids, as the server does.
+    const handoff = path.match(/\/assistant\/conversations\/([^/]+)\/continue$/);
+    if (handoff) {
+      const body = route.request().postDataJSON();
+      const askId = decodeURIComponent(handoff[1]);
+      stored.continued.push({ id: askId, body });
+      const source = stored.appended.filter(item => item.id === askId).map(item => item.body);
+      let parentId: string | null = null;
+      const messages = source.map((message, index) => { const copy = { ...message, id: `ho_${index}`, parentId, request: null, runId: message.runId ?? null, meta: { ...(message.meta ?? {}), from: message.id }, createdAt: new Date(Date.now() + index).toISOString() }; parentId = copy.id; return copy; });
+      copies[body.targetId] = { id: body.targetId, title: body.title, designId: id, updatedAt: new Date().toISOString(), messageCount: messages.length, surface: 'panel', status: 'open', currentLeafId: parentId, anchor: null, continuedInId: null, messages };
+      return route.fulfill({ json: { ...copies[body.targetId], messages: undefined } });
+    }
     const message = path.match(/\/assistant\/conversations\/([^/]+)\/messages$/);
     if (message) { const body = route.request().postDataJSON(); stored.appended.push({ id: message[1], body }); return route.fulfill({ json: body }); }
     const one = path.match(/\/assistant\/conversations\/([^/]+)$/);
     if (one && method === 'PATCH') { const body = route.request().postDataJSON(); stored.patched.push({ id: one[1], body }); return route.fulfill({ json: body }); }
-    if (one && method === 'GET') return route.fulfill({ json: saved.details?.[decodeURIComponent(one[1])] ?? {} });
+    if (one && method === 'GET') return route.fulfill({ json: copies[decodeURIComponent(one[1])] ?? saved.details?.[decodeURIComponent(one[1])] ?? {} });
     return route.fulfill({ json: [] });
   });
   await page.route('**/api/v1/assistant/runs', async route => { const body = route.request().postDataJSON(); runs.push(body); await state.handler(route, body); });
@@ -147,4 +160,57 @@ test('TC-04 Ctrl J never fires while typing in a field; a saved design loads its
   await page.getByRole('textbox', { name: 'Describe a change' }).click();
   await page.keyboard.press('Control+j');
   await expect(card(page)).toHaveCount(0);
+});
+
+// US-EDIT-060 (board C2-5): Ask → Assistant. The same thread, the @Headline chip and the open preview move to the panel;
+// nothing is run again; the marker stays as "Continued in Assistant" and leads back to the conversation.
+const panel = (page: Page) => page.getByRole('complementary', { name: 'AI Assistant' });
+const composer = (page: Page) => panel(page).getByRole('textbox', { name: 'Ask the Assistant' });
+
+test('TC-05 Open in Assistant moves the thread, chip and option to the panel without a run; the marker leads back', async ({ page }) => {
+  const api = await setup(page);
+  await select(page, 'headline');
+  await page.keyboard.press('Control+j');
+  await reply(page).fill('Make it feel more premium, under 6 words');
+  await reply(page).press('Enter');
+  await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
+  await card(page).getByRole('button', { name: 'Next option' }).click();
+  await expect(art(page, 'headline')).toContainText(VARIANTS[1]);
+  await card(page).getByRole('button', { name: 'Open in Assistant ↗' }).click();
+  await expect(card(page)).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page)).toContainText('Make it feel more premium, under 6 words');
+  await expect(composer(page)).toHaveValue(/^@Headline/);
+  // The open preview is carried over: the option the Ask was showing, not kept yet.
+  await expect(page.locator('.v3-canvas-caption', { hasText: 'Preview · not kept yet' })).toBeVisible();
+  await expect(page.getByTestId('design-canvas').locator('[data-element-id="headline"]')).toContainText(VARIANTS[1]);
+  expect(api.runs).toHaveLength(1);
+  expect(api.stored.continued).toHaveLength(1);
+  expect(api.stored.continued[0].body).toMatchObject({ targetId: expect.stringMatching(/^c_/), title: 'Make it feel more premium, under 6 words' });
+  // Discard the panel's preview and close the dock: the marker stays and opens the same conversation, no new handoff.
+  await panel(page).getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(page.locator('.v3-canvas-caption', { hasText: 'Preview · not kept yet' })).toHaveCount(0);
+  await panel(page).getByRole('button', { name: 'Close Assistant' }).click();
+  const marker = markers(page).first();
+  await expect(marker).toHaveAttribute('data-ask-state', 'continued');
+  await expect(marker).toContainText('Continued in Assistant');
+  await marker.click();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page)).toContainText('Make it feel more premium, under 6 words');
+  expect(api.stored.continued).toHaveLength(1);
+  expect(api.runs).toHaveLength(1);
+});
+
+test('TC-06 Continue in Assistant from a whole-poster request puts the words in the composer, unsent', async ({ page }) => {
+  const api = await setup(page);
+  await select(page, 'headline');
+  await page.keyboard.press('Control+j');
+  api.respond(sse([{ type: 'handover', text: 'Also make the whole poster feel warmer.' }, { type: 'done' }]));
+  await reply(page).fill('Also make the whole poster feel warmer.');
+  await reply(page).press('Enter');
+  await card(page).getByRole('button', { name: 'Continue in Assistant ↗' }).click();
+  await expect(panel(page)).toBeVisible();
+  await expect(composer(page)).toHaveValue('@Headline Also make the whole poster feel warmer.');
+  expect(api.runs).toHaveLength(1);
+  expect(api.stored.continued).toHaveLength(1);
 });
