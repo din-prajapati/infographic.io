@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { V3AssistantPanel } from '../V3AssistantPanel';
-import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3Assistant';
+import { openAssistant, requestAssistantHandoff, resetAssistantSession, useV3Assistant } from '../../../../../hooks/useV3Assistant';
 import { createEmptyListing, formatListingPrice } from '@shared/listingWorkflow';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { createListingSnapshot } from '../../../../../lib/v3ListingWorkflow';
@@ -1317,5 +1317,52 @@ describe('US-EDIT-055 History: Chats and Quick edits', () => {
     expect(node.querySelector('.v3-assistant-history')).toBeNull();
     expect(input().value).toBe('Shorter');
     expect(useCanvasStore.getState().selectedElementIds).toEqual(['el-headline']);
+  });
+});
+
+// US-EDIT-060 (board C2-5): an Ask continued here opens its copied conversation from the server, with the element's
+// @ chip (and any words that reached beyond it) in the composer, the copied wording result previewing on the canvas
+// on the option the Ask showed. Nothing is sent and no run starts.
+describe('US-EDIT-060 Ask handoff', () => {
+  const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const VARIANTS = ['Refined 3 BHK by the park', 'Premium park-side 3 BHK'];
+  const result = { kind: 'element-patches', variants: VARIANTS.map((content, i) => ({ name: `Option ${i + 1}`, patches: [{ id: 'el-headline', patch: { content } }] })) };
+  beforeEach(() => {
+    const headline = { ...createTextElement(10, 10, 'Spacious 3 BHK home near the park'), id: 'el-headline', name: 'Headline' };
+    useCanvasStore.setState({ elements: [headline] as never, selectedElementIds: [], history: { past: [], future: [] } });
+    fetchMock.mockImplementation(async (u: unknown, init?: RequestInit) => {
+      const url = String(u);
+      if (isQuotaUrl(u)) return quotaResponse();
+      if (url.includes('/assistant/conversations/c_handoff0001') && (init?.method ?? 'GET') === 'GET') return json({
+        id: 'c_handoff0001', title: 'Make it premium', designId: 'd1', updatedAt: '', messageCount: 2, currentLeafId: 'ho_1', surface: 'panel', status: 'open', anchor: null, continuedInId: null,
+        messages: [
+          { id: 'ho_0', parentId: null, role: 'user', parts: [{ type: 'text', text: 'Make it premium' }], request: null, runId: null, meta: { from: 'm_1', message: { createdAt: '2026-12-04T10:00:00.000Z' } }, createdAt: '2026-12-04T10:00:00.000Z' },
+          { id: 'ho_1', parentId: 'ho_0', role: 'assistant', parts: [{ type: 'tool-call', toolCallId: 't1', toolName: 'rewrite-text', args: {}, argsText: '{}', result }], request: null, runId: 'run-ask', meta: { from: 'm_2' }, createdAt: '2026-12-04T10:00:01.000Z' },
+        ],
+      });
+      if (url.includes('/assistant/conversations')) return json([]);
+      return sse([{ type: 'done' }]);
+    });
+  });
+
+  it('TC-HO-01 opens the copied thread with the @ chip, previews the option the Ask showed, sends nothing', async () => {
+    await act(async () => requestAssistantHandoff({ conversationId: 'c_handoff0001', title: 'Make it premium', mention: { id: 'el-headline', label: 'Headline', role: 'target' }, variantIndex: 1 }));
+    await flush(); await act(async () => { await new Promise(r => setTimeout(r, 200)); }); await flush();
+    expect(useV3Assistant.getState().handoff).toBeNull();
+    expect(useV3Assistant.getState().activeId).toBe('c_handoff0001');
+    expect(node.textContent).toContain('Make it premium');
+    expect(node.textContent).not.toContain("This isn't available yet");
+    expect(input().value).toBe('@Headline ');
+    expect(node.textContent).toContain('@Headline');
+    expect(useV3DesignPreview.getState().variants).toHaveLength(2);
+    expect(useV3DesignPreview.getState().variantIndex).toBe(1);
+    expect(posts().filter(([u]) => String(u).endsWith('/assistant/runs'))).toHaveLength(0);
+  });
+
+  it('TC-HO-02 words that reached beyond the element wait in the composer, unsent', async () => {
+    await act(async () => requestAssistantHandoff({ conversationId: 'c_handoff0001', title: 'Make it premium', mention: { id: 'el-headline', label: 'Headline', role: 'reference' }, draft: 'Also make the whole poster feel warmer.' }));
+    await flush();
+    expect(input().value).toBe('@Headline Also make the whole poster feel warmer.');
+    expect(posts().filter(([u]) => String(u).endsWith('/assistant/runs'))).toHaveLength(0);
   });
 });

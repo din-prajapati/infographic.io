@@ -14,6 +14,7 @@ import {
 } from './askStore';
 import { persistAsk } from './askSync';
 import { isLinkedText, runAsk, stopAsk } from './askRunner';
+import { continueAskInAssistant } from './askHandoff';
 
 /**
  * US-EDIT-059 (board C2-5) — the small card beside an element while its Ask is open: the thread, chips, a reply box and
@@ -32,6 +33,15 @@ export function AskCard({ ask }: { ask: Ask }) {
   const setText = (value: string) => setAskDraft(ask.id, value);
   const [holding, setHolding] = useState(false);
   const [languages, setLanguages] = useState(false);
+  const [handoffError, setHandoffError] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
+  // US-EDIT-060: move the Ask into the Assistant (no run, no charge). The card closes when the dock opens.
+  const handOff = async (draft?: string) => {
+    if (moving) return;
+    setMoving(true); setHandoffError(null);
+    const error = await continueAskInAssistant(ask.id, draft ? { draft } : {});
+    setMoving(false); setHandoffError(error);
+  };
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -126,14 +136,17 @@ export function AskCard({ ask }: { ask: Ask }) {
       <span className="v3-ask-chip">@{name}</span>
       <span className="v3-ask-meta">text · {linked ? 'style only' : 'wording only'}</span>
       <span className="v3-ask-spacer" />
+      {ask.messages.length > 0 && <button type="button" className="v3-ask-open" disabled={moving || ask.running} title="Continue this ask in the Assistant panel · nothing is run again" onClick={() => void handOff()}>Open in Assistant ↗</button>}
       {live && <button type="button" className="v3-ask-icon" aria-label="Keep" title="Keep (Enter)" disabled={!patch} onClick={keep}><Check aria-hidden="true" /></button>}
       <button type="button" className="v3-ask-icon" aria-label="Close ask" title="Close (Esc) · the ask stays" onClick={closeAsk}><X aria-hidden="true" /></button>
     </header>
     <ol className="v3-ask-thread" aria-label="Ask thread">
       {ask.messages.map(message => <AskThreadItem key={message.id} ask={ask} message={message} name={name} current={result?.message.id === message.id}
-        holding={holding} onFlip={flip} onOnly={words => run({ kind: 'only', label: `Only the ${name}`, text: words })} />)}
+        holding={holding} onFlip={flip} onOnly={words => run({ kind: 'only', label: `Only the ${name}`, text: words })}
+        onContinue={words => void handOff(words)} />)}
       {ask.running && <li className="v3-ask-row v3-ask-row--working" role="status">✦ Working…</li>}
     </ol>
+    {handoffError && <p className="v3-ask-row v3-ask-row--error" role="alert">{handoffError}</p>}
     {ask.pending && <AskConfirm ask={ask} />}
     {live && !ask.pending && <>
       <div className="v3-ask-chips" role="group" aria-label="Refine">
@@ -163,8 +176,9 @@ export function AskCard({ ask }: { ask: Ask }) {
   </div>, host);
 }
 
-function AskThreadItem({ ask, message, name, current, holding, onFlip, onOnly }: {
+function AskThreadItem({ ask, message, name, current, holding, onFlip, onOnly, onContinue }: {
   ask: Ask; message: AskMessage; name: string; current: boolean; holding: boolean; onFlip: (step: number) => void; onOnly: (words: string) => void;
+  onContinue: (words: string) => void;
 }) {
   if (message.role === 'user') return <li className="v3-ask-row v3-ask-row--you"><span className="v3-ask-who">You · {ago(message.createdAt)}</span><p>{textOf(message)}</p></li>;
   const handover = handoverOf(message);
@@ -173,7 +187,10 @@ function AskThreadItem({ ask, message, name, current, holding, onFlip, onOnly }:
     const words = handover.text || (index > 0 ? textOf(ask.messages[index - 1]) : '');
     return <li className="v3-ask-row v3-ask-row--beyond">
       <p>That changes more than the {name}. The Assistant can plan it across the design.</p>
-      {ask.status === 'open' && words && <div className="v3-ask-actions"><button type="button" disabled={ask.running} onClick={() => onOnly(words)}>Only the {name}</button></div>}
+      {ask.status === 'open' && words && <div className="v3-ask-actions">
+        <button type="button" className="v3-ask-continue" disabled={ask.running} onClick={() => onContinue(words)}>Continue in Assistant ↗</button>
+        <button type="button" disabled={ask.running} onClick={() => onOnly(words)}>Only the {name}</button>
+      </div>}
     </li>;
   }
   const error = errorOf(message);
