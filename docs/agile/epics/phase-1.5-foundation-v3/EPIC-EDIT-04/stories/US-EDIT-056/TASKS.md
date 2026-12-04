@@ -28,9 +28,9 @@ updated: 2026-12-04
 **Effort:** M
 
 ### T2 — Tests and gates
-- [ ] Unit: toolbar mode, top actions, keyboard; Quick edit specs' helpers moved to AI mode.
-- [ ] e2e: quick-edit text / fit / photo, element toolbars, canvas geometry.
-- [ ] Gate 1.
+- [x] Unit: toolbar mode, top actions, keyboard; Quick edit specs' helpers moved to AI mode.
+- [x] e2e: quick-edit text / fit / photo, element toolbars, canvas geometry.
+- [x] Gate 1.
 **Effort:** M
 
 ## File → Task Map
@@ -50,5 +50,5 @@ updated: 2026-12-04
 ```bash
 npm run check && npm run test:unit
 npx vitest run client/src/components/editor/v3
-npx playwright test -c <local chromium config> e2e/editor/v3-quick-edit-text.spec.ts e2e/editor/v3-quick-edit-fit.spec.ts e2e/editor/v3-quick-edit-photo.spec.ts e2e/editor/v3-element-toolbars.spec.ts e2e/editor/v3-canvas-geometry.spec.ts --workers=2 --trace off
+npx playwright test -c e2e/mocked.config.ts e2e/editor/v3-quick-edit-text.spec.ts e2e/editor/v3-quick-edit-fit.spec.ts e2e/editor/v3-quick-edit-photo.spec.ts e2e/editor/v3-element-toolbars.spec.ts e2e/editor/v3-canvas-geometry.spec.ts --workers=2 --trace off
 ```
