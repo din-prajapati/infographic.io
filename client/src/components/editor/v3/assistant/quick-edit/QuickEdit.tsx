@@ -21,6 +21,7 @@ import { useAssistantQuota } from '../../../../../hooks/useAssistantQuota';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from '../quickEditEvents';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
+import { BOLDEST_NOTICE, LIGHTEST_NOTICE, nextFontWeight, styleDirectionOf } from './menus/style';
 import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
 import { fitTopActions, topActions } from './aiActions';
 import { PreviewBar, type PreviewBarProps, type PreviewBarState } from './PreviewBar';
@@ -66,7 +67,7 @@ function menusFor(element: CanvasElement): QuickEditMenu[] {
 
 // Fit to box and the Light adjustments run locally and never reach the Assistant, so they are always free.
 // Costs appear only on paid options; a free option shows none.
-const isLocalOption = (option: QuickEditOption) => isFitOption(option) || (isPhotoOption(option) && option.action.args.subject === undefined);
+const isLocalOption = (option: QuickEditOption) => isFitOption(option) || !!styleDirectionOf(option) || (isPhotoOption(option) && option.action.args.subject === undefined);
 const optionCost = (option: QuickEditOption) => isLocalOption(option) || !isPaidAction(option.action.actionId) ? '' : costLabelFor(option.action.actionId);
 /** US-EDIT-058: credits an option costs; a paid option asks once before it runs. */
 const optionCredits = (option: QuickEditOption) => isLocalOption(option) ? 0 : creditsOf(option.action.actionId);
@@ -105,6 +106,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [result, setResult] = useState<{ variants: Variant[]; index: number } | null>(null);
   const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
+  const [styleResult, setStyleResult] = useState<Partial<TextElement> | null>(null);
   const [photoResult, setPhotoResult] = useState<{ patch: Partial<ImageElement>; title: string } | null>(null);
   const [photoRetry, setPhotoRetry] = useState<string | null>(null);
   const [quote, setQuote] = useState<QuickEditOption | null>(null);
@@ -143,7 +145,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     record('discarded');
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
-    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null); setPhotoRetry(null); setQuote(null);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setStyleResult(null); setPhotoResult(null); setPhotoRetry(null); setQuote(null);
     submitted.current = null; holdingRef.current = false; setHolding(false);
   }, [element.id]);
 
@@ -193,18 +195,18 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     measure();
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
-  }, [open, host, element.id, result, fitResult, photoResult, error, notice, busy, linkedSlot, quote]);
+  }, [open, host, element.id, result, fitResult, styleResult, photoResult, error, notice, busy, linkedSlot, quote]);
 
   /** The change the open preview would make, or null when nothing is previewed. */
   const currentPatch = (): Partial<CanvasElement> | null =>
-    photoResult?.patch ?? fitResult ?? (result ? { content: result.variants[result.index].content } : null);
+    photoResult?.patch ?? fitResult ?? styleResult ?? (result ? { content: result.variants[result.index].content } : null);
   /** US-EDIT-057 AC4: a preview is kept before the next action replaces it (and when the element is deselected). */
   const commitPending = () => {
     const patch = currentPatch();
     if (!patch) return;
     clearElementPreview(element.id);
     if (commitElementPatch(element.id, patch, { allowUnselected: true })) record('kept');
-    setResult(null); setFitResult(null); setPhotoResult(null);
+    setResult(null); setFitResult(null); setStyleResult(null); setPhotoResult(null);
   };
   const commitRef = useRef(commitPending);
   commitRef.current = commitPending;
@@ -239,7 +241,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const send = async (request: QuickRequest) => {
     if (element.type === 'text' && element.content.length > MAX_SOURCE_CHARS) {
       clearElementPreview(element.id);
-      setError(false); setResult(null); setFitResult(null); setMenuOpen(null);
+      setError(false); setResult(null); setFitResult(null); setStyleResult(null); setMenuOpen(null);
       setNotice('Too long to rewrite here. Shorten the text to 5,000 characters or fewer first.');
       return;
     }
@@ -248,7 +250,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     const controller = new AbortController();
     run.current = controller;
     clearElementPreview(element.id);
-    setBusy(true); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null);
+    setBusy(true); setError(false); setNotice(null); setResult(null); setFitResult(null); setStyleResult(null); setMenuOpen(null);
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_TIMEOUT_MS);
     const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
@@ -285,7 +287,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     if (!carried) commitPending();
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
-    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null);
+    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setStyleResult(null); setMenuOpen(null);
     const stored = (useCanvasStore.getState().elements.find(item => item.id === element.id) as TextElement | undefined) ?? element;
     const source = content === undefined ? stored : { ...stored, content };
     const fitted = fitTextToBox(source);
@@ -307,7 +309,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     const controller = new AbortController();
     run.current = controller;
     clearElementPreview(element.id);
-    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setPhotoResult(null); setMenuOpen(null); setPhotoRetry(null);
+    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setStyleResult(null); setPhotoResult(null); setMenuOpen(null); setPhotoRetry(null);
     // A preview kept just above changed the stored photo: build on that, not on this render's copy.
     const base = (useCanvasStore.getState().elements.find(item => item.id === element.id) as ImageElement | undefined) ?? element;
     const show = (patch: Partial<ImageElement>, pending: { runId?: string; local?: QuickEditLocalVariant } | null) => {
@@ -367,6 +369,23 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     }
   };
 
+  /** US-EDIT-058 AC6: Bolder / Lighter preview the next weight step; the value is never touched. Free, in the browser. */
+  const restyle = (direction: 'bolder' | 'lighter') => {
+    if (element.type !== 'text') return;
+    setRunTitle(direction === 'bolder' ? 'Bolder' : 'Lighter');
+    retry.current = null;
+    commitPending();
+    run.current?.abort(); run.current = null;
+    clearElementPreview(element.id);
+    setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setStyleResult(null); setMenuOpen(null);
+    const stored = (useCanvasStore.getState().elements.find(item => item.id === element.id) as TextElement | undefined) ?? element;
+    const weight = nextFontWeight(stored.fontWeight, direction);
+    if (weight === null) { setNotice(direction === 'bolder' ? BOLDEST_NOTICE : LIGHTEST_NOTICE); return; }
+    if (!previewElementPatch(element.id, { fontWeight: weight })) { setNotice("Couldn't change this text yet"); return; }
+    decision.current = { local: direction };
+    setStyleResult({ fontWeight: weight });
+  };
+
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const adjustPhotoRef = useRef(adjustPhoto);
@@ -403,7 +422,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     setResult({ ...result, index });
   };
   const keep = () => {
-    const patch = photoResult?.patch ?? fitResult ?? (result ? { content: result.variants[result.index].content } : null);
+    const patch = currentPatch();
     if (!patch) return { kept: false };
     const kept = commitElementPatch(element.id, patch);
     if (kept) { record('kept'); reset(); }
@@ -411,7 +430,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   };
   // US-EDIT-057 AC2, AC3, AC5: ← → flip options, Enter keeps, holding B shows the element before the change.
   // Never while typing in a field; Enter never steals a focused button's own activation.
-  const hasPreview = !!(result || fitResult || photoResult);
+  const hasPreview = !!(result || fitResult || styleResult || photoResult);
   const keysRef = useRef({ keep, pickVariant, patch: currentPatch, index: result?.index ?? 0 });
   keysRef.current = { keep, pickVariant, patch: currentPatch, index: result?.index ?? 0 };
   useEffect(() => {
@@ -450,7 +469,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     else window.dispatchEvent(new CustomEvent(OPEN_LISTING_EVENT));
   };
 
-  const menus = element.type === 'image' ? menusFor(element) : linkedSlot ? (element.type === 'text' ? QUICK_EDIT_MENUS.fit : []) : menusFor(element);
+  const menus = element.type === 'image' ? menusFor(element) : linkedSlot ? (element.type === 'text' ? [...QUICK_EDIT_MENUS.fit, ...QUICK_EDIT_MENUS.style] : []) : menusFor(element);
   const credits = costLabelFor(element.type === 'image' ? 'photo-adjust' : 'rewrite-text');
   const runPaid = isPaidAction(element.type === 'image' ? 'photo-adjust' : 'rewrite-text');
   const allOptions = menus.flatMap(menu => menu.options);
@@ -474,7 +493,9 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     const kind = kindOf(element, !!linkedSlot);
     lastUsedByKind.set(kind, option.label);
     setLastUsed(option.label);
-    if (isPhotoOption(option)) void adjustPhoto(option.label);
+    const direction = styleDirectionOf(option);
+    if (direction) restyle(direction);
+    else if (isPhotoOption(option)) void adjustPhoto(option.label);
     else if (isFitOption(option)) fit();
     else {
       retry.current = () => void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args });
@@ -584,11 +605,12 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     : error ? { kind: 'error', message: QUICK_EDIT_ERROR, onRetry: retry.current ?? undefined }
     : result && current ? { kind: 'result', index: result.index, count: result.variants.length,
       note: overflowsBox(element, current.content) ? <>Longer than the box · <button type="button" className="v3-preview-inline" onClick={fit}>Fit to box</button></> : undefined }
-    : fitResult || photoResult ? { kind: 'result', index: 0, count: 1, note: notice ?? undefined }
+    : fitResult || styleResult || photoResult ? { kind: 'result', index: 0, count: 1, note: notice ?? undefined }
     : notice ? { kind: 'notice', message: notice, onRetry: photoRetry && notice === PHOTO_ERROR ? () => void adjustPhoto(photoRetry) : undefined }
     : { kind: 'running' };
   const barChanges = photoResult ? (photoResult.patch.crop ? { changed: 'framing', notTouched: 'photo content or box size' } : { changed: 'light', notTouched: 'photo content or framing' })
     : fitResult ? { changed: 'text size', notTouched: 'box size or wording' }
+    : styleResult ? { changed: 'text weight', notTouched: 'the linked value, size or colour' }
     : result ? { changed: 'text', notTouched: 'font, colour or position' } : undefined;
   void holding;
 
