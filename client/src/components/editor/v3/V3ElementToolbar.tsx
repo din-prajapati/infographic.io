@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
-import { Link2, AlignCenter, AlignLeft, AlignRight, Bold, Italic, Minus, Plus, Underline, Strikethrough, List, ListOrdered, SlidersHorizontal, Replace, Square, Circle, CircleSlash, Triangle, Star, Sparkles, ArrowLeftRight, RotateCcw, Scan, Check, ChevronDown, Lock, Unlock, Copy, Trash2, MoreHorizontal } from 'lucide-react';
+import { Link2, AlignCenter, AlignLeft, AlignRight, Bold, Italic, Minus, Plus, Underline, Strikethrough, List, ListOrdered, SlidersHorizontal, Replace, Square, Circle, CircleSlash, Triangle, Star, Sparkles, ArrowLeftRight, RotateCcw, Scan, Check, ChevronDown, Lock, Unlock, Copy, Trash2, MoreHorizontal, Palette } from 'lucide-react';
 import type { CanvasElement, ImageElement, ShapeElement, TextElement, LineElement } from '../../../lib/canvasTypes';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { previewElementPatch, clearElementPreview } from '../../../hooks/useV3ElementPreview';
@@ -26,6 +26,8 @@ type ElementPatch = Parameters<typeof commitElementPatch>[1];
 const Divider = () => <span className="v3-toolbar-divider" aria-hidden="true"/>;
 
 interface ControlSize { width: number; priority: number }
+/** US-EDIT-056: the Design | ✦ AI switch with both labels (radiogroup padding included). */
+const FULL_MODE_SWITCH_WIDTH = 124;
 interface ResponsiveControls {
   overflow: Set<string>;
   container: HTMLElement | null;
@@ -297,6 +299,12 @@ export function V3ElementToolbar({ element, onEditImage,onEditEffects,onBrowseEl
     }
     return hidden;
   }, [sizes, position.width]);
+  // The Design | AI switch shows its labels only when everything else still fits beside the full-width switch;
+  // otherwise both options are icons. A fixed estimate of the full width keeps this from flipping back and forth.
+  const modeCompact = useMemo(() => {
+    const others = [...sizes].filter(([id]) => id !== 'mode').reduce((sum, [, size]) => sum + size.width + 3, 52);
+    return others + FULL_MODE_SWITCH_WIDTH + 3 > position.width;
+  }, [sizes, position.width]);
   const responsive = useMemo(() => ({ overflow, container: overflowContainer ?? measurementContainer, measurementContainer, measure: measureGroup, remove: removeGroup }), [overflow, overflowContainer, measurementContainer, measureGroup, removeGroup]);
   useLayoutEffect(() => setPortal(ref.current?.closest<HTMLElement>('.v3-editor') ?? null), []);
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
@@ -353,15 +361,15 @@ export function V3ElementToolbar({ element, onEditImage,onEditEffects,onBrowseEl
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [ai]);
-  const modeSwitch = ai && <ToolbarGroup id="mode" priority={200}><div role="radiogroup" aria-label="Toolbar mode" className="v3-toolbar-mode"
+  const modeSwitch = ai && <ToolbarGroup id="mode" priority={200}><div role="radiogroup" aria-label="Toolbar mode" className={`v3-toolbar-mode${modeCompact ? ' v3-toolbar-mode--compact' : ''}`}
     onKeyDown={event => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
       event.preventDefault();
       chooseMode(showAi ? 'design' : 'ai', false);
       requestAnimationFrame(() => radios.current[showAi ? 0 : 1]?.focus());
     }}>
-    <button ref={node => { radios.current[0] = node; }} type="button" role="radio" aria-checked={!showAi} tabIndex={showAi ? -1 : 0} onClick={() => chooseMode('design')}>Design</button>
-    <button ref={node => { radios.current[1] = node; }} type="button" role="radio" aria-checked={showAi} tabIndex={showAi ? 0 : -1} onClick={() => chooseMode('ai', true)}><Sparkles aria-hidden="true"/>AI</button>
+    <button ref={node => { radios.current[0] = node; }} type="button" role="radio" aria-label="Design" title="Design" aria-checked={!showAi} tabIndex={showAi ? -1 : 0} onClick={() => chooseMode('design')}><Palette aria-hidden="true" className="v3-toolbar-mode-icon"/><span className="v3-toolbar-mode-text">Design</span></button>
+    <button ref={node => { radios.current[1] = node; }} type="button" role="radio" aria-label="AI" title="AI (/)" aria-checked={showAi} tabIndex={showAi ? 0 : -1} onClick={() => chooseMode('ai', true)}><Sparkles aria-hidden="true"/><span className="v3-toolbar-mode-text">AI</span></button>
   </div></ToolbarGroup>;
   const nestedOverlay = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('.v3-element-popover,.v3-layer-menu');
   return <Disabled.Provider value={disabled}><Responsive.Provider value={responsive}><Popover.Root open={overflow.size > 0 && overflowOpen} onOpenChange={open => { setOverflowOpen(open); if (!open) clearElementPreview(); }}><div ref={ref} role="toolbar" aria-label={selectedIds.length>1?'Selection actions':`${element.type} formatting`} className={`v3-element-toolbar${position.width < 180 ? ' v3-toolbar-link-compact' : ''}`} style={{ left: position.left, top: position.top, maxWidth: position.width }} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}

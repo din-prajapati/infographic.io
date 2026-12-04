@@ -62,3 +62,8 @@
 .v3-ai-menu [role=separator]{height:1px;margin:4px 2px;background:var(--v3-border)}
 .v3-ai-menu .v3-cost{font-size:11px;color:var(--v3-warn-ink)}
 .v3-ai-menu-note{margin:2px 4px 6px;padding:8px 10px;border-radius:8px;background:var(--v3-tint);color:var(--v3-ink);font-size:12px;line-height:1.4}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode-icon{display:none}
+/* With little room both options are icons (their names stay "Design" and "AI"), so the formatting tools keep theirs. */
+.v3-editor .v3-element-toolbar .v3-toolbar-mode--compact button{padding:0 8px}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode--compact .v3-toolbar-mode-text{display:none}
+.v3-editor .v3-element-toolbar .v3-toolbar-mode--compact .v3-toolbar-mode-icon{display:inline}
