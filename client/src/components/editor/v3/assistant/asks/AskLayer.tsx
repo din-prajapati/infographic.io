@@ -5,6 +5,7 @@ import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { closeAsk, disarmAsk, isWritten, useV3Asks, visibleAsks, type Ask } from './askStore';
 import { AskCard } from './AskCard';
 import { askOnElement, canAsk, isTyping, openAskMarker, toggleAskEntry, ASK_SHORTCUT_LABEL } from './askEntry';
+import { openContinuedAsk } from './askHandoff';
 import './v3-ask.css';
 
 /**
@@ -16,7 +17,7 @@ export function askMarkerState(ask: Ask): 'open' | 'written' | 'kept' | 'continu
   if (ask.status === 'kept' || ask.status === 'continued' || ask.status === 'draft') return ask.status;
   return isWritten(ask) ? 'written' : 'open';
 }
-const STATE_TEXT = { open: 'open', written: 'written, not run', kept: 'kept', continued: 'continued in Assistant', draft: 'new' } as const;
+const STATE_TEXT = { open: 'open', written: 'written, not run', kept: 'kept', continued: 'Continued in Assistant', draft: 'new' } as const;
 
 /** Stable marker numbers: the order Asks were started, discarded ones left out. */
 export function askNumbers(asks: Ask[]): Map<string, number> {
@@ -64,9 +65,11 @@ export function AskLayer({ zoom }: { zoom: number }) {
         style={{ left: x * zoom, top: y * zoom }} data-ask-id={ask.id} data-ask-state={state}
         aria-label={`Ask ${number}: ${ask.title} · ${STATE_TEXT[state]}`} title={`${ask.title} · ${STATE_TEXT[state]}`}
         onPointerDown={event => event.stopPropagation()}
-        onClick={event => { event.stopPropagation(); openAskMarker(ask.id); }}>
+        // US-EDIT-060: a continued Ask's marker opens its conversation in the Assistant.
+        onClick={event => { event.stopPropagation(); if (!openContinuedAsk(ask.id)) openAskMarker(ask.id); }}>
         <span className="v3-ask-diamond" aria-hidden="true" />
         <span className="v3-ask-number" aria-hidden="true">{state === 'kept' ? <Check /> : number}</span>
+        {state === 'continued' && <span className="v3-ask-marker-label" aria-hidden="true">Continued in Assistant ↗</span>}
       </button>;
     })}
     {open && openElement && openSelected && <AskCard key={open.id} ask={open} />}

@@ -30,7 +30,7 @@ import { setAssistantActivity } from './assistantActivity';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { setConversationStatus } from '../../../../hooks/useV3Assistant';
-import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, takeAssistantHandoff, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import { assistantConversationsApi } from '../../../../lib/assistantApi';
 import { createConversationSync, fromServerMessages, type ExportedThread } from './conversationSync';
 import { QuickEditsHistory } from './QuickEditsHistory';
@@ -794,6 +794,35 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   }, [designId, runtime]);
 
   useEffect(() => { if (open) inputRef.current?.focus({ preventScroll: true }); }, [open]);
+
+  // US-EDIT-060 (board C2-5): an Ask continued here. Open the copied conversation from the server, with the element's
+  // @ chip (and any words that reached beyond it) in the composer and the option the Ask showed. Nothing is sent or run.
+  const handoff = useV3Assistant(state => state.handoff);
+  useEffect(() => {
+    if (!handoff) return;
+    const taken = takeAssistantHandoff();
+    if (!taken) return;
+    designSwitch.current = designSwitch.current.then(async () => {
+      setView('chat');
+      setPending(null);
+      mergeConversations([{ id: taken.conversationId, title: taken.title, updatedAt: Date.now() }]);
+      await restoreConversation(taken.conversationId);
+      const mention = taken.mention;
+      setMentions(mention ? [{ kind: 'element', id: mention.id, role: mention.role, label: mention.label }] : []);
+      runtime.thread.composer.setText([mention ? `@${mention.label}` : '', taken.draft?.trim() ?? ''].filter(Boolean).join(' ') + (taken.draft ? '' : ' '));
+      const index = taken.variantIndex ?? 0;
+      if (index > 0) {
+        // The copied result starts its preview as it renders; then show the option the Ask was on.
+        let tries = 0;
+        const pick = () => {
+          if (useV3DesignPreview.getState().variants.length > index) { pickVariant(index); return; }
+          if (++tries < 60) setTimeout(pick, 50);
+        };
+        pick();
+      }
+      requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+    }).catch(() => {});
+  }, [handoff]);
 
   // While the open-house question is the latest message, typed text is the answer (time), sent as an action.
   const starterOrigin = React.useContext(StarterOriginContext);

@@ -117,6 +117,9 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
   useEffect(()=>{if(!selectedImage)setImageEditing(false);},[selectedImage]);
   const [cloud,setCloud]=useState(false);
   const assistant=useV3Assistant(state=>state.open);
+  // US-EDIT-060: an Ask moved to the Assistant shows the Assistant tab, even with Template Fields open.
+  const handoffs=useV3Assistant(state=>state.handoffs);
+  useEffect(()=>{if(handoffs)setDockTab('assistant');},[handoffs]);
   useEffect(()=>()=>resetAssistantSession(),[]);
   // US-EDIT-059: this design's ✦ Asks (loaded when a saved design opens; gone when the editor closes).
   useAsksForDesign(designId??null);

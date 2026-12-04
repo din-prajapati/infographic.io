@@ -191,9 +191,12 @@ export function previewPatchOf(ask: Ask): Partial<TextElement> | null {
 /** Written, not run: the last message is the person's, with no reply and nothing running. */
 export const isWritten = (ask: Ask) => ask.status === 'open' && !ask.running && ask.messages.at(-1)?.role === 'user';
 
-/** Markers on the canvas: discarded never; kept and continued only with Show asks; open, written and drafts always. */
+/**
+ * Markers on the canvas: discarded never; kept only with Show asks; open, written, drafts and (US-EDIT-060) Asks
+ * continued in the Assistant always, so the marker can lead to that conversation.
+ */
 export function visibleAsks(state: Pick<AskState, 'asks' | 'showAsks'>): Ask[] {
-  return state.asks.filter(ask => ask.status !== 'discarded' && (state.showAsks || (ask.status !== 'kept' && ask.status !== 'continued')));
+  return state.asks.filter(ask => ask.status !== 'discarded' && (state.showAsks || ask.status !== 'kept'));
 }
 /** "N asks · M open": N = Asks not discarded (drafts excluded), M = open ones, written included. */
 export function askCounts(asks: Ask[]): { total: number; open: number; written: number } {
