@@ -158,13 +158,16 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 /* Canvas marker for a context chip: purple dashed outer ring, separate from Show links' teal binding outline. */
 [data-v3-mention=true]{outline:2px dashed #7c3aed!important;outline-offset:6px!important}
 .v3-assistant-panel .v3-result-card{box-shadow:none}
+/* The Assistant dock floats over the canvas below 1280px; Template Fields alone stays a column down to 1100px. */
 @media(max-width:1279px){
   .v3-editor .v3-dock-resizer{display:none}
-  .v3-editor .v3-dock{position:absolute;right:12px;top:118px;bottom:64px;width:min(400px,calc(100% - 24px));z-index:26;border:1px solid var(--v3-border);border-radius:12px;box-shadow:var(--v3-shadow);overflow:hidden}
-  .v3-editor .v3-dock.v3-dock-fields-only{width:min(280px,calc(100% - 24px))}
+  .v3-editor .v3-dock:not(.v3-dock-fields-only){position:absolute;right:12px;top:118px;bottom:64px;width:min(400px,calc(100% - 24px));z-index:26;border:1px solid var(--v3-border);border-radius:12px;box-shadow:var(--v3-shadow);overflow:hidden}
+}
+@media(max-width:1099px){
+  .v3-editor .v3-dock.v3-dock-fields-only{position:absolute;right:12px;top:118px;bottom:64px;width:min(280px,calc(100% - 24px));z-index:26;border:1px solid var(--v3-border);border-radius:12px;box-shadow:var(--v3-shadow);overflow:hidden}
 }
 @media(max-width:767px){
-  .v3-editor .v3-dock,.v3-editor .v3-dock.v3-dock-fields-only{left:0;right:0;top:auto;bottom:var(--v3-nav-height,0px);width:100%;height:var(--v3-sheet-height,380px);max-height:calc(100dvh - var(--v3-nav-height,0px) - 56px);border-radius:16px 16px 0 0;border-width:1px 0 0;z-index:30}
+  .v3-editor .v3-dock:not(.v3-dock-fields-only),.v3-editor .v3-dock.v3-dock-fields-only{left:0;right:0;top:auto;bottom:var(--v3-nav-height,0px);width:100%;height:var(--v3-sheet-height,380px);max-height:calc(100dvh - var(--v3-nav-height,0px) - 56px);border-radius:16px 16px 0 0;border-width:1px 0 0;z-index:30}
   .v3-editor:has(.v3-dock:not([hidden])) .v3-stage{padding-bottom:var(--v3-sheet-height)}
   .v3-header .v3-assistant-toggle{width:40px;padding:0;justify-content:center}
   .v3-header .v3-assistant-toggle span{display:none}
