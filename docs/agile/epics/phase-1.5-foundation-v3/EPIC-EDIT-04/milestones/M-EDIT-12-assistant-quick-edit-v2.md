@@ -1,0 +1,70 @@
+---
+title: M-EDIT-12-assistant-quick-edit-v2 — Quick edit v2, ✦ Ask and message storage
+type: milestone
+tags: [orion, milestone, phase-1.5, ai-assistant]
+updated: 2026-12-04
+---
+
+# M-EDIT-12-assistant-quick-edit-v2 — Quick edit v2, ✦ Ask and message storage
+
+> **Epic:** [EPIC-EDIT-04](../EPIC.md)
+> **Status:** 🟡 In progress — started 2026-12-04
+> **Milestone branch:** `feat/edit/m-12-assistant-quick-edit-v2` (stacked on `feat/edit/m-11-assistant-mockup-parity`, PR #113)
+> **Decision record:** [ADR-005 — Assistant conversation storage](../../../../decisions/ADR-005-assistant-conversation-storage.md)
+> **Mockups:** design canvas page "V3 · Assistant", boards C2-1 … C2-7
+
+> **Note on ids.** The assistant branches before this one used M-EDIT-10 and M-EDIT-11 in commit messages, but those
+> ids belong to `M-EDIT-10-extraction-review` and `M-EDIT-11-v3-editor-slice`. This milestone takes the first free id.
+
+---
+
+## Goal
+
+Replace the Quick edit popover (screen C) and the AI split button (screen I) with **one element toolbar that switches
+between Design and ✦ AI**, preview every AI change on the canvas with Keep / Discard, add **✦ Ask** for free-form
+requests on one element with a handoff to the Assistant panel, and move conversation storage from one JSON blob to
+**message rows** (ADR-005).
+
+## Stories in this Milestone
+
+| Order | Story | Title | Size | Blocked By | Status |
+|:-----:|-------|-------|:----:|------------|:------:|
+| 1 | [US-EDIT-054](../stories/US-EDIT-054/STORY.md) | Storage: message rows, conversation surfaces, runs history API (ADR-005) | M | — | 🟡 In progress |
+| 2 | US-EDIT-055 | Panel on message storage + History with Quick edits by session (C2-6) and the shared activity group (C2-7) | M | 054 | 🔲 |
+| 3 | US-EDIT-056 | Design \| ✦ AI switch in one element toolbar (C2-1) | M | — | 🔲 |
+| 4 | US-EDIT-057 | Run on click, preview bar with options, Keep / Discard, hold B (C2-2) | M | 056 | 🔲 |
+| 5 | US-EDIT-058 | Paid confirm (generic, stubbed), linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | 🔲 |
+| 6 | US-EDIT-059 | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | 🔲 |
+| 7 | US-EDIT-060 | Ask → Assistant handoff, "Continued in Assistant" marker (C2-5) | S | 055, 059 | 🔲 |
+
+Story cards for 055–060 are written (STORY.md + TASKS.md) when each story starts.
+
+## Agreed scope additions (2026-12-04)
+
+- ADR-005 reserves a `studio` surface and a nullable `kitId` for AI Studio kits — note only, nothing built (US-EDIT-054).
+- Skills say whether they **create a copy** or **change this design** (US-EDIT-058).
+- The C2-7 **activity group** is a shared component, reusable by the future kit view (US-EDIT-055).
+
+## Decisions that shape this milestone
+
+- Paid actions: the confirm bar is generic and tested with a stub paid action. Upscale, image generation and related
+  operations move to their own milestone.
+- Multi-select preview moves to a later milestone; the preview is stored as a list of per-element changes now.
+- Quick edits are runs, not conversations, and appear in History grouped by session (ADR-005 rule 2).
+- **Open:** credits vs. generations quota (item #2) — affects US-EDIT-058 only.
+
+## Out of Scope
+
+- Layout-edit action, place-photo action, "Duplicate as format" (next milestone)
+- Image generation, upscale, AI crop
+- Multi-select preview
+- Items deferred from #113: Sold badge styles, single-variant thumbnails, grouped More menu, brand/template/conversation
+  mentions, WhatsApp caption skill
+- People's comments (collaboration)
+
+## Acceptance
+
+- [ ] All seven stories merged to the milestone branch with their ACs ticked
+- [ ] Gate 1 (`npm run check`, `npm run test:unit`) green on the last commit
+- [ ] Assistant e2e specs green, updated where C2 replaces screens C and I
+- [ ] ADR-005 accepted
