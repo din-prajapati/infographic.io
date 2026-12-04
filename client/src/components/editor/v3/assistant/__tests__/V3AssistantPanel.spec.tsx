@@ -961,20 +961,49 @@ describe('M-EDIT-10 server-saved chat history', () => {
     if (isQuotaUrl(u)) return quotaResponse();
     if (url.includes('/assistant/conversations?designId=d1')) return json([{ id: 'c_server000001', title: 'saved yesterday', designId: 'd1', updatedAt: '2026-12-01T10:00:01.000Z', messageCount: 2 }]);
     if (url.includes('/assistant/conversations/c_server000001') && (init?.method ?? 'GET') === 'GET') return json({ id: 'c_server000001', title: 'saved yesterday', designId: 'd1', updatedAt: '', messageCount: 2, thread: saved });
-    if (url.includes('/assistant/conversations/')) return json(init?.method === 'DELETE' ? { deleted: true } : { id: 'x' });
+    if (url.includes('/assistant/conversations')) return json(init?.method === 'DELETE' ? { deleted: true } : { id: 'x' });
     return sse([{ type: 'text', text: 'Answer.' }, { type: 'done' }]);
   });
   const wait = (ms: number) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
 
-  it('TC-01 a settled turn is saved on the server under the conversation id with the design and thread', async () => {
+  // US-EDIT-055 AC1: saved message by message (ADR-005); the full-thread PUT is no longer used.
+  it('TC-01 a settled turn creates the conversation, then appends each message once, parent first', async () => {
     route();
     type('save me'); await send(); await flush(); await wait(900);
-    const puts = calls('PUT', '/assistant/conversations/');
-    expect(puts).toHaveLength(1);
-    expect(String(puts[0][0])).toMatch(/\/assistant\/conversations\/c_[A-Za-z0-9]+$/);
-    const body = JSON.parse((puts[0][1] as RequestInit).body as string);
-    expect(body).toMatchObject({ designId: 'd1', title: 'save me' });
-    expect(body.thread.messages.map((m: any) => m.message.role)).toEqual(['user', 'assistant']);
+    expect(calls('PUT', '/assistant/conversations/')).toHaveLength(0);
+    const creates = fetchMock.mock.calls.filter(([u, init]) => String(u).endsWith('/assistant/conversations') && (init as RequestInit | undefined)?.method === 'POST');
+    expect(creates).toHaveLength(1);
+    const created = JSON.parse((creates[0][1] as RequestInit).body as string);
+    expect(created).toMatchObject({ designId: 'd1', title: 'save me' });
+    expect(created.id).toMatch(/^c_[A-Za-z0-9]+$/);
+    const appends = calls('POST', `/assistant/conversations/${created.id}/messages`);
+    const bodies = appends.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    expect(bodies.map(b => b.role)).toEqual(['user', 'assistant']);
+    expect(bodies[0].parentId).toBeNull();
+    expect(bodies[1].parentId).toBe(bodies[0].id);
+    expect(bodies[0].parts).toEqual([{ type: 'text', text: 'save me' }]);
+  });
+
+  it('TC-01b a conversation saved message by message reopens on its current branch and is not resent', async () => {
+    fetchMock.mockImplementation(async (u: unknown, init?: RequestInit) => {
+      const url = String(u);
+      if (isQuotaUrl(u)) return quotaResponse();
+      if (url.includes('/assistant/conversations?designId=d1')) return json([{ id: 'c_server000002', title: 'saved by message', designId: 'd1', updatedAt: '2026-12-04T10:00:01.000Z', messageCount: 2 }]);
+      if (url.includes('/assistant/conversations/c_server000002') && (init?.method ?? 'GET') === 'GET') return json({
+        id: 'c_server000002', title: 'saved by message', designId: 'd1', updatedAt: '', messageCount: 2, currentLeafId: 'a1',
+        messages: [
+          { id: 'u1', parentId: null, role: 'user', parts: [{ type: 'text', text: 'saved by message' }], request: null, runId: null, meta: { message: { createdAt: '2026-12-04T10:00:00.000Z' } }, createdAt: '2026-12-04T10:00:00.000Z' },
+          { id: 'a1', parentId: 'u1', role: 'assistant', parts: [{ type: 'text', text: 'Stored as rows.' }], request: null, runId: null, meta: { message: { status: { type: 'complete', reason: 'stop' } } }, createdAt: '2026-12-04T10:00:01.000Z' },
+        ],
+      });
+      if (url.includes('/assistant/conversations')) return json({ id: 'x' });
+      return sse([{ type: 'text', text: 'Answer.' }, { type: 'done' }]);
+    });
+    await act(async () => find('History')!.click()); await flush();
+    const item = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).find(b => b.querySelector('.v3-assistant-history-title')?.textContent === 'saved by message') as HTMLButtonElement;
+    await act(async () => item.click()); await flush(); await wait(900);
+    expect(node.textContent).toContain('Stored as rows.');
+    expect(calls('POST', '/assistant/conversations')).toHaveLength(0);
   });
 
   it('TC-02 History lists saved conversations; choosing one loads it from the server', async () => {
