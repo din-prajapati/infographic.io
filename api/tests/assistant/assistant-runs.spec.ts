@@ -74,4 +74,17 @@ describe('AssistantRun record', () => {
     await expect(run(action({ designId: 'not-mine' }))).rejects.toBeInstanceOf(NotFoundException);
     expect(db.assistantRun.create).not.toHaveBeenCalled();
   });
+
+  // US-EDIT-054 AC7 (ADR-005 rule 2): a quick edit on exactly one element records it for History.
+  it('TC-06 a quick edit on one selected element records elementId; other runs do not', async () => {
+    const headline = { id: 'el-headline', type: 'text' };
+    const body = { id: 'el-body', type: 'text' };
+    await collect(await run(action({ designId: 'd1', surface: 'quick-edit', selection: [headline] })));
+    await collect(await run(action({ designId: 'd1', surface: 'quick-edit', selection: [headline, body] })));
+    await collect(await run(action({ designId: 'd1', surface: 'panel', selection: [headline] })));
+    const written = db.assistantRun.create.mock.calls.map(call => call[0].data);
+    expect(written[0].elementId).toBe('el-headline');
+    expect(written[1]).not.toHaveProperty('elementId');
+    expect(written[2]).not.toHaveProperty('elementId');
+  });
 });
