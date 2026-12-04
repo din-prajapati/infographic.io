@@ -15,9 +15,12 @@ import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRequestInfo, type AssistantRunConfigCustom } from './assistantAdapter';
 import { elementSummary, getAssistantContext } from './assistantContext';
-import { SKILLS, type Skill } from '@shared/skills';
-import { canAddMention, defaultRole, insertMention, mentionOptions, mentionQueryAt, ROLE_LABELS, type MentionOption } from './mentions';
+import { SKILLS } from '@shared/skills';
+import { ASSISTANT_MENTION_MAX } from '@shared/assistant';
+import { canAddMention, defaultRole, FACTS_LABEL, insertMention, MENTION_SEARCH_HINT, MENTION_SECTIONS, mentionOptions, mentionQueryAt, mentionSection, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
+import { SkillsMenu, type SkillEntry, type SkillsTab } from './SkillsMenu';
+import { favouriteSkills, noteSkillUsed, recentSkills, toggleFavouriteSkill } from './skillPrefs';
 import { ResultCard } from './ResultCard';
 import { AssistantIcon } from './AssistantIcon';
 import { ExportCheckCard, useExportFixCount } from './ExportCheckCard';
@@ -125,6 +128,14 @@ function ago(at: number | undefined, now = Date.now()): string {
   return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 const isToday = (at: number | undefined) => !!at && new Date(at).toDateString() === new Date().toDateString();
+
+/** The draft with each `@Label` of a current mention wrapped in a mark, for the highlight layer behind the input. */
+function highlightMentions(text: string, labels: string[]): React.ReactNode[] {
+  if (!labels.length) return [text];
+  const escaped = [...labels].sort((a, b) => b.length - a.length).map(label => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(@(?:${escaped.join('|')}))`, 'g');
+  return text.split(pattern).map((part, index) => index % 2 === 1 ? <mark key={index}>{part}</mark> : part);
+}
 
 const userText = (message: { content: readonly { type: string; text?: string }[] } | undefined) =>
   (message?.content ?? []).filter(part => part.type === 'text').map(part => part.text ?? '').join('\n').trim();
@@ -292,7 +303,8 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       return outcome;
     }} onDiscard={() => { if (previewOwner === owner) discardPreview(); }}
     onRetry={retry} onLocate={() => scheduleFitCanvasZoomToViewport()} keepRef={keepRef}
-    meta={skill ? `Skill: ${skill.name} · v1 · ${resolved.costLabel ?? 'Free'}` : undefined} />
+    meta={skill ? `Skill: ${skill.name} · v${skill.version} · ${resolved.costLabel ?? 'Free'}` : undefined} />
+    {skill && <SkillNext skillId={skill.id} skillName={skill.name} />}
     {keepNotice && <div className="v3-assistant-error" role="alert"><p>{keepNotice}</p>{resolved.status === 'ready' && <button type="button" onClick={retry}>Try again</button>}</div>}
     {resolved.note && <p className="v3-assistant-reply">{resolved.note}</p>}
     {nextSteps(toolName, resolved.title).length > 0 && <div className="v3-assistant-next" role="group" aria-label="Next">
@@ -302,6 +314,19 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
         {headlineId && <button type="button" onClick={() => quickEditElement(headlineId, 'हिन्दी')}>Translate to Hindi</button>}</div>
     </div>}
   </>;
+}
+
+/** After a skill's result: follow-ups, and a star to keep the skill in Favourites (mockup L). */
+function SkillNext({ skillId, skillName }: { skillId: string; skillName: string }) {
+  const runtime = useRuntime();
+  const [favourite, setFavourite] = useState(() => favouriteSkills().includes(skillId));
+  return <div className="v3-assistant-next" role="group" aria-label="Skill next steps">
+    <span>Next</span>
+    <div>
+      <button type="button" onClick={() => runtime.thread.append({ role: 'user', content: [{ type: 'text', text: 'Add a map pin line with the address' }] })}>Add a map pin line</button>
+      <button type="button" aria-pressed={favourite} onClick={() => setFavourite(toggleFavouriteSkill(skillId).includes(skillId))}>{favourite ? '★ Favourite' : `☆ Favourite this skill`}<span className="sr-only"> {skillName}</span></button>
+    </div>
+  </div>;
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
@@ -329,7 +354,7 @@ function UserMessage() {
   const edited = useAuiState(state => state.message.branchCount > 1);
   const request = useRequestInfo(id);
   const chips = [
-    ...(request?.skill ? [{ key: 'skill', className: 'v3-assistant-chip-skill', label: `/ ${request.skill}` }] : []),
+    ...(request?.skill ? [{ key: 'skill', className: 'v3-assistant-chip-skill', label: `/ ${SKILLS.find(skill => skill.id === request.skill)?.name ?? request.skill}` }] : []),
     ...(request?.selection ? [{ key: 'selection', className: 'v3-assistant-chip-target', label: request.selection }] : []),
     ...(request?.mentions ?? []).map(label => ({ key: `@${label}`, className: 'v3-assistant-chip-sent', label: `@${label}` })),
     ...(request?.listing ? [{ key: 'listing', className: 'v3-assistant-chip-facts', label: request.listing }] : []),
@@ -517,6 +542,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const threadIds = useRef(new Map<string, string>());
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
   const home = view === 'chat' && thread.messages.length === 0;
   const activeTitle = conversations.find(conversation => conversation.id === activeId)?.title ?? '';
   useEffect(() => { setAssistantActivity(thread.isRunning, activeTitle); }, [thread.isRunning, activeTitle]);
@@ -557,18 +583,50 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   // Skills Phase A: "/" at the start of an empty request lists the built-in skills.
   const slash = /^\/([a-z0-9-]{0,40})$/i.exec(draft.trim());
   const [skillsDismissed, setSkillsDismissed] = useState<string | null>(null);
-  const skillOptions: Skill[] = slash && skillsDismissed !== draft ? SKILLS.filter(skill => {
-    const q = slash[1].toLowerCase();
-    return !q || skill.id.includes(q) || skill.name.toLowerCase().includes(q);
-  }) : [];
-  const runSkill = (skill: Skill) => {
-    if (isPaidAction(skill.action.actionId) && outOfCredits) return;
+  const skillsOpen = !!slash && skillsDismissed !== draft;
+  const [skillsTab, setSkillsTab] = useState<SkillsTab>('all');
+  const [favourites, setFavourites] = useState<string[]>(favouriteSkills);
+  // Built-in skills: the server recipes, plus editor-side ones (headline translations, export check) and what is coming.
+  const skillHeadline = useCanvasStore(state => { void state.elements; return headlineElementId(); });
+  const serverEntries: SkillEntry[] = SKILLS.map(skill => ({ id: skill.id, name: skill.name, description: skill.description, group: skill.group,
+    steps: skill.steps, version: skill.version, available: true,
+    needs: skill.inputs.length ? skill.inputs.map(input => input.label.replace(/\?$/, '')).join(', ') : 'Your listing facts',
+    cost: isPaidAction(skill.action.actionId) ? costLabelFor(skill.action.actionId) : 'Free' }));
+  const localEntries: SkillEntry[] = [
+    ...(skillHeadline ? TRANSLATIONS.map(([name]) => ({ id: `headline-${name.toLowerCase()}`, name: `Headline in ${name}`, description: `Rewrites the headline in ${name}`,
+      group: 'copy' as const, steps: ['Read the headline', `Write it in ${name}`, 'Preview options'], version: 1, available: true, needs: 'A headline on the design', cost: costLabelFor('rewrite-text') })) : []),
+    ...(!emptyCanvas ? [{ id: 'fix-before-export', name: 'Fix before export', description: 'Lists what to fix before you export, each with its fix', group: 'quality' as const,
+      steps: ['Check the design', 'List the fixes'], version: 1, available: true, needs: 'This design', cost: 'Free' }] : []),
+  ];
+  const unavailableSkills: SkillEntry[] = [
+    { id: 'whatsapp-caption', name: 'WhatsApp caption', description: 'A caption to share this design', group: 'copy', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
+    { id: 'festival-greeting', name: 'Festival greeting', description: 'A seasonal greeting from your brand', group: 'seasonal', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
+    { id: 'listing-kit', name: 'Listing kit', description: 'Flyer, story and post in one go', group: 'lifecycle', steps: [], version: 1, available: false, note: 'In AI Studio', needs: '', cost: 'Free' },
+  ];
+  const skillQuery = slash?.[1].toLowerCase() ?? '';
+  const matchesQuery = (entry: SkillEntry) => !skillQuery || entry.id.includes(skillQuery) || entry.name.toLowerCase().includes(skillQuery);
+  const allSkills = [...serverEntries, ...localEntries];
+  const recent = skillsOpen ? recentSkills() : [];
+  const skillOptions: SkillEntry[] = !skillsOpen ? [] : (skillsTab === 'recent'
+    ? recent.map(id => allSkills.find(entry => entry.id === id)).filter((entry): entry is SkillEntry => !!entry)
+    : skillsTab === 'favourites' ? allSkills.filter(entry => favourites.includes(entry.id))
+    : allSkills).filter(matchesQuery);
+  const runSkill = (entry: SkillEntry) => {
+    const skill = SKILLS.find(item => item.id === entry.id);
+    if (skill && isPaidAction(skill.action.actionId) && outOfCredits) return;
     runtime.thread.composer.setText('');
     setPicker(null);
+    noteSkillUsed(entry.id);
+    if (!skill) {
+      if (entry.id === 'fix-before-export') { setFixesOpen(true); if (home) document.querySelector<HTMLButtonElement>('.v3-assistant-export-toggle[aria-expanded=false]')?.click(); return; }
+      const language = TRANSLATIONS.find(([name]) => entry.id === `headline-${name.toLowerCase()}`);
+      if (language && skillHeadline) quickEditElement(skillHeadline, language[1]);
+      return;
+    }
     // Inputs the editor already knows (the unsaved listing price) are filled in; the action asks for anything else.
     const pendingPrice = getAssistantContext({ designId, propertyId: undefined }).pendingPrice;
     const inputs = pendingPrice && skill.inputs.some(input => input.arg === 'pendingPrice') ? { pendingPrice } : undefined;
-    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: skill.name }], runConfig: { custom: { skillId: skill.id, ...(inputs ? { inputs } : {}) } } });
+    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: `Use the ${skill.name} skill` }], runConfig: { custom: { skillId: skill.id, ...(inputs ? { inputs } : {}) } } });
   };
   const markElement = (id: string, on: boolean) => {
     const key = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
@@ -578,13 +636,30 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     if (mention.kind === 'element') markElement(mention.id, false);
     setMentions(previous => previous.filter(item => item !== mention));
   };
-  const toggleRole = (mention: AssistantMention) => setMentions(previous => previous.map(item => item === mention
-    ? { ...item, role: item.role === 'target' ? 'reference' : 'target' } : item));
+  const setRole = (mention: AssistantMention, role: AssistantMention['role']) => setMentions(previous => previous.map(item => item === mention ? { ...item, role } : item));
+  // Mentioned elements keep a purple ring with their role on the canvas while they are in the request.
+  useEffect(() => {
+    const marked = mentions.filter(mention => mention.kind === 'element');
+    const apply = () => marked.forEach(mention => {
+      const key = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(mention.id) : mention.id;
+      document.querySelectorAll(`[data-element-id="${key}"]`).forEach(node => {
+        node.setAttribute('data-v3-mention', 'true');
+        node.setAttribute('data-v3-mention-label', `@${mention.label} · ${ROLE_LABELS[mention.role]}`);
+      });
+    });
+    const frame = requestAnimationFrame(apply);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.querySelectorAll('[data-v3-mention-label]').forEach(node => { node.removeAttribute('data-v3-mention-label'); node.removeAttribute('data-v3-mention'); });
+    };
+  }, [mentions]);
 
   // The first message of a thread starts a History entry for it.
   useEffect(() => {
     if (activeId !== null || thread.messages.length === 0) return;
-    const id = startConversation(userText(thread.messages.find(message => message.role === 'user')) || 'New conversation');
+    const first = userText(thread.messages.find(message => message.role === 'user'));
+    // A skill run is titled by the skill ("Use the Open house flyer skill" → "Open house flyer").
+    const id = startConversation(/^Use the (.+) skill$/.exec(first)?.[1] ?? (first || 'New conversation'));
     threadIds.current.set(id, runtime.threads.getState().mainThreadId);
   }, [activeId, thread.messages, runtime]);
 
@@ -925,7 +1000,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>}
     <div className="v3-assistant-compose">
-      {fixesOpen && !home && suggestLabel === 'Suggested' && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
+      {fixesOpen && !home && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
       {linkedSlot && showSelection && selected?.type === 'text' && <button type="button" className="v3-assistant-linked-link" onClick={() => actions['open-listing']()}>Change the {linkedLabel.toLowerCase()} in Listing →</button>}
       {sendBlocked && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
         <p><strong>Not enough credits</strong></p>
@@ -943,20 +1018,25 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
           </span>}</div>
       </div>}
       <ComposerPrimitive.Root className="v3-assistant-composer">
-        {skillOptions.length > 0 && <div className="v3-assistant-mentions v3-assistant-skills" role="listbox" id="v3-assistant-skill-list" aria-label="Skills">
-          {skillOptions.map((skill, index) => <div key={skill.id} role="option" id={`v3-skill-${index}`} aria-selected={index === activeOption}
-            className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => runSkill(skill)}>
-            <span className="v3-assistant-mention-kind" aria-hidden="true"><Sparkles /></span>
-            <span className="v3-assistant-mention-text"><strong>/{skill.id}</strong><span>{skill.name} · {skill.description}</span></span>
-            {isPaidAction(skill.action.actionId) && <span className="v3-assistant-cost">{costLabelFor(skill.action.actionId)}</span>}
-          </div>)}
-        </div>}
-        {options.length > 0 && <div className="v3-assistant-mentions" role="listbox" id="v3-assistant-mention-list" aria-label="Mention">
-          {options.map((option, index) => <div key={`${option.kind}:${option.id}`} role="option" id={`v3-mention-${index}`} aria-selected={index === activeOption}
-            className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => pickMention(option)}>
-            {option.thumb ? <img src={option.thumb} alt="" /> : <span className={`v3-assistant-mention-kind v3-assistant-mention-${option.kind}`} aria-hidden="true">{option.kind === 'fact' ? <House /> : <Layers />}</span>}
-            <span className="v3-assistant-mention-text"><strong>{option.label}</strong>{option.detail && <span>{option.detail}</span>}</span>
-          </div>)}
+        {skillsOpen && <SkillsMenu entries={skillOptions} unavailable={unavailableSkills.filter(matchesQuery)} active={activeOption} tab={skillsTab} favourites={favourites}
+          onTab={tab => { setSkillsTab(tab); setActiveOption(0); }} onHover={setActiveOption} onRun={runSkill} onFavourite={id => setFavourites(toggleFavouriteSkill(id))} />}
+        {options.length > 0 && <div className="v3-assistant-mention-panel">
+          <div className="v3-assistant-mention-query" aria-hidden="true"><span>@</span>{picker?.query ? <strong>{picker.query}</strong> : <span className="v3-assistant-mention-hint">{MENTION_SEARCH_HINT}</span>}</div>
+          <div className="v3-assistant-mentions" role="listbox" id="v3-assistant-mention-list" aria-label="Mention">
+            {MENTION_SECTIONS.map(section => {
+              const rows = options.map((option, index) => ({ option, index })).filter(({ option }) => mentionSection(option.kind) === section);
+              return rows.length > 0 && <div key={section} role="group" aria-label={section}>
+                <span className="v3-assistant-skills-group" aria-hidden="true">{section}</span>
+                {rows.map(({ option, index }) => <div key={`${option.kind}:${option.id}`} role="option" id={`v3-mention-${index}`} aria-selected={index === activeOption}
+                  className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => pickMention(option)}>
+                  {option.thumb ? <img src={option.thumb} alt="" /> : <span className={`v3-assistant-mention-kind v3-assistant-mention-${option.kind}`} aria-hidden="true">{option.kind === 'fact' ? <House /> : <Layers />}</span>}
+                  <span className="v3-assistant-mention-text"><strong>{option.label}</strong>{option.detail && <span>{option.detail}</span>}</span>
+                  <span className="v3-assistant-mention-role" aria-hidden="true">{option.kind === 'element' ? ROLE_LABELS.target : FACTS_LABEL}</span>
+                </div>)}
+              </div>;
+            })}
+          </div>
+          <div className="v3-assistant-mention-foot" aria-hidden="true"><span>↑↓ move · Enter add · Esc close</span><span>{mentions.length} of {ASSISTANT_MENTION_MAX} context items</span></div>
         </div>}
         {((listingName && !listingRemoved) || showSelection || mentions.length > 0) && <div className="v3-assistant-context" role="group" aria-label="Context">
           {showSelection && <span className="v3-assistant-chip v3-assistant-chip-target" onMouseEnter={() => markSelection(true)} onMouseLeave={() => markSelection(false)}>
@@ -967,9 +1047,11 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
           {mentions.map(mention => <span key={`${mention.kind}:${mention.id}`} className={`v3-assistant-chip v3-assistant-chip-mention v3-assistant-chip-${mention.role}`}
             onMouseEnter={() => mention.kind === 'element' && markElement(mention.id, true)} onMouseLeave={() => mention.kind === 'element' && markElement(mention.id, false)}>
             {mention.kind === 'element'
-              ? <button type="button" className="v3-assistant-chip-role" aria-label={`${mention.label}: ${mention.role === 'target' ? 'change it' : 'use as reference'}. Switch`}
-                onClick={() => toggleRole(mention)}>{ROLE_LABELS[mention.role]}</button>
-              : <span className="v3-assistant-chip-role">{ROLE_LABELS.reference}</span>}
+              ? <select className="v3-assistant-chip-role" aria-label={`Role of @${mention.label}`} value={mention.role}
+                onChange={event => setRole(mention, event.target.value as AssistantMention['role'])}>
+                <option value="target">{ROLE_LABELS.target}</option><option value="reference">{ROLE_LABELS.reference}</option>
+              </select>
+              : <span className="v3-assistant-chip-role">{FACTS_LABEL}</span>}
             @{mention.label}
             <button type="button" aria-label={`Remove @${mention.label}`} onClick={() => removeMention(mention)}><X aria-hidden="true" /></button>
           </span>)}
@@ -977,6 +1059,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
             <button type="button" aria-label={`Don't use ${listingName} in this chat`} onClick={() => { setListingRemoved(true); excludeListing.current = true; }}><X aria-hidden="true" /></button>
           </span>}
         </div>}
+        <div className="v3-assistant-input-wrap">
+        {mentions.length > 0 && <div ref={mirrorRef} className="v3-assistant-input-mirror" aria-hidden="true">{highlightMentions(draft, mentions.map(mention => mention.label))}{'\u200b'}</div>}
         <ComposerPrimitive.Input ref={inputRef} aria-label="Ask the Assistant" placeholder={placeholder} rows={1} maxRows={6}
           aria-autocomplete="list" aria-expanded={options.length > 0 || skillOptions.length > 0}
           aria-controls={skillOptions.length > 0 ? 'v3-assistant-skill-list' : options.length > 0 ? 'v3-assistant-mention-list' : undefined}
@@ -991,8 +1075,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
                 return;
               }
               if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); runSkill(skillOptions[activeOption] ?? skillOptions[0]); return; }
-              if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setSkillsDismissed(draft); return; }
             }
+            if (skillsOpen && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setSkillsDismissed(draft); return; }
             if (options.length > 0) {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
@@ -1004,7 +1088,9 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
             }
             if (sendBlocked && event.key === 'Enter' && !event.shiftKey) event.preventDefault();
           }}
+          onScroll={event => { if (mirrorRef.current) mirrorRef.current.scrollTop = event.currentTarget.scrollTop; }}
           cancelOnEscape={false} unstable_focusOnRunStart={false} unstable_focusOnScrollToBottom={false} unstable_focusOnThreadSwitched={false} submitMode="enter" />
+        </div>
         <div className="v3-assistant-composer-row">
           <div className="v3-assistant-plus" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPlusOpen(false); }}>
             <button type="button" className="v3-assistant-plus-button" aria-label="Add photo, template or listing" aria-haspopup="menu" aria-expanded={plusOpen} onClick={() => setPlusOpen(!plusOpen)}><Plus aria-hidden="true" /></button>
@@ -1014,6 +1100,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
               {plusItem('Open listing', House, () => actions['open-listing']())}
             </div>}
           </div>
+          <span className="v3-assistant-composer-hint" aria-hidden="true"><kbd>@</kbd> context · <kbd>/</kbd> skills</span>
           {thread.isRunning
             ? <ComposerPrimitive.Cancel className="v3-assistant-stop" aria-label="Stop"><Square aria-hidden="true" /><span>Stop</span></ComposerPrimitive.Cancel>
             : <ComposerPrimitive.Send className="v3-assistant-send" disabled={sendBlocked} aria-label={sendPaid ? `Send · ${sendCost}` : 'Send'}>

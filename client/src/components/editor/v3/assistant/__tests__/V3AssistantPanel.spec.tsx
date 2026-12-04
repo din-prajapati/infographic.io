@@ -1005,7 +1005,7 @@ describe('M-EDIT-10 @ mentions', () => {
     useCanvasStore.setState({ elements: [headline], selectedElementIds: [] });
   });
 
-  it('TC-01 typing @ opens the picker; Enter adds the element as a Change chip and sends it as context + selection', async () => {
+  it('TC-01 typing @ opens the picker; Enter adds the element as a Target chip and sends it as context + selection', async () => {
     type('make @Hea');
     expect(listbox()).not.toBeNull();
     expect(optionLabels()).toContain('Headline');
@@ -1013,7 +1013,7 @@ describe('M-EDIT-10 @ mentions', () => {
     expect(input().value).toBe('make @Headline ');
     const chip = node.querySelector('.v3-assistant-chip-mention');
     expect(chip?.textContent).toContain('@Headline');
-    expect(chip?.textContent).toContain('Change');
+    expect((chip?.querySelector('select.v3-assistant-chip-role') as HTMLSelectElement | null)?.value).toBe('target');
     type('make @Headline bigger');
     await send(); await flush();
     const body = bodyOf(0);
@@ -1022,10 +1022,11 @@ describe('M-EDIT-10 @ mentions', () => {
     expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
   });
 
-  it('TC-02 the role toggles to Use, remove drops the chip, and Escape closes the picker without closing the panel', async () => {
+  it('TC-02 the role switches to Reference, remove drops the chip, and Escape closes the picker without closing the panel', async () => {
     type('@Hea'); await keydown('Enter');
-    await act(async () => (node.querySelector('.v3-assistant-chip-mention .v3-assistant-chip-role') as HTMLButtonElement).click());
-    expect(node.querySelector('.v3-assistant-chip-mention')?.textContent).toContain('Use');
+    const role = node.querySelector('.v3-assistant-chip-mention select.v3-assistant-chip-role') as HTMLSelectElement;
+    await act(async () => { role.value = 'reference'; role.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect((node.querySelector('.v3-assistant-chip-mention select.v3-assistant-chip-role') as HTMLSelectElement).value).toBe('reference');
     await act(async () => find('Remove @Headline')!.click());
     expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
     type('again @'); expect(listbox()).not.toBeNull();
@@ -1047,7 +1048,11 @@ describe('M-EDIT-10 / skills', () => {
 
   it('TC-01 "/" lists the skills and filters as you type', async () => {
     type('/');
-    expect(skillIds()).toEqual(['/open-house-flyer', '/sold-announcement', '/price-improved', '/fresh-layouts']);
+    // M-EDIT-11: grouped Listing lifecycle → Copy & language → Design & quality; editor-side skills sit beside the server recipes.
+    expect(skillIds().filter(id => id?.startsWith('/'))).toEqual(['/just-listed', '/open-house-flyer', '/sold-announcement', '/price-improved',
+      '/headline-hindi', '/headline-gujarati', '/headline-marathi', '/fresh-layouts', '/fix-before-export']);
+    expect(Array.from(node.querySelectorAll('[aria-label="Skills"] [aria-disabled="true"]')).map(o => o.textContent)).toEqual(
+      [expect.stringContaining('Coming soon'), expect.stringContaining('Coming soon'), expect.stringContaining('In AI Studio')]);
     type('/sold');
     expect(skillIds()).toEqual(['/sold-announcement']);
   });
@@ -1178,5 +1183,30 @@ describe('M-EDIT-11 states match mockup E', () => {
     act(() => Array.from(card!.querySelectorAll('button')).find(b => b.textContent === 'Not now')!.click());
     expect(node.querySelector('.v3-assistant-credits')).toBeNull();
     expect(input().value).toBe('Generate a background of a garden');
+  });
+});
+
+// M-EDIT-11 Screens K and L: Skills panel tabs, favourites, detail card; skill run view.
+describe('M-EDIT-11 skills match mockups K and L', () => {
+  beforeEach(() => { try { localStorage.clear(); } catch { /* none */ } });
+  it('the detail card describes the highlighted skill; starring it fills Favourites', async () => {
+    type('/');
+    const detail = () => node.querySelector('.v3-assistant-skill-detail');
+    expect(detail()?.textContent).toContain('Just listed');
+    expect(detail()?.textContent).toContain('Needs');
+    expect(detail()?.textContent).toContain('or press Enter');
+    act(() => (detail()!.querySelector('button[aria-pressed]') as HTMLButtonElement).click());
+    act(() => Array.from(node.querySelectorAll('[role="tab"]')).find(t => t.textContent === 'Favourites')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(Array.from(node.querySelectorAll('[aria-label="Skills"] [role="option"] strong')).map(o => o.textContent)).toEqual(['/just-listed']);
+  });
+
+  it('a skill run says "Use the … skill", titles the chat by the skill, and shows the skill chip', async () => {
+    type('/just'); 
+    await act(async () => { input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    await flush();
+    expect(bodyOf(0).request).toEqual({ kind: 'skill', skillId: 'just-listed' });
+    expect(node.querySelector('.v3-assistant-user')?.textContent).toBe('Use the Just listed skill');
+    expect(node.querySelector('.v3-assistant-title')?.textContent).toBe('Just listed');
+    expect(node.querySelector('.v3-assistant-chip-skill')?.textContent).toBe('/ Just listed');
   });
 });

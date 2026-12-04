@@ -3,6 +3,7 @@
   "name": "Fresh layouts",
   "description": "Three new layouts built from your listing facts",
   "icon": "layout",
+  "group": "quality",
   "steps": ["Read the listing", "Pick proven templates", "Fill them with your facts"],
   "inputs": [],
   "action": { "actionId": "design-ideas", "args": { "count": 3 } }

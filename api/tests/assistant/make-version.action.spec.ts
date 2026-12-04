@@ -66,6 +66,15 @@ describe('make-version: Open house (AC1)', () => {
     expect(types(events).at(-1)).toBe('done');
   });
 
+  // M-EDIT-11: the Just listed skill asks no question and marks the copy JUST LISTED.
+  it('Just listed needs no question and returns a JUST LISTED version with a CTA', async () => {
+    for (const args of [{ kind: 'just-listed' }, { instruction: 'Just listed' }]) {
+      const events = await run(args);
+      expect(types(events)).not.toContain('question');
+      expect(result(events)).toMatchObject({ kind: 'make-version', status: 'JUST LISTED' });
+    }
+  });
+
   // AC1 Contract: Expected: status 'OPEN HOUSE' + assumed line mentioning the time; Condition: skip:true
   it('Skip leaves the time off and says so in an assumed line', async () => {
     const events = await run({ kind: 'open-house', skip: true });

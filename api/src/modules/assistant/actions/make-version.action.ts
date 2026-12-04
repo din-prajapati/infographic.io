@@ -5,7 +5,7 @@ import { AssistantLlmService } from '../assistant-llm.service';
 import type { AssistantActionHandler } from './registry';
 
 const logger = new Logger('MakeVersionAction');
-const LABEL_KINDS = { 'open house': 'open-house', sold: 'sold', 'price improved': 'price-improved' } as const;
+const LABEL_KINDS = { 'open house': 'open-house', sold: 'sold', 'price improved': 'price-improved', 'just listed': 'just-listed' } as const;
 const MAX_TIME = 22;
 const MAX_CTA = 40;
 
@@ -17,7 +17,7 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
     ? LABEL_KINDS[parsed.data.instruction.trim().toLowerCase() as keyof typeof LABEL_KINDS] : undefined;
   const kind = parsed.success ? parsed.data.kind ?? labelKind : undefined;
   if (!parsed.success || !kind) {
-    yield { type: 'error', code: 'unavailable', message: 'Choose Open house, Sold, or Price improved to make a version.' };
+    yield { type: 'error', code: 'unavailable', message: 'Choose Just listed, Open house, Sold, or Price improved to make a version.' };
     yield { type: 'done' };
     return;
   }
@@ -44,7 +44,7 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
 
   const data: { kind: 'make-version'; status: string; ctaText?: string; assumed?: string; price?: string; note?: string } = {
     kind: 'make-version',
-    status: kind === 'sold' ? 'SOLD' : kind === 'price-improved' ? 'PRICE IMPROVED' : 'OPEN HOUSE',
+    status: kind === 'sold' ? 'SOLD' : kind === 'price-improved' ? 'PRICE IMPROVED' : kind === 'just-listed' ? 'JUST LISTED' : 'OPEN HOUSE',
   };
   if (kind === 'open-house' && !skip && time) {
     // Statuses must fit one line on the narrowest template (35 characters).
@@ -62,7 +62,9 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
       if (signal.aborted) return;
       const prompt = kind === 'sold'
         ? 'Write one short real estate call to action inviting sellers after a home has sold (for example, Thinking of selling?).'
-        : 'Write one short real estate call to action inviting visitors to an open house.';
+        : kind === 'just-listed'
+          ? 'Write one short real estate call to action inviting buyers to book a viewing of a newly listed home.'
+          : 'Write one short real estate call to action inviting visitors to an open house.';
       const ctaText = await withTimeout(async child => {
         const llm = new AssistantLlmService();
         let text = '';
