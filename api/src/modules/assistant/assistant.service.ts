@@ -186,6 +186,8 @@ export class AssistantService {
           actionId: body.request.kind === 'action' ? body.request.actionId : body.request.kind === 'skill' ? getSkill(body.request.skillId)?.action.actionId ?? null : null,
           skillId: body.request.kind === 'skill' ? body.request.skillId : null,
           idempotencyKey: body.idempotencyKey,
+          // ADR-005 rule 2: a quick edit on one element records it, so History can list Quick edits per element.
+          ...(body.surface === 'quick-edit' && body.selection.length === 1 ? { elementId: body.selection[0].id } : {}),
         },
         select: { id: true },
       });
