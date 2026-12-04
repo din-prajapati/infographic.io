@@ -57,8 +57,10 @@ test('TC-04 send streams steps + text, paid pill shows cost on Send, Stop aborts
   api.respond(sse([{ type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Picking a palette' }, { type: 'text', text: 'Here is a warmer take' }, { type: 'done' }]));
   await ask(page, 'make it warmer');
   const p = panel(page);
-  await expect(p.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveText(['Reading your request', 'Picking a palette']);
   await expect(p.getByText('Here is a warmer take')).toBeVisible();
+  // M-EDIT-11: settled steps fold into "Done · N steps"; the list opens on click.
+  await p.getByText('Done · 2 steps').click();
+  await expect(p.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveText(['Reading your request', 'Picking a palette']);
   await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toHaveCount(0);
   expect(api.runs[0]).toMatchObject({ designId: id, surface: 'panel', request: { kind: 'message', text: 'make it warmer' } });
   expect(JSON.stringify(api.runs[0])).not.toMatch(/900000|Lake Road/);
@@ -104,7 +106,7 @@ test('TC-06 History: two conversations, switching back restores the first thread
   await expect(p.getByText('Reply two')).toBeVisible();
   await p.getByRole('button', { name: 'History' }).click();
   const items = p.getByRole('navigation', { name: 'Conversations' }).getByRole('listitem');
-  await expect(items).toHaveText(['second thread', 'first thread']);
+  await expect(items.locator('.v3-assistant-history-title')).toHaveText(['second thread', 'first thread']);
   await items.filter({ hasText: 'first thread' }).getByRole('button', { name: 'first thread', exact: true }).click();
   await expect(p.getByText('Reply one')).toBeVisible();
   await expect(p.getByText('Reply two')).toHaveCount(0);
@@ -179,6 +181,8 @@ test('TC-10 home shows Fix N things before export with the export review finding
   await openPanel(page);
   const card = panel(page).getByRole('region', { name: /^Fix \d+ things? before export$/ });
   await expect(card).toBeVisible();
+  // M-EDIT-11: the card starts collapsed with a count and summary; the chevron lists every fix.
+  await card.getByRole('button', { name: /^Show all \d+$/ }).click();
   await expect(card.getByText('Add the property headline.')).toBeVisible();
   await expect(card.getByText('Select or enter the agent name.')).toBeVisible();
   if (process.env.SHOT_DIR) {
@@ -193,6 +197,7 @@ test('TC-10b dark theme: the Fix things card uses theme tokens', async ({ page }
   await openPanel(page);
   const card = panel(page).getByRole('region', { name: /before export$/ });
   await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /^Show all \d+$/ }).click();
   const ink = await card.locator('li span').first().evaluate(el => getComputedStyle(el).color);
   expect(ink).not.toBe('rgb(0, 0, 0)');
   if (process.env.SHOT_DIR) await card.screenshot({ path: `${process.env.SHOT_DIR}/fix-card-dark.png` });
@@ -281,7 +286,9 @@ test('TC-14 / opens Skills; picking one runs it as a skill request', async ({ pa
   const box = panel(page).getByRole('textbox', { name: 'Ask the Assistant' });
   await box.pressSequentially('/');
   const list = panel(page).getByRole('listbox', { name: 'Skills' });
-  await expect(list.getByRole('option')).toHaveCount(4);
+  // M-EDIT-11: grouped Skills panel with a detail card; Just listed is new.
+  await expect(list.getByRole('option', { name: /just-listed/ })).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Use skill' })).toBeVisible();
   if (process.env.SHOT_DIR) await panel(page).screenshot({ path: `${process.env.SHOT_DIR}/skills-menu.png` });
   await list.getByRole('option', { name: /fresh-layouts/ }).click();
   await expect.poll(() => runs.length).toBe(1);

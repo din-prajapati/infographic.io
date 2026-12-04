@@ -156,7 +156,7 @@ describe('US-EDIT-023 AC4 edited paid pill stays an action', () => {
 //   Location: History nav + thread messages
 //   Condition: conversation on A, panel re-rendered with designId B, then A
 describe('US-EDIT-023 AC7 conversations per design', () => {
-  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
+  const historyItems = () => Array.from(node.querySelectorAll('.v3-assistant-history .v3-assistant-history-title')).map(b => b.textContent?.trim());
   const openHistory = () => act(() => find('History')!.click());
   it('design B starts empty, records its own thread, and A is restored with usable messages', async () => {
     type('alpha question'); send(); await flush();
@@ -271,7 +271,7 @@ describe('US-EDIT-023 AC7 conversations survive unmount', () => {
     unmount(); mount('d2'); await flush();
     unmount(); mount('d1'); await flush();
     if (!node.querySelector('.v3-assistant-history')) act(() => find('History')!.click());
-    const items = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).map(b => b.textContent?.trim());
+    const items = Array.from(node.querySelectorAll('.v3-assistant-history .v3-assistant-history-title')).map(b => b.textContent?.trim());
     expect(items).toEqual(['alpha question']);
     act(() => find('alpha question')!.click()); await flush();
     expect(node.textContent).toContain('alpha question');
@@ -372,9 +372,9 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
 });
 
 // ---- US-EDIT-008 cost + monthly allowance ----
-// AC2 Contract: header text "N of M left this month" from GET /infographics/generations/usage/quota (location: panel header)
-// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 left this month · See plans" is a link to /pricing; free pills stay enabled
-// AC5 Contract: quota 500 => no "left this month" text anywhere, every pill enabled
+// AC2 Contract: header text "N of M credits" from GET /infographics/generations/usage/quota (location: panel header)
+// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 credits left · See plans" is a link to /pricing; free pills stay enabled
+// AC5 Contract: quota 500 => no "N of M credits" text anywhere, every pill enabled
 // AC6 Contract: typing "a Diwali backdrop" => Send shows "1 credit", no POST until Send is pressed
 describe('US-EDIT-008 cost labels and monthly allowance', () => {
   const remount = async (response: () => Response | Promise<Response>) => {
@@ -386,22 +386,22 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
   };
   const quotaCalls = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
 
-  it('AC1/AC2: the paid card carries 1 credit, free cards carry no cost, and the header reads "3 of 3 left this month"', async () => {
+  it('AC1/AC2: the paid card carries 1 credit, free cards carry no cost, and the header reads "3 of 3 credits"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 left this month');
+    expect(node.textContent).toContain('3 of 3 credits');
     expect(find('Design ideas from my listing')!.textContent).not.toMatch(/Free|credit/);
     expect(find('Generate a background')!.textContent).toContain('1 credit');
     expect(quotaCalls()).toBeGreaterThanOrEqual(1);
   });
-  it('AC2: shows the server numbers, not constants ("1 of 50 left this month")', async () => {
+  it('AC2: shows the server numbers, not constants ("1 of 50 credits")', async () => {
     await remount(() => quotaJson(1, 50));
-    expect(node.textContent).toContain('1 of 50 left this month');
+    expect(node.textContent).toContain('1 of 50 credits');
     expect(node.textContent).not.toContain('3 of 3');
   });
   it('AC4: 0 left disables the paid pill with a See plans link to /pricing; free pills stay enabled', async () => {
     await remount(() => quotaJson(0, 3));
     expect(find('Generate a background')!.disabled).toBe(true);
-    const link = Array.from(node.querySelectorAll('a')).find(a => /0 left this month/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
+    const link = Array.from(node.querySelectorAll('a')).find(a => /0 credits left/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
     expect(link, 'See plans link').toBeDefined();
     expect(link!.getAttribute('href')).toBe('/pricing');
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
@@ -421,21 +421,21 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
     expect(node.textContent).not.toContain('See plans');
   });
   // AC2 (Codex round 3): unlimited plans report remaining = limit = -1.
-  it('AC2: an unlimited plan shows "Unlimited this month" and keeps paid actions enabled', async () => {
+  it('AC2: an unlimited plan shows "Unlimited credits" and keeps paid actions enabled', async () => {
     await remount(() => quotaJson(-1, -1));
-    expect(node.textContent).toContain('Unlimited this month');
+    expect(node.textContent).toContain('Unlimited credits');
     expect(node.textContent).not.toMatch(/-1 of -1/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC5: quota endpoint 500 => no count text, actions enabled', async () => {
     await remount(() => new Response('{"message":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
-    expect(node.textContent).not.toMatch(/left this month/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
     expect(find('Generate a background')!.disabled).toBe(false);
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
   });
   it('AC5: quota request that never answers => no count text, actions enabled', async () => {
     await remount(() => new Promise<Response>(() => {}));
-    expect(node.textContent).not.toMatch(/left this month/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC6: typing "a Diwali backdrop" puts "1 credit" on Send and starts nothing until Send', async () => {
@@ -717,7 +717,7 @@ describe('US-EDIT-008 PR #106 review', () => {
   });
   it('AC3: a completed paid run refetches quota and the header reads "2 of 3"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 left this month');
+    expect(node.textContent).toContain('3 of 3 credits');
     const before = quotaCount();
     quotaResponse = () => quotaJson(2, 3);
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background', data: { kind: 'background' } }, { type: 'done' }]));
@@ -725,7 +725,7 @@ describe('US-EDIT-008 PR #106 review', () => {
     send(); await flush();
     expect(posts()).toHaveLength(1);
     expect(quotaCount()).toBeGreaterThan(before);
-    expect(node.textContent).toContain('2 of 3 left this month');
+    expect(node.textContent).toContain('2 of 3 credits');
   });
   it('AC3 negative: a free completion (design-ideas) causes no extra quota fetch', async () => {
     await flush();
@@ -770,12 +770,12 @@ describe('US-EDIT-008 Codex round 2', () => {
 
   it('AC5: a refetch stalled past 1500 ms hides the header count; paid controls stay enabled', async () => {
     await remountWith(() => quotaJson(1, 3));
-    expect(node.textContent).toContain('1 of 3 left this month');
+    expect(node.textContent).toContain('1 of 3 credits');
     vi.useFakeTimers();
     quotaResponse = () => new Promise<Response>(() => {});
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-    expect(node.textContent).not.toMatch(/left this month/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
     expect(find('Generate a background')!.disabled).toBe(false);
     type('a Diwali backdrop');
     expect(sendBtn().disabled).toBe(false);
@@ -788,11 +788,11 @@ describe('US-EDIT-008 Codex round 2', () => {
     quotaResponse = () => new Promise<Response>(r => { release = () => r(quotaJson(1, 3)); });
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    expect(node.textContent).toContain('1 of 3 left this month');
+    expect(node.textContent).toContain('1 of 3 credits');
     expect(find('Generate a background')!.disabled).toBe(false);
     release();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
-    expect(node.textContent).toContain('1 of 3 left this month');
+    expect(node.textContent).toContain('1 of 3 credits');
   });
 });
 
@@ -980,7 +980,7 @@ describe('M-EDIT-10 server-saved chat history', () => {
   it('TC-02 History lists saved conversations; choosing one loads it from the server', async () => {
     route();
     await act(async () => find('History')!.click()); await flush();
-    const item = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).find(b => b.textContent === 'saved yesterday') as HTMLButtonElement;
+    const item = Array.from(node.querySelectorAll('.v3-assistant-history li button:first-child')).find(b => b.querySelector('.v3-assistant-history-title')?.textContent === 'saved yesterday') as HTMLButtonElement;
     expect(item).toBeTruthy();
     await act(async () => item.click()); await flush();
     expect(calls('GET', '/assistant/conversations/c_server000001')).toHaveLength(1);
@@ -1005,7 +1005,7 @@ describe('M-EDIT-10 @ mentions', () => {
     useCanvasStore.setState({ elements: [headline], selectedElementIds: [] });
   });
 
-  it('TC-01 typing @ opens the picker; Enter adds the element as a Change chip and sends it as context + selection', async () => {
+  it('TC-01 typing @ opens the picker; Enter adds the element as a Target chip and sends it as context + selection', async () => {
     type('make @Hea');
     expect(listbox()).not.toBeNull();
     expect(optionLabels()).toContain('Headline');
@@ -1013,7 +1013,7 @@ describe('M-EDIT-10 @ mentions', () => {
     expect(input().value).toBe('make @Headline ');
     const chip = node.querySelector('.v3-assistant-chip-mention');
     expect(chip?.textContent).toContain('@Headline');
-    expect(chip?.textContent).toContain('Change');
+    expect((chip?.querySelector('select.v3-assistant-chip-role') as HTMLSelectElement | null)?.value).toBe('target');
     type('make @Headline bigger');
     await send(); await flush();
     const body = bodyOf(0);
@@ -1022,10 +1022,11 @@ describe('M-EDIT-10 @ mentions', () => {
     expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
   });
 
-  it('TC-02 the role toggles to Use, remove drops the chip, and Escape closes the picker without closing the panel', async () => {
+  it('TC-02 the role switches to Reference, remove drops the chip, and Escape closes the picker without closing the panel', async () => {
     type('@Hea'); await keydown('Enter');
-    await act(async () => (node.querySelector('.v3-assistant-chip-mention .v3-assistant-chip-role') as HTMLButtonElement).click());
-    expect(node.querySelector('.v3-assistant-chip-mention')?.textContent).toContain('Use');
+    const role = node.querySelector('.v3-assistant-chip-mention select.v3-assistant-chip-role') as HTMLSelectElement;
+    await act(async () => { role.value = 'reference'; role.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect((node.querySelector('.v3-assistant-chip-mention select.v3-assistant-chip-role') as HTMLSelectElement).value).toBe('reference');
     await act(async () => find('Remove @Headline')!.click());
     expect(node.querySelector('.v3-assistant-chip-mention')).toBeNull();
     type('again @'); expect(listbox()).not.toBeNull();
@@ -1047,7 +1048,11 @@ describe('M-EDIT-10 / skills', () => {
 
   it('TC-01 "/" lists the skills and filters as you type', async () => {
     type('/');
-    expect(skillIds()).toEqual(['/open-house-flyer', '/sold-announcement', '/price-improved', '/fresh-layouts']);
+    // M-EDIT-11: grouped Listing lifecycle → Copy & language → Design & quality; editor-side skills sit beside the server recipes.
+    expect(skillIds().filter(id => id?.startsWith('/'))).toEqual(['/just-listed', '/open-house-flyer', '/sold-announcement', '/price-improved',
+      '/headline-hindi', '/headline-gujarati', '/headline-marathi', '/fresh-layouts', '/fix-before-export']);
+    expect(Array.from(node.querySelectorAll('[aria-label="Skills"] [aria-disabled="true"]')).map(o => o.textContent)).toEqual(
+      [expect.stringContaining('Coming soon'), expect.stringContaining('Coming soon'), expect.stringContaining('In AI Studio')]);
     type('/sold');
     expect(skillIds()).toEqual(['/sold-announcement']);
   });
@@ -1073,5 +1078,135 @@ describe('M-EDIT-10 / skills', () => {
     expect(input().value).toBe('/sold');
     type('make it /sold');
     expect(skillList()).toBeNull();
+  });
+});
+
+// M-EDIT-11 Screen A parity: listing chip ×, Rewrite the headline, home hint.
+describe('M-EDIT-11 home matches mockup A', () => {
+  it('removing the listing chip sends the next request without the listing; a new chat brings it back', async () => {
+    await flush();
+    act(() => find("Don't use 12 Oak")!.click());
+    expect(find("Don't use 12 Oak")).toBeUndefined();
+    type('Make it brighter');
+    await flush();
+    send();
+    await flush();
+    expect(bodyOf(0).designId).toBe("d1");
+    expect(bodyOf(0).propertyId).toBeUndefined();
+    await act(async () => find('New chat')!.click());
+    await flush();
+    expect(find("Don't use 12 Oak")).toBeTruthy();
+  });
+
+  it('Rewrite the headline selects the largest text so its suggestions show', async () => {
+    const small = { ...createTextElement(0, 0, 'Call now'), fontSize: 12 };
+    const big = { ...createTextElement(0, 40, '3 BHK by the park'), fontSize: 48 };
+    act(() => useCanvasStore.setState({ elements: [small, big], selectedElementIds: [] }));
+    await flush();
+    act(() => find('Rewrite the headline')!.click());
+    await flush();
+    expect(useCanvasStore.getState().selectedElementIds).toEqual([big.id]);
+    expect(node.querySelector('.v3-assistant-suggest')?.textContent).toContain('Shorter');
+    act(() => useCanvasStore.setState({ elements: [], selectedElementIds: [] }));
+  });
+
+  it('shows the Enter to send hint on home', async () => {
+    await flush();
+    expect(node.querySelector('.v3-assistant-hint')?.textContent).toContain('to send');
+  });
+});
+
+// M-EDIT-11 Screens B/F/G parity: header title, sent-with chips, folded steps, Regenerate.
+describe('M-EDIT-11 thread matches mockups B, F and G', () => {
+  const reply = () => sse([{ type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Writing' }, { type: 'text', text: 'Here you go' }, { type: 'done' }]);
+  it('titles the header with the conversation, shows what the request carried, and folds settled steps', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : reply()));
+    type('Make it warmer');
+    send();
+    await flush();
+    expect(node.querySelector('.v3-assistant-title')?.textContent).toBe('Make it warmer');
+    expect(node.querySelector('.v3-assistant-user-context')?.textContent).toContain('12 Oak');
+    expect(node.querySelector('.v3-assistant-steps-done summary')?.textContent).toContain('Done · 2 steps');
+  });
+
+  it('Regenerate replays the same request once', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : reply()));
+    type('Make it warmer');
+    send();
+    await flush();
+    await act(async () => find('Regenerate')!.click());
+    await flush();
+    expect(posts()).toHaveLength(2);
+    expect(bodyOf(1).request).toEqual(bodyOf(0).request);
+  });
+});
+
+// M-EDIT-11 Screen E parity: failure card, history search, not-enough-credits card.
+describe('M-EDIT-11 states match mockup E', () => {
+  it('a run that stops early shows Didn\'t finish, Nothing was charged, and Try again replays it', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([{ type: 'error', code: 'internal', message: 'Something went wrong. Try again.' }, { type: 'done' }])));
+    type('Make it warmer'); send(); await flush();
+    expect(node.querySelector('.v3-assistant-failed')?.textContent).toContain("Didn't finish");
+    expect(node.textContent).toContain('Nothing was charged.');
+    await act(async () => Array.from(node.querySelectorAll('.v3-assistant-failed button')).find(b => b.textContent === 'Try again')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await flush();
+    expect(posts()).toHaveLength(2);
+  });
+
+  it('History filters by search and groups under Today', async () => {
+    type('alpha question'); send(); await flush();
+    await act(async () => find('New chat')!.click()); await flush();
+    type('beta question'); send(); await flush();
+    act(() => find('History')!.click());
+    expect(node.querySelector('.v3-assistant-history-group h3')?.textContent).toBe('Today');
+    const search = node.querySelector('input[type=search]') as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'beta');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const titles = Array.from(node.querySelectorAll('.v3-assistant-history-title')).map(t => t.textContent);
+    expect(titles).toEqual(['beta question']);
+  });
+
+  it('a paid request with no credits left shows the Not enough credits card with See plans and Not now', async () => {
+    act(() => root.unmount()); node.remove();
+    quotaResponse = () => quotaJson(0, 3);
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    act(() => root.render(withQuery(<V3AssistantPanel designId="d9" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
+    await flush();
+    type('Generate a background of a garden');
+    await flush();
+    const card = node.querySelector('.v3-assistant-credits');
+    expect(card?.textContent).toContain('Not enough credits');
+    expect(card?.textContent).toContain('Your request is saved.');
+    act(() => Array.from(card!.querySelectorAll('button')).find(b => b.textContent === 'Not now')!.click());
+    expect(node.querySelector('.v3-assistant-credits')).toBeNull();
+    expect(input().value).toBe('Generate a background of a garden');
+  });
+});
+
+// M-EDIT-11 Screens K and L: Skills panel tabs, favourites, detail card; skill run view.
+describe('M-EDIT-11 skills match mockups K and L', () => {
+  beforeEach(() => { try { localStorage.clear(); } catch { /* none */ } });
+  it('the detail card describes the highlighted skill; starring it fills Favourites', async () => {
+    type('/');
+    const detail = () => node.querySelector('.v3-assistant-skill-detail');
+    expect(detail()?.textContent).toContain('Just listed');
+    expect(detail()?.textContent).toContain('Needs');
+    expect(detail()?.textContent).toContain('or press Enter');
+    act(() => (detail()!.querySelector('button[aria-pressed]') as HTMLButtonElement).click());
+    act(() => Array.from(node.querySelectorAll('[role="tab"]')).find(t => t.textContent === 'Favourites')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(Array.from(node.querySelectorAll('[aria-label="Skills"] [role="option"] strong')).map(o => o.textContent)).toEqual(['/just-listed']);
+  });
+
+  it('a skill run says "Use the … skill", titles the chat by the skill, and shows the skill chip', async () => {
+    type('/just'); 
+    await act(async () => { input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    await flush();
+    expect(bodyOf(0).request).toEqual({ kind: 'skill', skillId: 'just-listed' });
+    expect(node.querySelector('.v3-assistant-user')?.textContent).toBe('Use the Just listed skill');
+    expect(node.querySelector('.v3-assistant-title')?.textContent).toBe('Just listed');
+    expect(node.querySelector('.v3-assistant-chip-skill')?.textContent).toBe('/ Just listed');
   });
 });

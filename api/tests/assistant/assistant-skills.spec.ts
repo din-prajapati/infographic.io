@@ -35,7 +35,7 @@ const run = (body: unknown) => service.run({ user: { id: 'u1', organizationId: '
 
 describe('skill registry', () => {
   it('TC-01 loads the four built-in skills with unique ids', () => {
-    expect(SKILLS.map(skill => skill.id)).toEqual(['open-house-flyer', 'sold-announcement', 'price-improved', 'fresh-layouts']);
+    expect(SKILLS.map(skill => skill.id)).toEqual(['just-listed', 'open-house-flyer', 'sold-announcement', 'price-improved', 'fresh-layouts']);
   });
 
   it('TC-02 rejects a skill whose action or args the action schema would not accept', () => {

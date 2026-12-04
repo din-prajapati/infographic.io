@@ -155,7 +155,7 @@ export const resolveMakeVersion: ResultResolver = data => {
   const reworded = built.boundCtaCount > 0 || built.freeCtaIds.length > 0;
   return {
     status: 'ready',
-    title: status.toUpperCase().startsWith('OPEN HOUSE') ? 'Open house version' : priceImproved ? 'Price improved version' : status.toUpperCase() === 'SOLD' ? 'Sold version' : 'New version',
+    title: status.toUpperCase().startsWith('OPEN HOUSE') ? 'Open house version' : priceImproved ? 'Price improved version' : status.toUpperCase() === 'SOLD' ? 'Sold version' : status.toUpperCase() === 'JUST LISTED' ? 'Just listed version' : 'New version',
     candidates: [{ kind: 'design', elements }],
     variants: [{ name: status }],
     changed: [addedBadge ? 'Status label (added)' : 'Status', ...(reworded ? ['Button wording'] : []), ...(priceImproved ? ['Price'] : [])],

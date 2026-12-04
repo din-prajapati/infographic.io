@@ -21,10 +21,14 @@ export interface ResultCardProps {
   onRetry: () => void;
   /** Brings the previewed design into view on the canvas. */
   onLocate?: () => void;
+  /** Receives this card's own Keep, so the canvas pill keeps through the same guard. */
+  keepRef?: React.MutableRefObject<(() => void) | null>;
+  /** One line under the changes, e.g. "Skill: Open house · v1 · Free". */
+  meta?: string;
 }
 
 export function ResultCard({ title, variants, activeIndex, changed, notTouched, assumed, costLabel,
-  steps, stale, error, skipped = [], applying = false, onPick, onKeep, onDiscard, onRetry, onLocate }: ResultCardProps) {
+  steps, stale, error, skipped = [], applying = false, onPick, onKeep, onDiscard, onRetry, onLocate, keepRef, meta }: ResultCardProps) {
   const [accepted, setAccepted] = useState(false);
   const accepting = useRef(false);
   const attempt = useRef(0);
@@ -44,7 +48,7 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
   const statusId = useId();
   const failed = !!error || variants.length === 0 || !variants[activeIndex];
   const disabled = accepted || applying;
-  const message = failed ? "Couldn't apply this result" : stale ? 'The design changed. Try again to use the latest design.' : `Result ready: ${title}. Preview · not kept yet`;
+  const message = failed ? "Couldn't apply this result" : stale ? 'Design changed: you edited the design while I was working, so this result is out of date.' : `Result ready: ${title}. Preview · not kept yet`;
   // The live region mounts empty and receives its text afterwards, so screen readers announce it (AC12).
   useEffect(() => { setAnnouncement(message); }, [message, resultToken]);
   const keep = () => {
@@ -59,9 +63,12 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
     if (outcome && typeof (outcome as PromiseLike<unknown>).then === 'function') (outcome as PromiseLike<unknown>).then(settle, release);
     else settle(outcome);
   };
+  if (keepRef) keepRef.current = keep;
   return <section className="v3-result-card" aria-label={title} aria-describedby={statusId}
     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDiscard(); } }}>
-    <div className="v3-result-head"><h3>{title}</h3>{!failed && !stale && !accepted && <span className="v3-result-badge">On canvas</span>}</div>
+    <div className="v3-result-head"><h3>{title}</h3>{stale && !failed && <span className="v3-result-badge v3-result-stale">Design changed</span>}{!failed && !stale && (accepted && !applying
+      ? <span className="v3-result-badge v3-result-kept">Kept</span>
+      : !accepted && <span className="v3-result-badge v3-result-previewing">Previewing</span>)}</div>
     <p id={statusId} aria-live="polite" aria-atomic="true" className={failed || stale ? 'v3-result-warning' : 'v3-result-status sr-only'}>{announcement}</p>
     {!failed && <>
       <div className="v3-result-options" role="group" aria-label="Result options">
@@ -71,15 +78,15 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
           <span>{variant.name}</span>
         </button>)}
       </div>
-      <div className="v3-result-changes"><span>Changed</span>{changed.map((item, index) => <span className="v3-result-chip" key={index}>{item}</span>)}</div>
-      <p>Not touched: {notTouched.join(', ')}</p>
+      {changed.length > 0 && <p className="v3-result-line"><strong>Changed:</strong> {changed.join(', ')}</p>}
+      {notTouched.length > 0 && <p className="v3-result-line">Not touched: {notTouched.join(', ')}</p>}
       {assumed && <p>I assumed {assumed}</p>}
-      {costLabel && costLabel !== 'Free' && <p className="v3-result-cost">{costLabel}</p>}
+      {meta ? <p className="v3-result-meta">{meta}</p> : costLabel && costLabel !== 'Free' && <p className="v3-result-cost">{costLabel}</p>}
       {steps.length > 0 && <details><summary>How I did it · {steps.length} steps</summary><ol>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol></details>}
     </>}
     {skipped.length > 0 && <p className="v3-result-warning">Not applied: {skipped.join(', ')}</p>}
     <div className="v3-result-actions">
-      {!failed && (stale ? <button type="button" onClick={onRetry}>Try again</button>
+      {!failed && (stale ? <button type="button" className="v3-result-keep" onClick={onRetry}>Try again on the latest design</button>
         : <button type="button" className="v3-result-keep" disabled={disabled} aria-busy={disabled} onClick={keep}>Keep</button>)}
       <button type="button" onClick={onDiscard}>Discard</button>
       {onLocate && !failed && <button type="button" className="v3-result-locate" onClick={onLocate}>Locate on canvas</button>}

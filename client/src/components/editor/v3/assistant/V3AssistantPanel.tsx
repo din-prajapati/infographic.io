@@ -3,7 +3,7 @@ import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, RotateCcw, Search, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
@@ -13,16 +13,22 @@ import { ASSISTANT_ACTION_IDS, type AssistantActionId, type AssistantMention } f
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
-import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRunConfigCustom } from './assistantAdapter';
+import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRequestInfo, type AssistantRunConfigCustom } from './assistantAdapter';
 import { elementSummary, getAssistantContext } from './assistantContext';
-import { SKILLS, type Skill } from '@shared/skills';
-import { canAddMention, defaultRole, insertMention, mentionOptions, mentionQueryAt, ROLE_LABELS, type MentionOption } from './mentions';
+import { SKILLS } from '@shared/skills';
+import { ASSISTANT_MENTION_MAX } from '@shared/assistant';
+import { canAddMention, defaultRole, FACTS_LABEL, insertMention, MENTION_SEARCH_HINT, MENTION_SECTIONS, mentionOptions, mentionQueryAt, mentionSection, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
+import { SkillsMenu, type SkillEntry, type SkillsTab } from './SkillsMenu';
+import { favouriteSkills, noteSkillUsed, recentSkills, toggleFavouriteSkill } from './skillPrefs';
 import { ResultCard } from './ResultCard';
 import { AssistantIcon } from './AssistantIcon';
-import { ExportCheckCard } from './ExportCheckCard';
+import { ExportCheckCard, useExportFixCount } from './ExportCheckCard';
+import { registerPreviewPill, releasePreviewPill } from './AssistantPreviewPill';
+import { setAssistantActivity } from './assistantActivity';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
+import { setConversationStatus } from '../../../../hooks/useV3Assistant';
 import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import { assistantConversationsApi, type SaveConversationBody } from '../../../../lib/assistantApi';
 import {
@@ -70,11 +76,65 @@ function versionStarter(version: (typeof VERSIONS)[number], label: string = vers
   const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
   return { label, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } };
 }
+const article = (word: string) => /^[aeiou]/i.test(word) ? 'an' : 'a';
 /** Follow-up suggestions under a result: the next steps that usually come after it. */
 function nextSteps(toolName: string, title: string): Starter[] {
   if (toolName !== 'make-version' && toolName !== 'design-ideas') return [];
   const current = title.toLowerCase();
-  return VERSIONS.filter(version => !current.startsWith(version.toLowerCase())).map(version => versionStarter(version, `${version} version`));
+  return VERSIONS.filter(version => !current.startsWith(version.toLowerCase())).map(version => versionStarter(version, `Make ${article(version)} ${version} version`));
+}
+/** Runs a Quick edit option on an element: select it, then ask Quick edit once its toolbar has mounted. */
+function quickEditElement(elementId: string, option: string) {
+  useCanvasStore.getState().selectElement(elementId);
+  requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(
+    new CustomEvent<QuickEditRunDetail>(QUICK_EDIT_RUN_EVENT, { detail: { elementId, option } }))));
+}
+const TRANSLATIONS = [['Hindi', 'हिन्दी'], ['Gujarati', 'ગુજરાતી'], ['Marathi', 'मराठी']] as const;
+/** The canvas selection as a short name: the element's name, else its type, else "N elements". */
+function selectionLabel(): string {
+  const { elements, selectedElementIds } = useCanvasStore.getState();
+  if (selectedElementIds.length > 1) return `${selectedElementIds.length} elements`;
+  const element = elements.find(el => el.id === selectedElementIds[0]);
+  return element ? (element.name?.trim() || element.type) : '';
+}
+/** Suggestion wording for a selected element: its listing slot when it has one. */
+function slotNoun(slot: string, type: string): string {
+  const key = slot.replace(/^(property|agent)\./, '');
+  if (/headline|title/.test(key)) return 'headline';
+  if (/price|amount/.test(key)) return 'price';
+  if (type === 'image') return 'photo';
+  return key && key !== 'status' ? key : 'text';
+}
+
+/** The design's headline: the element linked to the headline fact, else the largest text. */
+function headlineElementId(): string | null {
+  const { elements } = useCanvasStore.getState();
+  const bindings = useV3ListingStore.getState().snapshot.bindings ?? {};
+  const texts = elements.filter(el => el.type === 'text' && el.visible !== false);
+  const linked = texts.find(el => (el.slot || bindings[el.id]?.slot) === 'headline');
+  if (linked) return linked.id;
+  const largest = [...texts].sort((a, b) => ((b as { fontSize?: number }).fontSize ?? 0) - ((a as { fontSize?: number }).fontSize ?? 0))[0];
+  return largest?.id ?? null;
+}
+
+/** "just now", "2 min ago", "3 h ago", or a date. */
+function ago(at: number | undefined, now = Date.now()): string {
+  if (!at) return '';
+  const minutes = Math.round((now - at) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24 && new Date(at).toDateString() === new Date(now).toDateString()) return `${hours} h ago`;
+  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+const isToday = (at: number | undefined) => !!at && new Date(at).toDateString() === new Date().toDateString();
+
+/** The draft with each `@Label` of a current mention wrapped in a mark, for the highlight layer behind the input. */
+function highlightMentions(text: string, labels: string[]): React.ReactNode[] {
+  if (!labels.length) return [text];
+  const escaped = [...labels].sort((a, b) => b.length - a.length).map(label => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(@(?:${escaped.join('|')}))`, 'g');
+  return text.split(pattern).map((part, index) => index % 2 === 1 ? <mark key={index}>{part}</mark> : part);
 }
 
 const userText = (message: { content: readonly { type: string; text?: string }[] } | undefined) =>
@@ -87,16 +147,40 @@ function useThreadState(runtime: AssistantRuntime) {
 function StepsPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'steps' }>>) {
   const running = useAuiState(state => state.message.status?.type === 'running');
   const steps = data.steps as string[];
-  return <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => {
-    const working = running && index === steps.length - 1;
-    return <li key={index} data-working={working || undefined}>{working ? <span className="v3-assistant-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}<AssistantText text={step} /></li>;
-  })}</ol>;
+  // Settled steps fold into one line; the list stays one click away (mockup B).
+  if (!running && steps.length > 1) return <details className="v3-assistant-steps-done">
+    <summary><Check aria-hidden="true" />Done · {steps.length} steps<ChevronDown aria-hidden="true" /></summary>
+    <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => <li key={index}><Check aria-hidden="true" /><AssistantText text={step} /></li>)}</ol>
+  </details>;
+  return <>
+    <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => {
+      const working = running && index === steps.length - 1;
+      return <li key={index} data-working={working || undefined}>{working ? <span className="v3-assistant-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}<AssistantText text={step} /></li>;
+    })}</ol>
+    {running && <p className="v3-assistant-running-note">You can close the panel. The result waits here.</p>}
+  </>;
 }
 function TextNotice({ data }: DataMessagePartProps<{ text: string }>) {
   return <p className="v3-assistant-reply"><AssistantText text={data.text} /></p>;
 }
+// Errors that end a run before it finished: the card says so, says nothing was charged, and offers Try again.
+const FAILED_RUN = new Set(['ended_early', 'http', 'model_unavailable', 'internal', 'unreadable', 'rate_limited']);
 function ErrorPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'error' }>>) {
-  return <p className="v3-assistant-error" data-code={data.code}><AssistantText text={data.message} /></p>;
+  const messageId = React.useContext(MessageIdContext);
+  const retry = useReplay(messageId);
+  const isLast = useAuiState(state => state.message.isLast);
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  if (!FAILED_RUN.has(data.code)) return <p className="v3-assistant-error" data-code={data.code}><AssistantText text={data.message} /></p>;
+  return <div className="v3-assistant-error v3-assistant-failed" data-code={data.code} role="alert">
+    <p className="v3-assistant-failed-title"><CircleAlert aria-hidden="true" />Didn't finish</p>
+    <p><AssistantText text={data.message} /></p>
+    <p className="v3-assistant-failed-note">Nothing was charged.</p>
+    {isLast && <div className="v3-assistant-failed-actions">
+      <button type="button" onClick={retry}>Try again</button>
+      <button type="button" onClick={() => setDismissed(true)}>Dismiss</button>
+    </div>}
+  </div>;
 }
 
 function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: string[] }>) {
@@ -117,10 +201,18 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   // A paid answer shows its cost; free answers show none (costs appear only on paid actions).
   const paidAnswer = assistantActionIds.has(source ?? '') && isPaidAction(source as AssistantActionId);
   const cost = (label: string) => <span className="v3-cost" aria-hidden="true">{label}</span>;
+  // An answered question reads as a record: Q and the answer the user gave.
+  const at = thread.messages.findIndex(message => message.id === messageId);
+  const answer = at >= 0 && thread.messages[at + 1]?.role === 'user' ? userText(thread.messages[at + 1]) : '';
+  if (!open && answer) return <dl className="v3-assistant-qa">
+    <div><dt>Q</dt><dd><AssistantText text={data.text} /></dd></div>
+    <div><dt>A</dt><dd><AssistantText text={answer} /></dd></div>
+  </dl>;
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
       {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} />{paidAnswer && cost(costLabelFor(source as AssistantActionId))}</button>)}
+      {askingTime && <button type="button" onClick={() => document.querySelector<HTMLTextAreaElement>('.v3-assistant-composer textarea')?.focus()}>Type a time</button>}
       <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip this question</button>
     </div>}
   </div>;
@@ -128,6 +220,22 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
 
 // Which result card owns the live preview; only that card may Keep it.
 let previewOwner: object | null = null;
+
+/** Replays the request that produced an assistant message (its own action, skill or wording), not just the latest text. */
+function useReplay(messageId: string | null) {
+  const runtime = useRuntime();
+  const requests = React.useContext(RequestsContext);
+  return () => {
+    discardPreview();
+    const thread = runtime.thread.getState();
+    const lastUser = [...thread.messages].reverse().find(message => message.role === 'user');
+    const at = thread.messages.findIndex(message => message.id === messageId);
+    const source = (at >= 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined) ?? lastUser;
+    if (!source) return;
+    const custom = requests.current.get(source.id);
+    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(source) }], ...(custom?.actionId || custom?.skillId ? { runConfig: { custom: custom as Record<string, unknown> } } : {}) });
+  };
+}
 
 function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   const owner = useRef({}).current;
@@ -158,17 +266,23 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
     } else accept(value);
     return () => { cancelled = true; };
   }, [toolName, resultKey, owner]);
-  const retry = () => {
-    discardPreview();
+  const retry = useReplay(messageId);
+  const keepRef = useRef<(() => void) | null>(null);
+  const ownsLive = useV3DesignPreview(state => !!state.document && !state.stale && state.variants.length > 0) && previewOwner === owner;
+  const title = resolved?.status === 'ready' ? resolved.title : '';
+  useEffect(() => {
+    if (!ownsLive || !title) { releasePreviewPill(owner); return; }
+    registerPreviewPill(owner, title, () => keepRef.current?.(), () => { if (previewOwner === owner) discardPreview(); });
+  }, [ownsLive, title, owner]);
+  useEffect(() => () => releasePreviewPill(owner), [owner]);
+  const request = (() => {
     const thread = runtime.thread.getState();
-    const lastUser = [...thread.messages].reverse().find(message => message.role === 'user');
-    // Replay the request that produced this card, not just the latest wording.
     const at = thread.messages.findIndex(message => message.id === messageId);
-    const source = (at >= 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined) ?? lastUser;
-    if (!source) return;
-    const custom = requests.current.get(source.id);
-    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: userText(source) }], ...(custom?.actionId ? { runConfig: { custom: custom as Record<string, unknown> } } : {}) });
-  };
+    const source = at > 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined;
+    return source ? requests.current.get(source.id) : undefined;
+  })();
+  const skill = request?.skillId ? SKILLS.find(item => item.id === request.skillId) : undefined;
+  const headlineId = headlineElementId();
   if (!resolved) return current ? <p className="v3-assistant-reply" role="status">Loading result…</p> : null;
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
@@ -184,16 +298,35 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
       if (previewOwner !== owner || !useV3DesignPreview.getState().variants.length) return { kept: false, skipped: [] };
       const outcome = (resolved.commit ?? resolved.onKeep ?? keepCandidate)();
       setKeepNotice((outcome as { message?: string }).message ?? null);
+      const active = useV3Assistant.getState().activeId;
+      if (active && (outcome as { kept?: boolean }).kept !== false) setConversationStatus(active, 'Kept');
       return outcome;
     }} onDiscard={() => { if (previewOwner === owner) discardPreview(); }}
-    onRetry={retry} onLocate={() => scheduleFitCanvasZoomToViewport()} />
+    onRetry={retry} onLocate={() => scheduleFitCanvasZoomToViewport()} keepRef={keepRef}
+    meta={skill ? `Skill: ${skill.name} · v${skill.version} · ${resolved.costLabel ?? 'Free'}` : undefined} />
+    {skill && <SkillNext skillId={skill.id} skillName={skill.name} />}
     {keepNotice && <div className="v3-assistant-error" role="alert"><p>{keepNotice}</p>{resolved.status === 'ready' && <button type="button" onClick={retry}>Try again</button>}</div>}
     {resolved.note && <p className="v3-assistant-reply">{resolved.note}</p>}
     {nextSteps(toolName, resolved.title).length > 0 && <div className="v3-assistant-next" role="group" aria-label="Next">
       <span>Next</span>
-      <div>{nextSteps(toolName, resolved.title).map(step => <button type="button" key={step.label} onClick={() => runStarter(step)}>{step.label}</button>)}</div>
+      <div>{nextSteps(toolName, resolved.title).map(step => <button type="button" key={step.label} onClick={() => runStarter(step)}>{step.label}</button>)}
+        {headlineId && <button type="button" onClick={() => quickEditElement(headlineId, 'Shorter')}>Shorter headline</button>}
+        {headlineId && <button type="button" onClick={() => quickEditElement(headlineId, 'हिन्दी')}>Translate to Hindi</button>}</div>
     </div>}
   </>;
+}
+
+/** After a skill's result: follow-ups, and a star to keep the skill in Favourites (mockup L). */
+function SkillNext({ skillId, skillName }: { skillId: string; skillName: string }) {
+  const runtime = useRuntime();
+  const [favourite, setFavourite] = useState(() => favouriteSkills().includes(skillId));
+  return <div className="v3-assistant-next" role="group" aria-label="Skill next steps">
+    <span>Next</span>
+    <div>
+      <button type="button" onClick={() => runtime.thread.append({ role: 'user', content: [{ type: 'text', text: 'Add a map pin line with the address' }] })}>Add a map pin line</button>
+      <button type="button" aria-pressed={favourite} onClick={() => setFavourite(toggleFavouriteSkill(skillId).includes(skillId))}>{favourite ? '★ Favourite' : `☆ Favourite this skill`}<span className="sr-only"> {skillName}</span></button>
+    </div>
+  </div>;
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
@@ -208,10 +341,30 @@ function useRuntime() {
 }
 
 const textComponent = ({ text }: { text: string }) => <AssistantText text={text} />;
+/** What the request carried, read from the reply that answered it (so it survives History). */
+function useRequestInfo(messageId: string): AssistantRequestInfo | undefined {
+  const runtime = useRuntime();
+  const thread = useThreadState(runtime);
+  const at = thread.messages.findIndex(message => message.id === messageId);
+  const reply = at >= 0 ? thread.messages[at + 1] : undefined;
+  return reply?.role === 'assistant' ? (reply.metadata?.custom as { request?: AssistantRequestInfo } | undefined)?.request : undefined;
+}
 function UserMessage() {
+  const id = useAuiState(state => state.message.id);
+  const edited = useAuiState(state => state.message.branchCount > 1);
+  const request = useRequestInfo(id);
+  const chips = [
+    ...(request?.skill ? [{ key: 'skill', className: 'v3-assistant-chip-skill', label: `/ ${SKILLS.find(skill => skill.id === request.skill)?.name ?? request.skill}` }] : []),
+    ...(request?.selection ? [{ key: 'selection', className: 'v3-assistant-chip-target', label: request.selection }] : []),
+    ...(request?.mentions ?? []).map(label => ({ key: `@${label}`, className: 'v3-assistant-chip-sent', label: `@${label}` })),
+    ...(request?.listing ? [{ key: 'listing', className: 'v3-assistant-chip-facts', label: request.listing }] : []),
+  ];
   return <MessagePrimitive.Root className="v3-assistant-user-row">
+    {chips.length > 0 && <div className="v3-assistant-user-context" aria-label="Sent with">{chips.map(chip => <span key={chip.key} className={`v3-assistant-chip ${chip.className}`}>
+      {chip.key === 'listing' && <House aria-hidden="true" />}{chip.label}</span>)}</div>}
     <div className="v3-assistant-user"><MessagePrimitive.Parts components={{ Text: textComponent }} /></div>
     <div className="v3-assistant-user-meta">
+      {edited && <span className="v3-assistant-edited">Edited</span>}
       <BranchPickerPrimitive.Root hideWhenSingleBranch className="v3-assistant-branches" aria-label="Versions of this message">
         <BranchPickerPrimitive.Previous aria-label="Previous version" onClick={discardPreview}><ChevronLeft aria-hidden="true" /></BranchPickerPrimitive.Previous>
         <span><BranchPickerPrimitive.Number /> / <BranchPickerPrimitive.Count /></span>
@@ -229,7 +382,7 @@ function UserEditComposer() {
   return <ComposerPrimitive.Root className="v3-assistant-edit">
     <span className="v3-assistant-edit-label">Editing your message</span>
     <ComposerPrimitive.Input aria-label="Edit your message" rows={2} maxRows={6} submitMode="enter" />
-    <p className="v3-assistant-edit-note">Replaces a preview you haven't kept. Kept changes stay — use Undo to remove them.</p>
+    <p className="v3-assistant-edit-note">Replaces the preview not kept yet. Kept changes stay (use Undo).</p>
     <div className="v3-assistant-edit-actions">
       <ComposerPrimitive.Cancel>Cancel</ComposerPrimitive.Cancel>
       <ComposerPrimitive.Send onClick={discardPreview}>Save &amp; resend</ComposerPrimitive.Send>
@@ -247,6 +400,8 @@ function AssistantMessage() {
   const runId = useAuiState(state => (state.message.metadata?.custom as { runId?: unknown } | undefined)?.runId);
   const settled = useAuiState(state => state.message.status?.type !== 'running');
   const answered = useAuiState(state => state.message.content.some(part => part.type === 'text' || part.type === 'tool-call'));
+  const isLast = useAuiState(state => state.message.isLast);
+  const regenerate = useReplay(id);
   return <MessageIdContext.Provider value={id}><MessagePrimitive.Root className="v3-assistant-message">
     <span className="v3-assistant-mark" aria-hidden="true"><AssistantIcon /></span>
     <div className="v3-assistant-body">
@@ -260,6 +415,7 @@ function AssistantMessage() {
         {hasText && <ActionBarPrimitive.Root hideWhenRunning className="v3-assistant-msg-actions v3-assistant-reply-actions" aria-label="Reply actions">
           <ActionBarPrimitive.Copy aria-label="Copy reply" title="Copy"><Copy aria-hidden="true" /></ActionBarPrimitive.Copy>
         </ActionBarPrimitive.Root>}
+        {settled && answered && isLast && <button type="button" className="v3-assistant-regenerate" aria-label="Regenerate" title="Regenerate" onClick={regenerate}><RotateCcw aria-hidden="true" /></button>}
         {typeof runId === 'string' && settled && answered && <FeedbackBar runId={runId} />}
       </div>
     </div>
@@ -275,6 +431,8 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const recoverRef = useRef<((text: string, custom?: AssistantRunConfigCustom) => void) | null>(null);
   // The composer's Selected chip can be removed: the next request then carries no selection.
   const excludeSelection = useRef(false);
+  // The listing chip can be removed too: requests then carry no listing until a new chat.
+  const excludeListing = useRef(false);
   // @ mentions for the next request; read once when the run starts, then cleared (M-EDIT-10).
   const mentionsRef = useRef<AssistantMention[]>([]);
   const mentionsSent = useRef<() => void>(() => {});
@@ -284,7 +442,9 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
   const [adapter] = useState(() => toChatModelAdapter(
     createAssistantAdapter({ getContext: () => {
       const context = getAssistantContext({ designId: latest.current.designId, propertyId: latest.current.propertyId });
-      const base = excludeSelection.current ? { ...context, selection: [] } : context;
+      const { propertyId: _propertyId, pendingPrice: _pendingPrice, ...withoutListing } = context;
+      const scoped = excludeListing.current ? withoutListing : context;
+      const base = excludeSelection.current ? { ...scoped, selection: [] } : scoped;
       const mentions = mentionsRef.current;
       if (!mentions.length) return base;
       mentionsSent.current();
@@ -307,6 +467,13 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
       // Restore the whole request, not just its words: a paid action stays that action with its cost on Send (AC4/AC6).
       if (text) recoverRef.current?.(text, options.runConfig?.custom as AssistantRunConfigCustom | undefined);
     },
+    options => {
+      const custom = options.runConfig?.custom as AssistantRunConfigCustom | undefined;
+      const selection = excludeSelection.current ? '' : selectionLabel();
+      const mentions = mentionsRef.current.map(mention => mention.label);
+      const listing = !excludeListing.current ? latest.current.listingName : undefined;
+      return { ...(listing ? { listing } : {}), ...(selection ? { selection } : {}), ...(mentions.length ? { mentions } : {}), ...(custom?.skillId ? { skill: custom.skillId } : {}) };
+    },
   ));
   const runtime = useLocalRuntime(adapter);
   runtimeRef.current = runtime;
@@ -328,7 +495,7 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
         if (listing.getAttribute('aria-pressed') !== 'true') listing.click();
         listing.focus();
       },
-    }}><StarterOriginContext.Provider value={starterOrigin}><RequestsContext.Provider value={requests}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} excludeSelection={excludeSelection} mentionsRef={mentionsRef} mentionsSent={mentionsSent} /></RuntimeContext.Provider></RequestsContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
+    }}><StarterOriginContext.Provider value={starterOrigin}><RequestsContext.Provider value={requests}><RuntimeContext.Provider value={runtime}><PanelBody {...props} runtime={runtime} recoverRef={recoverRef} excludeSelection={excludeSelection} excludeListing={excludeListing} mentionsRef={mentionsRef} mentionsSent={mentionsSent} /></RuntimeContext.Provider></RequestsContext.Provider></StarterOriginContext.Provider></ResultActionsContext.Provider>
   </AssistantRuntimeProvider>;
 }
 
@@ -344,9 +511,9 @@ function fromServerThread(thread: { headId?: string | null; messages: { message:
   } as unknown as ExportedMessageRepository;
 }
 
-function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mentionsSent, designId, listingName, photoCount, emptyCanvas, onPickTemplate, onOpenPanel }: V3AssistantPanelProps & {
+function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, mentionsRef, mentionsSent, designId, listingName, photoCount, emptyCanvas, onPickTemplate, onOpenPanel }: V3AssistantPanelProps & {
   runtime: AssistantRuntime; recoverRef: React.MutableRefObject<((text: string, custom?: AssistantRunConfigCustom) => void) | null>;
-  excludeSelection: React.MutableRefObject<boolean>;
+  excludeSelection: React.MutableRefObject<boolean>; excludeListing: React.MutableRefObject<boolean>;
   mentionsRef: React.MutableRefObject<AssistantMention[]>; mentionsSent: React.MutableRefObject<() => void>;
 }) {
   const open = useV3Assistant(state => state.open);
@@ -366,15 +533,30 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
   const linkedSlot = useV3ListingStore(state => selected ? (selected.slot || state.snapshot.bindings?.[selected.id]?.slot || '') : '');
   const listingMeta = useV3ListingStore(state => {
     const property = state.snapshot.applied?.property;
-    return property ? [formatListingPrice(property), property.transaction === 'rent' ? 'For rent' : 'For sale'].filter(Boolean).join(' · ') : '';
+    return property ? [formatListingPrice(property), property.transaction === 'rent' ? 'For rent' : 'For sale', property.status?.trim()].filter(Boolean).join(' · ') : '';
   });
   const [selectionRemoved, setSelectionRemoved] = useState(false);
+  const [listingRemoved, setListingRemoved] = useState(false);
   // A new selection is a new context: the chip comes back and the next request includes it again.
   useEffect(() => { setSelectionRemoved(false); excludeSelection.current = false; }, [selectedIds, excludeSelection]);
   const threadIds = useRef(new Map<string, string>());
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
   const home = view === 'chat' && thread.messages.length === 0;
+  const activeTitle = conversations.find(conversation => conversation.id === activeId)?.title ?? '';
+  useEffect(() => { setAssistantActivity(thread.isRunning, activeTitle); }, [thread.isRunning, activeTitle]);
+  useEffect(() => () => setAssistantActivity(false, ''), []);
+  const [translateOpen, setTranslateOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const historyMatches = conversations.filter(conversation => conversation.title.toLowerCase().includes(historyQuery.trim().toLowerCase()));
+  const historyGroups = [
+    { label: 'Today', items: historyMatches.filter(conversation => !conversation.updatedAt || isToday(conversation.updatedAt)) },
+    { label: 'Earlier', items: historyMatches.filter(conversation => conversation.updatedAt && !isToday(conversation.updatedAt)) },
+  ].filter(group => group.items.length > 0);
+  const [creditsDismissed, setCreditsDismissed] = useState<string | null>(null);
+  const [fixesOpen, setFixesOpen] = useState(false);
+  const fixCount = useExportFixCount(!emptyCanvas);
   const [mentions, setMentions] = useState<AssistantMention[]>([]);
   mentionsRef.current = mentions;
   mentionsSent.current = () => setMentions([]);
@@ -401,18 +583,50 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
   // Skills Phase A: "/" at the start of an empty request lists the built-in skills.
   const slash = /^\/([a-z0-9-]{0,40})$/i.exec(draft.trim());
   const [skillsDismissed, setSkillsDismissed] = useState<string | null>(null);
-  const skillOptions: Skill[] = slash && skillsDismissed !== draft ? SKILLS.filter(skill => {
-    const q = slash[1].toLowerCase();
-    return !q || skill.id.includes(q) || skill.name.toLowerCase().includes(q);
-  }) : [];
-  const runSkill = (skill: Skill) => {
-    if (isPaidAction(skill.action.actionId) && outOfCredits) return;
+  const skillsOpen = !!slash && skillsDismissed !== draft;
+  const [skillsTab, setSkillsTab] = useState<SkillsTab>('all');
+  const [favourites, setFavourites] = useState<string[]>(favouriteSkills);
+  // Built-in skills: the server recipes, plus editor-side ones (headline translations, export check) and what is coming.
+  const skillHeadline = useCanvasStore(state => { void state.elements; return headlineElementId(); });
+  const serverEntries: SkillEntry[] = SKILLS.map(skill => ({ id: skill.id, name: skill.name, description: skill.description, group: skill.group,
+    steps: skill.steps, version: skill.version, available: true,
+    needs: skill.inputs.length ? skill.inputs.map(input => input.label.replace(/\?$/, '')).join(', ') : 'Your listing facts',
+    cost: isPaidAction(skill.action.actionId) ? costLabelFor(skill.action.actionId) : 'Free' }));
+  const localEntries: SkillEntry[] = [
+    ...(skillHeadline ? TRANSLATIONS.map(([name]) => ({ id: `headline-${name.toLowerCase()}`, name: `Headline in ${name}`, description: `Rewrites the headline in ${name}`,
+      group: 'copy' as const, steps: ['Read the headline', `Write it in ${name}`, 'Preview options'], version: 1, available: true, needs: 'A headline on the design', cost: costLabelFor('rewrite-text') })) : []),
+    ...(!emptyCanvas ? [{ id: 'fix-before-export', name: 'Fix before export', description: 'Lists what to fix before you export, each with its fix', group: 'quality' as const,
+      steps: ['Check the design', 'List the fixes'], version: 1, available: true, needs: 'This design', cost: 'Free' }] : []),
+  ];
+  const unavailableSkills: SkillEntry[] = [
+    { id: 'whatsapp-caption', name: 'WhatsApp caption', description: 'A caption to share this design', group: 'copy', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
+    { id: 'festival-greeting', name: 'Festival greeting', description: 'A seasonal greeting from your brand', group: 'seasonal', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
+    { id: 'listing-kit', name: 'Listing kit', description: 'Flyer, story and post in one go', group: 'lifecycle', steps: [], version: 1, available: false, note: 'In AI Studio', needs: '', cost: 'Free' },
+  ];
+  const skillQuery = slash?.[1].toLowerCase() ?? '';
+  const matchesQuery = (entry: SkillEntry) => !skillQuery || entry.id.includes(skillQuery) || entry.name.toLowerCase().includes(skillQuery);
+  const allSkills = [...serverEntries, ...localEntries];
+  const recent = skillsOpen ? recentSkills() : [];
+  const skillOptions: SkillEntry[] = !skillsOpen ? [] : (skillsTab === 'recent'
+    ? recent.map(id => allSkills.find(entry => entry.id === id)).filter((entry): entry is SkillEntry => !!entry)
+    : skillsTab === 'favourites' ? allSkills.filter(entry => favourites.includes(entry.id))
+    : allSkills).filter(matchesQuery);
+  const runSkill = (entry: SkillEntry) => {
+    const skill = SKILLS.find(item => item.id === entry.id);
+    if (skill && isPaidAction(skill.action.actionId) && outOfCredits) return;
     runtime.thread.composer.setText('');
     setPicker(null);
+    noteSkillUsed(entry.id);
+    if (!skill) {
+      if (entry.id === 'fix-before-export') { setFixesOpen(true); if (home) document.querySelector<HTMLButtonElement>('.v3-assistant-export-toggle[aria-expanded=false]')?.click(); return; }
+      const language = TRANSLATIONS.find(([name]) => entry.id === `headline-${name.toLowerCase()}`);
+      if (language && skillHeadline) quickEditElement(skillHeadline, language[1]);
+      return;
+    }
     // Inputs the editor already knows (the unsaved listing price) are filled in; the action asks for anything else.
     const pendingPrice = getAssistantContext({ designId, propertyId: undefined }).pendingPrice;
     const inputs = pendingPrice && skill.inputs.some(input => input.arg === 'pendingPrice') ? { pendingPrice } : undefined;
-    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: skill.name }], runConfig: { custom: { skillId: skill.id, ...(inputs ? { inputs } : {}) } } });
+    runtime.thread.append({ role: 'user', content: [{ type: 'text', text: `Use the ${skill.name} skill` }], runConfig: { custom: { skillId: skill.id, ...(inputs ? { inputs } : {}) } } });
   };
   const markElement = (id: string, on: boolean) => {
     const key = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
@@ -422,13 +636,30 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
     if (mention.kind === 'element') markElement(mention.id, false);
     setMentions(previous => previous.filter(item => item !== mention));
   };
-  const toggleRole = (mention: AssistantMention) => setMentions(previous => previous.map(item => item === mention
-    ? { ...item, role: item.role === 'target' ? 'reference' : 'target' } : item));
+  const setRole = (mention: AssistantMention, role: AssistantMention['role']) => setMentions(previous => previous.map(item => item === mention ? { ...item, role } : item));
+  // Mentioned elements keep a purple ring with their role on the canvas while they are in the request.
+  useEffect(() => {
+    const marked = mentions.filter(mention => mention.kind === 'element');
+    const apply = () => marked.forEach(mention => {
+      const key = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(mention.id) : mention.id;
+      document.querySelectorAll(`[data-element-id="${key}"]`).forEach(node => {
+        node.setAttribute('data-v3-mention', 'true');
+        node.setAttribute('data-v3-mention-label', `@${mention.label} · ${ROLE_LABELS[mention.role]}`);
+      });
+    });
+    const frame = requestAnimationFrame(apply);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.querySelectorAll('[data-v3-mention-label]').forEach(node => { node.removeAttribute('data-v3-mention-label'); node.removeAttribute('data-v3-mention'); });
+    };
+  }, [mentions]);
 
   // The first message of a thread starts a History entry for it.
   useEffect(() => {
     if (activeId !== null || thread.messages.length === 0) return;
-    const id = startConversation(userText(thread.messages.find(message => message.role === 'user')) || 'New conversation');
+    const first = userText(thread.messages.find(message => message.role === 'user'));
+    // A skill run is titled by the skill ("Use the Open house flyer skill" → "Open house flyer").
+    const id = startConversation(/^Use the (.+) skill$/.exec(first)?.[1] ?? (first || 'New conversation'));
     threadIds.current.set(id, runtime.threads.getState().mainThreadId);
   }, [activeId, thread.messages, runtime]);
 
@@ -582,6 +813,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => { setAnnouncement(announcementText); }, [announcementText]);
 
+  // Rewrite the headline: select it so its suggestions (Shorter, More premium, Translate) appear above the input.
+  const headlineId = useCanvasStore(state => { void state.elements; return headlineElementId(); });
+  const rewriteHeadline = () => {
+    if (!headlineId) return;
+    useCanvasStore.getState().selectElement(headlineId);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
   const collapse = () => {
     closeAssistant();
     setPlusOpen(false);
@@ -608,6 +846,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
     await runtime.threads.switchToNewThread();
     newConversation();
     setMentions([]);
+    setListingRemoved(false);
+    excludeListing.current = false;
   };
   const choose = (id: string) => {
     setView('chat');
@@ -651,12 +891,19 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
   type Suggestion = { label: string; run: () => void };
   let suggestLabel = '';
   let suggestions: Suggestion[] = [];
+  let translatable = false;
   if (selected && showSelection) {
-    const noun = selectionName.toLowerCase();
+    const noun = slotNoun(linkedSlot, selected.type);
     if (selected.type === 'text') {
       suggestLabel = `For the selected ${noun}`;
-      suggestions = linkedSlot ? [{ label: 'Fit to box', run: () => quick('Fit to box') }]
-        : [['Shorter', 'Shorter'], ['More premium', 'More premium'], ['Translate to हिन्दी', 'हिन्दी'], ['Fit to box', 'Fit to box']].map(([label, option]) => ({ label, run: () => quick(option) }));
+      translatable = !linkedSlot;
+      const ask = (text: string) => runtime.thread.append({ role: 'user', content: [{ type: 'text', text }] });
+      suggestions = linkedSlot ? [
+        { label: 'Fit to box', run: () => quick('Fit to box') },
+        { label: 'Make it stand out', run: () => ask(`Make the ${noun} stand out (style only, keep the wording)`) },
+        { label: 'Match brand colour', run: () => ask(`Match the ${noun} to the brand colour (style only)`) },
+      ]
+        : [['Shorter', 'Shorter'], ['More premium', 'More premium'], ['Fit to box', 'Fit to box']].map(([label, option]) => ({ label, run: () => quick(option) }));
     } else if (selected.type === 'image' && !selected.icon) {
       suggestLabel = `For the selected ${noun}`;
       suggestions = [['Re-centre', 'Re-centre on the home'], ['Brighten', 'Brighten'], ['Warmer tone', 'Warmer tone']].map(([label, option]) => ({ label, run: () => quick(option) }));
@@ -665,8 +912,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
     // A result already offers its own Next steps; design-level chips appear only after a plain reply.
     && !lastAssistant?.content.some(part => part.type === 'tool-call')) {
     suggestLabel = 'Suggested';
-    suggestions = VERSIONS.map(version => ({ label: `${version} version`, run: () => runStarter(versionStarter(version)) }));
+    suggestions = [
+      { label: 'Open house version', run: () => runStarter(versionStarter('Open house')) },
+      { label: 'Design ideas', run: () => actions['design-ideas']() },
+      ...(fixCount > 0 ? [{ label: `Fix ${fixCount} ${fixCount === 1 ? 'thing' : 'things'}`, run: () => setFixesOpen(value => !value) }] : []),
+    ];
   }
+  const linkedLabel = (() => { const key = linkedSlot.replace(/^(property|agent)\./, ''); return key === 'amount' ? 'Price' : key.charAt(0).toUpperCase() + key.slice(1); })();
   const placeholder = selected && showSelection ? `Ask about the selected ${selectionName.toLowerCase()}…`
     : listingName ? `Ask about ${listingName}, or select an element…` : 'Ask for a change, or select an element…';
   const plusItem = (label: string, Icon: typeof Sparkles, run: () => void) => <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); run(); }}><Icon aria-hidden="true" />{label}</button>;
@@ -682,20 +934,32 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
 
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
-      <h2><AssistantIcon />AI Assistant</h2>
-      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited this month' : `${quota.remaining} of ${quota.limit} left this month`}</span>}
+      <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'AI Assistant'}</span></h2>
+      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited credits' : `${quota.remaining} of ${quota.limit} credits`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
-    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">0 left this month · See plans</Link>}
+    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">0 credits left · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
-      <button type="button" className="v3-assistant-new" onClick={() => void startNew()}><Plus aria-hidden="true" />New conversation</button>
-      {conversations.length === 0 ? <p>No conversations yet.</p> : <ul>{conversations.map(conversation => <li key={conversation.id}>
-        <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}><AssistantText text={conversation.title} /></button>
-        <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
-      </li>)}</ul>}
+      <div className="v3-assistant-history-top">
+        <label className="v3-assistant-history-search"><Search aria-hidden="true" />
+          <input type="search" aria-label="Search conversations" placeholder="Search conversations" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} /></label>
+        <button type="button" className="v3-assistant-new" aria-label="New conversation" onClick={() => void startNew()}><Plus aria-hidden="true" />New chat</button>
+      </div>
+      {conversations.length === 0 ? <p>No conversations yet.</p> : historyGroups.length === 0 ? <p>No conversations match “{historyQuery.trim()}”.</p>
+        : historyGroups.map(group => <section key={group.label} aria-label={group.label} className="v3-assistant-history-group">
+          <h3>{group.label}</h3>
+          <ul>{group.items.map(conversation => <li key={conversation.id}>
+            <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}
+              aria-label={conversation.title} aria-describedby={conversation.status || conversation.updatedAt ? `v3-history-sub-${conversation.id}` : undefined}>
+              <span className="v3-assistant-history-title"><AssistantText text={conversation.title} /></span>
+              {(conversation.status || conversation.updatedAt) && <span className="v3-assistant-history-sub" id={`v3-history-sub-${conversation.id}`}>{[conversation.status, ago(conversation.updatedAt)].filter(Boolean).join(' · ')}</span>}
+            </button>
+            <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
+          </li>)}</ul>
+        </section>)}
     </nav> : home ? <section className="v3-assistant-home" aria-label="Start">
       <div className="v3-assistant-intro">
         <h3>What do you want to make?</h3>
@@ -723,51 +987,81 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
             </span>
           </div>
           {card({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, 'Fresh layouts using your facts', LayoutGrid)}
+          {headlineId && <button type="button" className="v3-assistant-card" onClick={rewriteHeadline}>
+            <span className="v3-assistant-card-icon" aria-hidden="true"><Type /></span>
+            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Rewrite the headline</span><span className="v3-assistant-card-desc">Shorter, more premium, Hindi or Gujarati</span></span>
+          </button>}
           {GENERATE_BACKGROUND_ENABLED && card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
         </>}
       </div>
+      <p className="v3-assistant-hint"><kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>@</kbd> context · <kbd>/</kbd> skills</p>
     </section> : <ThreadPrimitive.Root className="v3-assistant-thread">
       <ThreadPrimitive.Viewport className="v3-assistant-viewport">
         <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage, UserEditComposer }} />
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>}
     <div className="v3-assistant-compose">
+      {fixesOpen && !home && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
+      {linkedSlot && showSelection && selected?.type === 'text' && <button type="button" className="v3-assistant-linked-link" onClick={() => actions['open-listing']()}>Change the {linkedLabel.toLowerCase()} in Listing →</button>}
+      {sendBlocked && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
+        <p><strong>Not enough credits</strong></p>
+        <p>This costs {sendCost}; you have 0 credits left. Free actions still work. Your request is saved.</p>
+        <div><Link href="/pricing" className="v3-assistant-credits-plans">See plans</Link><button type="button" onClick={() => setCreditsDismissed(draft)}>Not now</button></div>
+      </div>}
       {suggestions.length > 0 && <div className="v3-assistant-suggest" role="group" aria-label={suggestLabel}>
         <span>{suggestLabel}</span>
-        <div>{suggestions.map(suggestion => <button type="button" key={suggestion.label} onClick={suggestion.run}>{suggestion.label}</button>)}</div>
+        <div>{suggestions.map(suggestion => <button type="button" key={suggestion.label} onClick={suggestion.run}>{suggestion.label}</button>)}
+          {translatable && <span className="v3-assistant-translate" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTranslateOpen(false); }}>
+            <button type="button" aria-haspopup="menu" aria-expanded={translateOpen} onClick={() => setTranslateOpen(value => !value)}>Translate<ChevronDown aria-hidden="true" /></button>
+            {translateOpen && <span role="menu" aria-label="Translate to" className="v3-assistant-translate-menu">
+              {TRANSLATIONS.map(([name, option]) => <button type="button" role="menuitem" key={option} onClick={() => { setTranslateOpen(false); quick(option); }}>{name} <span lang={name === 'Gujarati' ? 'gu' : name === 'Marathi' ? 'mr' : 'hi'}>{option}</span></button>)}
+            </span>}
+          </span>}</div>
       </div>}
       <ComposerPrimitive.Root className="v3-assistant-composer">
-        {skillOptions.length > 0 && <div className="v3-assistant-mentions v3-assistant-skills" role="listbox" id="v3-assistant-skill-list" aria-label="Skills">
-          {skillOptions.map((skill, index) => <div key={skill.id} role="option" id={`v3-skill-${index}`} aria-selected={index === activeOption}
-            className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => runSkill(skill)}>
-            <span className="v3-assistant-mention-kind" aria-hidden="true"><Sparkles /></span>
-            <span className="v3-assistant-mention-text"><strong>/{skill.id}</strong><span>{skill.name} · {skill.description}</span></span>
-            {isPaidAction(skill.action.actionId) && <span className="v3-assistant-cost">{costLabelFor(skill.action.actionId)}</span>}
-          </div>)}
+        {skillsOpen && <SkillsMenu entries={skillOptions} unavailable={unavailableSkills.filter(matchesQuery)} active={activeOption} tab={skillsTab} favourites={favourites}
+          onTab={tab => { setSkillsTab(tab); setActiveOption(0); }} onHover={setActiveOption} onRun={runSkill} onFavourite={id => setFavourites(toggleFavouriteSkill(id))} />}
+        {options.length > 0 && <div className="v3-assistant-mention-panel">
+          <div className="v3-assistant-mention-query" aria-hidden="true"><span>@</span>{picker?.query ? <strong>{picker.query}</strong> : <span className="v3-assistant-mention-hint">{MENTION_SEARCH_HINT}</span>}</div>
+          <div className="v3-assistant-mentions" role="listbox" id="v3-assistant-mention-list" aria-label="Mention">
+            {MENTION_SECTIONS.map(section => {
+              const rows = options.map((option, index) => ({ option, index })).filter(({ option }) => mentionSection(option.kind) === section);
+              return rows.length > 0 && <div key={section} role="group" aria-label={section}>
+                <span className="v3-assistant-skills-group" aria-hidden="true">{section}</span>
+                {rows.map(({ option, index }) => <div key={`${option.kind}:${option.id}`} role="option" id={`v3-mention-${index}`} aria-selected={index === activeOption}
+                  className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => pickMention(option)}>
+                  {option.thumb ? <img src={option.thumb} alt="" /> : <span className={`v3-assistant-mention-kind v3-assistant-mention-${option.kind}`} aria-hidden="true">{option.kind === 'fact' ? <House /> : <Layers />}</span>}
+                  <span className="v3-assistant-mention-text"><strong>{option.label}</strong>{option.detail && <span>{option.detail}</span>}</span>
+                  <span className="v3-assistant-mention-role" aria-hidden="true">{option.kind === 'element' ? ROLE_LABELS.target : FACTS_LABEL}</span>
+                </div>)}
+              </div>;
+            })}
+          </div>
+          <div className="v3-assistant-mention-foot" aria-hidden="true"><span>↑↓ move · Enter add · Esc close</span><span>{mentions.length} of {ASSISTANT_MENTION_MAX} context items</span></div>
         </div>}
-        {options.length > 0 && <div className="v3-assistant-mentions" role="listbox" id="v3-assistant-mention-list" aria-label="Mention">
-          {options.map((option, index) => <div key={`${option.kind}:${option.id}`} role="option" id={`v3-mention-${index}`} aria-selected={index === activeOption}
-            className="v3-assistant-mention-option" onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveOption(index)} onClick={() => pickMention(option)}>
-            {option.thumb ? <img src={option.thumb} alt="" /> : <span className={`v3-assistant-mention-kind v3-assistant-mention-${option.kind}`} aria-hidden="true">{option.kind === 'fact' ? <House /> : <Layers />}</span>}
-            <span className="v3-assistant-mention-text"><strong>{option.label}</strong>{option.detail && <span>{option.detail}</span>}</span>
-          </div>)}
-        </div>}
-        {(listingName || showSelection || mentions.length > 0) && <div className="v3-assistant-context" role="group" aria-label="Context">
+        {((listingName && !listingRemoved) || showSelection || mentions.length > 0) && <div className="v3-assistant-context" role="group" aria-label="Context">
           {showSelection && <span className="v3-assistant-chip v3-assistant-chip-target" onMouseEnter={() => markSelection(true)} onMouseLeave={() => markSelection(false)}>
             <span className="v3-assistant-chip-role">Selected</span>{selectionName}
+            {linkedSlot && <span className="v3-assistant-chip-linked" title="Its wording comes from the listing">Linked · Listing → {linkedLabel}</span>}
             <button type="button" aria-label={`Remove ${selectionName} from this request`} onClick={() => { markSelection(false); setSelectionRemoved(true); excludeSelection.current = true; }}><X aria-hidden="true" /></button>
           </span>}
           {mentions.map(mention => <span key={`${mention.kind}:${mention.id}`} className={`v3-assistant-chip v3-assistant-chip-mention v3-assistant-chip-${mention.role}`}
             onMouseEnter={() => mention.kind === 'element' && markElement(mention.id, true)} onMouseLeave={() => mention.kind === 'element' && markElement(mention.id, false)}>
             {mention.kind === 'element'
-              ? <button type="button" className="v3-assistant-chip-role" aria-label={`${mention.label}: ${mention.role === 'target' ? 'change it' : 'use as reference'}. Switch`}
-                onClick={() => toggleRole(mention)}>{ROLE_LABELS[mention.role]}</button>
-              : <span className="v3-assistant-chip-role">{ROLE_LABELS.reference}</span>}
+              ? <select className="v3-assistant-chip-role" aria-label={`Role of @${mention.label}`} value={mention.role}
+                onChange={event => setRole(mention, event.target.value as AssistantMention['role'])}>
+                <option value="target">{ROLE_LABELS.target}</option><option value="reference">{ROLE_LABELS.reference}</option>
+              </select>
+              : <span className="v3-assistant-chip-role">{FACTS_LABEL}</span>}
             @{mention.label}
             <button type="button" aria-label={`Remove @${mention.label}`} onClick={() => removeMention(mention)}><X aria-hidden="true" /></button>
           </span>)}
-          {listingName && <span className="v3-assistant-chip v3-assistant-chip-facts" title="Facts come from this listing"><House aria-hidden="true" />{listingName}</span>}
+          {listingName && !listingRemoved && <span className="v3-assistant-chip v3-assistant-chip-facts" title="Facts come from this listing"><House aria-hidden="true" />{listingName}
+            <button type="button" aria-label={`Don't use ${listingName} in this chat`} onClick={() => { setListingRemoved(true); excludeListing.current = true; }}><X aria-hidden="true" /></button>
+          </span>}
         </div>}
+        <div className="v3-assistant-input-wrap">
+        {mentions.length > 0 && <div ref={mirrorRef} className="v3-assistant-input-mirror" aria-hidden="true">{highlightMentions(draft, mentions.map(mention => mention.label))}{'\u200b'}</div>}
         <ComposerPrimitive.Input ref={inputRef} aria-label="Ask the Assistant" placeholder={placeholder} rows={1} maxRows={6}
           aria-autocomplete="list" aria-expanded={options.length > 0 || skillOptions.length > 0}
           aria-controls={skillOptions.length > 0 ? 'v3-assistant-skill-list' : options.length > 0 ? 'v3-assistant-mention-list' : undefined}
@@ -782,8 +1076,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
                 return;
               }
               if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); runSkill(skillOptions[activeOption] ?? skillOptions[0]); return; }
-              if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setSkillsDismissed(draft); return; }
             }
+            if (skillsOpen && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setSkillsDismissed(draft); return; }
             if (options.length > 0) {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
@@ -795,7 +1089,9 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
             }
             if (sendBlocked && event.key === 'Enter' && !event.shiftKey) event.preventDefault();
           }}
+          onScroll={event => { if (mirrorRef.current) mirrorRef.current.scrollTop = event.currentTarget.scrollTop; }}
           cancelOnEscape={false} unstable_focusOnRunStart={false} unstable_focusOnScrollToBottom={false} unstable_focusOnThreadSwitched={false} submitMode="enter" />
+        </div>
         <div className="v3-assistant-composer-row">
           <div className="v3-assistant-plus" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPlusOpen(false); }}>
             <button type="button" className="v3-assistant-plus-button" aria-label="Add photo, template or listing" aria-haspopup="menu" aria-expanded={plusOpen} onClick={() => setPlusOpen(!plusOpen)}><Plus aria-hidden="true" /></button>
@@ -805,6 +1101,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, mentionsRef, mention
               {plusItem('Open listing', House, () => actions['open-listing']())}
             </div>}
           </div>
+          <span className="v3-assistant-composer-hint" aria-hidden="true"><kbd>@</kbd> context · <kbd>/</kbd> skills</span>
           {thread.isRunning
             ? <ComposerPrimitive.Cancel className="v3-assistant-stop" aria-label="Stop"><Square aria-hidden="true" /><span>Stop</span></ComposerPrimitive.Cancel>
             : <ComposerPrimitive.Send className="v3-assistant-send" disabled={sendBlocked} aria-label={sendPaid ? `Send · ${sendCost}` : 'Send'}>

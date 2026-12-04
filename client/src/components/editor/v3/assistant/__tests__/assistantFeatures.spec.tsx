@@ -53,7 +53,7 @@ describe('D8: Generate a background ships disabled', () => {
   });
   it('typed "a Diwali backdrop" is free on Send (no cost shown) and stays enabled at 0 left', async () => {
     await mount(false);
-    expect(node.textContent).toContain('0 of 3 left this month');
+    expect(node.textContent).toContain('0 of 3 credits');
     type('a Diwali backdrop'); await flush();
     expect(sendBtn().textContent).not.toMatch(/Free|credit/);
     expect(sendBtn().getAttribute('aria-label')).toBe('Send');

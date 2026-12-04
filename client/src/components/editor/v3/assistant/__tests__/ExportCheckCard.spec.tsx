@@ -19,7 +19,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let node: HTMLDivElement, root: Root;
 const flush = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise(r => setTimeout(r, 20)); }); };
-const button = (label: string) => Array.from(node.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === label);
+const button = (label: string) => Array.from(node.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === label || b.getAttribute('aria-label') === label);
+const expand = async () => { const toggle = node.querySelector<HTMLButtonElement>('.v3-assistant-export-toggle'); if (toggle?.getAttribute('aria-expanded') === 'false') await act(async () => toggle.click()); };
 const mount = async (onOpenListing = vi.fn()) => { await act(() => root.render(<ExportCheckCard onOpenListing={onOpenListing} />)); await flush(); return onOpenListing; };
 
 beforeEach(() => {
@@ -56,7 +57,7 @@ describe('ExportCheckCard', () => {
     expect(node.textContent).toBe('');
   });
 
-  it('TC-04 shows the count, three rows, and expands to all', async () => {
+  it('TC-04 shows the count and a two-item summary collapsed, and expands to all', async () => {
     review.findings = [
       { code: 'headline', message: 'Add the property headline.' },
       { code: 'address', message: 'Add the property address.' },
@@ -65,7 +66,9 @@ describe('ExportCheckCard', () => {
     ];
     await mount();
     expect(node.querySelector('section')?.getAttribute('aria-label')).toBe('Fix 4 things before export');
-    expect(node.querySelectorAll('li')).toHaveLength(3);
+    expect(node.querySelector('.v3-assistant-export-count')?.textContent).toBe('4');
+    expect(node.querySelectorAll('li')).toHaveLength(0);
+    expect(node.textContent).toContain('Add the property headline · Add the property address · +2 more');
     await act(async () => button('Show all 4')!.click());
     expect(node.querySelectorAll('li')).toHaveLength(4);
   });
@@ -73,6 +76,7 @@ describe('ExportCheckCard', () => {
   it('TC-05 Open Listing calls the panel navigation', async () => {
     review.findings = [{ code: 'price', message: 'Enter a valid sale price or rent.' }];
     const open = await mount();
+    await expand();
     await act(async () => button('Open Listing')!.click());
     expect(open).toHaveBeenCalledTimes(1);
   });
@@ -81,6 +85,7 @@ describe('ExportCheckCard', () => {
     const apply = vi.spyOn(v3ListingActions, 'applyToDesign').mockReturnValue({ ok: true });
     review.findings = [{ code: 'stale', message: 'x', elementId: 'x' }, { code: 'price', message: 'Enter a valid sale price or rent.' }];
     await mount();
+    await expand();
     await act(async () => button('Apply')!.click());
     await act(async () => button('Fix all')!.click());
     expect(apply).toHaveBeenCalledTimes(2);
@@ -95,6 +100,7 @@ describe('ExportCheckCard', () => {
     const listener = (event: Event) => events.push((event as CustomEvent).detail);
     window.addEventListener(QUICK_EDIT_RUN_EVENT, listener);
     await mount();
+    await expand();
     await act(async () => button('Fit to box')!.click());
     await flush();
     window.removeEventListener(QUICK_EDIT_RUN_EVENT, listener);

@@ -21,3 +21,9 @@
 .v3-result-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .v3-result-card .v3-result-locate{margin-left:auto;border-color:transparent;background:transparent;color:var(--v3-accent);font-size:12px;font-weight:600}
 .v3-result-card .v3-result-keep{background:var(--v3-accent);border-color:var(--v3-accent);color:var(--v3-on-accent)}
+.v3-result-card .v3-result-line{color:var(--v3-ink)}
+.v3-result-card .v3-result-line strong{font-weight:600}
+.v3-result-badge.v3-result-previewing{background:var(--v3-selected);color:var(--v3-accent)}
+.v3-result-card .v3-result-meta{font-size:12px}
+@media(max-width:767px){.v3-result-card{gap:8px;padding:12px}.v3-result-card p{font-size:12px}.v3-result-actions button{min-height:34px;padding:6px 10px}.v3-result-card .v3-result-locate{display:none}}
+.v3-result-badge.v3-result-stale{background:var(--v3-warn-bg);color:var(--v3-warn-ink)}

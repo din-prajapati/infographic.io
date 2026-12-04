@@ -1,0 +1,10 @@
+{
+  "id": "just-listed",
+  "name": "Just listed",
+  "description": "A copy of this design announcing a new listing",
+  "icon": "badge",
+  "group": "lifecycle",
+  "steps": ["Read the listing", "Mark it Just listed", "Invite buyers to book a viewing"],
+  "inputs": [],
+  "action": { "actionId": "make-version", "args": { "kind": "just-listed" } }
+}

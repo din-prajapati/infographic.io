@@ -19,7 +19,7 @@ export const ASSISTANT_MESSAGES = {
   unavailable: "This isn't available yet",
   signIn: 'Your session has ended. Sign in again to use the Assistant.',
   rateLimited: 'Too many requests — try again in a minute',
-  network: 'Connection lost. Your request is kept — try again.',
+  network: "Connection lost. Your message is back in the box — send it when you're online.",
   unreadable: 'The Assistant sent a reply this editor could not read.',
   endedEarly: 'The reply stopped before it finished. Try again.',
   failed: 'Something went wrong. Try again.',
@@ -230,9 +230,16 @@ export function toMessageParts(parts: AssistantPart[]): ThreadAssistantMessagePa
 }
 
 /** LocalRuntime adapter. The final status is explicit so a tool-call with a result never auto-continues (no replayed run). */
-export function toChatModelAdapter(adapter: ReturnType<typeof createAssistantAdapter>, onSettled?: (parts: AssistantPart[], options: ChatModelRunOptions, aborted: boolean) => void): ChatModelAdapter {
+/** What a request was sent with (listing, selection, mentions, skill), shown above the user's message. */
+export interface AssistantRequestInfo { listing?: string; selection?: string; mentions?: string[]; skill?: string }
+
+export function toChatModelAdapter(adapter: ReturnType<typeof createAssistantAdapter>, onSettled?: (parts: AssistantPart[], options: ChatModelRunOptions, aborted: boolean) => void,
+  describe?: (options: ChatModelRunOptions) => AssistantRequestInfo | undefined): ChatModelAdapter {
   return {
     async *run(options) {
+      // Read before the run: the adapter clears one-shot context (mentions) when it builds the request.
+      const request = describe?.(options);
+      const withRun = (parts: AssistantPart[]) => withRequest(parts, request);
       let last: AssistantPart[] = [];
       // The runtime stops iterating on abort, so the abort is observed on the signal, not after the loop.
       const onAbort = () => onSettled?.(last, options, true);
@@ -252,8 +259,12 @@ export function toChatModelAdapter(adapter: ReturnType<typeof createAssistantAda
   };
 }
 
-/** The runId rides on message metadata so feedback and history can find the run without rendering it. */
-function withRun(parts: AssistantPart[]) {
+/**
+ * The runId rides on message metadata so feedback and history can find the run without rendering it;
+ * the request info rides there too, so the chips above the user's message survive History.
+ */
+function withRequest(parts: AssistantPart[], request?: AssistantRequestInfo) {
   const runId = runIdOf(parts);
-  return { content: toMessageParts(parts), ...(runId ? { metadata: { custom: { runId } } } : {}) };
+  const custom = { ...(runId ? { runId } : {}), ...(request && Object.keys(request).length ? { request } : {}) };
+  return { content: toMessageParts(parts), ...(Object.keys(custom).length ? { metadata: { custom } } : {}) };
 }

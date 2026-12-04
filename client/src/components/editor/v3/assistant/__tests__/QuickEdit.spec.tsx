@@ -519,3 +519,33 @@ describe('AC1 per-option cost labels in Quick edit menus', () => {
     expect(menuItem('Brighten')!.textContent).toBe('Brighten');
   });
 });
+
+// M-EDIT-11 Screen I: split button caret, "/" and Ctrl+K.
+describe('M-EDIT-11 Quick edit split button', () => {
+  it('the caret lists Quick edit…, the common edits, Translate and Ask in Assistant; Shorter runs at once', async () => {
+    select([element.id]); mount(); await flush();
+    const caret = node.querySelector<HTMLButtonElement>('button[aria-label="Suggested edits"]')!;
+    await click(caret);
+    const labels = Array.from(document.querySelectorAll('.v3-quick-edit-caret-menu > [role="menuitem"], .v3-quick-edit-caret-menu .v3-quick-edit-sub > [role="menuitem"]')).map(labelText);
+    expect(labels.filter(label => !label?.startsWith('Again:'))).toEqual(['Quick edit…/', 'Shorter', 'More premium', 'Fit to box', 'Translate', 'Ask in Assistant→']);
+    await click(menuItem('Shorter')!);
+    await flush();
+    expect(posts()).toHaveLength(1);
+    expect(bodyOf(0).request).toMatchObject({ kind: 'action', actionId: 'rewrite-text', args: { tone: 'shorter' } });
+  });
+
+  it('"/" and Ctrl+K open Quick edit for the selected element, but not while typing', async () => {
+    select([element.id]); mount(); await flush();
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })); });
+    expect(box()).not.toBeNull();
+    await escape(box()!);
+    expect(box()).toBeNull();
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })); });
+    expect(box()).not.toBeNull();
+    await escape(box()!);
+    const field = document.createElement('input'); document.body.append(field);
+    await act(async () => { field.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })); });
+    expect(box()).toBeNull();
+    field.remove();
+  });
+});
