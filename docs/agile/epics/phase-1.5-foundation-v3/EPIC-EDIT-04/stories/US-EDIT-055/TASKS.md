@@ -28,9 +28,9 @@ updated: 2026-12-04
 **Effort:** S
 
 ### T2 — Panel saves message by message
-- [ ] `assistantApi.ts`: create, append, patch, runs, decision, local run.
-- [ ] `conversationSync.ts`: diff an exported thread against what was sent; queue creates, appends and leaf changes.
-- [ ] `V3AssistantPanel.tsx`: use the sync instead of PUT; restore from messages (legacy thread still works).
+- [x] `assistantApi.ts`: create, append, patch, runs, decision, local run.
+- [x] `conversationSync.ts`: diff an exported thread against what was sent; queue creates, appends and leaf changes.
+- [x] `V3AssistantPanel.tsx`: use the sync instead of PUT; restore from messages (legacy thread still works).
 **Effort:** M
 
 ### T3 — ActivityGroup and quick-edit sessions
