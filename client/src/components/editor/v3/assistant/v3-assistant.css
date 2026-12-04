@@ -1,9 +1,15 @@
 /* US-EDIT-023 — Assistant panel. Colours come only from --v3-* tokens (light + dark via data-theme on .v3-editor). */
 .v3-assistant-panel{position:relative;flex:1;display:flex;flex-direction:column;width:100%;min-height:0;background:var(--v3-surface);color:var(--v3-ink);font-family:var(--v3-font);overflow:hidden}
 /* Right dock (M-EDIT-09): Assistant and Template Fields share one column beside the canvas; the canvas shrinks instead of being covered. */
-.v3-dock{display:flex;flex-direction:column;width:400px;flex-shrink:0;min-height:0;border-left:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink)}
+.v3-dock{position:relative;display:flex;flex-direction:column;width:var(--v3-dock-width,400px);flex-shrink:0;min-height:0;border-left:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink)}
 .v3-dock[hidden],.v3-dock .v3-ai-host[hidden],.v3-dock .v3-inspector[hidden]{display:none}
 .v3-dock.v3-dock-fields-only{width:280px}
+.v3-dock-resizer{position:absolute;left:-4px;top:0;bottom:0;width:8px;z-index:3;cursor:col-resize;touch-action:none}
+.v3-dock-resizer::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent;transition:background .12s}
+.v3-dock-resizer:hover::after,.v3-dock-resizer:focus-visible::after{background:var(--v3-accent)}
+.v3-dock-resizer:focus-visible{outline:none}
+.v3-assistant-hint{margin:4px 0 0;font-size:11px;color:var(--v3-muted);text-align:center}
+.v3-assistant-hint kbd{padding:0 4px;border:1px solid var(--v3-border);border-radius:4px;background:var(--v3-workspace);font:inherit;font-size:10px}
 .v3-dock .v3-ai-host{flex:1;min-height:0;display:flex;flex-direction:column}
 .v3-dock .v3-inspector{position:static;flex:1;width:auto;max-width:none;height:auto;border:0;border-radius:0;box-shadow:none}
 .v3-dock .v3-ai-error{margin:10px 14px 0;padding:8px 10px;border-radius:8px;background:var(--v3-warn-bg);color:var(--v3-warn-ink);font-size:13px}
@@ -153,6 +159,7 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 [data-v3-mention=true]{outline:2px dashed #7c3aed!important;outline-offset:6px!important}
 .v3-assistant-panel .v3-result-card{box-shadow:none}
 @media(max-width:1099px){
+  .v3-editor .v3-dock-resizer{display:none}
   .v3-editor .v3-dock{position:absolute;right:12px;top:118px;bottom:64px;width:min(400px,calc(100% - 24px));z-index:26;border:1px solid var(--v3-border);border-radius:12px;box-shadow:var(--v3-shadow);overflow:hidden}
   .v3-editor .v3-dock.v3-dock-fields-only{width:min(280px,calc(100% - 24px))}
 }
@@ -166,7 +173,12 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 /* Fix N things before export: the same checks as Export review, each with its fix. */
 .v3-assistant-export-check{display:grid;gap:8px;padding:10px 12px;border:1px solid color-mix(in srgb,#d97706 45%,var(--v3-border));border-radius:12px;background:color-mix(in srgb,#f59e0b 8%,var(--v3-surface))}
 .v3-assistant-export-head{display:flex;align-items:center;gap:8px;font-size:13px}
-.v3-assistant-export-head strong{flex:1;min-width:0}
+.v3-assistant-export-title{display:grid;gap:2px;flex:1;min-width:0}
+.v3-assistant-export-summary{font-size:12px;color:var(--v3-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-assistant-export-count{display:inline-grid;place-items:center;flex-shrink:0;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#d97706;color:#fff;font-size:12px;font-weight:700}
+.v3-assistant-panel .v3-assistant-export-check .v3-assistant-export-toggle{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border-radius:6px;color:var(--v3-muted)}
+.v3-assistant-export-toggle svg{width:16px;height:16px;transition:transform .15s}
+.v3-assistant-export-check[data-expanded] .v3-assistant-export-toggle svg{transform:rotate(180deg)}
 .v3-assistant-export-icon{display:inline-flex;color:#b45309}
 .v3-assistant-export-icon svg{width:16px;height:16px}
 .v3-assistant-export-check ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
@@ -174,7 +186,6 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-export-check li span{flex:1;min-width:0}
 .v3-assistant-panel .v3-assistant-export-check button{flex-shrink:0;border:0;background:transparent;padding:0 2px;color:var(--v3-accent);font-size:12px;font-weight:600;white-space:nowrap}
 .v3-assistant-panel .v3-assistant-export-check .v3-assistant-export-all{border:1px solid var(--v3-accent);border-radius:14px;padding:2px 10px}
-.v3-assistant-export-more{justify-self:start}
 .v3-assistant-export-notice{margin:0;font-size:12px;color:var(--v3-muted)}
 .v3-editor[data-theme=dark] .v3-assistant-export-icon,.dark .v3-assistant-export-icon{color:#fbbf24}
 /* Thumbs feedback on a recorded run (M-EDIT-10). */
