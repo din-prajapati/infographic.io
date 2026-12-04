@@ -20,6 +20,7 @@ import { ASSISTANT_MENTION_MAX } from '@shared/assistant';
 import { canAddMention, defaultRole, FACTS_LABEL, insertMention, MENTION_SEARCH_HINT, MENTION_SECTIONS, mentionOptions, mentionQueryAt, mentionSection, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
 import { SkillsMenu, type SkillEntry, type SkillsTab } from './SkillsMenu';
+import { ALLOWANCE_USED_UP } from './quick-edit/PreviewBar';
 import { favouriteSkills, noteSkillUsed, recentSkills, toggleFavouriteSkill } from './skillPrefs';
 import { ResultCard } from './ResultCard';
 import { AssistantIcon } from './AssistantIcon';
@@ -953,12 +954,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'AI Assistant'}</span></h2>
-      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited credits' : `${quota.remaining} of ${quota.limit} credits`}</span>}
+      {/* US-EDIT-058 AC8: the server counts AI designs until the credits migration, so the pill says designs. */}
+      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited AI designs' : `${quota.remaining} of ${quota.limit} AI designs left`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
-    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">0 credits left · See plans</Link>}
+    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">No AI designs left · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
       <div className="v3-assistant-history-top">
@@ -1036,8 +1038,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       {fixesOpen && !home && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
       {linkedSlot && showSelection && selected?.type === 'text' && <button type="button" className="v3-assistant-linked-link" onClick={() => actions['open-listing']()}>Change the {linkedLabel.toLowerCase()} in Listing →</button>}
       {sendBlocked && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
-        <p><strong>Not enough credits</strong></p>
-        <p>This costs {sendCost}; you have 0 credits left. Free actions still work. Your request is saved.</p>
+        <p><strong>{ALLOWANCE_USED_UP}</strong></p>
+        <p>This costs {sendCost}. Free actions still work. Your request is saved.</p>
         <div><Link href="/pricing" className="v3-assistant-credits-plans">See plans</Link><button type="button" onClick={() => setCreditsDismissed(draft)}>Not now</button></div>
       </div>}
       {suggestions.length > 0 && <div className="v3-assistant-suggest" role="group" aria-label={suggestLabel}>
