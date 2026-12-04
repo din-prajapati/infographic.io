@@ -41,9 +41,10 @@ test('canvas elements are drawn at their design position inside the artboard', a
 test('a kept Re-centre crop fills its frame when the photo is larger than the box', async ({ page }) => {
   await setup(page);
   await art(page).dispatchEvent('click', {});
-  await page.getByRole('button', { name: 'Quick edit', exact: true }).click();
-  await box(page).getByRole('button', { name: 'Framing' }).click();
-  await page.getByRole('menuitem', { name: 'Re-centre on the home' }).click();
+  // US-EDIT-056: Quick edit is the toolbar's ✦ AI mode; Re-centre is in "⋯ All AI actions".
+  await page.getByRole('radiogroup', { name: 'Toolbar mode' }).getByRole('radio', { name: 'AI' }).click();
+  await page.getByRole('button', { name: 'All AI actions' }).click();
+  await page.getByRole('menu', { name: 'All AI actions' }).getByRole('menuitem', { name: 'Re-centre on the home', exact: true }).click();
   await box(page).getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(box(page)).toHaveCount(0);
   const frame = await art(page).boundingBox();

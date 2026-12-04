@@ -24,6 +24,13 @@ async function setup(page: Page) {
 }
 const art = (page: Page) => page.getByTestId('design-canvas').locator('[data-element-id="price"]');
 const box = (page: Page) => page.locator('[data-v3-quick-edit]');
+// US-EDIT-056 (board C2-1): Quick edit is the toolbar's ✦ AI mode; options sit in "⋯ All AI actions".
+const openAi = async (page: Page) => { await page.getByRole('radiogroup', { name: 'Toolbar mode' }).getByRole('radio', { name: 'AI' }).click(); };
+const chooseAi = async (page: Page, option: string) => {
+  await page.getByRole('button', { name: 'All AI actions' }).click();
+  await page.getByRole('menu', { name: 'All AI actions' }).getByRole('menuitem', { name: option, exact: true }).click();
+};
+
 const fontSizeOf = (page: Page) => art(page).evaluate(node => parseFloat(getComputedStyle(node.querySelector('[style*="font-size"]') ?? node).fontSize));
 
 test('TC-04 a linked price: Size > Fit to box -> Keep -> Undo, with no assistant request', async ({ page }) => {
@@ -31,11 +38,9 @@ test('TC-04 a linked price: Size > Fit to box -> Keep -> Undo, with no assistant
   await art(page).dispatchEvent('click', {});
   await expect(page.getByRole('toolbar')).toBeVisible();
   const before = await fontSizeOf(page);
-  await page.getByRole('button', { name: 'Quick edit', exact: true }).click();
-  await expect(box(page)).toBeVisible();
-  await expect(box(page).getByRole('button', { name: 'Wording' })).toHaveCount(0);
-  await box(page).getByRole('button', { name: 'Size' }).click();
-  await page.getByRole('menuitem', { name: 'Fit to box' }).click();
+  await openAi(page);
+  await expect(page.locator('[data-v3-ai-bar]')).toContainText('Change in Listing →');
+  await chooseAi(page, 'Fit to box');
   await expect.poll(() => fontSizeOf(page)).toBeLessThan(before);
   await expect(art(page)).toContainText('₹1.45 Cr Onwards Only');
   await box(page).getByRole('button', { name: 'Keep', exact: true }).click();
