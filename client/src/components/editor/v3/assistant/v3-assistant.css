@@ -282,6 +282,18 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-history-group h3{margin:12px 0 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--v3-muted)}
 .v3-assistant-panel .v3-assistant-history li button:first-child{display:grid;gap:2px;text-align:left}
 .v3-assistant-history-sub{font-size:11px;color:var(--v3-muted)}
+/* US-EDIT-055 (C2-6): History tabs and Quick edits by session. */
+.v3-assistant-history-tabs{display:flex;gap:2px;margin-top:8px;padding:2px;border-radius:9px;background:var(--v3-hover)}
+.v3-assistant-panel .v3-assistant-history-tabs button{flex:1 1 0;min-width:0;height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--v3-muted);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.v3-assistant-panel .v3-assistant-history-tabs button[aria-selected=true]{background:var(--v3-surface);color:var(--v3-ink);box-shadow:0 1px 2px var(--v3-border)}
+.v3-assistant-history-tabs button:focus-visible{outline:2px solid var(--v3-accent);outline-offset:1px}
+.v3-assistant-history-heading{margin:14px 0 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--v3-muted)}
+.v3-assistant-history-quick{display:flex;flex-direction:column}
+.v3-quick-history-empty{margin:6px 0;font-size:12px;color:var(--v3-muted)}
+.v3-assistant-panel .v3-assistant-history .v3-activity-actions button{display:inline-flex;align-items:center;gap:0;text-align:center}
+.v3-assistant-panel .v3-activity-fold{color:var(--v3-muted)}
+.v3-assistant-panel .v3-activity-actions button{color:var(--v3-ink)}
+.v3-assistant-panel .v3-activity-actions .v3-activity-link{color:var(--v3-accent)}
 .v3-assistant-chip-linked{padding:1px 6px;border-radius:5px;background:color-mix(in srgb,#0d9488 16%,var(--v3-surface));color:color-mix(in srgb,#0d9488 80%,var(--v3-ink));font-size:11px;white-space:nowrap}
 .v3-assistant-panel .v3-assistant-linked-link{align-self:flex-start;border:0;background:transparent;padding:0;color:var(--v3-accent);font-size:12px;font-weight:600;cursor:pointer}
 .v3-assistant-credits{display:grid;gap:4px;padding:10px 12px;border:1px solid color-mix(in srgb,#d97706 45%,var(--v3-border));border-radius:12px;background:color-mix(in srgb,#f59e0b 8%,var(--v3-surface));font-size:12px}

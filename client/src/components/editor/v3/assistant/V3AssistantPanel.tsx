@@ -32,6 +32,7 @@ import { setConversationStatus } from '../../../../hooks/useV3Assistant';
 import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import { assistantConversationsApi } from '../../../../lib/assistantApi';
 import { createConversationSync, fromServerMessages, type ExportedThread } from './conversationSync';
+import { QuickEditsHistory } from './QuickEditsHistory';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
@@ -550,6 +551,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   useEffect(() => () => setAssistantActivity(false, ''), []);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
+  // US-EDIT-055 (C2-6): History shows chats and quick edits; quick edits are runs, never conversations (ADR-005).
+  const [historyTab, setHistoryTab] = useState<'all' | 'chats' | 'quick'>('all');
   const historyMatches = conversations.filter(conversation => conversation.title.toLowerCase().includes(historyQuery.trim().toLowerCase()));
   const historyGroups = [
     { label: 'Today', items: historyMatches.filter(conversation => !conversation.updatedAt || isToday(conversation.updatedAt)) },
@@ -856,6 +859,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     setListingRemoved(false);
     excludeListing.current = false;
   };
+  /** History's "Chat ↗" on a quick edit: a new chat with that element selected and the action in the box. */
+  const chatAbout = async (elementId: string | null, text: string) => {
+    await startNew();
+    if (elementId) useCanvasStore.getState().selectElement(elementId);
+    setAssistantDraft(text);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
   const choose = (id: string) => {
     setView('chat');
     void restoreConversation(id).catch(() => {});
@@ -956,6 +966,14 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
           <input type="search" aria-label="Search conversations" placeholder="Search conversations" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} /></label>
         <button type="button" className="v3-assistant-new" aria-label="New conversation" onClick={() => void startNew()}><Plus aria-hidden="true" />New chat</button>
       </div>
+      <div className="v3-assistant-history-tabs" role="tablist" aria-label="History filter">
+        {([['all', 'All'], ['chats', `Chats · ${conversations.length}`], ['quick', 'Quick edits']] as const).map(([tab, label]) =>
+          <button key={tab} type="button" role="tab" id={`v3-history-tab-${tab}`} aria-selected={historyTab === tab} aria-controls="v3-history-panel"
+            onClick={() => setHistoryTab(tab)}>{label}</button>)}
+      </div>
+      <div id="v3-history-panel" role="tabpanel" aria-labelledby={`v3-history-tab-${historyTab}`} className="v3-assistant-history-panel">
+      {historyTab !== 'quick' && <>
+      {historyTab === 'all' && <h3 className="v3-assistant-history-heading">Chats</h3>}
       {conversations.length === 0 ? <p>No conversations yet.</p> : historyGroups.length === 0 ? <p>No conversations match “{historyQuery.trim()}”.</p>
         : historyGroups.map(group => <section key={group.label} aria-label={group.label} className="v3-assistant-history-group">
           <h3>{group.label}</h3>
@@ -968,6 +986,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
             <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
           </li>)}</ul>
         </section>)}
+      </>}
+      {historyTab !== 'chats' && <section aria-label="Quick edits" className="v3-assistant-history-quick">
+        {historyTab === 'all' && <h3 className="v3-assistant-history-heading">Quick edits · by session</h3>}
+        <QuickEditsHistory designId={designId ?? null} onChat={(elementId, text) => void chatAbout(elementId, text)} />
+      </section>}
+      </div>
     </nav> : home ? <section className="v3-assistant-home" aria-label="Start">
       <div className="v3-assistant-intro">
         <h3>What do you want to make?</h3>
