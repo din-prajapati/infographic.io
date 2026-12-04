@@ -15,13 +15,13 @@ import { assistantRunsApi } from '../../../../../lib/assistantApi';
 import { QUICK_EDIT_RECORDED_EVENT } from '../quickEditHistory';
 import type { AssistantRunDecision, QuickEditLocalVariant } from '@shared/assistant';
 import { getAssistantContext } from '../assistantContext';
-import { ResultCard } from '../ResultCard';
 import { costLabelFor, isPaidAction } from '../assistantCost';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from '../quickEditEvents';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
 import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
 import { fitTopActions, topActions } from './aiActions';
+import { PreviewBar, type PreviewBarState } from './PreviewBar';
 import './v3-quick-edit.css';
 
 export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
@@ -93,7 +93,11 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
   const [photoResult, setPhotoResult] = useState<{ patch: Partial<ImageElement>; title: string } | null>(null);
   const [photoRetry, setPhotoRetry] = useState<string | null>(null);
-  const photoCards = useMemo(() => [{ name: photoResult?.title ?? 'Photo adjustment' }], [photoResult]);
+  // US-EDIT-057: the action the floating bar names, how to run it again, and the typed text behind the open preview.
+  const [runTitle, setRunTitle] = useState('Quick edit');
+  const retry = useRef<(() => void) | null>(null);
+  const submitted = useRef<string | null>(null);
+  const [holding, setHolding] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [lastUsed, setLastUsed] = useState<string | null>(() => lastUsedByKind.get(kindOf(element, false)) ?? null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
@@ -102,6 +106,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const input = useRef<HTMLInputElement>(null);
   const run = useRef<AbortController | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const holdingRef = useRef(false);
 
   // US-EDIT-055 AC7: what happens to the previewed result is recorded once — kept, or discarded when the preview is
   // reset or replaced. A server run is marked by id; a preset that ran in the browser is recorded as a local run.
@@ -124,14 +129,17 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
     setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setPhotoResult(null); setPhotoRetry(null);
+    submitted.current = null; holdingRef.current = false; setHolding(false);
   }, [element.id]);
 
   const resetRef = useRef(reset);
   resetRef.current = reset;
   useLayoutEffect(() => setHost(trigger.current?.closest<HTMLElement>('.v3-editor') ?? document.body), []);
-  useEffect(() => { if (!active) reset(); }, [active, reset]);
+  // US-EDIT-057 AC4 (board C2-2): clicking away keeps the open preview, as starting the next action does.
+  useEffect(() => { if (!active) { commitRef.current(); resetRef.current(); } }, [active]);
   useEffect(() => { setLastUsed(lastUsedByKind.get(kindOf(element, !!linkedSlot)) ?? null); }, [element, linkedSlot]);
-  useEffect(() => () => { run.current?.abort(); clearElementPreview(element.id); }, [element.id]);
+  // Selecting another element unmounts this Quick edit: an open preview is kept then (US-EDIT-057 AC4), a run is stopped.
+  useEffect(() => () => { run.current?.abort(); commitRef.current(); clearElementPreview(element.id); }, [element.id]);
   // US-EDIT-056: options run from the toolbar or the ⋯ list, so focus is rarely inside the result box; Escape anywhere
   // (outside a text field or another dialog) still discards an unkept preview.
   useEffect(() => {
@@ -148,45 +156,43 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   }, [open]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), TOAST_MS); return () => clearTimeout(timer); }, [toast]);
 
-  // Under the element (or the artboard when the element is tall); above it when there is no room; always inside the viewport.
+  // US-EDIT-057: the bar sits just below the element; with no room below, above the element toolbar. Inside the canvas.
   useLayoutEffect(() => {
     if (!open || !host) return;
     const measure = () => {
       const node = Array.from(document.querySelectorAll<HTMLElement>('[data-element-id]')).find(item => item.dataset.elementId === element.id);
-      const artboard = document.querySelector<HTMLElement>('[data-canvas-container]');
-      const rect = node?.getBoundingClientRect();
-      const anchor = rect && rect.height <= TALL_ELEMENT_PX ? rect : artboard?.getBoundingClientRect() ?? rect ?? trigger.current?.getBoundingClientRect();
-      if (!anchor) return;
-      const height = boxRef.current?.getBoundingClientRect().height ?? 0;
-      const width = boxRef.current?.getBoundingClientRect().width || 360;
-      // Beside the element (right, then left) inside the canvas area, so the element, its live preview and the toolbar stay
-      // visible; under or over it only when neither side has room.
       const area = document.querySelector<HTMLElement>('[data-canvas-viewport]')?.getBoundingClientRect();
-      const minX = Math.max(12, area?.left ?? 12);
-      const maxX = Math.min(window.innerWidth - 12, area?.right ?? window.innerWidth - 12);
-      const sideTop = Math.max(8, Math.min(anchor.top, window.innerHeight - height - 8));
-      let left: number; let top: number;
-      if (anchor.right + 12 + width <= maxX) { left = anchor.right + 12; top = sideTop; }
-      else if (anchor.left - 12 - width >= minX) { left = anchor.left - 12 - width; top = sideTop; }
-      else {
-        const below = anchor.bottom + 10;
-        const wanted = below + height <= window.innerHeight - 8 ? below : anchor.top - 10 - height;
-        top = Math.max(0, Math.min(wanted, window.innerHeight - height));
-        left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12));
-      }
+      const bounds = area && area.width > 0 ? area : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const rect = node?.getBoundingClientRect() ?? trigger.current?.getBoundingClientRect();
+      if (!rect) return;
+      const height = boxRef.current?.getBoundingClientRect().height ?? 0;
+      const width = boxRef.current?.getBoundingClientRect().width || 420;
+      const toolbar = document.querySelector<HTMLElement>('.v3-element-toolbar[role="toolbar"]')?.getBoundingClientRect();
+      const below = rect.bottom + 10;
+      const above = Math.min(rect.top, toolbar && toolbar.height > 0 ? toolbar.top : rect.top) - 10 - height;
+      const wanted = below + height <= bounds.bottom - 8 ? below : above;
+      const top = Math.max(bounds.top + 8, Math.min(wanted, Math.min(bounds.bottom, window.innerHeight) - height - 8));
+      const left = Math.max(bounds.left + 8, Math.min(rect.left + rect.width / 2 - width / 2, Math.min(bounds.right, window.innerWidth) - width - 8));
       setPlace(previous => previous && previous.top === top && previous.left === left ? previous : { left, top });
     };
     measure();
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
-  }, [open, host, element.id, result, fitResult, photoResult, error, notice, linkedSlot]);
+  }, [open, host, element.id, result, fitResult, photoResult, error, notice, busy, linkedSlot]);
 
-  const variants = result?.variants;
-  // Each option shows its actual wording, so the choice can be read without trying every one on the canvas.
-  const cards = useMemo(() => variants?.map(({ content }) => ({
-    name: overflowsBox(element, content) ? `${content} · Longer than the box` : content,
-  })) ?? [], [variants, element]);
-  const fitCards = useMemo(() => [{ name: 'Fitted text' }], []);
+  /** The change the open preview would make, or null when nothing is previewed. */
+  const currentPatch = (): Partial<CanvasElement> | null =>
+    photoResult?.patch ?? fitResult ?? (result ? { content: result.variants[result.index].content } : null);
+  /** US-EDIT-057 AC4: a preview is kept before the next action replaces it (and when the element is deselected). */
+  const commitPending = () => {
+    const patch = currentPatch();
+    if (!patch) return;
+    clearElementPreview(element.id);
+    if (commitElementPatch(element.id, patch, { allowUnselected: true })) record('kept');
+    setResult(null); setFitResult(null); setPhotoResult(null);
+  };
+  const commitRef = useRef(commitPending);
+  commitRef.current = commitPending;
 
   const settle = (parts: AssistantPart[], typed: string) => {
     const tool = parts.find((part): part is Extract<AssistantPart, { type: 'tool-call' }> => part.type === 'tool-call' && part.toolName === 'rewrite-text');
@@ -222,7 +228,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       setNotice('Too long to rewrite here. Shorten the text to 5,000 characters or fewer first.');
       return;
     }
-    record('discarded');
+    commitPending();
     run.current?.abort();
     const controller = new AbortController();
     run.current = controller;
@@ -255,14 +261,18 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
 
   const fit = () => {
     if (element.type !== 'text') return;
+    setRunTitle('Fit to box');
+    retry.current = () => fitRef.current();
     const content = result?.variants[result.index].content;
-    const source = content === undefined ? element : { ...element, content };
+    // Fitting a previewed rewrite keeps that rewrite's run pending: keeping the fitted text keeps the rewrite too.
+    // Any other open preview is kept first (US-EDIT-057 AC4), then the stored element is read fresh.
+    const carried = content === undefined ? null : decision.current;
+    if (!carried) commitPending();
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
     setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setMenuOpen(null);
-    // Fitting a previewed rewrite keeps that rewrite's run pending: keeping the fitted text keeps the rewrite too.
-    const carried = content === undefined ? null : decision.current;
-    if (!carried) record('discarded');
+    const stored = (useCanvasStore.getState().elements.find(item => item.id === element.id) as TextElement | undefined) ?? element;
+    const source = content === undefined ? stored : { ...stored, content };
     const fitted = fitTextToBox(source);
     if (fitted.status === 'error') { setNotice("Couldn't measure this text yet"); return; }
     if (fitted.status === 'already-fits') { setNotice('It already fits'); return; }
@@ -275,18 +285,22 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
 
   const adjustPhoto = async (title: string) => {
     if (element.type !== 'image' || element.icon) return;
-    record('discarded');
+    setRunTitle(title);
+    retry.current = () => void adjustPhotoRef.current(title);
+    commitPending();
     run.current?.abort();
     const controller = new AbortController();
     run.current = controller;
     clearElementPreview(element.id);
     setBusy(false); setError(false); setNotice(null); setResult(null); setFitResult(null); setPhotoResult(null); setMenuOpen(null); setPhotoRetry(null);
+    // A preview kept just above changed the stored photo: build on that, not on this render's copy.
+    const base = (useCanvasStore.getState().elements.find(item => item.id === element.id) as ImageElement | undefined) ?? element;
     const show = (patch: Partial<ImageElement>, pending: { runId?: string; local?: QuickEditLocalVariant } | null) => {
-      if (!controller.signal.aborted && useCanvasStore.getState().elements.find(item => item.id === element.id) === element
+      if (!controller.signal.aborted && useCanvasStore.getState().elements.find(item => item.id === element.id) === base
         && previewElementPatch(element.id, patch)) { decision.current = pending; setPhotoResult({ patch, title }); }
     };
     if (title === 'Brighten' || title === 'Warmer tone') {
-      show(title === 'Brighten' ? brightenPatch(element) : warmerPatch(element), { local: title === 'Brighten' ? 'brighten' : 'warmer-tone' });
+      show(title === 'Brighten' ? brightenPatch(base) : warmerPatch(base), { local: title === 'Brighten' ? 'brighten' : 'warmer-tone' });
       run.current = null;
       return;
     }
@@ -338,11 +352,20 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     }
   };
 
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
+  const adjustPhotoRef = useRef(adjustPhoto);
+  adjustPhotoRef.current = adjustPhoto;
+
   const submit = () => {
     const text = prompt.trim();
     if (!text || busy) return;
-    // The describe box lives in the toolbar; its result, notice or error shows in the result box.
+    // US-EDIT-057 AC3: "/ shorter ⏎ ⏎" — Enter again on the text that produced the preview keeps it.
+    if (submitted.current === text && currentPatch()) { keep(); return; }
+    submitted.current = text;
+    // The describe box lives in the toolbar; its result, notice or error shows in the floating bar.
     setOpen(true);
+    setRunTitle(text.length > 28 ? `${text.slice(0, 27)}…` : text);
     if (element.type === 'image') {
       if (element.icon) return;
       // Photo typing never reaches the general image/model router.
@@ -355,10 +378,12 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       else setNotice(PHOTO_GUARD);
       return;
     }
+    retry.current = () => void send({ kind: 'message', text });
     void send({ kind: 'message', text });
   };
   const pickVariant = (index: number) => {
     if (!result) return;
+    if (index < 0 || index >= result.variants.length) return;
     previewElementPatch(element.id, { content: result.variants[index].content });
     setResult({ ...result, index });
   };
@@ -369,6 +394,39 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     if (kept) { record('kept'); reset(); }
     return { kept };
   };
+  // US-EDIT-057 AC2, AC3, AC5: ← → flip options, Enter keeps, holding B shows the element before the change.
+  // Never while typing in a field; Enter never steals a focused button's own activation.
+  const hasPreview = !!(result || fitResult || photoResult);
+  const keysRef = useRef({ keep, pickVariant, patch: currentPatch, index: result?.index ?? 0 });
+  keysRef.current = { keep, pickVariant, patch: currentPatch, index: result?.index ?? 0 };
+  useEffect(() => {
+    if (!hasPreview) return;
+    const typing = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      return !!target?.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]:not([data-v3-quick-edit])');
+    };
+    const onDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event)) return;
+      const keys = keysRef.current;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); keys.pickVariant(keys.index + (event.key === 'ArrowLeft' ? -1 : 1)); return; }
+      if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); keys.keep(); return; }
+      if ((event.key === 'b' || event.key === 'B') && !event.repeat && !holdingRef.current) {
+        event.preventDefault();
+        holdingRef.current = true; setHolding(true);
+        clearElementPreview(element.id);
+      }
+    };
+    const onUp = (event: KeyboardEvent) => {
+      if ((event.key !== 'b' && event.key !== 'B') || !holdingRef.current) return;
+      holdingRef.current = false; setHolding(false);
+      const patch = keysRef.current.patch();
+      if (patch) previewElementPatch(element.id, patch);
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); };
+  }, [hasPreview, element.id]);
+
   const openListing = () => {
     reset();
     if (onOpenListing) onOpenListing();
@@ -382,14 +440,19 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const optionLabel = (option: QuickEditOption) => isPhotoOption(option) && option.action.args.subject !== undefined && linkedSlot === 'agent.photo' ? 'Re-centre on the face' : option.label;
   /** Runs one option (from the menus, the "Again" button or a panel suggestion). */
   const runOption = (option: QuickEditOption) => {
-    // Every run shows its result in the Quick edit box, where Keep and Discard live.
+    // Every run previews on the canvas, with Keep and Discard in the floating bar.
     setOpen(true);
+    setRunTitle(optionLabel(option));
+    submitted.current = null;
     const kind = kindOf(element, !!linkedSlot);
     lastUsedByKind.set(kind, option.label);
     setLastUsed(option.label);
     if (isPhotoOption(option)) void adjustPhoto(option.label);
     else if (isFitOption(option)) fit();
-    else void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args });
+    else {
+      retry.current = () => void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args });
+      void send({ kind: 'action', actionId: option.action.actionId, args: option.action.args });
+    }
   };
   const optionByLabel = (label: string) => allOptions.find(option => option.label === label);
   // The Assistant panel's suggestion chips ask Quick edit to run an option on this element.
@@ -487,33 +550,25 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       </>}
   </div>, host);
 
+  const barState: PreviewBarState = busy ? { kind: 'running' }
+    : error ? { kind: 'error', message: QUICK_EDIT_ERROR, onRetry: retry.current ?? undefined }
+    : result && current ? { kind: 'result', index: result.index, count: result.variants.length,
+      note: overflowsBox(element, current.content) ? <>Longer than the box · <button type="button" className="v3-preview-inline" onClick={fit}>Fit to box</button></> : undefined }
+    : fitResult || photoResult ? { kind: 'result', index: 0, count: 1, note: notice ?? undefined }
+    : notice ? { kind: 'notice', message: notice, onRetry: photoRetry && notice === PHOTO_ERROR ? () => void adjustPhoto(photoRetry) : undefined }
+    : { kind: 'running' };
+  const barChanges = photoResult ? (photoResult.patch.crop ? { changed: 'framing', notTouched: 'photo content or box size' } : { changed: 'light', notTouched: 'photo content or framing' })
+    : fitResult ? { changed: 'text size', notTouched: 'box size or wording' }
+    : result ? { changed: 'text', notTouched: 'font, colour or position' } : undefined;
+  void holding;
+
   return <>
     <span ref={trigger} className="v3-quick-edit-anchor" hidden />
     {bar}
     {menu}
-    {open && host && createPortal(
-      <div ref={boxRef} className="v3-quick-edit" data-v3-quick-edit role="dialog" aria-label="Quick edit" style={place ?? undefined}
-        onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
-        onKeyDown={event => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault(); event.stopPropagation();
-          reset(); input.current?.focus();
-        }}>
-        <div className="v3-quick-edit-head"><Sparkles aria-hidden="true" /><span>Quick edit · {element.name?.trim() || (element.type === 'text' ? 'Text' : 'Photo')}</span></div>
-        {busy && <p className="v3-quick-edit-notice" role="status">Working…</p>}
-        {error && <p className="v3-quick-edit-error" role="alert">{QUICK_EDIT_ERROR}</p>}
-        {notice && <p className="v3-quick-edit-notice" role="status">{notice}</p>}
-        {photoRetry && notice === PHOTO_ERROR && !busy && <button type="button" onClick={() => void adjustPhoto(photoRetry)}>Try again</button>}
-        {photoResult && <ResultCard title={photoResult.title} variants={photoCards} activeIndex={0} changed={[photoResult.patch.crop ? 'Framing' : 'Light']} notTouched={['Photo content', 'Box size']}
-          costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={() => void adjustPhoto(photoResult.title)} />}
-        {result && current && <>
-          {overflowsBox(element, current.content) && <p className="v3-quick-edit-note">Longer than the box. Next: <button type="button" onClick={fit}>Fit to box</button></p>}
-          <ResultCard title="Rewrite options" variants={cards} activeIndex={result.index} changed={['Text']} notTouched={['Everything else']}
-            costLabel={credits} steps={[]} stale={false} onPick={pickVariant} onKeep={keep} onDiscard={reset} onRetry={reset} />
-        </>}
-        {fitResult && <ResultCard title="Fit to box" variants={fitCards} activeIndex={0} changed={['Text size']} notTouched={['Box size', 'Everything else']}
-          costLabel="Free" steps={[]} stale={false} onPick={() => {}} onKeep={keep} onDiscard={reset} onRetry={fit} />}
-      </div>, host)}
+    {open && host && createPortal(<PreviewBar ref={boxRef} title={runTitle} state={barState} changes={barChanges} style={place ?? undefined}
+      onPrevious={() => result && pickVariant(result.index - 1)} onNext={() => result && pickVariant(result.index + 1)}
+      onKeep={() => keep()} onDiscard={() => { reset(); input.current?.focus(); }} />, host)}
     {toast && host && createPortal(<p className="v3-quick-edit-toast" role="status">{toast}</p>, host)}
   </>;
 }
