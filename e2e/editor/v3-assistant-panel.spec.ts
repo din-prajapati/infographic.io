@@ -236,20 +236,38 @@ test('TC-12 a conversation is saved on the server and comes back from History af
   const store = new Map<string, any>();
   const { respond } = await setup(page);
   // Registered after setup(): Playwright picks the most recently added matching route.
+  // US-EDIT-055: the panel creates the conversation, then appends each message (ADR-005); no full-thread PUT.
   await page.route('**/api/v1/assistant/conversations**', async route => {
     const request = route.request();
     const url = new URL(request.url());
-    const id = url.pathname.split('/').pop()!;
-    if (request.method() === 'PUT') { store.set(id, { id, ...request.postDataJSON(), updatedAt: new Date().toISOString() }); return route.fulfill({ json: { id } }); }
-    if (url.pathname.endsWith('/conversations')) return route.fulfill({ json: [...store.values()].map(({ thread, ...rest }) => ({ ...rest, messageCount: thread.messages.length })) });
-    const saved = store.get(id);
-    return saved ? route.fulfill({ json: { ...saved, messageCount: saved.thread.messages.length } }) : route.fulfill({ status: 404, json: {} });
+    const parts = url.pathname.split('/');
+    const tail = parts.pop()!;
+    const now = new Date().toISOString();
+    if (request.method() === 'PUT') return route.fulfill({ status: 410, json: {} });
+    if (request.method() === 'POST' && tail === 'conversations') {
+      const body = request.postDataJSON();
+      if (!store.has(body.id)) store.set(body.id, { id: body.id, title: body.title, designId: body.designId, updatedAt: now, messages: [], currentLeafId: null });
+      return route.fulfill({ json: { id: body.id } });
+    }
+    if (request.method() === 'POST' && tail === 'messages') {
+      const saved = store.get(parts.pop()!);
+      if (!saved) return route.fulfill({ status: 404, json: {} });
+      const message = request.postDataJSON();
+      if (!saved.messages.some((m: any) => m.id === message.id)) saved.messages.push({ request: null, runId: null, meta: null, ...message, createdAt: now });
+      saved.currentLeafId = message.id;
+      return route.fulfill({ json: message });
+    }
+    if (tail === 'conversations') return route.fulfill({ json: [...store.values()].map(({ messages, ...rest }) => ({ ...rest, messageCount: messages.length })) });
+    const saved = store.get(tail);
+    if (request.method() === 'PATCH' && saved) { Object.assign(saved, request.postDataJSON()); return route.fulfill({ json: { id: tail } }); }
+    return saved ? route.fulfill({ json: { ...saved, messageCount: saved.messages.length } }) : route.fulfill({ status: 404, json: {} });
   });
   respond(sse([{ type: 'meta', runId: 'run-1' }, { type: 'text', text: 'Saved answer for later.' }, { type: 'done' }]));
   await openPanel(page);
   await ask(page, 'remember this one');
   await expect(panel(page).getByText('Saved answer for later.')).toBeVisible();
   await expect.poll(() => store.size).toBe(1);
+  await expect.poll(() => [...store.values()][0].messages.map((m: any) => m.role)).toEqual(['user', 'assistant']);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('design-canvas')).toBeVisible();
   await openPanel(page);
