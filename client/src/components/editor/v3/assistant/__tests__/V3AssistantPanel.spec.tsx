@@ -372,11 +372,13 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
 });
 
 // ---- US-EDIT-008 cost + monthly allowance ----
-// AC2 Contract: header text "N of M credits" from GET /infographics/generations/usage/quota (location: panel header)
-// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "0 credits left · See plans" is a link to /pricing; free pills stay enabled
-// AC5 Contract: quota 500 => no "N of M credits" text anywhere, every pill enabled
+// AC2 Contract: header text "N of M AI designs left" from GET /infographics/generations/usage/quota (location: panel header)
+// AC4 Contract: remaining 0 => paid pill (Generate a background) disabled, "No AI designs left · See plans" is a link to /pricing; free pills stay enabled
+// AC5 Contract: quota 500 => no "N of M AI designs" text anywhere, every pill enabled
 // AC6 Contract: typing "a Diwali backdrop" => Send shows "5 credits", no POST until Send is pressed
 // US-EDIT-058: the background now costs 5 credits (shared credit cost table); these expectations said 1 before.
+// US-EDIT-058 AC8: allowance texts say "AI designs", which is what the server counts until the credits migration;
+// these expectations said "credits" before.
 describe('US-EDIT-008 cost labels and monthly allowance', () => {
   const remount = async (response: () => Response | Promise<Response>) => {
     act(() => root.unmount()); node.remove();
@@ -387,22 +389,22 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
   };
   const quotaCalls = () => fetchMock.mock.calls.filter(([u]) => isQuotaUrl(u)).length;
 
-  it('AC1/AC2: the paid card carries 5 credits, free cards carry no cost, and the header reads "3 of 3 credits"', async () => {
+  it('AC1/AC2: the paid card carries 5 credits, free cards carry no cost, and the header reads "3 of 3 AI designs left"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 credits');
+    expect(node.textContent).toContain('3 of 3 AI designs left');
     expect(find('Design ideas from my listing')!.textContent).not.toMatch(/Free|credit/);
     expect(find('Generate a background')!.textContent).toContain('5 credits');
     expect(quotaCalls()).toBeGreaterThanOrEqual(1);
   });
-  it('AC2: shows the server numbers, not constants ("1 of 50 credits")', async () => {
+  it('AC2: shows the server numbers, not constants ("1 of 50 AI designs left")', async () => {
     await remount(() => quotaJson(1, 50));
-    expect(node.textContent).toContain('1 of 50 credits');
+    expect(node.textContent).toContain('1 of 50 AI designs left');
     expect(node.textContent).not.toContain('3 of 3');
   });
   it('AC4: 0 left disables the paid pill with a See plans link to /pricing; free pills stay enabled', async () => {
     await remount(() => quotaJson(0, 3));
     expect(find('Generate a background')!.disabled).toBe(true);
-    const link = Array.from(node.querySelectorAll('a')).find(a => /0 credits left/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
+    const link = Array.from(node.querySelectorAll('a')).find(a => /No AI designs left/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
     expect(link, 'See plans link').toBeDefined();
     expect(link!.getAttribute('href')).toBe('/pricing');
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
@@ -422,21 +424,21 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
     expect(node.textContent).not.toContain('See plans');
   });
   // AC2 (Codex round 3): unlimited plans report remaining = limit = -1.
-  it('AC2: an unlimited plan shows "Unlimited credits" and keeps paid actions enabled', async () => {
+  it('AC2: an unlimited plan shows "Unlimited AI designs" and keeps paid actions enabled', async () => {
     await remount(() => quotaJson(-1, -1));
-    expect(node.textContent).toContain('Unlimited credits');
+    expect(node.textContent).toContain('Unlimited AI designs');
     expect(node.textContent).not.toMatch(/-1 of -1/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC5: quota endpoint 500 => no count text, actions enabled', async () => {
     await remount(() => new Response('{"message":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
-    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ AI designs/);
     expect(find('Generate a background')!.disabled).toBe(false);
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
   });
   it('AC5: quota request that never answers => no count text, actions enabled', async () => {
     await remount(() => new Promise<Response>(() => {}));
-    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ AI designs/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC6: typing "a Diwali backdrop" puts "5 credits" on Send and starts nothing until Send', async () => {
@@ -718,7 +720,7 @@ describe('US-EDIT-008 PR #106 review', () => {
   });
   it('AC3: a completed paid run refetches quota and the header reads "2 of 3"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 credits');
+    expect(node.textContent).toContain('3 of 3 AI designs left');
     const before = quotaCount();
     quotaResponse = () => quotaJson(2, 3);
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background', data: { kind: 'background' } }, { type: 'done' }]));
@@ -726,7 +728,7 @@ describe('US-EDIT-008 PR #106 review', () => {
     send(); await flush();
     expect(posts()).toHaveLength(1);
     expect(quotaCount()).toBeGreaterThan(before);
-    expect(node.textContent).toContain('2 of 3 credits');
+    expect(node.textContent).toContain('2 of 3 AI designs left');
   });
   it('AC3 negative: a free completion (design-ideas) causes no extra quota fetch', async () => {
     await flush();
@@ -771,12 +773,12 @@ describe('US-EDIT-008 Codex round 2', () => {
 
   it('AC5: a refetch stalled past 1500 ms hides the header count; paid controls stay enabled', async () => {
     await remountWith(() => quotaJson(1, 3));
-    expect(node.textContent).toContain('1 of 3 credits');
+    expect(node.textContent).toContain('1 of 3 AI designs left');
     vi.useFakeTimers();
     quotaResponse = () => new Promise<Response>(() => {});
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-    expect(node.textContent).not.toMatch(/\d+ of \d+ credits/);
+    expect(node.textContent).not.toMatch(/\d+ of \d+ AI designs/);
     expect(find('Generate a background')!.disabled).toBe(false);
     type('a Diwali backdrop');
     expect(sendBtn().disabled).toBe(false);
@@ -789,11 +791,11 @@ describe('US-EDIT-008 Codex round 2', () => {
     quotaResponse = () => new Promise<Response>(r => { release = () => r(quotaJson(1, 3)); });
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    expect(node.textContent).toContain('1 of 3 credits');
+    expect(node.textContent).toContain('1 of 3 AI designs left');
     expect(find('Generate a background')!.disabled).toBe(false);
     release();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
-    expect(node.textContent).toContain('1 of 3 credits');
+    expect(node.textContent).toContain('1 of 3 AI designs left');
   });
 });
 
@@ -1198,7 +1200,7 @@ describe('M-EDIT-11 states match mockup E', () => {
     expect(titles).toEqual(['beta question']);
   });
 
-  it('a paid request with no credits left shows the Not enough credits card with See plans and Not now', async () => {
+  it('a paid request with no credits left shows the allowance-used-up card with See plans and Not now', async () => {
     act(() => root.unmount()); node.remove();
     quotaResponse = () => quotaJson(0, 3);
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -1208,7 +1210,7 @@ describe('M-EDIT-11 states match mockup E', () => {
     type('Generate a background of a garden');
     await flush();
     const card = node.querySelector('.v3-assistant-credits');
-    expect(card?.textContent).toContain('Not enough credits');
+    expect(card?.textContent).toContain("Your plan's AI allowance is used up");
     expect(card?.textContent).toContain('Your request is saved.');
     act(() => Array.from(card!.querySelectorAll('button')).find(b => b.textContent === 'Not now')!.click());
     expect(node.querySelector('.v3-assistant-credits')).toBeNull();
