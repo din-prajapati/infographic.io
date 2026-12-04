@@ -1,4 +1,7 @@
 // US-AI-015 T2 — Quick edit surface, exercised through <V3ElementToolbar> (AC1-AC4, AC6, AC7, AC9, AC10).
+// US-EDIT-056 (board C2-1): the popover's menus and prompt moved into the toolbar's ✦ AI mode — top actions, the
+// "Describe a change" box and "⋯ All AI actions" (grouped Wording / Language / Size). Results still show in the
+// `[data-v3-quick-edit]` box with Keep / Discard. The helpers below open AI mode; the contracts are unchanged.
 //
 // Implementation contract these tests pin (names are load-bearing):
 //  * V3ElementToolbar: one extra control, <button aria-label="Quick edit"> (exactly one selected element only).
@@ -25,6 +28,7 @@ import { resetAssistantSession, useV3Assistant } from '../../../../../hooks/useV
 import { createTextElement, createImageElement } from '../../../../../lib/canvasUtils';
 import { QUICK_EDIT_MENUS } from '../quick-edit/menus';
 import { ASSISTANT_CREDITS } from '@shared/assistant';
+import { resetToolbarMode } from '../quick-edit/toolbarMode';
 
 vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image: vi.fn() }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -42,10 +46,16 @@ const posts = () => fetchMock.mock.calls.filter(([, init]) => (init as RequestIn
 const bodyOf = (i: number) => JSON.parse((posts()[i][1] as RequestInit).body as string);
 const box = () => document.querySelector<HTMLElement>('[data-v3-quick-edit]');
 const labelled = (scope: ParentNode, label: string) => Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(b => b.getAttribute('aria-label') === label || b.textContent?.trim() === label);
-const toolbarButton = () => node.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Quick edit"]');
+const aiRadio = () => node.querySelector<HTMLButtonElement>('[role="radiogroup"][aria-label="Toolbar mode"] [role="radio"]:last-child');
+const aiBar = () => node.querySelector<HTMLElement>('[data-v3-ai-bar]');
 const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
-const openBox = async () => { await click(toolbarButton()!); expect(box()).not.toBeNull(); };
-const promptInput = () => box()!.querySelector<HTMLInputElement | HTMLTextAreaElement>('input[type="text"], textarea')!;
+const openBox = async () => { await click(aiRadio()!); expect(aiBar()).not.toBeNull(); };
+const promptInput = () => document.querySelector<HTMLInputElement>('[data-v3-ai-describe]')!;
+const allMenu = () => document.querySelector<HTMLElement>('[role="menu"][aria-label="All AI actions"]');
+const openAll = async () => { if (!allMenu()) await click(document.querySelector<HTMLButtonElement>('button[aria-label="All AI actions"]')!); };
+const group = (label: string) => document.querySelector<HTMLElement>(`[role="menu"][aria-label="All AI actions"] [role="group"][aria-label="${label}"]`);
+const pickAi = async (label: string) => { await openAll(); await click(menuItem(label)!); await flush(); };
+const submitTyped = async () => { await act(async () => { promptInput().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await flush(); };
 const typeInto = (value: string) => act(() => {
   const el = promptInput();
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -65,6 +75,7 @@ const bindElement = (slot: string) => useV3ListingStore.setState(s => ({ snapsho
 
 beforeEach(() => {
   resetAssistantSession();
+  resetToolbarMode();
   useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, bindings: {} } }));
   fetchMock = vi.fn(async () => sse([{ type: 'done' }]));
   vi.stubGlobal('fetch', fetchMock);
@@ -79,30 +90,30 @@ afterEach(() => { act(() => root.unmount()); node.remove(); document.body.innerH
 // AC1 / TC-07 Contract:
 //   Expected: Quick edit button present for exactly one selected element, absent for two
 //   Location: V3ElementToolbar role=toolbar
-describe('AC1 Quick edit button', () => {
-  it('shows for one selected element and opens the box with prompt input and a Run button with no cost (free)', async () => {
+describe('AC1 Quick edit in the toolbar\'s AI mode (US-EDIT-056)', () => {
+  it('one selected text has the Design | AI switch; AI mode shows the describe box and no result box until a run', async () => {
     mount();
-    expect(toolbarButton()).not.toBeNull();
+    expect(aiRadio()).not.toBeNull();
     expect(box()).toBeNull();
     await openBox();
-    expect(promptInput()).toBeTruthy();
-    const run = labelled(box()!, 'Run') ?? Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'));
-    expect(run?.textContent).toBe('Run');
+    expect(promptInput().placeholder).toBe('Describe a change…');
+    expect(box()).toBeNull();
+    expect(node.querySelector('button[aria-label="All AI actions"]')).not.toBeNull();
   });
 
   it('negative: hidden when two elements are selected', async () => {
     const other = createTextElement(10, 10, 'second');
     select([element.id, other.id], [element, other]);
     mount();
-    expect(toolbarButton()).toBeNull();
+    expect(aiRadio()).toBeNull();
     expect(box()).toBeNull();
   });
 
-  it('shows for a non-text single selection too (menus come from the registry; image has none yet)', async () => {
+  it('a single photo has the switch too', async () => {
     const image = createImageElement('photo');
     select([image.id], [image as never]);
     act(() => root.render(<V3ElementToolbar element={image} onEditImage={() => {}} />));
-    expect(toolbarButton()).not.toBeNull();
+    expect(aiRadio()).not.toBeNull();
   });
 });
 
@@ -110,19 +121,16 @@ describe('AC1 Quick edit button', () => {
 //   Expected: free text => Wording (Shorter, More premium, Warmer) + Language (हिन्दी, मराठी, ગુજરાતી, Hinglish); an option POSTs once at once
 describe('AC2 free text menus', () => {
   it('Wording and Language menus list their options', async () => {
-    mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!);
-    expect(['Shorter', 'More premium', 'Warmer'].map(l => !!menuItem(l))).toEqual([true, true, true]);
-    await escape(document.activeElement ?? document.body);
-    await click(labelled(box()!, 'Language')!);
-    expect(['हिन्दी', 'मराठी', 'ગુજરાતી', 'Hinglish'].map(l => !!menuItem(l))).toEqual([true, true, true, true]);
+    mount(); await openBox(); await openAll();
+    const labels = (name: string) => Array.from(group(name)!.querySelectorAll('[role="menuitem"]')).map(labelText);
+    expect(labels('Wording')).toEqual(['Shorter', 'More premium', 'Warmer']);
+    expect(labels('Language')).toEqual(['हिन्दी', 'मराठी', 'ગુજરાતી', 'Hinglish']);
   });
 
   it('a Wording option runs at once: exactly one POST, surface quick-edit, rewrite-text action for this element', async () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!);
-    await click(menuItem('Shorter')!); await flush();
+    await pickAi('Shorter');
     expect(posts()).toHaveLength(1);
     const body = bodyOf(0);
     expect(body.surface).toBe('quick-edit');
@@ -133,8 +141,7 @@ describe('AC2 free text menus', () => {
   it('a Language option runs at once with translate:<lang>', async () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Language')!);
-    await click(menuItem('Hinglish')!); await flush();
+    await pickAi('Hinglish');
     expect(posts()).toHaveLength(1);
     expect(bodyOf(0).request.args).toMatchObject({ targetId: element.id, tone: 'translate:Hinglish' });
   });
@@ -144,7 +151,7 @@ describe('AC2 free text menus', () => {
     typeInto('make it punchier');
     await flush();
     expect(posts()).toHaveLength(0);
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
     expect(posts()).toHaveLength(1);
     expect(bodyOf(0)).toMatchObject({ surface: 'quick-edit', request: { kind: 'message', text: 'make it punchier' } });
   });
@@ -153,7 +160,7 @@ describe('AC2 free text menus', () => {
   it('previews the variants inline and Keep commits one undo step', async () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Warmer')!); await flush();
+    await pickAi('Warmer');
     const card = document.querySelector('.v3-result-card');
     expect(card).not.toBeNull();
     expect(useV3ElementPreview.getState().preview?.patch).toEqual({ content: VARIANTS[0] });
@@ -168,7 +175,7 @@ describe('AC2 free text menus', () => {
   it('picking another variant previews it, still without committing', async () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Warmer')!); await flush();
+    await pickAi('Warmer');
     const options = document.querySelectorAll('.v3-result-card [role="group"] button');
     expect(options).toHaveLength(3);
     await click(options[2]);
@@ -182,12 +189,15 @@ describe('AC2 free text menus', () => {
 describe('AC3 linked fact guard', () => {
   beforeEach(() => { element = { ...element, content: '₹1.45 Cr' }; select([element.id], [element]); bindElement('property.price'); });
 
-  it('shows the listing copy and Open Listing, with no Wording or Language menu', async () => {
+  // US-EDIT-056 / C2-4: a linked fact shows style actions and "Change in Listing →"; wording is listed but disabled.
+  it('shows Fit to box and Change in Listing, with wording disabled and no Language menu', async () => {
     mount(); await openBox();
-    expect(box()!.textContent).toContain('₹1.45 Cr comes from your listing. I can change how it looks, not what it says.');
-    expect(labelled(box()!, 'Open Listing')).toBeTruthy();
-    expect(labelled(box()!, 'Wording')).toBeUndefined();
-    expect(labelled(box()!, 'Language')).toBeUndefined();
+    expect(Array.from(aiBar()!.querySelectorAll('.v3-ai-chip, .v3-ai-link')).map(b => b.textContent)).toEqual(['Fit to box', 'Change in Listing →']);
+    expect(promptInput().placeholder).toBe('Describe how it should look…');
+    await openAll();
+    expect(group('Size')).not.toBeNull();
+    expect(menuItem('Rewrite · linked to Listing')!.hasAttribute('disabled')).toBe(true);
+    expect(group('Language')).toBeNull();
   });
 
   it('negative: nothing is sent to the server just by opening the guard', async () => {
@@ -201,7 +211,7 @@ describe('AC3 linked fact guard', () => {
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'text', text: refusal }, { type: 'done' }]));
     mount(); await openBox();
     typeInto('make the price 95 lakh');
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
     expect(posts()).toHaveLength(1);
     expect(bodyOf(0).selection[0]).toMatchObject({ id: element.id, slot: 'property.price' });
     expect(bodyOf(0).selection[0].text).toBeUndefined();
@@ -214,7 +224,7 @@ describe('AC3 linked fact guard', () => {
   it('AC9: "make the price bigger" is sent to the server (style request), not refused by the UI', async () => {
     mount(); await openBox();
     typeInto('make the price bigger');
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
     expect(posts()).toHaveLength(1);
     expect(bodyOf(0).request).toMatchObject({ kind: 'message', text: 'make the price bigger' });
   });
@@ -227,10 +237,11 @@ describe('detached element is free text', () => {
     bindElement('property.price');
     useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, detached: [element.id] } }));
     mount(); await openBox();
-    expect(labelled(box()!, 'Wording')).toBeTruthy();
-    expect(labelled(box()!, 'Language')).toBeTruthy();
-    expect(labelled(box()!, 'Open Listing')).toBeUndefined();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    expect(aiBar()!.textContent).not.toContain('Change in Listing');
+    await openAll();
+    expect(group('Wording')).not.toBeNull();
+    expect(group('Language')).not.toBeNull();
+    await pickAi('Shorter');
     expect(bodyOf(0).selection).toEqual([{ id: element.id, type: 'text', text: ORIGINAL }]);
     expect(bodyOf(0).selection[0].slot).toBeUndefined();
   });
@@ -244,7 +255,7 @@ describe('linked style request renders the server response', () => {
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'text', text: QUESTION }, { type: 'done' }]));
     mount(); await openBox();
     typeInto('make the price bigger');
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
     expect(box()!.textContent).toContain(QUESTION);
     expect(document.body.textContent).not.toMatch(/come from Listing\. Change them/);
     expect(box()!.textContent).not.toMatch(/Change them in Listing/);
@@ -264,7 +275,9 @@ describe('positioning', () => {
       return { x: 100, y: top, left: 100, top, width: 300, height: h, right: 400, bottom: top + h, toJSON() {} } as DOMRect;
     });
     try {
-      mount(); await openBox();
+      // US-EDIT-056: the result box opens on a run (here a result), not when AI mode opens.
+      fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
+      mount(); await openBox(); await pickAi('Shorter');
       const el = box()!;
       const top = parseFloat(el.style.top);
       expect(Number.isFinite(top)).toBe(true);
@@ -281,7 +294,7 @@ describe('AC4 hand-over to the Assistant panel', () => {
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'handover', text: 'new background', actionId: 'generate-background' }, { type: 'done' }]));
     mount(); await openBox();
     typeInto('new background');
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
     expect(posts()).toHaveLength(1);
     expect(useV3Assistant.getState().open).toBe(true);
     expect(useV3Assistant.getState().draft).toBe('new background');
@@ -293,7 +306,7 @@ describe('AC4 hand-over to the Assistant panel', () => {
   it('negative: without a handover event the panel stays closed with an empty draft', async () => {
     mount(); await openBox();
     typeInto('make it shorter');
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
     expect(useV3Assistant.getState().open).toBe(false);
     expect(useV3Assistant.getState().draft).toBe('');
   });
@@ -304,7 +317,7 @@ describe('AC6 Escape and selection change', () => {
   const withPreview = async () => {
     fetchMock.mockImplementationOnce(async () => sse([RESULT, { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    await pickAi('Shorter');
     expect(useV3ElementPreview.getState().preview).not.toBeNull();
   };
 
@@ -317,10 +330,11 @@ describe('AC6 Escape and selection change', () => {
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
 
-  it('Escape in the empty prompt closes the box', async () => {
+  it('Escape in the empty describe box returns the toolbar to Design', async () => {
     mount(); await openBox();
     await escape(promptInput());
-    expect(box()).toBeNull();
+    expect(aiBar()).toBeNull();
+    expect(aiRadio()!.getAttribute('aria-checked')).toBe('false');
   });
 
   it('changing the selection closes the box and discards the preview', async () => {
@@ -340,7 +354,7 @@ describe('AC7 action error', () => {
   const runTyped = async () => {
     mount(); await openBox();
     typeInto('make it shorter please');
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
   };
   const unchanged = () => {
     expect(promptInput().value).toBe('make it shorter please');
@@ -388,7 +402,7 @@ describe('AC2 sends current full content as args.sourceText', () => {
     element = { ...element, content: live };
     select([element.id], [element]);
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    await pickAi('Shorter');
     expect(posts()).toHaveLength(1);
     expect(bodyOf(0).request.args.sourceText).toBe(live);
     expect(bodyOf(0).selection[0].text.length).toBeLessThanOrEqual(500);
@@ -403,7 +417,7 @@ describe('AC7 stalled rewrite', () => {
     typeInto('make it shorter please');
     fetchMock.mockImplementationOnce(async () => new Response(new ReadableStream({ start() { /* never enqueues, never closes */ } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
     vi.useFakeTimers();
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!);
+    await act(async () => { promptInput().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     await act(async () => { await vi.advanceTimersByTimeAsync(35_000); });
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(posts()).toHaveLength(1);
@@ -422,7 +436,7 @@ describe('message carries sourceText', () => {
   const runTyped = async () => {
     mount(); await openBox();
     typeInto('make it punchier'); await flush();
-    await click(Array.from(box()!.querySelectorAll('button')).find(b => b.textContent?.startsWith('Run'))!); await flush();
+    await submitTyped();
   };
   it('sends the current content (edited, over 500 chars) as request.sourceText', async () => {
     const long = 'Edited long wording. '.repeat(60);
@@ -450,7 +464,7 @@ describe('message carries sourceText', () => {
     it('menu path sends no request and shows the message', async () => {
       setup();
       mount(); await openBox();
-      await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+      await pickAi('Shorter');
       unchanged();
     });
     it('negative: exactly 5000 chars is still sent in full', async () => {
@@ -468,7 +482,7 @@ describe('AC7 error after variants', () => {
   const ERROR = "Couldn't rewrite this — try again";
   const runMenu = async () => {
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    await pickAi('Shorter');
   };
   const expectFailed = () => {
     expect(box()!.textContent).toContain(ERROR);
@@ -499,7 +513,7 @@ describe('AC1 per-option cost labels in Quick edit menus', () => {
     const old = table[id]; table[id] = value;
     try { await body(); } finally { table[id] = old; }
   };
-  const openMenu = async (label: string) => { await openBox(); await click(labelled(box()!, label)!); };
+  const openMenu = async (_group: string) => { await openBox(); await openAll(); };
 
   it('a free text menu option shows no cost label', async () => {
     mount(); await openMenu('Wording');
@@ -520,32 +534,24 @@ describe('AC1 per-option cost labels in Quick edit menus', () => {
   });
 });
 
-// M-EDIT-11 Screen I: split button caret, "/" and Ctrl+K.
-describe('M-EDIT-11 Quick edit split button', () => {
-  it('the caret lists Quick edit…, the common edits, Translate and Ask in Assistant; Shorter runs at once', async () => {
+// US-EDIT-056: the M-EDIT-11 split button (screen I) is gone; "/" and Ctrl+K switch the toolbar to AI instead.
+describe('US-EDIT-056 "/" and Ctrl+K', () => {
+  it('switch to AI mode and focus the describe box, but not while typing elsewhere', async () => {
     select([element.id]); mount(); await flush();
-    const caret = node.querySelector<HTMLButtonElement>('button[aria-label="Suggested edits"]')!;
-    await click(caret);
-    const labels = Array.from(document.querySelectorAll('.v3-quick-edit-caret-menu > [role="menuitem"], .v3-quick-edit-caret-menu .v3-quick-edit-sub > [role="menuitem"]')).map(labelText);
-    expect(labels.filter(label => !label?.startsWith('Again:'))).toEqual(['Quick edit…/', 'Shorter', 'More premium', 'Fit to box', 'Translate', 'Ask in Assistant→']);
-    await click(menuItem('Shorter')!);
-    await flush();
-    expect(posts()).toHaveLength(1);
-    expect(bodyOf(0).request).toMatchObject({ kind: 'action', actionId: 'rewrite-text', args: { tone: 'shorter' } });
-  });
-
-  it('"/" and Ctrl+K open Quick edit for the selected element, but not while typing', async () => {
-    select([element.id]); mount(); await flush();
+    expect(node.querySelector('.v3-quick-edit-split, button[aria-label="Suggested edits"]')).toBeNull();
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })); });
-    expect(box()).not.toBeNull();
-    await escape(box()!);
-    expect(box()).toBeNull();
+    await act(async () => { await new Promise(r => setTimeout(r, 40)); });
+    expect(aiBar()).not.toBeNull();
+    expect(document.activeElement).toBe(promptInput());
+    await escape(promptInput()); await flush();
+    expect(aiBar()).toBeNull();
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })); });
-    expect(box()).not.toBeNull();
-    await escape(box()!);
+    await flush();
+    expect(aiBar()).not.toBeNull();
+    await escape(promptInput()); await flush();
     const field = document.createElement('input'); document.body.append(field);
     await act(async () => { field.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })); });
-    expect(box()).toBeNull();
+    expect(aiBar()).toBeNull();
     field.remove();
   });
 });

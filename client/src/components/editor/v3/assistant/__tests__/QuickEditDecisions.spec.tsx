@@ -9,6 +9,7 @@ import { useV3ElementPreview } from '../../../../../hooks/useV3ElementPreview';
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { resetAssistantSession } from '../../../../../hooks/useV3Assistant';
 import { createImageElement, createTextElement } from '../../../../../lib/canvasUtils';
+import { resetToolbarMode } from '../quick-edit/toolbarMode';
 
 vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image: vi.fn() }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -26,8 +27,16 @@ const click = async (el: Element) => { await act(async () => { (el as HTMLElemen
 const labelText = (i: Element) => { const c = i.cloneNode(true) as Element; c.querySelectorAll('.v3-cost').forEach(e => e.remove()); return c.textContent?.trim(); };
 const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => labelText(i) === label);
 const mount = () => act(() => root.render(<V3ElementToolbar element={element as never} onEditImage={() => {}} />));
-const openBox = async () => { await click(document.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Quick edit"]')!); expect(box()).not.toBeNull(); };
-const choose = async (menu: string, option: string) => { await click(labelled(box()!, menu)!); await click(menuItem(option)!); await flush(); };
+const aiBar = () => document.querySelector<HTMLElement>('[data-v3-ai-bar]');
+// US-EDIT-056 (board C2-1): Quick edit lives in the toolbar's ✦ AI mode; options sit in "⋯ All AI actions", grouped.
+const openBox = async () => { await click(document.querySelector<HTMLButtonElement>('[role="radiogroup"][aria-label="Toolbar mode"] [role="radio"]:last-child')!); expect(aiBar()).not.toBeNull(); };
+const allMenu = () => document.querySelector<HTMLElement>('[role="menu"][aria-label="All AI actions"]');
+const openAll = async () => { if (!allMenu()) await click(document.querySelector<HTMLButtonElement>('button[aria-label="All AI actions"]')!); };
+const group = (label: string) => document.querySelector<HTMLElement>(`[role="menu"][aria-label="All AI actions"] [role="group"][aria-label="${label}"]`);
+const pickAi = async (label: string) => { await openAll(); await click(menuItem(label)!); await flush(); };
+const promptInput = () => document.querySelector<HTMLInputElement>('[data-v3-ai-describe]')!;
+const submitTyped = async () => { await act(async () => { promptInput().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await flush(); };
+const choose = async (_menu: string, option: string) => { await pickAi(option); };
 const decisions = () => fetchMock.mock.calls
   .filter(([url]) => String(url).includes('/assistant/runs/'))
   .map(([url, init]) => [(init as RequestInit).method, String(url).replace(/^.*\/assistant/, ''), JSON.parse((init as RequestInit).body as string)]);
@@ -36,6 +45,7 @@ const variants = (id: string) => ({ type: 'result', actionId: 'rewrite-text', da
 
 beforeEach(() => {
   resetAssistantSession();
+  resetToolbarMode();
   window.history.replaceState({}, '', '/editor?designId=d1');
   useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, bindings: {}, detached: [] } }));
   fetchMock = vi.fn(async (url: unknown) => String(url).includes('/assistant/runs/') ? json({ decision: 'kept' }) : sse([{ type: 'done' }]));
