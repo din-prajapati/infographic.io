@@ -34,7 +34,7 @@ requests on one element with a handoff to the Assistant panel, and move conversa
 | 3 | [US-EDIT-056](../stories/US-EDIT-056/STORY.md) | Design \| ✦ AI switch in one element toolbar (C2-1) | M | — | ✅ Done (milestone branch) |
 | 4 | [US-EDIT-057](../stories/US-EDIT-057/STORY.md) | Run on click, preview bar with options, Keep / Discard, hold B (C2-2) | M | 056 | ✅ Done (milestone branch) |
 | 5 | [US-EDIT-058](../stories/US-EDIT-058/STORY.md) | Paid confirm (generic, stubbed) with the credit cost table, linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | ✅ Done (milestone branch) |
-| 6 | US-EDIT-059 | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | 🔲 |
+| 6 | [US-EDIT-059](../stories/US-EDIT-059/STORY.md) | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | 🟡 In progress |
 | 7 | US-EDIT-060 | Ask → Assistant handoff, "Continued in Assistant" marker (C2-5) | S | 055, 059 | 🔲 |
 
 Story cards for 059–060 are written (STORY.md + TASKS.md) when each story starts.
