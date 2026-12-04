@@ -61,3 +61,8 @@
 .v3-ask-hintline{margin-left:auto;font-size:11px;color:var(--v3-muted)}
 .v3-ask-done{color:var(--v3-muted);font-size:12px}
 .v3-ask-card .v3-preview-bar{max-width:100%;white-space:normal;flex-wrap:wrap}
+.v3-ask-batch{bottom:62px;left:12px;width:min(380px,calc(100vw - 24px));padding:12px;white-space:normal}
+.v3-ask-batch .v3-preview-bar{white-space:normal;flex-wrap:wrap;max-width:100%}
+.v3-ask-batch-close{position:absolute;right:8px;top:8px;padding:4px!important;border:0!important;background:transparent}
+.v3-ask-batch-close svg{width:14px;height:14px}
+.v3-ask-batch .v3-activity-actions button{padding:3px 8px;font-size:12px}

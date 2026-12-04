@@ -62,9 +62,17 @@ export function AskCard({ ask }: { ask: Ask }) {
       const width = card.current?.getBoundingClientRect().width || 340;
       const height = card.current?.getBoundingClientRect().height || 320;
       if (!rect) { setPlace(previous => previous ?? { left: bounds.left + 12, top: bounds.top + 12 }); return; }
-      const right = rect.right + 14;
-      const left = right + width <= Math.min(bounds.right, window.innerWidth) - 8 ? right : Math.max(bounds.left + 8, rect.left - 14 - width);
-      const top = Math.max(bounds.top + 8, Math.min(rect.top, Math.min(bounds.bottom, window.innerHeight) - height - 8));
+      // Beside the element (right, else left); with no room on either side, below it (else above), never over it.
+      const maxRight = Math.min(bounds.right, window.innerWidth) - 8;
+      const maxBottom = Math.min(bounds.bottom, window.innerHeight) - 8;
+      const clampTop = (value: number) => Math.max(bounds.top + 8, Math.min(value, maxBottom - height));
+      let left: number, top: number;
+      if (rect.right + 14 + width <= maxRight) { left = rect.right + 14; top = clampTop(rect.top); }
+      else if (rect.left - 14 - width >= bounds.left + 8) { left = rect.left - 14 - width; top = clampTop(rect.top); }
+      else {
+        left = Math.max(bounds.left + 8, Math.min(rect.left, maxRight - width));
+        top = rect.bottom + 12 + height <= maxBottom ? rect.bottom + 12 : clampTop(rect.top - 12 - height);
+      }
       setPlace(previous => previous && previous.left === left && previous.top === top ? previous : { left, top });
     };
     measure();
