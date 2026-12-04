@@ -390,16 +390,16 @@ export function QuickEdit({ element, onOpenListing }: { element: CanvasElement; 
   return <>
     <span className="v3-quick-edit-split">
       <button ref={trigger} type="button" className="v3-quick-edit-trigger" aria-label="Quick edit" title="Quick edit (/ or Ctrl+K)" aria-haspopup="dialog" aria-expanded={open}
-        onClick={() => (open ? reset() : setOpen(true))}><Sparkles /><span className="v3-quick-edit-label" aria-hidden="true">Quick edit</span></button>
+        onClick={() => (open ? reset() : setOpen(true))}><Sparkles /></button>
       <button ref={caretRef} type="button" className="v3-quick-edit-caret" aria-label="Suggested edits" title="Suggested edits" aria-haspopup="menu" aria-expanded={!!caret}
         onClick={toggleCaret}><ChevronDown /></button>
     </span>
-    {lastOption && <button type="button" className="v3-quick-edit-last" title={`Again: ${optionLabel(lastOption)}`} onClick={() => runOption(lastOption)}>{optionLabel(lastOption)}</button>}
     {caret && host && createPortal(<div className="v3-quick-edit-caret-menu" role="menu" aria-label="Suggested edits" style={caret}
       onPointerDown={event => event.stopPropagation()}
       onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setCaret(null); caretRef.current?.focus(); } }}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== caretRef.current) setCaret(null); }}>
       <button type="button" role="menuitem" autoFocus onClick={() => openBox.current()}><span>Quick edit…</span><kbd>/</kbd></button>
+      {lastOption && <button type="button" role="menuitem" className="v3-quick-edit-last" onClick={() => pickFromCaret(lastOption)}><span>Again: {optionLabel(lastOption)}</span></button>}
       <div role="separator" />
       {caretOptions.map(option => <button key={option.label} type="button" role="menuitem" onClick={() => pickFromCaret(option)}>
         <span>{optionLabel(option)}</span>{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>)}

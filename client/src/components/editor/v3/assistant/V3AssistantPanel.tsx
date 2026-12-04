@@ -952,9 +952,10 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
         : historyGroups.map(group => <section key={group.label} aria-label={group.label} className="v3-assistant-history-group">
           <h3>{group.label}</h3>
           <ul>{group.items.map(conversation => <li key={conversation.id}>
-            <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}>
+            <button type="button" aria-current={conversation.id === activeId ? 'true' : undefined} onClick={() => choose(conversation.id)}
+              aria-label={conversation.title} aria-describedby={conversation.status || conversation.updatedAt ? `v3-history-sub-${conversation.id}` : undefined}>
               <span className="v3-assistant-history-title"><AssistantText text={conversation.title} /></span>
-              {(conversation.status || conversation.updatedAt) && <span className="v3-assistant-history-sub">{[conversation.status, ago(conversation.updatedAt)].filter(Boolean).join(' · ')}</span>}
+              {(conversation.status || conversation.updatedAt) && <span className="v3-assistant-history-sub" id={`v3-history-sub-${conversation.id}`}>{[conversation.status, ago(conversation.updatedAt)].filter(Boolean).join(' · ')}</span>}
             </button>
             <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
           </li>)}</ul>

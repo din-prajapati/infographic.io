@@ -31,13 +31,10 @@
 .v3-quick-edit .v3-result-options button{justify-content:flex-start;width:100%;min-height:38px;padding:8px 10px;border-radius:9px;text-align:left;white-space:normal;line-height:1.4}
 .v3-quick-edit .v3-quick-edit-link{justify-self:start;padding:0;min-height:0;border:0;background:transparent;color:var(--v3-accent);font-weight:600}
 .v3-quick-edit .v3-cost{font-size:11px;color:var(--v3-warn-ink)}
-/* M-EDIT-11 I: split button (Quick edit + suggested edits caret), last-used chip, caret menu. */
+/* M-EDIT-11 I: split button (Quick edit + suggested edits caret) and its menu; "Again" lives in the menu so the toolbar keeps its overflow budget. */
 .v3-quick-edit-split{display:inline-flex;align-items:stretch}
-.v3-editor .v3-element-toolbar .v3-quick-edit-split .v3-quick-edit-trigger{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 10px;border-radius:8px 0 0 8px}
 .v3-editor .v3-element-toolbar .v3-quick-edit-caret{display:inline-grid;place-items:center;width:24px;padding:0;border:1px solid var(--v3-accent);border-left-color:color-mix(in srgb,var(--v3-on-accent) 35%,var(--v3-accent));border-radius:0 8px 8px 0;background:var(--v3-accent);color:var(--v3-on-accent);cursor:pointer}
 .v3-quick-edit-caret svg{width:14px;height:14px}
-.v3-quick-edit-label{font-size:12px;font-weight:600;white-space:nowrap}
-.v3-editor .v3-element-toolbar .v3-quick-edit-last{margin-left:6px;height:28px;padding:0 10px;border:1px solid var(--v3-tint-border);border-radius:14px;background:var(--v3-tint);color:var(--v3-ink);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
 .v3-quick-edit-caret-menu{position:fixed;z-index:31;display:grid;gap:2px;width:240px;padding:6px;border:1px solid var(--v3-border);border-radius:12px;background:var(--v3-surface);color:var(--v3-ink);box-shadow:var(--v3-shadow);font-family:var(--v3-font);font-size:13px}
 .v3-quick-edit-caret-menu button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:32px;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .v3-quick-edit-caret-menu button:hover,.v3-quick-edit-caret-menu button:focus-visible{background:var(--v3-hover);outline:none}
@@ -46,5 +43,7 @@
 .v3-quick-edit-caret-menu [role=separator]{height:1px;margin:4px 2px;background:var(--v3-border)}
 .v3-quick-edit-sub [role=menu]{display:grid;gap:2px;padding-left:12px}
 .v3-quick-edit-caret-menu .v3-cost{font-size:11px;color:var(--v3-warn-ink)}
-/* Medium widths: icons only, no last-used chip, so the toolbar keeps its overflow budget. */
-@media(max-width:1279px){.v3-quick-edit-label,.v3-editor .v3-element-toolbar .v3-quick-edit-last{display:none}.v3-editor .v3-element-toolbar .v3-quick-edit-split .v3-quick-edit-trigger{padding:0 8px}}
+.v3-editor .v3-element-toolbar .v3-quick-edit-split .v3-quick-edit-trigger{border-radius:8px 0 0 8px}
+.v3-quick-edit-caret-menu .v3-quick-edit-last{color:var(--v3-accent);font-weight:600}
+/* Below 1280px the toolbar has no room for the caret: the icon alone (and / or Ctrl+K) opens Quick edit, as before. */
+@media(max-width:1279px){.v3-editor .v3-element-toolbar .v3-quick-edit-caret{display:none}.v3-editor .v3-element-toolbar .v3-quick-edit-split .v3-quick-edit-trigger{border-radius:8px}}
