@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import type { AssistantConversationDetail, AssistantConversationSummary } from '@shared/assistant';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { assistantConversationsApi } from '../../../../../lib/assistantApi';
 import { createConversationSync, type ConversationTransport, type ExportedThread } from '../conversationSync';
-import { getAsk, useV3Asks, type Ask, type AskMessage, type AskPart, type AskStatus } from './askStore';
+import { getAsk, setAskDesign, useV3Asks, type Ask, type AskMessage, type AskPart, type AskStatus } from './askStore';
 
 /**
  * US-EDIT-059 (ADR-005) — an Ask is stored as an `ask` conversation: created with its anchor on the first message, then
@@ -85,4 +87,26 @@ export async function loadAsks(designId: string, api: Pick<typeof assistantConve
     const known = new Set(state.asks.map(ask => ask.id));
     return { asks: [...loaded.filter(ask => !known.has(ask.id)), ...state.asks] };
   });
+}
+
+/**
+ * Follows the open design. Saving a new design keeps the Asks made on it while unsaved (their elements are still on the
+ * canvas) and stores them; any other change of design starts empty and loads that design's Asks.
+ */
+export function switchAskDesign(designId: string | null): void {
+  const state = useV3Asks.getState();
+  if (state.designId === designId) return;
+  const elements = new Set(useCanvasStore.getState().elements.map(element => element.id));
+  const carried = state.designId === null && designId !== null && state.asks.length > 0
+    && state.asks.every(ask => elements.has(ask.elementId));
+  if (carried) {
+    useV3Asks.setState({ designId });
+    for (const ask of state.asks) void persistAsk(ask.id);
+  } else {
+    setAskDesign(designId);
+  }
+  if (designId) void loadAsks(designId);
+}
+export function useAsksForDesign(designId: string | null): void {
+  useEffect(() => { switchAskDesign(designId); }, [designId]);
 }

@@ -17,6 +17,7 @@ import {V3ElementActionsMenu} from './V3ElementActionsMenu';
 import {QuickEdit} from './assistant/quick-edit/QuickEdit';
 import { setToolbarMode, useToolbarMode } from './assistant/quick-edit/toolbarMode';
 import { aiAvailable } from './assistant/quick-edit/aiActions';
+import { askOnElement, canAsk, ASK_SHORTCUT_LABEL } from './assistant/asks/askEntry';
 
 const Disabled = createContext(false);
 const fonts = ['Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Georgia', 'Times New Roman', 'Poppins', 'Playfair Display'];
@@ -28,6 +29,11 @@ const Divider = () => <span className="v3-toolbar-divider" aria-hidden="true"/>;
 interface ControlSize { width: number; priority: number }
 /** US-EDIT-056: the Design | ✦ AI switch with both labels (radiogroup padding included). */
 const FULL_MODE_SWITCH_WIDTH = 124;
+/**
+ * US-EDIT-059: the toolbar's ✦ Ask button shows only when there is room to spare. It is the first group to give way
+ * and is then hidden, not moved into More (Ctrl J and right-click › Ask Buildographic still open an Ask).
+ */
+const ASK_GROUP = 'ask';
 interface ResponsiveControls {
   overflow: Set<string>;
   container: HTMLElement | null;
@@ -57,7 +63,7 @@ function ToolbarGroup({ id, priority, children }: { id: string; priority: number
   }, [id, priority, measure, overflow]);
   useLayoutEffect(() => () => remove?.(id), [id, remove]);
   const content = <fieldset ref={ref} disabled={disabled} data-v3-toolbar-group={id} className="v3-toolbar-group">{children}</fieldset>;
-  return overflow ? createPortal(content, id.startsWith('common-') ? layout!.measurementContainer! : layout!.container!) : content;
+  return overflow ? createPortal(content, id.startsWith('common-') || id === ASK_GROUP ? layout!.measurementContainer! : layout!.container!) : content;
 }
 
 function ToolbarGroups({ prefix, children }: { prefix: string; children: ReactNode }) {
@@ -302,9 +308,11 @@ export function V3ElementToolbar({ element, onEditImage,onEditEffects,onBrowseEl
   // The Design | AI switch shows its labels only when everything else still fits beside the full-width switch;
   // otherwise both options are icons. A fixed estimate of the full width keeps this from flipping back and forth.
   const modeCompact = useMemo(() => {
-    const others = [...sizes].filter(([id]) => id !== 'mode').reduce((sum, [, size]) => sum + size.width + 3, 52);
+    const others = [...sizes].filter(([id]) => id !== 'mode' && id !== ASK_GROUP).reduce((sum, [, size]) => sum + size.width + 3, 52);
     return others + FULL_MODE_SWITCH_WIDTH + 3 > position.width;
   }, [sizes, position.width]);
+  // More holds formatting groups; a hidden ✦ Ask alone needs no More panel.
+  const morePanel = [...overflow].some(id => id !== ASK_GROUP);
   const responsive = useMemo(() => ({ overflow, container: overflowContainer ?? measurementContainer, measurementContainer, measure: measureGroup, remove: removeGroup }), [overflow, overflowContainer, measurementContainer, measureGroup, removeGroup]);
   useLayoutEffect(() => setPortal(ref.current?.closest<HTMLElement>('.v3-editor') ?? null), []);
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
@@ -372,11 +380,12 @@ export function V3ElementToolbar({ element, onEditImage,onEditEffects,onBrowseEl
     <button ref={node => { radios.current[1] = node; }} type="button" role="radio" aria-label="AI" title="AI (/)" aria-checked={showAi} tabIndex={showAi ? 0 : -1} onClick={() => chooseMode('ai', true)}><Sparkles aria-hidden="true"/><span className="v3-toolbar-mode-text">AI</span></button>
   </div></ToolbarGroup>;
   const nestedOverlay = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('.v3-element-popover,.v3-layer-menu');
-  return <Disabled.Provider value={disabled}><Responsive.Provider value={responsive}><Popover.Root open={overflow.size > 0 && overflowOpen} onOpenChange={open => { setOverflowOpen(open); if (!open) clearElementPreview(); }}><div ref={ref} role="toolbar" aria-label={selectedIds.length>1?'Selection actions':`${element.type} formatting`} className={`v3-element-toolbar${position.width < 180 ? ' v3-toolbar-link-compact' : ''}`} style={{ left: position.left, top: position.top, maxWidth: position.width }} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+  return <Disabled.Provider value={disabled}><Responsive.Provider value={responsive}><Popover.Root open={morePanel && overflowOpen} onOpenChange={open => { setOverflowOpen(open); if (!open) clearElementPreview(); }}><div ref={ref} role="toolbar" aria-label={selectedIds.length>1?'Selection actions':`${element.type} formatting`} className={`v3-element-toolbar${position.width < 180 ? ' v3-toolbar-link-compact' : ''}`} style={{ left: position.left, top: position.top, maxWidth: position.width }} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
     data-v3-toolbar-mode={showAi ? 'ai' : 'design'}
     onKeyDown={event => { if (showAi && event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); chooseMode('design', true); } }}>
     {modeSwitch}
+    {!showAi&&!disabled&&selectedIds.length===1&&canAsk(element)&&<ToolbarGroup id={ASK_GROUP} priority={1}><button type="button" className="v3-ask-button" aria-label="Ask Buildographic" title={`Ask Buildographic about this text (${ASK_SHORTCUT_LABEL})`} onClick={()=>askOnElement(element.id)}><span aria-hidden="true">✦</span><span>Ask</span><kbd aria-hidden="true">{ASK_SHORTCUT_LABEL}</kbd></button></ToolbarGroup>}
     {linkable&&!showAi&&<ToolbarGroup id="link" priority={60}><button type="button" className="v3-link-field" aria-label="Link field" title="Link field — open Template Fields" onClick={onLinkField}><Link2/><span>Link field</span></button></ToolbarGroup>}
-    {!showAi && selectedIds.length <= 1 && <fieldset disabled={disabled}>{element.type === 'text' ? <TextToolbar key={element.id} element={element}/> : element.type === 'shape' ? <ShapeToolbar key={element.id} element={element} onEditEffects={onEditEffects} onBrowseElements={onBrowseElements}/> : element.type === 'image' ? <ImageToolbar key={element.id} element={element} onEditImage={onEditImage} onBrowseElements={onBrowseElements}/> : <LineToolbar key={element.id} element={element}/>}</fieldset>}{ai&&<QuickEdit key={element.id} element={element} view={showAi ? 'bar' : 'headless'} barWidth={position.width - 130}/>}{!showAi&&<CommonActions element={element} more={overflow.size > 0 ? <Popover.Trigger asChild><button type="button" className="v3-toolbar-icon v3-formatting-more" aria-label="More formatting options" title="More formatting options"><MoreHorizontal/></button></Popover.Trigger> : <V3ElementActionsMenu label={`More ${element.type} options`}/>}/>}
-  </div><div hidden aria-hidden="true" className="v3-element-toolbar v3-toolbar-overflow-panel" ref={setMeasurementContainer}/>{overflow.size > 0 && <Popover.Portal container={portal}><Popover.Content ref={setOverflowContainer} role={overflowOpen ? "dialog" : "presentation"} aria-hidden={!overflowOpen} aria-label="More formatting options" className="v3-element-toolbar v3-toolbar-overflow-panel" sideOffset={8} collisionPadding={12} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} onInteractOutside={event => { if (nestedOverlay(event.target)) event.preventDefault(); }} onEscapeKeyDown={event => { if (event.target instanceof HTMLElement && event.target.closest('[data-v3-draft-dirty="true"]')) event.preventDefault(); }}><div className="v3-overflow-heading">More formatting options</div><V3ElementActionsMenu label={`More ${element.type} options`} inline onClose={()=>setOverflowOpen(false)}/></Popover.Content></Popover.Portal>}</Popover.Root></Responsive.Provider></Disabled.Provider>;
+    {!showAi && selectedIds.length <= 1 && <fieldset disabled={disabled}>{element.type === 'text' ? <TextToolbar key={element.id} element={element}/> : element.type === 'shape' ? <ShapeToolbar key={element.id} element={element} onEditEffects={onEditEffects} onBrowseElements={onBrowseElements}/> : element.type === 'image' ? <ImageToolbar key={element.id} element={element} onEditImage={onEditImage} onBrowseElements={onBrowseElements}/> : <LineToolbar key={element.id} element={element}/>}</fieldset>}{ai&&<QuickEdit key={element.id} element={element} view={showAi ? 'bar' : 'headless'} barWidth={position.width - 130}/>}{!showAi&&<CommonActions element={element} more={morePanel ? <Popover.Trigger asChild><button type="button" className="v3-toolbar-icon v3-formatting-more" aria-label="More formatting options" title="More formatting options"><MoreHorizontal/></button></Popover.Trigger> : <V3ElementActionsMenu label={`More ${element.type} options`}/>}/>}
+  </div><div hidden aria-hidden="true" className="v3-element-toolbar v3-toolbar-overflow-panel" ref={setMeasurementContainer}/>{morePanel && <Popover.Portal container={portal}><Popover.Content ref={setOverflowContainer} role={overflowOpen ? "dialog" : "presentation"} aria-hidden={!overflowOpen} aria-label="More formatting options" className="v3-element-toolbar v3-toolbar-overflow-panel" sideOffset={8} collisionPadding={12} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} onInteractOutside={event => { if (nestedOverlay(event.target)) event.preventDefault(); }} onEscapeKeyDown={event => { if (event.target instanceof HTMLElement && event.target.closest('[data-v3-draft-dirty="true"]')) event.preventDefault(); }}><div className="v3-overflow-heading">More formatting options</div><V3ElementActionsMenu label={`More ${element.type} options`} inline onClose={()=>setOverflowOpen(false)}/></Popover.Content></Popover.Portal>}</Popover.Root></Responsive.Provider></Disabled.Provider>;
 }
