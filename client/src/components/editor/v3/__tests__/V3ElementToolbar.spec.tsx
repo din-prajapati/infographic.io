@@ -96,7 +96,10 @@ describe('approved compact text toolbar', () => {
     expect(common).toEqual(['Lock','Duplicate','Delete',`More ${type} options`]);expect(node.querySelector('[aria-label="Open Layers sidebar"]')).toBeNull();
     const pointerData={button:0,ctrlKey:false,pointerType:'mouse'};
     await act(async()=>Simulate.pointerDown(node.querySelector(`[aria-label="More ${type} options"]`)!,pointerData));
-    expect([...document.querySelectorAll('[aria-label="Element actions"] [role="menuitem"]')].map(item=>item.textContent)).toEqual(['Copy','Paste','Duplicate','Delete','Bring forward','Send backward','Bring to front','Send to back','Hide','Lock']);
+    // US-EDIT-061 contract change: a text's ⋯ also ends with ✦ Ask Buildographic (reachable at any toolbar width).
+    const items=[...document.querySelectorAll('[aria-label="Element actions"] [role="menuitem"]')].map(item=>item.textContent);
+    expect(items.slice(0,10)).toEqual(['Copy','Paste','Duplicate','Delete','Bring forward','Send backward','Bring to front','Send to back','Hide','Lock']);
+    if(type==='text')expect(items.slice(10)).toEqual([expect.stringMatching(/^✦Ask Buildographic(Ctrl|⌘) J$/)]);else expect(items).toHaveLength(10);
   });
   // Contract: shape Effects routes to the sidebar callback instead of creating a local shadow popover.
   it('opens the shape Effects sidebar through the editor callback',async()=>{
