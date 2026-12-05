@@ -1,32 +1,50 @@
 import type { CanvasElement } from '../../../../../lib/canvasTypes';
+import { isValidElementPatch } from '../../../../../hooks/useV3ElementPreview';
 import { unavailableResult, type ResolvedResult, type ResultResolver } from './index';
 
 /**
  * US-EDIT-060 — wording results (`element-patches`) in the panel, so an Ask continued in the Assistant keeps its
- * preview there: each option previews on the canvas and Keep applies it. Only text content patches are accepted;
- * anything else (a photo re-centre, which needs the image's size) still reads "This isn't available yet".
+ * preview there: each option previews on the canvas and Keep applies it. US-EDIT-061: a weight step (`fontWeight`, from
+ * an Ask's Bolder / Lighter) is accepted too. Only `content` and `fontWeight` are taken, and a patch must pass the
+ * editor's patch validation; anything else (a photo re-centre, which needs the image's size) reads "This isn't
+ * available yet".
  */
+type Patch = { content?: string; fontWeight?: number };
+function readPatch(raw: unknown): Patch | null {
+  const value = raw as { content?: unknown; fontWeight?: unknown } | null;
+  const patch: Patch = {
+    ...(typeof value?.content === 'string' && value.content.trim() ? { content: value.content } : {}),
+    // CSS weights run 100–900; the shared patch validation does not bound fontWeight, so it is bounded here.
+    ...(typeof value?.fontWeight === 'number' && Number.isFinite(value.fontWeight) && value.fontWeight >= 100 && value.fontWeight <= 900 ? { fontWeight: value.fontWeight } : {}),
+  };
+  if (!Object.keys(patch).length) return null;
+  try { return isValidElementPatch(patch as Partial<CanvasElement>) ? patch : null; } catch { return null; }
+}
+
 export const resolveElementPatches: ResultResolver = (data: unknown): ResolvedResult => {
   const result = data as { kind?: unknown; variants?: unknown } | null;
   if (result?.kind !== 'element-patches' || !Array.isArray(result.variants)) return unavailableResult();
   const options = result.variants.flatMap((variant, index) => {
-    const patches = ((variant as { patches?: unknown } | null)?.patches ?? []) as { id?: unknown; patch?: { content?: unknown } }[];
-    const valid = Array.isArray(patches) ? patches.filter(item => typeof item?.id === 'string' && item.id && typeof item.patch?.content === 'string' && item.patch.content.trim()) : [];
+    const patches = ((variant as { patches?: unknown } | null)?.patches ?? []) as { id?: unknown; patch?: unknown }[];
+    const valid = (Array.isArray(patches) ? patches : []).flatMap(item => {
+      const patch = typeof item?.id === 'string' && item.id ? readPatch(item.patch) : null;
+      return patch ? [{ id: item.id as string, patch: patch as Partial<CanvasElement> }] : [];
+    });
     if (!valid.length) return [];
     const name = (variant as { name?: unknown }).name;
-    return [{
-      name: typeof name === 'string' && name ? name : `Option ${index + 1}`,
-      patches: valid.map(item => ({ id: item.id as string, patch: { content: item.patch!.content as string } as Partial<CanvasElement> })),
-    }];
+    return [{ name: typeof name === 'string' && name ? name : `Option ${index + 1}`, patches: valid }];
   });
   if (!options.length) return unavailableResult();
+  const all = options.flatMap(option => option.patches.map(item => item.patch as Patch));
+  const wording = all.some(patch => patch.content !== undefined);
+  const weight = all.some(patch => patch.fontWeight !== undefined);
   return {
     status: 'ready',
-    title: 'New wording',
+    title: weight && !wording ? 'Text weight' : weight ? 'New wording and weight' : 'New wording',
     candidates: options.map(option => ({ kind: 'patches' as const, patches: option.patches })),
     variants: options.map(option => ({ name: option.name })),
-    changed: ['wording'],
-    notTouched: ['font', 'colour', 'position'],
+    changed: [...(wording ? ['wording'] : []), ...(weight ? ['weight'] : [])],
+    notTouched: weight ? ['colour', 'position'] : ['font', 'colour', 'position'],
     costLabel: 'Free',
   };
 };

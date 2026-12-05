@@ -124,6 +124,11 @@ describe('ask card', () => {
     expect(runs()).toHaveLength(2);
     expect(preview()).toEqual({ content: VARIANTS[0], fontWeight: 500 });
     expect(card()!.textContent).toContain('changed weight only · free');
+    // US-EDIT-061: stored as an element-patches result with no run, so the panel can preview it after a handoff.
+    const step = api.append.mock.calls.map(call => call[1]).filter(body => body.role === 'assistant').at(-1);
+    expect(step.runId).toBeUndefined();
+    expect(step.parts[0]).toMatchObject({ type: 'tool-call', toolName: 'rewrite-text', result: { kind: 'element-patches', variants: [{ name: 'Bolder', patches: [{ id: 'headline', patch: { content: VARIANTS[0], fontWeight: 500 } }] }] } });
+    expect(card()!.textContent).toContain('weight 500');
   });
 
   it('AC5: Keep applies the option as one undo step, marks the Ask kept and closes the card', async () => {
