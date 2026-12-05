@@ -12,36 +12,36 @@ updated: 2026-12-05
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — follow-ups agreed after US-EDIT-060 (2026-12-05).
-- [ ] **Muscle** — Gate 1 green after US-EDIT-060.
-- [ ] **Map** — files below.
-- [ ] **Env** — Node only; `ScheduleModule` is already registered; no migration.
+- [x] **Brain** — follow-ups agreed after US-EDIT-060 (2026-12-05).
+- [x] **Muscle** — Gate 1 green after US-EDIT-060.
+- [x] **Map** — files below.
+- [x] **Env** — Node only; `ScheduleModule` is already registered; no migration.
 
 ## Tasks
 
 ### T1 — Ask always reachable
-- [ ] `V3ElementActionsMenu.tsx`: ✦ Ask Buildographic · Ctrl J for one text.
-- [ ] `QuickEdit.tsx`: ✦ Ask about this text in All AI actions.
-- [ ] Unit tests; pinned menu lists updated with a contract note.
+- [x] `V3ElementActionsMenu.tsx`: ✦ Ask Buildographic · Ctrl J for one text.
+- [x] `QuickEdit.tsx`: ✦ Ask about this text in All AI actions.
+- [x] Unit tests; pinned menu lists updated with a contract note.
 **Effort:** XS
 
 ### T2 — Bolder as an element change
-- [ ] `askRunner.ts`: Bolder / Lighter stored as an `element-patches` result with a `fontWeight` patch.
-- [ ] `askStore.ts`: options read `fontWeight`; the earlier `ask-style` part still reads.
-- [ ] `resolvers/elementPatches.ts`: accept `fontWeight`, validated.
-- [ ] Unit tests.
+- [x] `askRunner.ts`: Bolder / Lighter stored as an `element-patches` result with a `fontWeight` patch.
+- [x] `askStore.ts`: options read `fontWeight`; the earlier `ask-style` part still reads.
+- [x] `resolvers/elementPatches.ts`: accept `fontWeight`, validated.
+- [x] Unit tests.
 **Effort:** XS
 
 ### T3 — Discarded-Ask cleanup
-- [ ] `assistant-retention.ts`: `purgeDiscardedAsks(prisma, { apply, now })`.
-- [ ] `assistant-retention.service.ts`: daily `@Cron`, registered in `AssistantModule`.
-- [ ] `api/scripts/purge-discarded-asks.ts` + root npm script.
-- [ ] Unit tests.
+- [x] `assistant-retention.ts`: `purgeDiscardedAsks(prisma, { apply, now })`.
+- [x] `assistant-retention.service.ts`: daily `@Cron`, registered in `AssistantModule`.
+- [x] `api/scripts/purge-discarded-asks.ts` + root npm script.
+- [x] Unit tests.
 **Effort:** S
 
 ### T4 — ADR-005 accepted, gates
-- [ ] ADR status, retention note, contract follow-up; milestone follow-up list.
-- [ ] Gate 1; e2e.
+- [x] ADR status, retention note, contract follow-up; milestone follow-up list.
+- [x] Gate 1; e2e.
 **Effort:** XS
 
 ## File → Task Map
