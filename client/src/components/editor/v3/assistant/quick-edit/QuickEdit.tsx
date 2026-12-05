@@ -436,9 +436,10 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   keysRef.current = { keep, pickVariant, patch: currentPatch, index: result?.index ?? 0 };
   useEffect(() => {
     if (!hasPreview) return;
+    // Fields, menus and controls that use the arrow keys themselves (the Design | AI switch, tabs, sliders) keep them.
     const typing = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      return !!target?.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]:not([data-v3-quick-edit])');
+      return !!target?.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]:not([data-v3-quick-edit]), [role="radiogroup"], [role="radio"], [role="tab"], [role="slider"], [role="spinbutton"], [role="combobox"], [role="listbox"]');
     };
     const onDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event)) return;
@@ -459,9 +460,12 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       const patch = keysRef.current.patch();
       if (patch) previewElementPatch(element.id, patch);
     };
-    window.addEventListener('keydown', onDown);
+    // Capture phase: the editor's own window shortcuts (useV3EditorShortcuts) are registered first, so on a bubble
+    // listener ← → nudged the element (and wiped the preview) whenever focus was on the page, e.g. after a menu pick.
+    // Claiming the keys here first makes those shortcuts skip them (they ignore default-prevented events).
+    window.addEventListener('keydown', onDown, true);
     window.addEventListener('keyup', onUp);
-    return () => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); };
+    return () => { window.removeEventListener('keydown', onDown, true); window.removeEventListener('keyup', onUp); };
   }, [hasPreview, element.id]);
 
   const openListing = () => {

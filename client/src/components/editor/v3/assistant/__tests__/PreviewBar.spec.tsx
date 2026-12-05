@@ -11,6 +11,7 @@ import { resetAssistantSession } from '../../../../../hooks/useV3Assistant';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
 import { resetToolbarMode, setToolbarMode } from '../quick-edit/toolbarMode';
+import { useV3EditorShortcuts } from '../../../../../hooks/useV3EditorShortcuts';
 
 vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image: vi.fn() }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -72,6 +73,20 @@ describe('result', () => {
     expect(bar()!.textContent).toContain('Option 3 of 3');
     await key('ArrowLeft');
     expect(preview()?.patch).toEqual({ content: VARIANTS[1] });
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
+  });
+
+  // Contract: with the editor's own shortcuts mounted and focus on the page (as after a Translate ▾ or ⋯ pick),
+  // ← → flip options; they never nudge the element (x stays 100) or drop the preview.
+  it('TC-02b ← → from the page flip options instead of nudging the element', async () => {
+    function Editor() { useV3EditorShortcuts({ enabled: true }); return <V3ElementToolbar element={element} onEditImage={() => {}} />; }
+    act(() => root.render(<Editor />)); await click(chip('Shorter')); await flush();
+    await key('ArrowRight', 'keydown', document.body);
+    expect(preview()?.patch).toEqual({ content: VARIANTS[1] });
+    expect(bar()!.textContent).toContain('Option 2 of 3');
+    await key('ArrowLeft', 'keydown', document.body);
+    expect(preview()?.patch).toEqual({ content: VARIANTS[0] });
+    expect(stored().x).toBe(100);
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
 
