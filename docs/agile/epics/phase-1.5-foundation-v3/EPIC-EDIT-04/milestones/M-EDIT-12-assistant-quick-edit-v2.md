@@ -2,7 +2,7 @@
 title: M-EDIT-12-assistant-quick-edit-v2 — Quick edit v2, ✦ Ask and message storage
 type: milestone
 tags: [orion, milestone, phase-1.5, ai-assistant]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # M-EDIT-12-assistant-quick-edit-v2 — Quick edit v2, ✦ Ask and message storage
@@ -36,8 +36,9 @@ requests on one element with a handoff to the Assistant panel, and move conversa
 | 5 | [US-EDIT-058](../stories/US-EDIT-058/STORY.md) | Paid confirm (generic, stubbed) with the credit cost table, linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | ✅ Done (milestone branch) |
 | 6 | [US-EDIT-059](../stories/US-EDIT-059/STORY.md) | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | ✅ Done (milestone branch) |
 | 7 | [US-EDIT-060](../stories/US-EDIT-060/STORY.md) | Ask → Assistant handoff, "Continued in Assistant" marker (C2-5) | S | 055, 059 | ✅ Done (milestone branch) |
+| 8 | [US-EDIT-061](../stories/US-EDIT-061/STORY.md) | Ask follow-ups: Ask in ⋯ More and All AI actions, Bolder in the panel, discarded-Ask cleanup, ADR-005 accepted | S | 059, 060 | 🟡 In progress |
 
-Story cards for 059–060 are written (STORY.md + TASKS.md) when each story starts.
+Story cards for 059–061 are written (STORY.md + TASKS.md) when each story starts. US-EDIT-061 was added on 2026-12-05 for the follow-ups agreed after US-EDIT-060.
 
 ## Agreed scope additions (2026-12-04)
 
@@ -76,7 +77,7 @@ Story cards for 059–060 are written (STORY.md + TASKS.md) when each story star
 
 ## Acceptance
 
-- [x] All seven stories merged to the milestone branch with their ACs ticked
+- [ ] All eight stories merged to the milestone branch with their ACs ticked
 - [x] Gate 1 (`npm run check`, `npm run test:unit`) green on the last commit
 - [x] Assistant e2e specs green, updated where C2 replaces screens C and I
 - [ ] ADR-005 accepted
