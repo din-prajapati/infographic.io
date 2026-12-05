@@ -8,8 +8,9 @@ updated: 2026-12-05
 # M-EDIT-12-assistant-quick-edit-v2 — Quick edit v2, ✦ Ask and message storage
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🟡 In progress — started 2026-12-04
+> **Status:** 🟡 In review — started 2026-12-04, PR #114 opened 2026-12-05
 > **Milestone branch:** `feat/edit/m-12-assistant-quick-edit-v2` (stacked on `feat/edit/m-11-assistant-mockup-parity`, PR #113)
+> **PR:** #114 — merges after #111 → #112 → #113
 > **Decision record:** [ADR-005 — Assistant conversation storage](../../../../decisions/ADR-005-assistant-conversation-storage.md)
 > **Mockups:** design canvas page "V3 · Assistant", boards C2-1 … C2-7
 
@@ -64,6 +65,14 @@ Story cards for 059–061 are written (STORY.md + TASKS.md) when each story star
 - Free Asks will count toward the daily fair-use cap; enforcement belongs to the billing milestone, so the Ask run only
   needs its surface recorded (`ask`) for now.
 - US-EDIT-060 is unchanged: a handoff creates no run and charges nothing.
+
+## Fixes from manual testing (2026-12-05)
+
+- AI toolbar: one-box Describe field; ⋯ and Translate ▾ menus styled like the Design More menu (`b6e0ea0`)
+- Typed Describe-a-change requests: GPT-4o action id in `type` and invented tones no longer end in "unsupported" (`96e2a71`)
+- ← → after a menu pick switch options instead of nudging the element (`26d1c3f`)
+- Platform, Node 22: image uploads pass the magic-byte check on Windows (`3f872fc`); server boot reads the payment
+  factory across the BL-39 CommonJS scope (`764d545`, also on `hotfix/plat/node22-payment-factory-import` for `main`)
 
 ## Follow-ups recorded for later milestones (2026-12-05)
 
