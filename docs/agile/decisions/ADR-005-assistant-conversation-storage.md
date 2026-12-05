@@ -2,12 +2,12 @@
 title: "ADR-005: Assistant conversation storage — messages as rows, quick edits as runs"
 type: decision
 tags: [orion, adr, assistant, storage, prisma, privacy]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # ADR-005: Assistant conversation storage
 
-> **Status:** 🟡 Proposed
+> **Status:** ✅ Accepted — 2026-12-05 (product owner), after M-EDIT-12 built and tested every rule below
 > **Date:** 2026-12-04
 > **Deciders:** Dinesh (product owner)
 > **Scope:** how the V3 editor's AI features store conversations, messages and runs from M-EDIT-12 on.
@@ -111,14 +111,23 @@ Stay on **PostgreSQL via Prisma**. Message parts are **JSONB**. No NoSQL store.
 
 - **Kept Ask markers** sit behind a **Show asks** toggle in the canvas footer, off by default (the choice is remembered
   in the browser only). Open and written-not-run Asks always show; discarded Asks never do.
-- **Discarded Asks are retained 30 days**, then may be deleted. No cleanup job exists yet; when one is added it deletes
-  `surface = 'ask' AND status = 'discarded' AND updatedAt < now() - 30 days` (messages cascade). Until then they stay
-  hidden from every list the editor shows.
+- **Discarded Asks are retained 30 days**, then deleted: `surface = 'ask' AND status = 'discarded' AND updatedAt <
+  now() - 30 days` (messages cascade; discarding stamps `updatedAt`). US-EDIT-061 runs this daily at 03:17 UTC
+  (`AssistantRetentionService`) and by hand with `npm run assistant:purge-discarded-asks` (dry run unless `--apply`).
+  Until deleted they are hidden from every list the editor shows.
 - **"Run 3 asks"** stays as rule 9: one run per Ask, one after another, each charged and failing on its own. When any of
   them is paid, one confirm shows the total before anything runs.
+
+## Follow-up
+
+- **Contract step** (migration step 3), one release after M-EDIT-12 ships: drop the legacy full-thread
+  `PUT /assistant/conversations/:id`, the `thread` column and the read fallback, after running
+  `npm run backfill:assistant-messages -- --apply` in each environment. Recorded for the next milestone.
 
 ## Notes from implementation
 
 - US-EDIT-059: runs started from an Ask record `surface = 'ask'` (a string column; no migration) with the Ask's element.
   An Ask about the whole poster is handed over without a model call. Deleting a design deletes the caller's Asks on it
   (rule 5), in the same transaction as the design.
+- US-EDIT-061: an Ask's local Bolder / Lighter step is stored as the same `element-patches` result a wording run returns
+  (a `fontWeight` patch), so a handed-over Ask previews it in the panel.
