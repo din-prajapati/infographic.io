@@ -524,7 +524,9 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const toggleMenu = (kind: 'all' | 'translate') => {
     if (barMenu?.kind === kind) { setBarMenu(null); return; }
     const rect = (kind === 'all' ? allRef : translateRef).current?.getBoundingClientRect();
-    setBarMenu(rect ? { kind, left: Math.max(8, Math.min(rect.left, window.innerWidth - 268)), top: rect.bottom + 6 } : { kind, left: 12, top: 60 });
+    // ⋯ sits at the bar's end, so its menu ends at the button's right edge (as Design's More does); Translate ▾ starts at its left edge.
+    const start = rect ? (kind === 'all' ? rect.right - 260 : rect.left) : 12;
+    setBarMenu(rect ? { kind, left: Math.max(8, Math.min(start, window.innerWidth - 268)), top: rect.bottom + 6 } : { kind, left: 12, top: 60 });
   };
   const closeMenu = (focus = true) => {
     const kind = barMenu?.kind;
