@@ -145,7 +145,11 @@ export const textOf = (message: AskMessage) =>
 const dataPart = (message: AskMessage, name: string) =>
   message.content.find((part): part is Extract<AskPart, { type: 'data' }> => part.type === 'data' && part.name === name);
 
-/** The options a result message offers for this element: wording variants from the server, or a local weight step. */
+/**
+ * The options a result message offers for this element: wording variants from the server, or a local weight step
+ * (US-EDIT-061: stored as the same `element-patches` result with a `fontWeight` patch; the US-EDIT-059 `ask-style`
+ * part still reads). Only `content` and `fontWeight` are taken from a patch.
+ */
 export function optionsOf(message: AskMessage, elementId: string): AskOption[] {
   if (message.role !== 'assistant') return [];
   const style = dataPart(message, 'ask-style')?.data as { name?: unknown; patch?: unknown } | undefined;
@@ -154,14 +158,17 @@ export function optionsOf(message: AskMessage, elementId: string): AskOption[] {
   const list = (tool?.result as { kind?: unknown; variants?: unknown } | null | undefined);
   if (!tool || list?.kind !== 'element-patches' || !Array.isArray(list.variants)) return [];
   return list.variants.flatMap((variant, index): AskOption[] => {
-    const patch = (variant as { patches?: { id?: unknown; patch?: { content?: unknown } }[] } | null)?.patches?.find(item => item?.id === elementId)?.patch;
-    if (typeof patch?.content !== 'string' || !patch.content.trim()) return [];
+    const patch = (variant as { patches?: { id?: unknown; patch?: { content?: unknown; fontWeight?: unknown } }[] } | null)?.patches?.find(item => item?.id === elementId)?.patch;
+    const content = typeof patch?.content === 'string' && patch.content.trim() ? patch.content : undefined;
+    const fontWeight = typeof patch?.fontWeight === 'number' && Number.isFinite(patch.fontWeight) ? patch.fontWeight : undefined;
+    if (content === undefined && fontWeight === undefined) return [];
     const name = (variant as { name?: unknown }).name;
-    return [{ name: typeof name === 'string' && name ? name : `Option ${index + 1}`, patch: { content: patch.content } }];
+    return [{ name: typeof name === 'string' && name ? name : `Option ${index + 1}`, patch: { ...(content !== undefined ? { content } : {}), ...(fontWeight !== undefined ? { fontWeight } : {}) } }];
   });
 }
-/** What a result changed, for "changed wording only". */
-export const changedOf = (message: AskMessage) => dataPart(message, 'ask-style') ? 'weight' : 'wording';
+/** What a result changed, for "changed wording only": a weight step says weight. */
+export const changedOf = (message: AskMessage) =>
+  dataPart(message, 'ask-style') || dataPart(message, 'ask-step') ? 'weight' : 'wording';
 export const handoverOf = (message: AskMessage) =>
   message.role === 'assistant' ? dataPart(message, 'handover')?.data as { text?: string; actionId?: string } | undefined : undefined;
 export const errorOf = (message: AskMessage) =>

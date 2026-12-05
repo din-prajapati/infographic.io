@@ -101,7 +101,11 @@ export async function runAsk(askId: string, request: AskRequest, opts: { confirm
     const weight = nextFontWeight(base.fontWeight, request.direction);
     const content: AskPart[] = weight === null
       ? [{ type: 'text', text: request.direction === 'bolder' ? BOLDEST_NOTICE : LIGHTEST_NOTICE }]
-      : [{ type: 'data', name: 'ask-style', data: { name: request.label, patch: { ...(previewPatchOf(getAsk(askId)!) ?? {}), fontWeight: weight } } }, { type: 'data', name: 'ask-cost', data: { credits: 0 } }];
+      // US-EDIT-061: stored as the same element-patches result a wording run returns (carrying the previewed wording), so
+      // an Ask continued in the Assistant previews this step there too. Local and free: no run, no runId.
+      : [{ type: 'tool-call', toolCallId: `local-${request.direction}-${newAskMessageId().slice(2)}`, toolName: 'rewrite-text', args: {}, argsText: '{}',
+          result: { kind: 'element-patches', variants: [{ name: request.label, patches: [{ id: element.id, patch: { ...(previewPatchOf(getAsk(askId)!) ?? {}), fontWeight: weight } }] }] } },
+        { type: 'data', name: 'ask-step', data: { direction: request.direction } }, { type: 'data', name: 'ask-cost', data: { credits: 0 } }];
     addAskMessage(askId, { id: newAskMessageId(), role: 'assistant', content, createdAt: Date.now() });
     void persistAsk(askId);
     return weight === null ? 'failed' : 'done';
