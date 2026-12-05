@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import OpenAI from 'openai';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { ASSISTANT_ACTION_IDS } from '@shared/assistant';
+import { ASSISTANT_ACTION_IDS, REWRITE_TEXT_TONES } from '@shared/assistant';
 import type { AssistantContext } from './actions/registry';
 
 /**
@@ -22,11 +22,12 @@ Return ONLY a JSON object, one of:
 {"type":"action","actionId":"<id>","args":{...}}
 {"type":"question","text":"<one short clarification question>"}
 {"type":"refusal","text":"<short reason>"}
+"type" is always exactly "action", "question" or "refusal" — never an action id. The action id goes in "actionId".
 Allowed action ids: ${ASSISTANT_ACTION_IDS.join(', ')}.
 Always include "args" as an object; use {} when no argument applies.
 - design-ideas args: {"count"?: 1-4}
 - make-version args: {"instruction"?: "Open house"|"Sold"|"Price improved", "kind"?: "open-house"|"sold"|"price-improved", "time"?: string, "skip"?: boolean, "pendingPrice"?: string}
-- rewrite-text args: {"targetId"?: string, "instruction"?: string, "tone"?: string}
+- rewrite-text args: {"targetId"?: string, "instruction"?: string, "tone"?: ${REWRITE_TEXT_TONES.map(tone => `"${tone}"`).join(' | ')}} — set "tone" only when the request is exactly one of those; put any other wording in "instruction"
 - photo-adjust args: {"elementId"?: string, "adjustment"?: string, "subject"?: "home" | "face", "imageUrl"?: string}
 Photo corrections only re-frame or adjust light. Refuse requests to add/remove objects, stage furniture or change the camera angle. Never invent an imageUrl.
 - generate-background args: {"prompt"?: string}
