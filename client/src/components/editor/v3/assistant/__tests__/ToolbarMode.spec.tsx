@@ -203,3 +203,27 @@ describe('✦ Ask button', () => {
     expect(askButton()).toBeNull();
   });
 });
+
+// US-EDIT-061 AC2: AI mode's ⋯ All AI actions offers ✦ Ask about this text for a free text, just before the Assistant.
+describe('✦ Ask in All AI actions', () => {
+  const aiItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menu"][aria-label="All AI actions"] [role="menuitem"]'));
+  it('TC-ASK-03 a free text gets "✦ Ask about this text" before "Whole design? Ask Assistant"; it opens an Ask', async () => {
+    const { useV3Asks, resetAsks } = await import('../asks/askStore');
+    resetAsks();
+    const text = { ...createTextElement(0, 0, 'one'), name: 'Headline' };
+    select([text]); setToolbarMode('ai'); render(text); await flush();
+    await click(node.querySelector('button[aria-label="All AI actions"]')!);
+    const labels = aiItems().map(item => item.textContent);
+    expect(labels.at(-2)).toMatch(/^✦ Ask about this text(Ctrl|⌘) J$/);
+    expect(labels.at(-1)).toBe('Whole design? Ask Assistant→');
+    await click(aiItems().at(-2)!);
+    expect(useV3Asks.getState().asks.map(ask => ask.elementId)).toEqual([text.id]);
+    expect(document.querySelector('[role="menu"][aria-label="All AI actions"]')).toBeNull();
+  });
+  it('TC-ASK-04 a linked fact does not get it (its wording comes from Listing)', async () => {
+    const text = { ...createTextElement(0, 0, '₹1.45 Cr'), name: 'Price', slot: 'property.price' };
+    select([text]); setToolbarMode('ai'); render(text); await flush();
+    await click(node.querySelector('button[aria-label="All AI actions"]')!);
+    expect(aiItems().some(item => item.textContent?.includes('Ask about this text'))).toBe(false);
+  });
+});

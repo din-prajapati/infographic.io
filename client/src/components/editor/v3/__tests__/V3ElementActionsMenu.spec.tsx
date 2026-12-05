@@ -50,3 +50,35 @@ describe('US-EDIT-043 shared toolbar and layer menu',()=>{
    expect(useCanvasStore.getState().selectedElementIds).toEqual(['a']);
  });
 });
+
+// US-EDIT-061: the toolbar's ⋯ ends with ✦ Ask Buildographic for one text, so Ask is reachable at any toolbar width.
+// The Layers row menu (targetId) and other element types keep the exact list above.
+describe('US-EDIT-061 Ask in ⋯ More',()=>{
+ const askItem=()=>[...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(node=>node.textContent?.includes('Ask Buildographic'));
+ it('a single text gets Ask Buildographic last; choosing it opens an Ask on that text',async()=>{
+   const {createTextElement}=await import('../../../../lib/canvasUtils');
+   const {useV3Asks,resetAsks}=await import('../assistant/asks/askStore');
+   resetAsks();
+   const text={...createTextElement(0,0,'Spacious 3 BHK'),id:'t',name:'Headline',zIndex:3};
+   useCanvasStore.setState({elements:[text],selectedElementIds:['t'],clipboard:[],history:{past:[],future:[]}});
+   await act(async()=>root.render(<V3ElementActionsMenu label="More text options" inline/>));
+   const items=[...host.querySelectorAll('[role="menuitem"]')].map(node=>node.textContent);
+   expect(items.slice(0,10)).toEqual(['Copy','Paste','Duplicate','Delete','Bring forward','Send backward','Bring to front','Send to back','Hide','Lock']);
+   expect(items[10]).toMatch(/^✦Ask Buildographic(Ctrl|⌘) J$/);
+   await act(async()=>Simulate.click(askItem()!));
+   expect(useV3Asks.getState().asks.map(ask=>ask.elementId)).toEqual(['t']);
+   expect(useV3Asks.getState().openId).toBe(useV3Asks.getState().asks[0].id);
+ });
+ it('no Ask for a shape, a multi-selection or the Layers row menu',async()=>{
+   await act(async()=>root.render(<V3ElementActionsMenu label="More shape options" inline/>));
+   expect(askItem()).toBeUndefined();
+   const {createTextElement}=await import('../../../../lib/canvasUtils');
+   const text={...createTextElement(0,0,'x'),id:'t',name:'Headline',zIndex:3};
+   useCanvasStore.setState({elements:[text,useCanvasStore.getState().elements[0]],selectedElementIds:['t','a']});
+   await act(async()=>root.render(<V3ElementActionsMenu label="More text options" inline/>));
+   expect(askItem()).toBeUndefined();
+   useCanvasStore.setState({selectedElementIds:['t']});
+   await open('t');
+   expect(askItem()).toBeUndefined();
+ });
+});
