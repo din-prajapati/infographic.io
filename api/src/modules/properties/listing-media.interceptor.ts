@@ -1,4 +1,4 @@
-import { BadRequestException, CallHandler, ExecutionContext, FileTypeValidator, ForbiddenException, HttpException, Inject, Injectable, Logger, NestInterceptor, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, CallHandler, ExecutionContext, ForbiddenException, HttpException, Inject, Injectable, Logger, NestInterceptor, ServiceUnavailableException } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
@@ -8,6 +8,7 @@ import { createEmptyListing, validateListingRecord } from '@shared/listingWorkfl
 import { validateListingIdentity } from '@shared/listingIdentity';
 import { StorageService } from '../storage/services/storage.service';
 import { CreatePropertyDto, SaveListingProfileDto, UpdatePropertyDto } from './dto/property.dto';
+import { MagicBytesFileTypeValidator } from '../storage/magic-bytes-file-type.validator';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
@@ -56,7 +57,7 @@ export class ListingMediaInterceptor implements NestInterceptor {
     if (!errors.length) errors.push(...validateListingIdentity(full));
     if (errors.length) throw new BadRequestException(errors);
     if (files.length !== references.size || new Set(files.map(file => file.fieldname)).size !== files.length || files.some(file => !references.has(file.fieldname))) throw new BadRequestException('Every draft image must have exactly one uploaded file.');
-    const validator = new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif|avif)$/ });
+    const validator = new MagicBytesFileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif|avif)$/ });
     for (const file of files) {
       if (!EXTENSIONS[file.mimetype] || file.size > MAX_BYTES || !await validator.isValid(file)) throw new BadRequestException('Choose a JPEG, PNG, WebP, GIF or AVIF image smaller than 10 MB.');
     }
