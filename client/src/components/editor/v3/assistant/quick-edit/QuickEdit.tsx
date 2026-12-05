@@ -25,6 +25,7 @@ import { BOLDEST_NOTICE, LIGHTEST_NOTICE, nextFontWeight, styleDirectionOf } fro
 import { isPhotoOption, PHOTO_GUARD, PHOTO_ERROR, PHOTO_UPLOAD } from './menus/photo';
 import { fitTopActions, topActions } from './aiActions';
 import { PreviewBar, type PreviewBarProps, type PreviewBarState } from './PreviewBar';
+import { askOnElement, canAsk, ASK_SHORTCUT_LABEL } from '../asks/askEntry';
 import './v3-quick-edit.css';
 
 export const QUICK_EDIT_ERROR = "Couldn't rewrite this — try again";
@@ -594,6 +595,9 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
           <button type="button" role="menuitem" disabled aria-disabled="true" title="This text comes from your listing"><span>Rewrite · linked to Listing</span></button>
         </div>}
         <div role="separator" />
+        {/* US-EDIT-061: free-form words for this one text, as a ✦ Ask beside it. */}
+        {!linkedSlot && canAsk(element) && <button type="button" role="menuitem" onClick={() => { setBarMenu(null); reset(); askOnElement(element.id); }}>
+          <span><span className="v3-ask-glyph" aria-hidden="true">✦</span> Ask about this text</span><kbd aria-hidden="true">{ASK_SHORTCUT_LABEL}</kbd></button>}
         <button type="button" role="menuitem" autoFocus={menus.length === 0} onClick={askInAssistant}><span>Whole design? Ask Assistant</span><span aria-hidden="true">→</span></button>
       </>}
   </div>, host);

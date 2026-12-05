@@ -5,6 +5,7 @@ import {useCanvasStore} from '../../../hooks/useCanvasStore';
 import {clearElementPreview} from '../../../hooks/useV3ElementPreview';
 import {copyV3Selection,deleteV3Selection,duplicateV3Selection,pasteV3Clipboard,toggleV3SelectionLock} from '../../../lib/v3EditorActions';
 import {canMoveV3Layer,moveV3Layer,setV3LayerLocked,setV3LayerVisibility} from '../../../lib/v3LayerActions';
+import {askOnElement,canAsk,ASK_SHORTCUT_LABEL} from './assistant/asks/askEntry';
 import './v3-layers-panel.css';
 
 type Direction='forward'|'backward'|'front'|'back';
@@ -60,6 +61,9 @@ export function V3ElementActionsMenu({label,targetId,menuLabel='Element actions'
         if(current.selectedElementIds.length===1){const element=current.elements.find(item=>item.id===current.selectedElementIds[0]);return !!element&&setV3LayerLocked(element.id,!element.locked);}
         return toggleV3SelectionLock();
       })}>{lockLabel==='Unlock'?<Unlock/>:<Lock/>}<span>{lockLabel}</span></ElementActionItem>
+      {/* US-EDIT-061: the toolbar's ⋯ always reaches ✦ Ask for one text, whatever the toolbar width (not the Layers row menu). */}
+      {!targetId&&single&&canAsk(single)&&<>{inline?<div role="separator"/>:<DropdownMenu.Separator/>}
+        <ElementActionItem inline={inline} onSelect={()=>{const id=single.id;if(inline)onClose?.();else setOpen(false);askOnElement(id);}}><span className="v3-ask-glyph" aria-hidden="true">✦</span><span>Ask Buildographic</span><kbd className="v3-menu-kbd" aria-hidden="true">{ASK_SHORTCUT_LABEL}</kbd></ElementActionItem></>}
 </>;
   if(inline)return open?<div className="v3-layer-menu v3-inline-element-actions" role="menu" aria-label={menuLabel} onKeyDown={event=>{
     if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
