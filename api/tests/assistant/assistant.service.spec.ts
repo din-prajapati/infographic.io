@@ -736,4 +736,30 @@ describe('message sourceText', () => {
     expect(rejected).toBe(true);
     expect(registryProbe.calls).not.toContain('rewrite-text');
   });
+  // Contract: the router invents a tone outside REWRITE_TEXT_TONES ("friendly and inviting"). The typed words
+  // become the instruction (they reach the rewrite prompt) and the run never ends in error unsupported.
+  it('quick-edit: a router-invented tone is dropped and the typed words carry the rewrite', async () => {
+    const typed = 'Make it sound friendly and inviting';
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 't1', tone: 'friendly and inviting' } });
+    const events = await collect(await run({ ...msg(typed, { surface: 'quick-edit', selection: sel, request: { kind: 'message', text: typed, sourceText: SRC } }), designId: 'd1' }));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect(llm.streamText.mock.calls[0][0]).toContain(typed);
+    expect(events.find((e: any) => e.type === 'error')).toBeUndefined();
+  });
+  // Contract: GPT-4o's observed reply {"type":"rewrite-text","args":{...}} (action id in "type") routes to rewrite-text.
+  it('quick-edit: a reply with the action id in "type" still rewrites', async () => {
+    const typed = 'Make it sound friendly and inviting';
+    llm.route.mockResolvedValue({ type: 'rewrite-text', args: { targetId: 't1', instruction: typed } });
+    const events = await collect(await run({ ...msg(typed, { surface: 'quick-edit', selection: sel, request: { kind: 'message', text: typed, sourceText: SRC } }), designId: 'd1' }));
+    expect(registryProbe.calls).toContain('rewrite-text');
+    expect(llm.streamText.mock.calls[0][0]).toContain(typed);
+    expect(events.find((e: any) => e.type === 'error')).toBeUndefined();
+  });
+  // Contract: the same shape on a listing-fact change is still refused before any dispatch.
+  it('a reply with the action id in "type" still meets the listing refusal', async () => {
+    llm.route.mockResolvedValue({ type: 'rewrite-text', args: { targetId: 't1' } });
+    const events = await collect(await run({ ...msg('change the price to 1.2 Cr', { surface: 'quick-edit', selection: sel }), designId: 'd1' }));
+    expect(registryProbe.calls).not.toContain('rewrite-text');
+    expect(events.some((e: any) => e.type === 'text' && /listing/i.test(e.text))).toBe(true);
+  });
 });
