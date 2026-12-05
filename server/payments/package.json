@@ -2,6 +2,6 @@
   "name": "infographic-payment-providers",
   "version": "1.0.0",
   "private": true,
-  "//": "BL-39: type=commonjs so api/ (CommonJS, NestJS) can require the provider factory. This subtree is shared provider code — api/src/modules/payments/services/payments.service.ts is in fact its only importer; nothing in server/ outside this directory references it. server/index.ts itself must stay ESM because it uses import.meta.url, which is why the commonjs scope stops here rather than covering all of server/.",
+  "//": "BL-39: type=commonjs so api/ (CommonJS, NestJS) can require the provider factory. This subtree is shared provider code, imported by api/src/modules/payments/services/payments.service.ts (CommonJS) and by server/routes.ts (ESM). ESM cannot rely on named imports from this scope under tsx on Node 22, so routes.ts uses a namespace import with a default fallback; keep that pattern for any new ESM importer. server/index.ts itself must stay ESM because it uses import.meta.url, which is why the commonjs scope stops here rather than covering all of server/.",
   "type": "commonjs"
 }
