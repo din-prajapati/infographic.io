@@ -29,6 +29,8 @@ import { listingRefreshOnReopen } from '../../../lib/v3ListingWorkflow';
 import type { SavedProperty } from '@shared/listingWorkflow';
 import { V3AssistantPanel } from './assistant/V3AssistantPanel';
 import { closeAssistant, resetAssistantSession, toggleAssistant, useV3Assistant } from '../../../hooks/useV3Assistant';
+import { resetAsks } from './assistant/asks/askStore';
+import { useAsksForDesign } from './assistant/asks/askSync';
 import type { Template } from '../../ai-chat/types';
 import { V3Canvas } from './V3Canvas';
 import { V3TextInspector } from './V3TextInspector';
@@ -115,7 +117,13 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
   useEffect(()=>{if(!selectedImage)setImageEditing(false);},[selectedImage]);
   const [cloud,setCloud]=useState(false);
   const assistant=useV3Assistant(state=>state.open);
+  // US-EDIT-060: an Ask moved to the Assistant shows the Assistant tab, even with Template Fields open.
+  const handoffs=useV3Assistant(state=>state.handoffs);
+  useEffect(()=>{if(handoffs)setDockTab('assistant');},[handoffs]);
   useEffect(()=>()=>resetAssistantSession(),[]);
+  // US-EDIT-059: this design's ✦ Asks (loaded when a saved design opens; gone when the editor closes).
+  useAsksForDesign(designId??null);
+  useEffect(()=>()=>resetAsks(),[]);
   const emptyCanvas=useCanvasStore(state=>state.elements.length===0);
   const [assistantError,setAssistantError]=useState<string|null>(null);
   const [recoveryNotice,setRecoveryNotice]=useState(false);

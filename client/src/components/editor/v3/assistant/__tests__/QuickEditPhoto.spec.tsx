@@ -24,6 +24,7 @@ import { resetAssistantSession } from '../../../../../hooks/useV3Assistant';
 import { createImageElement } from '../../../../../lib/canvasUtils';
 import { brightenPatch, warmerPatch, focalPointToCrop } from '../../../../../lib/v3PhotoAdjust';
 import { QUICK_EDIT_MENUS } from '../quick-edit/menus';
+import { resetToolbarMode } from '../quick-edit/toolbarMode';
 
 vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image: vi.fn() }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -49,8 +50,16 @@ const labelText = (i: Element) => { const c = i.cloneNode(true) as Element; c.qu
 const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => labelText(i) === label);
 const mount = () => act(() => root.render(<V3ElementToolbar element={element} onEditImage={() => {}} />));
 const select = () => useCanvasStore.setState({ elements: [element as never], selectedElementIds: [element.id], history: { past: [], future: [] } });
-const openBox = async () => { await click(document.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Quick edit"]')!); expect(box()).not.toBeNull(); };
-const choose = async (menu: string, option: string) => { await click(labelled(box()!, menu)!); await click(menuItem(option)!); await flush(); };
+const aiBar = () => document.querySelector<HTMLElement>('[data-v3-ai-bar]');
+// US-EDIT-056 (board C2-1): Quick edit lives in the toolbar's ✦ AI mode; options sit in "⋯ All AI actions", grouped.
+const openBox = async () => { await click(document.querySelector<HTMLButtonElement>('[role="radiogroup"][aria-label="Toolbar mode"] [role="radio"]:last-child')!); expect(aiBar()).not.toBeNull(); };
+const allMenu = () => document.querySelector<HTMLElement>('[role="menu"][aria-label="All AI actions"]');
+const openAll = async () => { if (!allMenu()) await click(document.querySelector<HTMLButtonElement>('button[aria-label="All AI actions"]')!); };
+const group = (label: string) => document.querySelector<HTMLElement>(`[role="menu"][aria-label="All AI actions"] [role="group"][aria-label="${label}"]`);
+const pickAi = async (label: string) => { await openAll(); await click(menuItem(label)!); await flush(); };
+const promptInput = () => document.querySelector<HTMLInputElement>('[data-v3-ai-describe]')!;
+const submitTyped = async () => { await act(async () => { promptInput().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await flush(); };
+const choose = async (_menu: string, option: string) => { await pickAi(option); };
 const preview = () => useV3ElementPreview.getState().preview;
 const stored = () => useCanvasStore.getState().elements[0] as typeof element;
 const keepButton = () => labelled(box()!, 'Keep');
@@ -60,6 +69,7 @@ const expectedCrop = (focal: { x: number; y: number }) => focalPointToCrop(focal
 
 beforeEach(() => {
   resetAssistantSession();
+  resetToolbarMode();
   useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, bindings: {}, detached: [] } }));
   fetchMock = vi.fn(async () => sse([{ type: 'done' }]));
   vi.stubGlobal('fetch', fetchMock);
@@ -128,11 +138,12 @@ describe('AC1 Light', () => {
     expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
 
-  it('negative: icon (SVG) elements get no photo menus', async () => {
+  // US-EDIT-056: icons have no AI mode at all, so no photo actions can be reached.
+  it('negative: icon (SVG) elements get no AI mode and no photo menus', async () => {
     element = { ...element, icon: { id: 'house', color: '#000000', strokeWidth: 1, version: 1 } } as never; select();
-    mount(); await openBox();
-    expect(labelled(box()!, 'Light')).toBeUndefined();
-    expect(labelled(box()!, 'Framing')).toBeUndefined();
+    mount();
+    expect(document.querySelector('[role="radiogroup"][aria-label="Toolbar mode"]')).toBeNull();
+    expect(aiBar()).toBeNull();
   });
 });
 
@@ -159,8 +170,7 @@ describe('AC2 Framing', () => {
   it('agent.photo says "Re-centre on the face" and sends subject face', async () => {
     bind('agent.photo');
     fetchMock.mockImplementationOnce(async () => sse([focalResult({ x: 0.3, y: 0.3 }, 'face'), { type: 'done' }]));
-    mount(); await openBox();
-    await click(labelled(box()!, 'Framing')!);
+    mount(); await openBox(); await openAll();
     expect(menuItem('Re-centre on the home')).toBeUndefined();
     await click(menuItem('Re-centre on the face')!); await flush();
     expect(bodyOf(0).request.args).toMatchObject({ elementId: element.id, subject: 'face', imageUrl: HTTPS });
@@ -194,19 +204,20 @@ describe('AC2 Framing', () => {
 
 // AC3 Contract: a listing photo (linked image) shows the guard copy; a free image does not
 describe('AC3 listing photo guard', () => {
+  // US-EDIT-056: the Listing photo copy now heads the "⋯ All AI actions" list.
   it('shows the Listing photo copy and still offers Light and Framing', async () => {
     bind('property.heroImage');
-    mount(); await openBox();
-    expect(box()!.textContent).toContain(GUARD);
-    expect(labelled(box()!, 'Light')).toBeTruthy();
-    expect(labelled(box()!, 'Framing')).toBeTruthy();
+    mount(); await openBox(); await openAll();
+    expect(allMenu()!.textContent).toContain(GUARD);
+    expect(group('Light')).not.toBeNull();
+    expect(group('Framing')).not.toBeNull();
     expect(posts()).toHaveLength(0);
   });
 
   it('negative: a free image has no listing guard copy', async () => {
-    mount(); await openBox();
-    expect(box()!.textContent).not.toContain('Listing photo.');
-    expect(labelled(box()!, 'Light')).toBeTruthy();
+    mount(); await openBox(); await openAll();
+    expect(allMenu()!.textContent).not.toContain('Listing photo.');
+    expect(group('Light')).not.toBeNull();
   });
 });
 
@@ -215,8 +226,7 @@ describe('AC4 data: source', () => {
   beforeEach(() => { element = { ...element, src: 'data:image/png;base64,AAAA' }; select(); });
 
   it('explains the upload and sends nothing', async () => {
-    mount(); await openBox();
-    await click(labelled(box()!, 'Framing')!);
+    mount(); await openBox(); await openAll();
     const item = menuItem('Re-centre on the home');
     if (item) await click(item);
     await flush();

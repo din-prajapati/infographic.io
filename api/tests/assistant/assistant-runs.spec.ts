@@ -74,4 +74,34 @@ describe('AssistantRun record', () => {
     await expect(run(action({ designId: 'not-mine' }))).rejects.toBeInstanceOf(NotFoundException);
     expect(db.assistantRun.create).not.toHaveBeenCalled();
   });
+
+  // US-EDIT-054 AC7 (ADR-005 rule 2): a quick edit on exactly one element records it for History.
+  it('TC-06 a quick edit on one selected element records elementId; other runs do not', async () => {
+    const headline = { id: 'el-headline', type: 'text' };
+    const body = { id: 'el-body', type: 'text' };
+    await collect(await run(action({ designId: 'd1', surface: 'quick-edit', selection: [headline] })));
+    await collect(await run(action({ designId: 'd1', surface: 'quick-edit', selection: [headline, body] })));
+    await collect(await run(action({ designId: 'd1', surface: 'panel', selection: [headline] })));
+    const written = db.assistantRun.create.mock.calls.map(call => call[0].data);
+    expect(written[0].elementId).toBe('el-headline');
+    expect(written[1]).not.toHaveProperty('elementId');
+    expect(written[2]).not.toHaveProperty('elementId');
+  });
+
+  // US-EDIT-055 AC7: a quick edit records its preset from the fixed list, never typed text.
+  it('TC-07 a quick-edit preset records its variant; typed changes and panel runs record none', async () => {
+    const headline = { id: 'el-headline', type: 'text' };
+    const rewrite = (args: Record<string, unknown>) => ({ request: { kind: 'action', actionId: 'design-ideas', args }, selection: [headline], idempotencyKey: 'k3', surface: 'quick-edit', designId: 'd1' }) as any;
+    const tone = { ...rewrite({}), request: { kind: 'action', actionId: 'rewrite-text', args: { tone: 'translate:हिन्दी' } } };
+    const typed = { ...rewrite({}), request: { kind: 'message', text: 'Make it calmer' } };
+    for (const body of [tone, typed, { ...tone, surface: 'panel' }]) {
+      try { await collect(await run(body)); } catch { /* the run's own result does not matter here */ }
+    }
+    const written = db.assistantRun.create.mock.calls.map(call => call[0].data);
+    expect(written[0].variant).toBe('translate:हिन्दी');
+    expect(written[1]).not.toHaveProperty('variant');
+    expect(written[2]).not.toHaveProperty('variant');
+    expect(JSON.stringify(written)).not.toContain('calmer');
+  });
 });
+

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
-import { Link2, AlignCenter, AlignLeft, AlignRight, Bold, Italic, Minus, Plus, Underline, Strikethrough, List, ListOrdered, SlidersHorizontal, Replace, Square, Circle, CircleSlash, Triangle, Star, Sparkles, ArrowLeftRight, RotateCcw, Scan, Check, ChevronDown, Lock, Unlock, Copy, Trash2, MoreHorizontal } from 'lucide-react';
+import { Link2, AlignCenter, AlignLeft, AlignRight, Bold, Italic, Minus, Plus, Underline, Strikethrough, List, ListOrdered, SlidersHorizontal, Replace, Square, Circle, CircleSlash, Triangle, Star, Sparkles, ArrowLeftRight, RotateCcw, Scan, Check, ChevronDown, Lock, Unlock, Copy, Trash2, MoreHorizontal, Palette } from 'lucide-react';
 import type { CanvasElement, ImageElement, ShapeElement, TextElement, LineElement } from '../../../lib/canvasTypes';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { previewElementPatch, clearElementPreview } from '../../../hooks/useV3ElementPreview';
@@ -15,6 +15,9 @@ import {duplicateV3Selection,deleteV3Selection,toggleV3SelectionLock} from '../.
 import {propertyIconPatch} from '../../../lib/propertyIcons';
 import {V3ElementActionsMenu} from './V3ElementActionsMenu';
 import {QuickEdit} from './assistant/quick-edit/QuickEdit';
+import { setToolbarMode, useToolbarMode } from './assistant/quick-edit/toolbarMode';
+import { aiAvailable } from './assistant/quick-edit/aiActions';
+import { askOnElement, canAsk, ASK_SHORTCUT_LABEL } from './assistant/asks/askEntry';
 
 const Disabled = createContext(false);
 const fonts = ['Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Georgia', 'Times New Roman', 'Poppins', 'Playfair Display'];
@@ -24,6 +27,13 @@ type ElementPatch = Parameters<typeof commitElementPatch>[1];
 const Divider = () => <span className="v3-toolbar-divider" aria-hidden="true"/>;
 
 interface ControlSize { width: number; priority: number }
+/** US-EDIT-056: the Design | ✦ AI switch with both labels (radiogroup padding included). */
+const FULL_MODE_SWITCH_WIDTH = 124;
+/**
+ * US-EDIT-059: the toolbar's ✦ Ask button shows only when there is room to spare. It is the first group to give way
+ * and is then hidden, not moved into More (Ctrl J and right-click › Ask Buildographic still open an Ask).
+ */
+const ASK_GROUP = 'ask';
 interface ResponsiveControls {
   overflow: Set<string>;
   container: HTMLElement | null;
@@ -53,7 +63,7 @@ function ToolbarGroup({ id, priority, children }: { id: string; priority: number
   }, [id, priority, measure, overflow]);
   useLayoutEffect(() => () => remove?.(id), [id, remove]);
   const content = <fieldset ref={ref} disabled={disabled} data-v3-toolbar-group={id} className="v3-toolbar-group">{children}</fieldset>;
-  return overflow ? createPortal(content, id.startsWith('common-') ? layout!.measurementContainer! : layout!.container!) : content;
+  return overflow ? createPortal(content, id.startsWith('common-') || id === ASK_GROUP ? layout!.measurementContainer! : layout!.container!) : content;
 }
 
 function ToolbarGroups({ prefix, children }: { prefix: string; children: ReactNode }) {
@@ -284,15 +294,25 @@ export function V3ElementToolbar({ element, onEditImage,onEditEffects,onBrowseEl
     const groups = [...sizes];
     const total = groups.reduce((sum, [, size]) => sum + size.width + 3, 52);
     if (total <= position.width) return new Set<string>();
-    const pinned = sizes.get('link');
-    let available = Math.max(0, position.width - 52 - (pinned ? pinned.width + 3 : 0));
+    // Link field and the Design | ✦ AI switch never move into More.
+    const pinnedIds = ['link', 'mode'];
+    const pinnedWidth = pinnedIds.reduce((sum, id) => sum + (sizes.get(id) ? sizes.get(id)!.width + 3 : 0), 0);
+    let available = Math.max(0, position.width - 52 - pinnedWidth);
     const hidden = new Set<string>();
-    for (const [id, size] of groups.filter(([id]) => id !== 'link').sort((a, b) => b[1].priority - a[1].priority)) {
+    for (const [id, size] of groups.filter(([id]) => !pinnedIds.includes(id)).sort((a, b) => b[1].priority - a[1].priority)) {
       if (size.width + 3 <= available) available -= size.width + 3;
       else hidden.add(id);
     }
     return hidden;
   }, [sizes, position.width]);
+  // The Design | AI switch shows its labels only when everything else still fits beside the full-width switch;
+  // otherwise both options are icons. A fixed estimate of the full width keeps this from flipping back and forth.
+  const modeCompact = useMemo(() => {
+    const others = [...sizes].filter(([id]) => id !== 'mode' && id !== ASK_GROUP).reduce((sum, [, size]) => sum + size.width + 3, 52);
+    return others + FULL_MODE_SWITCH_WIDTH + 3 > position.width;
+  }, [sizes, position.width]);
+  // More holds formatting groups; a hidden ✦ Ask alone needs no More panel.
+  const morePanel = [...overflow].some(id => id !== ASK_GROUP);
   const responsive = useMemo(() => ({ overflow, container: overflowContainer ?? measurementContainer, measurementContainer, measure: measureGroup, remove: removeGroup }), [overflow, overflowContainer, measurementContainer, measureGroup, removeGroup]);
   useLayoutEffect(() => setPortal(ref.current?.closest<HTMLElement>('.v3-editor') ?? null), []);
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
@@ -319,9 +339,53 @@ export function V3ElementToolbar({ element, onEditImage,onEditEffects,onBrowseEl
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
   }, [element, zoom]);
+  // US-EDIT-056 (C2-1): one toolbar, two modes. AI mode exists for one text or photo; it opens in the last-used mode.
+  const mode = useToolbarMode();
+  const ai = !disabled && aiAvailable(element, selectedIds.length);
+  const showAi = ai && mode === 'ai';
+  const radios = useRef<(HTMLButtonElement | null)[]>([]);
+  const chooseMode = (next: 'design' | 'ai', focus = false) => {
+    setToolbarMode(next);
+    if (!focus) return;
+    requestAnimationFrame(() => {
+      // Only if focus has not moved on meanwhile (a fast click on ⋯ or a chip must keep its menu or focus).
+      const active = document.activeElement;
+      if (active && active !== document.body && !ref.current?.querySelector('[role="radiogroup"]')?.contains(active)) return;
+      (next === 'ai' ? ref.current?.querySelector<HTMLInputElement>('[data-v3-ai-describe]') : radios.current[0])?.focus();
+    });
+  };
+  // "/" (or Ctrl/Cmd+K) switches to AI and puts the cursor in "Describe a change…", never while typing elsewhere.
+  useEffect(() => {
+    if (!ai) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (event.defaultPrevented || target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+      const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const commandK = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k';
+      if (!slash && !commandK) return;
+      event.preventDefault();
+      chooseMode('ai', true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ai]);
+  const modeSwitch = ai && <ToolbarGroup id="mode" priority={200}><div role="radiogroup" aria-label="Toolbar mode" className={`v3-toolbar-mode${modeCompact ? ' v3-toolbar-mode--compact' : ''}`}
+    onKeyDown={event => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      chooseMode(showAi ? 'design' : 'ai', false);
+      requestAnimationFrame(() => radios.current[showAi ? 0 : 1]?.focus());
+    }}>
+    <button ref={node => { radios.current[0] = node; }} type="button" role="radio" aria-label="Design" title="Design" aria-checked={!showAi} tabIndex={showAi ? -1 : 0} onClick={() => chooseMode('design')}><Palette aria-hidden="true" className="v3-toolbar-mode-icon"/><span className="v3-toolbar-mode-text">Design</span></button>
+    <button ref={node => { radios.current[1] = node; }} type="button" role="radio" aria-label="AI" title="AI (/)" aria-checked={showAi} tabIndex={showAi ? 0 : -1} onClick={() => chooseMode('ai', true)}><Sparkles aria-hidden="true"/><span className="v3-toolbar-mode-text">AI</span></button>
+  </div></ToolbarGroup>;
   const nestedOverlay = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('.v3-element-popover,.v3-layer-menu');
-  return <Disabled.Provider value={disabled}><Responsive.Provider value={responsive}><Popover.Root open={overflow.size > 0 && overflowOpen} onOpenChange={open => { setOverflowOpen(open); if (!open) clearElementPreview(); }}><div ref={ref} role="toolbar" aria-label={selectedIds.length>1?'Selection actions':`${element.type} formatting`} className={`v3-element-toolbar${position.width < 180 ? ' v3-toolbar-link-compact' : ''}`} style={{ left: position.left, top: position.top, maxWidth: position.width }} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-    {linkable&&<ToolbarGroup id="link" priority={60}><button type="button" className="v3-link-field" aria-label="Link field" title="Link field — open Template Fields" onClick={onLinkField}><Link2/><span>Link field</span></button></ToolbarGroup>}
-    {selectedIds.length <= 1 && <fieldset disabled={disabled}>{element.type === 'text' ? <TextToolbar key={element.id} element={element}/> : element.type === 'shape' ? <ShapeToolbar key={element.id} element={element} onEditEffects={onEditEffects} onBrowseElements={onBrowseElements}/> : element.type === 'image' ? <ImageToolbar key={element.id} element={element} onEditImage={onEditImage} onBrowseElements={onBrowseElements}/> : <LineToolbar key={element.id} element={element}/>}</fieldset>}{selectedIds.length===1&&<ToolbarGroup id="quick-edit" priority={130}><QuickEdit key={element.id} element={element}/></ToolbarGroup>}<CommonActions element={element} more={overflow.size > 0 ? <Popover.Trigger asChild><button type="button" className="v3-toolbar-icon v3-formatting-more" aria-label="More formatting options" title="More formatting options"><MoreHorizontal/></button></Popover.Trigger> : <V3ElementActionsMenu label={`More ${element.type} options`}/>}/>
-  </div><div hidden aria-hidden="true" className="v3-element-toolbar v3-toolbar-overflow-panel" ref={setMeasurementContainer}/>{overflow.size > 0 && <Popover.Portal container={portal}><Popover.Content ref={setOverflowContainer} role={overflowOpen ? "dialog" : "presentation"} aria-hidden={!overflowOpen} aria-label="More formatting options" className="v3-element-toolbar v3-toolbar-overflow-panel" sideOffset={8} collisionPadding={12} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} onInteractOutside={event => { if (nestedOverlay(event.target)) event.preventDefault(); }} onEscapeKeyDown={event => { if (event.target instanceof HTMLElement && event.target.closest('[data-v3-draft-dirty="true"]')) event.preventDefault(); }}><div className="v3-overflow-heading">More formatting options</div><V3ElementActionsMenu label={`More ${element.type} options`} inline onClose={()=>setOverflowOpen(false)}/></Popover.Content></Popover.Portal>}</Popover.Root></Responsive.Provider></Disabled.Provider>;
+  return <Disabled.Provider value={disabled}><Responsive.Provider value={responsive}><Popover.Root open={morePanel && overflowOpen} onOpenChange={open => { setOverflowOpen(open); if (!open) clearElementPreview(); }}><div ref={ref} role="toolbar" aria-label={selectedIds.length>1?'Selection actions':`${element.type} formatting`} className={`v3-element-toolbar${position.width < 180 ? ' v3-toolbar-link-compact' : ''}`} style={{ left: position.left, top: position.top, maxWidth: position.width }} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+    data-v3-toolbar-mode={showAi ? 'ai' : 'design'}
+    onKeyDown={event => { if (showAi && event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); chooseMode('design', true); } }}>
+    {modeSwitch}
+    {!showAi&&!disabled&&selectedIds.length===1&&canAsk(element)&&<ToolbarGroup id={ASK_GROUP} priority={1}><button type="button" className="v3-ask-button" aria-label="Ask Buildographic" title={`Ask Buildographic about this text (${ASK_SHORTCUT_LABEL})`} onClick={()=>askOnElement(element.id)}><span aria-hidden="true">✦</span><span>Ask</span><kbd aria-hidden="true">{ASK_SHORTCUT_LABEL}</kbd></button></ToolbarGroup>}
+    {linkable&&!showAi&&<ToolbarGroup id="link" priority={60}><button type="button" className="v3-link-field" aria-label="Link field" title="Link field — open Template Fields" onClick={onLinkField}><Link2/><span>Link field</span></button></ToolbarGroup>}
+    {!showAi && selectedIds.length <= 1 && <fieldset disabled={disabled}>{element.type === 'text' ? <TextToolbar key={element.id} element={element}/> : element.type === 'shape' ? <ShapeToolbar key={element.id} element={element} onEditEffects={onEditEffects} onBrowseElements={onBrowseElements}/> : element.type === 'image' ? <ImageToolbar key={element.id} element={element} onEditImage={onEditImage} onBrowseElements={onBrowseElements}/> : <LineToolbar key={element.id} element={element}/>}</fieldset>}{ai&&<QuickEdit key={element.id} element={element} view={showAi ? 'bar' : 'headless'} barWidth={position.width - 130}/>}{!showAi&&<CommonActions element={element} more={morePanel ? <Popover.Trigger asChild><button type="button" className="v3-toolbar-icon v3-formatting-more" aria-label="More formatting options" title="More formatting options"><MoreHorizontal/></button></Popover.Trigger> : <V3ElementActionsMenu label={`More ${element.type} options`}/>}/>}
+  </div><div hidden aria-hidden="true" className="v3-element-toolbar v3-toolbar-overflow-panel" ref={setMeasurementContainer}/>{morePanel && <Popover.Portal container={portal}><Popover.Content ref={setOverflowContainer} role={overflowOpen ? "dialog" : "presentation"} aria-hidden={!overflowOpen} aria-label="More formatting options" className="v3-element-toolbar v3-toolbar-overflow-panel" sideOffset={8} collisionPadding={12} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} onInteractOutside={event => { if (nestedOverlay(event.target)) event.preventDefault(); }} onEscapeKeyDown={event => { if (event.target instanceof HTMLElement && event.target.closest('[data-v3-draft-dirty="true"]')) event.preventDefault(); }}><div className="v3-overflow-heading">More formatting options</div><V3ElementActionsMenu label={`More ${element.type} options`} inline onClose={()=>setOverflowOpen(false)}/></Popover.Content></Popover.Portal>}</Popover.Root></Responsive.Provider></Disabled.Provider>;
 }

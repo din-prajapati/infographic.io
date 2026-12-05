@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
@@ -20,6 +20,7 @@ import { ASSISTANT_MENTION_MAX } from '@shared/assistant';
 import { canAddMention, defaultRole, FACTS_LABEL, insertMention, MENTION_SEARCH_HINT, MENTION_SECTIONS, mentionOptions, mentionQueryAt, mentionSection, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
 import { SkillsMenu, type SkillEntry, type SkillsTab } from './SkillsMenu';
+import { ALLOWANCE_USED_UP } from './quick-edit/PreviewBar';
 import { favouriteSkills, noteSkillUsed, recentSkills, toggleFavouriteSkill } from './skillPrefs';
 import { ResultCard } from './ResultCard';
 import { AssistantIcon } from './AssistantIcon';
@@ -29,8 +30,10 @@ import { setAssistantActivity } from './assistantActivity';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { setConversationStatus } from '../../../../hooks/useV3Assistant';
-import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, useV3Assistant } from '../../../../hooks/useV3Assistant';
-import { assistantConversationsApi, type SaveConversationBody } from '../../../../lib/assistantApi';
+import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, takeAssistantHandoff, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import { assistantConversationsApi } from '../../../../lib/assistantApi';
+import { createConversationSync, fromServerMessages, type ExportedThread } from './conversationSync';
+import { QuickEditsHistory } from './QuickEditsHistory';
 import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
@@ -549,6 +552,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   useEffect(() => () => setAssistantActivity(false, ''), []);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
+  // US-EDIT-055 (C2-6): History shows chats and quick edits; quick edits are runs, never conversations (ADR-005).
+  const [historyTab, setHistoryTab] = useState<'all' | 'chats' | 'quick'>('all');
   const historyMatches = conversations.filter(conversation => conversation.title.toLowerCase().includes(historyQuery.trim().toLowerCase()));
   const historyGroups = [
     { label: 'Today', items: historyMatches.filter(conversation => !conversation.updatedAt || isToday(conversation.updatedAt)) },
@@ -589,19 +594,19 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   // Built-in skills: the server recipes, plus editor-side ones (headline translations, export check) and what is coming.
   const skillHeadline = useCanvasStore(state => { void state.elements; return headlineElementId(); });
   const serverEntries: SkillEntry[] = SKILLS.map(skill => ({ id: skill.id, name: skill.name, description: skill.description, group: skill.group,
-    steps: skill.steps, version: skill.version, available: true,
+    steps: skill.steps, version: skill.version, available: true, effect: skill.effect,
     needs: skill.inputs.length ? skill.inputs.map(input => input.label.replace(/\?$/, '')).join(', ') : 'Your listing facts',
     cost: isPaidAction(skill.action.actionId) ? costLabelFor(skill.action.actionId) : 'Free' }));
   const localEntries: SkillEntry[] = [
     ...(skillHeadline ? TRANSLATIONS.map(([name]) => ({ id: `headline-${name.toLowerCase()}`, name: `Headline in ${name}`, description: `Rewrites the headline in ${name}`,
-      group: 'copy' as const, steps: ['Read the headline', `Write it in ${name}`, 'Preview options'], version: 1, available: true, needs: 'A headline on the design', cost: costLabelFor('rewrite-text') })) : []),
+      group: 'copy' as const, steps: ['Read the headline', `Write it in ${name}`, 'Preview options'], version: 1, available: true, needs: 'A headline on the design', cost: costLabelFor('rewrite-text'), effect: 'changes-design' as const })) : []),
     ...(!emptyCanvas ? [{ id: 'fix-before-export', name: 'Fix before export', description: 'Lists what to fix before you export, each with its fix', group: 'quality' as const,
-      steps: ['Check the design', 'List the fixes'], version: 1, available: true, needs: 'This design', cost: 'Free' }] : []),
+      steps: ['Check the design', 'List the fixes'], version: 1, available: true, needs: 'This design', cost: 'Free', effect: 'none' as const }] : []),
   ];
   const unavailableSkills: SkillEntry[] = [
-    { id: 'whatsapp-caption', name: 'WhatsApp caption', description: 'A caption to share this design', group: 'copy', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
-    { id: 'festival-greeting', name: 'Festival greeting', description: 'A seasonal greeting from your brand', group: 'seasonal', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free' },
-    { id: 'listing-kit', name: 'Listing kit', description: 'Flyer, story and post in one go', group: 'lifecycle', steps: [], version: 1, available: false, note: 'In AI Studio', needs: '', cost: 'Free' },
+    { id: 'whatsapp-caption', name: 'WhatsApp caption', description: 'A caption to share this design', group: 'copy', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free', effect: 'none' },
+    { id: 'festival-greeting', name: 'Festival greeting', description: 'A seasonal greeting from your brand', group: 'seasonal', steps: [], version: 1, available: false, note: 'Coming soon', needs: '', cost: 'Free', effect: 'creates-copy' },
+    { id: 'listing-kit', name: 'Listing kit', description: 'Flyer, story and post in one go', group: 'lifecycle', steps: [], version: 1, available: false, note: 'In AI Studio', needs: '', cost: 'Free', effect: 'creates-copy' },
   ];
   const skillQuery = slash?.[1].toLowerCase() ?? '';
   const matchesQuery = (entry: SkillEntry) => !skillQuery || entry.id.includes(skillQuery) || entry.name.toLowerCase().includes(skillQuery);
@@ -701,20 +706,18 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
 
   // Persist the settled thread of the active conversation in the store, so a remounted panel can rebuild it (AC7).
   // Saved only while the main thread is the one that conversation owns: mid-switch, they briefly disagree.
-  // M-EDIT-10: the same snapshot is saved on the server (saved designs only), shortly after the turn settles.
-  const serverSave = useRef<{ timer?: ReturnType<typeof setTimeout>; last?: string; pending?: { id: string; body: SaveConversationBody } }>({});
-  const flushServerSave = () => {
-    const state = serverSave.current;
+  // US-EDIT-055 (ADR-005): on a saved design the server gets only what it lacks — new messages and the current branch.
+  // Sent shortly after the turn settles, so quick branch flips are one pass; flushed on switch and unmount.
+  const conversationSync = useMemo(() => createConversationSync(assistantConversationsApi), []);
+  const pendingSync = useRef<{ timer?: ReturnType<typeof setTimeout>; job?: { id: string; designId: string; title: string; thread: ExportedThread } }>({});
+  const flushSync = () => {
+    const state = pendingSync.current;
     clearTimeout(state.timer);
-    const job = state.pending;
-    if (!job) return;
-    state.pending = undefined;
-    const key = JSON.stringify([job.id, job.body]);
-    if (key === state.last) return;
-    state.last = key;
-    void assistantConversationsApi.save(job.id, job.body).catch(() => { if (serverSave.current.last === key) serverSave.current.last = undefined; });
+    const job = state.job;
+    state.job = undefined;
+    if (job) void conversationSync.sync(job.id, job);
   };
-  useEffect(() => () => flushServerSave(), []);
+  useEffect(() => () => flushSync(), []);
   useEffect(() => {
     if (!activeId || thread.isRunning || thread.messages.length === 0) return;
     if (threadIds.current.get(activeId) !== runtime.threads.getState().mainThreadId) return;
@@ -722,12 +725,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     saveConversationThread(activeId, exported);
     if (!designId) return;
     const title = useV3Assistant.getState().conversations.find(conversation => conversation.id === activeId)?.title ?? 'New conversation';
-    const state = serverSave.current;
-    if (state.pending && state.pending.id !== activeId) flushServerSave();
-    state.pending = { id: activeId, body: { designId, title, thread: exported } };
+    const state = pendingSync.current;
+    if (state.job && state.job.id !== activeId) flushSync();
+    state.job = { id: activeId, designId, title, thread: exported as unknown as ExportedThread };
     clearTimeout(state.timer);
-    state.timer = setTimeout(flushServerSave, SERVER_SAVE_DELAY_MS);
-  }, [activeId, thread.isRunning, thread.messages, runtime, designId]);
+    state.timer = setTimeout(flushSync, SERVER_SAVE_DELAY_MS);
+  }, [activeId, thread.isRunning, thread.messages, runtime, designId, conversationSync]);
 
   // History lists this design's saved conversations as well as this session's.
   useEffect(() => {
@@ -742,8 +745,16 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     if (known) { await runtime.threads.switchToThread(known); selectConversation(id); return; }
     let saved = getConversationThread(id) as ExportedMessageRepository | undefined;
     if (!saved && designId) {
-      saved = fromServerThread((await assistantConversationsApi.get(id)).thread);
-      saveConversationThread(id, saved);
+      // US-EDIT-055: rebuilt from its messages on the branch that was current; a legacy conversation from its thread.
+      const detail = await assistantConversationsApi.get(id);
+      if (detail.messages?.length) {
+        saved = fromServerMessages(detail) as unknown as ExportedMessageRepository;
+        conversationSync.adopt(id, detail.messages.map(message => message.id), detail.currentLeafId, detail.title);
+      } else if (detail.thread) {
+        saved = fromServerThread(detail.thread);
+        conversationSync.adopt(id, detail.thread.messages.map(({ message }) => message.id), detail.thread.headId ?? null, detail.title);
+      }
+      if (saved) saveConversationThread(id, saved);
     }
     if (!saved) return;
     await runtime.threads.switchToNewThread();
@@ -783,6 +794,35 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   }, [designId, runtime]);
 
   useEffect(() => { if (open) inputRef.current?.focus({ preventScroll: true }); }, [open]);
+
+  // US-EDIT-060 (board C2-5): an Ask continued here. Open the copied conversation from the server, with the element's
+  // @ chip (and any words that reached beyond it) in the composer and the option the Ask showed. Nothing is sent or run.
+  const handoff = useV3Assistant(state => state.handoff);
+  useEffect(() => {
+    if (!handoff) return;
+    const taken = takeAssistantHandoff();
+    if (!taken) return;
+    designSwitch.current = designSwitch.current.then(async () => {
+      setView('chat');
+      setPending(null);
+      mergeConversations([{ id: taken.conversationId, title: taken.title, updatedAt: Date.now() }]);
+      await restoreConversation(taken.conversationId);
+      const mention = taken.mention;
+      setMentions(mention ? [{ kind: 'element', id: mention.id, role: mention.role, label: mention.label }] : []);
+      runtime.thread.composer.setText([mention ? `@${mention.label}` : '', taken.draft?.trim() ?? ''].filter(Boolean).join(' ') + (taken.draft ? '' : ' '));
+      const index = taken.variantIndex ?? 0;
+      if (index > 0) {
+        // The copied result starts its preview as it renders; then show the option the Ask was on.
+        let tries = 0;
+        const pick = () => {
+          if (useV3DesignPreview.getState().variants.length > index) { pickVariant(index); return; }
+          if (++tries < 60) setTimeout(pick, 50);
+        };
+        pick();
+      }
+      requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+    }).catch(() => {});
+  }, [handoff]);
 
   // While the open-house question is the latest message, typed text is the answer (time), sent as an action.
   const starterOrigin = React.useContext(StarterOriginContext);
@@ -849,13 +889,21 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     setListingRemoved(false);
     excludeListing.current = false;
   };
+  /** History's "Chat ↗" on a quick edit: a new chat with that element selected and the action in the box. */
+  const chatAbout = async (elementId: string | null, text: string) => {
+    await startNew();
+    if (elementId) useCanvasStore.getState().selectElement(elementId);
+    setAssistantDraft(text);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
   const choose = (id: string) => {
     setView('chat');
     void restoreConversation(id).catch(() => {});
   };
   const remove = async (id: string) => {
     if (useV3Assistant.getState().activeId === id) await startNew();
-    if (serverSave.current.pending?.id === id) { clearTimeout(serverSave.current.timer); serverSave.current.pending = undefined; }
+    if (pendingSync.current.job?.id === id) { clearTimeout(pendingSync.current.timer); pendingSync.current.job = undefined; }
+    conversationSync.forget(id);
     threadIds.current.delete(id);
     removeConversation(id);
     if (designId) void assistantConversationsApi.remove(id).catch(() => {});
@@ -935,12 +983,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'AI Assistant'}</span></h2>
-      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited credits' : `${quota.remaining} of ${quota.limit} credits`}</span>}
+      {/* US-EDIT-058 AC8: the server counts AI designs until the credits migration, so the pill says designs. */}
+      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited AI designs' : `${quota.remaining} of ${quota.limit} AI designs left`}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
-    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">0 credits left · See plans</Link>}
+    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">No AI designs left · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
       <div className="v3-assistant-history-top">
@@ -948,6 +997,14 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
           <input type="search" aria-label="Search conversations" placeholder="Search conversations" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} /></label>
         <button type="button" className="v3-assistant-new" aria-label="New conversation" onClick={() => void startNew()}><Plus aria-hidden="true" />New chat</button>
       </div>
+      <div className="v3-assistant-history-tabs" role="tablist" aria-label="History filter">
+        {([['all', 'All'], ['chats', `Chats · ${conversations.length}`], ['quick', 'Quick edits']] as const).map(([tab, label]) =>
+          <button key={tab} type="button" role="tab" id={`v3-history-tab-${tab}`} aria-selected={historyTab === tab} aria-controls="v3-history-panel"
+            onClick={() => setHistoryTab(tab)}>{label}</button>)}
+      </div>
+      <div id="v3-history-panel" role="tabpanel" aria-labelledby={`v3-history-tab-${historyTab}`} className="v3-assistant-history-panel">
+      {historyTab !== 'quick' && <>
+      {historyTab === 'all' && <h3 className="v3-assistant-history-heading">Chats</h3>}
       {conversations.length === 0 ? <p>No conversations yet.</p> : historyGroups.length === 0 ? <p>No conversations match “{historyQuery.trim()}”.</p>
         : historyGroups.map(group => <section key={group.label} aria-label={group.label} className="v3-assistant-history-group">
           <h3>{group.label}</h3>
@@ -960,6 +1017,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
             <button type="button" className="v3-assistant-history-delete" aria-label={`Delete ${conversation.title}`} title="Delete" onClick={() => void remove(conversation.id)}><Trash2 aria-hidden="true" /></button>
           </li>)}</ul>
         </section>)}
+      </>}
+      {historyTab !== 'chats' && <section aria-label="Quick edits" className="v3-assistant-history-quick">
+        {historyTab === 'all' && <h3 className="v3-assistant-history-heading">Quick edits · by session</h3>}
+        <QuickEditsHistory designId={designId ?? null} onChat={(elementId, text) => void chatAbout(elementId, text)} />
+      </section>}
+      </div>
     </nav> : home ? <section className="v3-assistant-home" aria-label="Start">
       <div className="v3-assistant-intro">
         <h3>What do you want to make?</h3>
@@ -980,7 +1043,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
         </> : <>
           <div className="v3-assistant-card v3-assistant-card-group">
             <span className="v3-assistant-card-icon" aria-hidden="true"><Layers /></span>
-            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Make a version</span><span className="v3-assistant-card-desc">A copy of this design for the next step of the sale</span>
+            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Make a version</span><span className="v3-assistant-card-desc">Updates this design for the next step of the sale</span>
               <span className="v3-assistant-versions" role="group" aria-label="Make a version">
                 {VERSIONS.map(version => <button type="button" key={version} onClick={() => runStarter(versionStarter(version))}>{version}</button>)}
               </span>
@@ -1004,8 +1067,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       {fixesOpen && !home && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
       {linkedSlot && showSelection && selected?.type === 'text' && <button type="button" className="v3-assistant-linked-link" onClick={() => actions['open-listing']()}>Change the {linkedLabel.toLowerCase()} in Listing →</button>}
       {sendBlocked && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
-        <p><strong>Not enough credits</strong></p>
-        <p>This costs {sendCost}; you have 0 credits left. Free actions still work. Your request is saved.</p>
+        <p><strong>{ALLOWANCE_USED_UP}</strong></p>
+        <p>This costs {sendCost}. Free actions still work. Your request is saved.</p>
         <div><Link href="/pricing" className="v3-assistant-credits-plans">See plans</Link><button type="button" onClick={() => setCreditsDismissed(draft)}>Not now</button></div>
       </div>}
       {suggestions.length > 0 && <div className="v3-assistant-suggest" role="group" aria-label={suggestLabel}>

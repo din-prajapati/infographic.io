@@ -1,11 +1,10 @@
 import { ASSISTANT_CREDITS, type AssistantActionId } from '@shared/assistant';
+import { creditsLabel } from '@shared/credits';
 import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 
 /** "Free", "1 credit" or "N credits", read from ASSISTANT_CREDITS at call time. Unknown ids get no price. */
 export function costLabelFor(actionId: AssistantActionId): string {
-  const credits = ASSISTANT_CREDITS[actionId];
-  if (typeof credits !== 'number' || !Number.isFinite(credits) || credits <= 0) return 'Free';
-  return credits === 1 ? '1 credit' : `${credits} credits`;
+  return creditsLabel(ASSISTANT_CREDITS[actionId]);
 }
 
 export const isPaidAction = (actionId: AssistantActionId | null | undefined): actionId is AssistantActionId =>
@@ -25,3 +24,9 @@ export function detectTypedCost(text: string): { actionId: AssistantActionId | n
   const match = !GENERATE_BACKGROUND_ENABLED || FREE_WORDING.test(text) ? undefined : PAID_WORDING.find(([pattern]) => pattern.test(text));
   return match ? { actionId: match[1], label: costLabelFor(match[1]) } : { actionId: null, label: 'Free' };
 }
+
+/** The credits an action costs, 0 when free or unknown. */
+export const creditsOf = (actionId: AssistantActionId): number => {
+  const credits = ASSISTANT_CREDITS[actionId];
+  return typeof credits === 'number' && Number.isFinite(credits) && credits > 0 ? credits : 0;
+};

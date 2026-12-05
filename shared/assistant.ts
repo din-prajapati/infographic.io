@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CREDIT_COSTS } from './credits';
 
 /**
  * US-EDIT-045 — the one contract shared by the V3 editor (Assistant panel, Quick edit) and the
@@ -9,20 +10,34 @@ export const ASSISTANT_ACTION_IDS = ['design-ideas', 'make-version', 'rewrite-te
 export type AssistantActionId = (typeof ASSISTANT_ACTION_IDS)[number];
 export const assistantActionIdSchema = z.enum(ASSISTANT_ACTION_IDS);
 
-/** Credits charged per action. Read by the quota stories (US-EDIT-008 / US-EDIT-051); not charged here. */
+/**
+ * Credits per Assistant action, from the shared credit cost table (US-EDIT-058). Text, style and framing actions are
+ * free within fair use; only a new background image costs credits. Shown before running; not charged here.
+ */
 export const ASSISTANT_CREDITS: Readonly<Record<AssistantActionId, number>> = {
   'design-ideas': 0,
   'make-version': 0,
   'rewrite-text': 0,
   'photo-adjust': 0,
-  'generate-background': 1,
+  'generate-background': CREDIT_COSTS['background-image'],
 };
 
 /** Actions that change the whole design; Quick edit hands these over to the panel instead of running them. */
 export const ASSISTANT_WHOLE_DESIGN_ACTIONS: ReadonlySet<AssistantActionId> = new Set(['design-ideas', 'make-version', 'generate-background']);
 
-export const ASSISTANT_SURFACES = ['panel', 'quick-edit'] as const;
+/** Where a run started. `ask` (US-EDIT-059) is a ✦ Ask on one element; like a quick edit it records its element. */
+export const ASSISTANT_SURFACES = ['panel', 'quick-edit', 'ask'] as const;
 export type AssistantSurface = (typeof ASSISTANT_SURFACES)[number];
+/** Surfaces that act on one element: they record it on the run and hand whole-design actions over. */
+export const ASSISTANT_ELEMENT_SURFACES: ReadonlySet<AssistantSurface> = new Set(['quick-edit', 'ask']);
+
+/**
+ * US-EDIT-059 (board C2-5) — typed words that reach beyond one element ("make the whole poster warmer"). An Ask hands
+ * these over without a model call and offers "Only the {element}" instead.
+ */
+export const BEYOND_ELEMENT_WORDING =
+  /\b(?:whole|entire|overall|full)\s+(?:poster|design|flyer|layout|page|creative|thing|image|post)\b|\beverything\b|\ball\s+(?:the\s+)?(?:text|texts|elements|colou?rs|fonts)\b|\b(?:rest|all)\s+of\s+the\s+(?:poster|design|flyer|layout|page)\b/i;
+export const reachesBeyondElement = (text: string): boolean => BEYOND_ELEMENT_WORDING.test(text);
 
 /** Quick edit wording modes for rewrite-text; `translate:<language>` takes one of REWRITE_TEXT_LANGUAGES. */
 export const REWRITE_TEXT_LANGUAGES = ['हिन्दी', 'मराठी', 'ગુજરાતી', 'Hinglish'] as const;
@@ -182,5 +197,145 @@ export const assistantConversationSaveSchema = z.object({
   thread: assistantThreadSchema,
 }).strict();
 export const assistantConversationRenameSchema = z.object({ title: shortText(80) }).strict();
-export interface AssistantConversationSummary { id: string; title: string; designId: string | null; updatedAt: string; messageCount: number }
-export interface AssistantConversationDetail extends AssistantConversationSummary { thread: z.infer<typeof assistantThreadSchema> }
+
+/**
+ * M-EDIT-12 (ADR-005) — messages as rows. A panel conversation is about the whole design; an Ask is a short thread
+ * anchored to one element by a ✦ marker. Quick edits are runs, never conversations. `studio` (AI Studio kits) is
+ * reserved in ADR-005 and not accepted yet.
+ */
+export const ASSISTANT_CONVERSATION_SURFACES = ['panel', 'ask'] as const;
+export type AssistantConversationSurface = (typeof ASSISTANT_CONVERSATION_SURFACES)[number];
+export const ASSISTANT_CONVERSATION_STATUSES = ['open', 'kept', 'discarded', 'continued'] as const;
+export type AssistantConversationStatus = (typeof ASSISTANT_CONVERSATION_STATUSES)[number];
+/** Statuses a client may set with PATCH; `continued` is set only by the handoff endpoint. */
+export const ASSISTANT_SETTABLE_STATUSES = ['open', 'kept', 'discarded'] as const;
+export const ASSISTANT_MESSAGE_ROLES = ['user', 'assistant', 'system'] as const;
+export type AssistantMessageRole = (typeof ASSISTANT_MESSAGE_ROLES)[number];
+export const ASSISTANT_MESSAGE_MAX_BYTES = 256_000;
+export const ASSISTANT_MESSAGE_MAX_PARTS = 50;
+export const ASSISTANT_RUNS_HISTORY_LIMIT = 100;
+
+export const assistantMessageIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,200}$/);
+/** One typed content part. The server checks the shape and size only; parts are rendered by the client. */
+export const assistantMessagePartSchema = z.object({ type: z.string().min(1).max(50) }).passthrough();
+export const assistantAskAnchorSchema = z.object({
+  elementId: shortText(200),
+  x: z.number().finite(),
+  y: z.number().finite(),
+}).strict();
+export type AssistantAskAnchor = z.infer<typeof assistantAskAnchorSchema>;
+
+export const assistantConversationCreateSchema = z.object({
+  id: assistantConversationIdSchema,
+  designId: shortText(100).nullable().optional(),
+  surface: z.enum(ASSISTANT_CONVERSATION_SURFACES).default('panel'),
+  title: shortText(80).optional(),
+  anchor: assistantAskAnchorSchema.optional(),
+}).strict()
+  .refine(value => value.surface === 'ask' ? Boolean(value.anchor && value.designId) : value.anchor === undefined, {
+    message: 'An Ask needs a design and an anchor; a panel conversation has no anchor',
+    path: ['anchor'],
+  });
+export type AssistantConversationCreate = z.input<typeof assistantConversationCreateSchema>;
+
+export const assistantMessageCreateSchema = z.object({
+  id: assistantMessageIdSchema,
+  parentId: assistantMessageIdSchema.nullable(),
+  role: z.enum(ASSISTANT_MESSAGE_ROLES),
+  parts: z.array(assistantMessagePartSchema).max(ASSISTANT_MESSAGE_MAX_PARTS),
+  request: z.record(z.unknown()).optional(),
+  runId: shortText(100).optional(),
+  /** Client bookkeeping kept with the message (assistant-ui createdAt, status, metadata). Never rendered by the server. */
+  meta: z.record(z.unknown()).optional(),
+}).strict();
+export type AssistantMessageCreate = z.infer<typeof assistantMessageCreateSchema>;
+
+export const assistantConversationPatchSchema = z.object({
+  title: shortText(80).optional(),
+  status: z.enum(ASSISTANT_SETTABLE_STATUSES).optional(),
+  currentLeafId: assistantMessageIdSchema.optional(),
+  anchor: assistantAskAnchorSchema.optional(),
+}).strict().refine(value => Object.keys(value).length > 0, { message: 'Nothing to change' });
+export type AssistantConversationPatch = z.infer<typeof assistantConversationPatchSchema>;
+
+/** Ask → panel handoff. `targetId` is a new panel conversation id chosen by the client, or an existing one to reuse. */
+export const assistantConversationContinueSchema = z.object({
+  targetId: assistantConversationIdSchema,
+  title: shortText(80).optional(),
+}).strict();
+export type AssistantConversationContinue = z.infer<typeof assistantConversationContinueSchema>;
+
+export interface AssistantConversationSummary {
+  id: string;
+  title: string;
+  designId: string | null;
+  updatedAt: string;
+  messageCount: number;
+  surface: AssistantConversationSurface;
+  status: AssistantConversationStatus;
+  currentLeafId: string | null;
+  anchor: AssistantAskAnchor | null;
+  continuedInId: string | null;
+}
+export interface AssistantMessageRecord {
+  id: string;
+  parentId: string | null;
+  role: AssistantMessageRole;
+  parts: Record<string, unknown>[];
+  request: Record<string, unknown> | null;
+  runId: string | null;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+}
+/** `messages` for conversations saved from M-EDIT-12 on; `thread` only for a legacy conversation with no messages. */
+export interface AssistantConversationDetail extends AssistantConversationSummary {
+  messages: AssistantMessageRecord[];
+  thread?: z.infer<typeof assistantThreadSchema>;
+}
+
+/**
+ * US-EDIT-055 — quick-edit presets a run may record as `variant`: a rewrite tone (shorter, premium, warmer,
+ * translate:<language>), a photo re-centre, or a preset that runs in the browser. Never typed text.
+ */
+export const QUICK_EDIT_LOCAL_VARIANTS = ['fit', 'brighten', 'warmer-tone', 'bolder', 'lighter'] as const;
+export type QuickEditLocalVariant = (typeof QUICK_EDIT_LOCAL_VARIANTS)[number];
+export const QUICK_EDIT_PHOTO_VARIANTS = ['recentre-home', 'recentre-face'] as const;
+export const isQuickEditVariant = (value: string): boolean =>
+  (QUICK_EDIT_LOCAL_VARIANTS as readonly string[]).includes(value)
+  || (QUICK_EDIT_PHOTO_VARIANTS as readonly string[]).includes(value)
+  || isRewriteTone(value);
+/** The preset a quick-edit request used, or null for a typed change or anything outside the fixed list. */
+export function quickEditVariantOf(request: AssistantRunRequest['request']): string | null {
+  if (request.kind !== 'action' || !request.args || typeof request.args !== 'object') return null;
+  const args = request.args as { tone?: unknown; subject?: unknown };
+  if (request.actionId === 'rewrite-text' && typeof args.tone === 'string' && isRewriteTone(args.tone)) return args.tone;
+  if (request.actionId === 'photo-adjust' && (args.subject === 'home' || args.subject === 'face')) return `recentre-${args.subject}`;
+  return null;
+}
+export const ASSISTANT_RUN_DECISIONS = ['kept', 'discarded'] as const;
+export type AssistantRunDecision = (typeof ASSISTANT_RUN_DECISIONS)[number];
+export const assistantRunDecisionSchema = z.object({ decision: z.enum(ASSISTANT_RUN_DECISIONS) }).strict();
+/** A preset that ran in the browser (no server run), recorded when the person keeps or discards it. */
+export const assistantLocalRunSchema = z.object({
+  designId: shortText(100),
+  elementId: shortText(200),
+  variant: z.enum(QUICK_EDIT_LOCAL_VARIANTS),
+  decision: z.enum(ASSISTANT_RUN_DECISIONS),
+  idempotencyKey: shortText(200),
+}).strict();
+export type AssistantLocalRun = z.infer<typeof assistantLocalRunSchema>;
+
+/** One run, as History's Quick edits list shows it. Ids, presets, outcome and credits only; never request text. */
+export interface AssistantRunHistoryItem {
+  id: string;
+  surface: string;
+  requestKind: string;
+  actionId: string | null;
+  skillId: string | null;
+  elementId: string | null;
+  variant: string | null;
+  decision: AssistantRunDecision | null;
+  outcome: string;
+  credits: number;
+  createdAt: string;
+}

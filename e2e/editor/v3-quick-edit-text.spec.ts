@@ -36,45 +36,65 @@ const box = (page: Page) => page.locator('[data-v3-quick-edit]');
 // Dispatch the click on the element node: the headless canvas offsets draggable elements, so hit-testing by pixel is unreliable here.
 const pick = (page: Page, elementId: string, shiftKey = false) => art(page, elementId).dispatchEvent('click', { shiftKey });
 const select = async (page: Page, elementId: string) => { await pick(page, elementId); await expect(page.getByRole('toolbar')).toBeVisible(); };
-const openQuickEdit = async (page: Page) => { await page.getByRole('button', { name: 'Quick edit', exact: true }).click(); await expect(box(page)).toBeVisible(); };
+// US-EDIT-056 (board C2-1): Quick edit is the toolbar's ✦ AI mode — top actions, "Describe a change" and "⋯ All AI actions".
+const modeRadio = (page: Page, name: 'Design' | 'AI') => page.getByRole('radiogroup', { name: 'Toolbar mode' }).getByRole('radio', { name });
+const describe = (page: Page) => page.getByRole('textbox', { name: 'Describe a change' });
+const openQuickEdit = async (page: Page) => {
+  if (await modeRadio(page, 'AI').getAttribute('aria-checked') !== 'true') await modeRadio(page, 'AI').click();
+  await expect(describe(page)).toBeVisible();
+};
+const chooseAi = async (page: Page, option: string) => {
+  await page.getByRole('button', { name: 'All AI actions' }).click();
+  await page.getByRole('menu', { name: 'All AI actions' }).getByRole('menuitem', { name: option, exact: true }).click();
+};
+const runTyped = async (page: Page, text: string) => { await describe(page).fill(text); await describe(page).press('Enter'); };
 
-test('TC-01 Wording > Shorter previews three options, Keep is one undo step', async ({ page }) => {
+// US-EDIT-057 (board C2-2): results preview on the canvas with a floating bar — ‹ › / ← → flip options, Enter keeps,
+// holding B shows the element before the change.
+test('TC-01 Shorter previews three options on the canvas; → flips, B shows before, Enter keeps as one undo step', async ({ page }) => {
   const api = await setup(page);
   api.respond(sse([RESULT, { type: 'done' }]));
   await select(page, 'headline');
   await openQuickEdit(page);
-  await expect(box(page).getByRole('button', { name: /^Run/ })).toHaveText('Run');
-  await box(page).getByRole('button', { name: 'Wording' }).click();
-  await page.getByRole('menuitem', { name: 'Shorter' }).click();
-  await expect(box(page).locator('.v3-result-card')).toBeVisible();
+  await expect(page.locator('[data-v3-ai-bar] .v3-ai-chip')).toHaveText(['Shorter', 'More premium', 'Translate']);
+  await page.locator('[data-v3-ai-bar]').getByRole('button', { name: 'Shorter', exact: true }).click();
+  await expect(box(page)).toHaveAttribute('aria-label', 'Preview of Shorter');
+  await expect(box(page)).toContainText('Option 1 of 3');
   expect(api.runs).toHaveLength(1);
   expect(api.runs[0]).toMatchObject({ surface: 'quick-edit', designId: id, request: { kind: 'action', actionId: 'rewrite-text', args: { targetId: 'headline', tone: 'shorter' } } });
   await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
-  await box(page).locator('.v3-result-options button').nth(1).click();
+  await page.keyboard.press('ArrowRight');
   await expect(art(page, 'headline')).toContainText(VARIANTS[1]);
-  await box(page).getByRole('button', { name: 'Keep', exact: true }).click();
+  await expect(box(page)).toContainText('Option 2 of 3');
+  await page.keyboard.down('b');
+  await expect(art(page, 'headline')).toContainText(ORIGINAL);
+  await page.keyboard.up('b');
+  await expect(art(page, 'headline')).toContainText(VARIANTS[1]);
+  await page.keyboard.press('Enter');
   await expect(box(page)).toHaveCount(0);
   await expect(art(page, 'headline')).toContainText(VARIANTS[1]);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(art(page, 'headline')).toContainText(ORIGINAL);
 });
 
-test('TC-02 a linked price has no Wording or Language, shows the Listing copy and the server refusal', async ({ page }) => {
+test('TC-02 a linked price has no wording actions, offers Change in Listing and shows the server refusal', async ({ page }) => {
   const api = await setup(page);
   const refusal = 'Listing facts like price, size and contact details come from Listing. Change them in Listing and the design updates.';
   api.respond(sse([{ type: 'text', text: refusal }, { type: 'done' }]));
   await select(page, 'price');
   await openQuickEdit(page);
-  await expect(box(page)).toContainText('₹1.45 Cr comes from your listing. I can change how it looks, not what it says.');
-  await expect(box(page).getByRole('button', { name: 'Open Listing' })).toBeVisible();
-  await expect(box(page).getByRole('button', { name: 'Wording' })).toHaveCount(0);
-  await expect(box(page).getByRole('button', { name: 'Language' })).toHaveCount(0);
+  const bar = page.locator('[data-v3-ai-bar]');
+  await expect(bar.locator('.v3-ai-chip, .v3-ai-link')).toHaveText(['Fit to box', 'Change in Listing →']);
+  await page.getByRole('button', { name: 'All AI actions' }).click();
+  const all = page.getByRole('menu', { name: 'All AI actions' });
+  await expect(all.getByRole('menuitem', { name: 'Rewrite · linked to Listing' })).toBeDisabled();
+  await expect(all.getByRole('group', { name: 'Language' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   expect(api.runs).toHaveLength(0);
-  await box(page).getByRole('textbox').fill('make the price 95 lakh');
-  await box(page).getByRole('button', { name: /^Run/ }).click();
+  await runTyped(page, 'make the price 95 lakh');
   await expect(box(page)).toContainText(refusal);
   expect(api.runs[0].selection[0]).toMatchObject({ id: 'price', slot: 'property.price' });
-  await box(page).getByRole('button', { name: 'Open Listing' }).click();
+  await bar.getByRole('button', { name: 'Change in Listing →' }).click();
   await expect(box(page)).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: /Listing/ })).toBeVisible();
   await expect(art(page, 'price')).toContainText('₹1.45 Cr');
@@ -85,8 +105,7 @@ test('TC-03 a whole-design request hands over to the Assistant panel and runs no
   api.respond(sse([{ type: 'handover', text: 'new background', actionId: 'generate-background' }, { type: 'done' }]));
   await select(page, 'headline');
   await openQuickEdit(page);
-  await box(page).getByRole('textbox').fill('new background');
-  await box(page).getByRole('button', { name: /^Run/ }).click();
+  await runTyped(page, 'new background');
   await expect(box(page)).toHaveCount(0);
   await expect(page.getByText('That changes the whole design, so it is in the Assistant now. Press Enter to run it.')).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'AI Assistant', exact: true })).toBeVisible();
@@ -94,32 +113,33 @@ test('TC-03 a whole-design request hands over to the Assistant panel and runs no
   expect(api.runs).toHaveLength(1);
 });
 
-test('TC-05 Escape and a selection change discard an unkept preview', async ({ page }) => {
+// US-EDIT-057 AC4 (board C2-2): Escape discards; clicking away keeps.
+test('TC-05 Escape discards an unkept preview; selecting another element keeps it', async ({ page }) => {
   const api = await setup(page);
   api.respond(sse([RESULT, { type: 'done' }]));
   await select(page, 'headline');
   await openQuickEdit(page);
-  await box(page).getByRole('button', { name: 'Language' }).click();
-  await page.getByRole('menuitem', { name: 'Hinglish' }).click();
+  await chooseAi(page, 'Hinglish');
   await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
   await page.keyboard.press('Escape');
   await expect(box(page)).toHaveCount(0);
   await expect(art(page, 'headline')).toContainText(ORIGINAL);
   await openQuickEdit(page);
-  await box(page).getByRole('button', { name: 'Wording' }).click();
-  await page.getByRole('menuitem', { name: 'Warmer' }).click();
+  await chooseAi(page, 'Warmer');
   await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
   await pick(page, 'price');
   await expect(box(page)).toHaveCount(0);
+  await expect(art(page, 'headline')).toContainText(VARIANTS[0]);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(art(page, 'headline')).toContainText(ORIGINAL);
 });
 
-test('TC-07 two selected elements hide Quick edit', async ({ page }) => {
+test('TC-07 two selected elements hide the Design | AI switch', async ({ page }) => {
   await setup(page);
   await select(page, 'headline');
-  await expect(page.getByRole('button', { name: 'Quick edit', exact: true })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Toolbar mode' })).toBeVisible();
   await pick(page, 'price', true);
-  await expect(page.getByRole('button', { name: 'Quick edit', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Toolbar mode' })).toHaveCount(0);
 });
 
 test('AC7 a failed rewrite shows the retry copy and keeps the prompt', async ({ page }) => {
@@ -127,9 +147,8 @@ test('AC7 a failed rewrite shows the retry copy and keeps the prompt', async ({ 
   api.respond(sse([{ type: 'error', code: 'model_unavailable', message: 'The assistant is not available right now.' }, { type: 'done' }]));
   await select(page, 'headline');
   await openQuickEdit(page);
-  await box(page).getByRole('textbox').fill('make it shorter please');
-  await box(page).getByRole('button', { name: /^Run/ }).click();
+  await runTyped(page, 'make it shorter please');
   await expect(box(page)).toContainText("Couldn't rewrite this — try again");
-  await expect(box(page).getByRole('textbox')).toHaveValue('make it shorter please');
+  await expect(describe(page)).toHaveValue('make it shorter please');
   await expect(art(page, 'headline')).toContainText(ORIGINAL);
 });

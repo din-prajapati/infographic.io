@@ -1,7 +1,7 @@
 import {
   Controller, Post, Get, Param, UseGuards, Req, Inject,
   UseInterceptors, UploadedFile, BadRequestException, ParseFilePipe,
-  MaxFileSizeValidator, FileTypeValidator, HttpStatus, Logger,
+  MaxFileSizeValidator, HttpStatus, Logger,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
@@ -15,6 +15,7 @@ import { StorageService } from '../../storage/services/storage.service';
 import { GenerateInfographicDto } from '../dto/generate-infographic.dto';
 import { EmailVerifiedGuard } from '../../../common/guards/email-verified.guard';
 import { ValidatedBody } from '../../../common/validated-body.decorator';
+import { MagicBytesFileTypeValidator } from '../../storage/magic-bytes-file-type.validator';
 
 const PHOTO_UPLOADS_DIR = path.join(os.tmpdir(), 'ai-infographic-uploads');
 
@@ -41,7 +42,7 @@ export class InfographicsController {
       new ParseFilePipe({
         validators: [
           new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /image\/(jpeg|png)/ }),
+          new MagicBytesFileTypeValidator({ fileType: /image\/(jpeg|png)/ }),
         ],
         errorHttpStatusCode: HttpStatus.BAD_REQUEST,
       }),

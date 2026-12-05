@@ -8,8 +8,7 @@ import {
   type AssistantActionId,
   type AssistantEvent,
   type AssistantRunRequest,
-  type AssistantSelectionItem,
-} from '@shared/assistant';
+  type AssistantSelectionItem, quickEditVariantOf, ASSISTANT_ELEMENT_SURFACES, reachesBeyondElement, isRewriteTone } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
@@ -110,6 +109,18 @@ const routeResultSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('refusal'), text: z.string().trim().min(1).max(1000) }),
 ]);
 
+/**
+ * GPT-4o sometimes answers {"type":"rewrite-text","args":{…}} — the action id in "type" instead of
+ * {"type":"action","actionId":"rewrite-text"}. Read that as the action it names; anything else passes
+ * through unchanged. The result still goes through Rule 0 and every refusal check below.
+ */
+export function normalizeRouteResult(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const { type, actionId, ...rest } = raw as Record<string, unknown>;
+  if (actionId !== undefined || typeof type !== 'string' || !assistantActionIdSchema.safeParse(type).success) return raw;
+  return { ...rest, type: 'action', actionId: type, args: rest.args ?? {} };
+}
+
 type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'model_unavailable' | 'aborted';
 interface RunState { outcome: Outcome; actionId?: AssistantActionId; credits?: number }
 
@@ -186,6 +197,10 @@ export class AssistantService {
           actionId: body.request.kind === 'action' ? body.request.actionId : body.request.kind === 'skill' ? getSkill(body.request.skillId)?.action.actionId ?? null : null,
           skillId: body.request.kind === 'skill' ? body.request.skillId : null,
           idempotencyKey: body.idempotencyKey,
+          // ADR-005 rule 2: a quick edit (or, US-EDIT-059, an Ask) on one element records it.
+          ...(ASSISTANT_ELEMENT_SURFACES.has(body.surface) && body.selection.length === 1 ? { elementId: body.selection[0].id } : {}),
+          // US-EDIT-055: the preset from a fixed list, so History can say "Shorter"; never typed text.
+          ...(body.surface === 'quick-edit' && quickEditVariantOf(body.request) ? { variant: quickEditVariantOf(body.request) } : {}),
         },
         select: { id: true },
       });
@@ -329,7 +344,14 @@ export class AssistantService {
       requested = { actionId: skill.action.actionId, args: skillArgs(skill, body.request.inputs) };
     } else {
       const text = body.request.text;
-      const routed = routeResultSchema.safeParse(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal));
+      // US-EDIT-059: an Ask about the whole poster is handed over before any model call; the client offers
+      // "Only the {element}" or the Assistant. Fact changes still get the Listing refusal first.
+      if (body.surface === 'ask' && reachesBeyondElement(text) && !isExplicitFactChange(text) && !isFactValueChange(text)) {
+        state.outcome = 'handover';
+        yield { type: 'handover', text };
+        return;
+      }
+      const routed = routeResultSchema.safeParse(normalizeRouteResult(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal)));
       if (signal.aborted) return;
       if (!routed.success || routed.data.type !== 'action') {
         // Text-writing outcomes (refusal, question, unsupported): the broad wording check applies.
@@ -355,15 +377,22 @@ export class AssistantService {
         return;
       }
       const action = routed.data as { actionId: string; args: unknown };
+      // The router sometimes fills rewrite-text's tone with its own words ("friendly", "friendly and inviting").
+      // Only Quick edit's fixed modes are tones; anything else would fail Rule 0 and turn a plain typed request
+      // into "unsupported". Drop it and let the typed words carry the request as the instruction.
+      if (action.actionId === 'rewrite-text' && action.args && typeof action.args === 'object' && !Array.isArray(action.args)) {
+        const { tone, ...rest } = action.args as Record<string, unknown>;
+        if (typeof tone === 'string' && !isRewriteTone(tone)) action.args = { ...rest, instruction: rest.instruction ?? text.slice(0, 1000) };
+      }
       requested = { actionId: action.actionId, args: action.args };
       // The client knows its pending price; a typed Price improved request carries it to the handler.
       const pendingPrice = body.request.pendingPrice;
       if (pendingPrice && action.actionId === 'make-version' && action.args && typeof action.args === 'object' && !('pendingPrice' in action.args)) {
         requested = { actionId: action.actionId, args: { ...action.args, pendingPrice } };
       }
-      // Quick edit sends the live text of its target; the panel has no target, so it never forwards one.
+      // Quick edit and Ask send the live text of their target; the panel has no target, so it never forwards one.
       const sourceText = body.request.kind === 'message' ? body.request.sourceText : undefined;
-      if (body.surface === 'quick-edit' && action.actionId === 'rewrite-text' && sourceText !== undefined) {
+      if (ASSISTANT_ELEMENT_SURFACES.has(body.surface) && action.actionId === 'rewrite-text' && sourceText !== undefined) {
         const routedArgs: Record<string, unknown> = action.args && typeof action.args === 'object' && !Array.isArray(action.args) ? (action.args as Record<string, unknown>) : {};
         requested = { actionId: action.actionId, args: { ...routedArgs, ...(routedArgs.instruction === undefined && routedArgs.tone === undefined ? { instruction: text.slice(0, 1000) } : {}), sourceText } };
       }
@@ -400,7 +429,7 @@ export class AssistantService {
     }
     state.actionId = id.data;
 
-    if (body.surface === 'quick-edit' && ASSISTANT_WHOLE_DESIGN_ACTIONS.has(id.data)) {
+    if (ASSISTANT_ELEMENT_SURFACES.has(body.surface) && ASSISTANT_WHOLE_DESIGN_ACTIONS.has(id.data)) {
       state.outcome = 'handover';
       yield { type: 'handover', text: message ?? '', actionId: id.data };
       return;

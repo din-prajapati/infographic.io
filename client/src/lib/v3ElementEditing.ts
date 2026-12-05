@@ -19,11 +19,16 @@ export function storedToImageAdjustment(value: number): number {
   return (clampNumeric(value, 0, 200) ?? 100) - 100;
 }
 
-export function commitElementPatch(id: string, patch: Parameters<CanvasStore['updateElement']>[1], options:{normalizeLine?:boolean}={}): boolean {
+/**
+ * `allowUnselected`: US-EDIT-057 — an AI preview kept because the person clicked away; the element is no longer the
+ * selection, but it is still the one the preview was for. Locked or hidden elements are still refused.
+ */
+export function commitElementPatch(id: string, patch: Parameters<CanvasStore['updateElement']>[1], options:{normalizeLine?:boolean;allowUnselected?:boolean}={}): boolean {
   clearElementPreview(id);
   const state = useCanvasStore.getState();
   const element = state.elements.find(value => value.id === id);
-  if (!element || element.locked || !element.visible || state.selectedElementIds.length !== 1 || state.selectedElementIds[0] !== id) return false;
+  if (!element || element.locked || !element.visible) return false;
+  if (!options.allowUnselected && (state.selectedElementIds.length !== 1 || state.selectedElementIds[0] !== id)) return false;
   const entries = Object.entries(patch);
   if (!entries.length || entries.every(([key, value]) => JSON.stringify(element[key as keyof typeof element]) === JSON.stringify(value))) return false;
   if (!isValidElementPatch(patch)||!isValidElementPaints({...element,...patch})) return false;

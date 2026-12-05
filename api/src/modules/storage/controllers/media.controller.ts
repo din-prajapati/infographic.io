@@ -1,10 +1,11 @@
-import { BadRequestException, Controller, FileTypeValidator, HttpStatus, Inject, Logger, MaxFileSizeValidator, ParseFilePipe, Post, Req, ServiceUnavailableException, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Controller, HttpStatus, Inject, Logger, MaxFileSizeValidator, ParseFilePipe, Post, Req, ServiceUnavailableException, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation } from '@nestjs/swagger';
 import { randomUUID } from 'crypto';
 import { StorageService } from '../services/storage.service';
+import { MagicBytesFileTypeValidator } from '../magic-bytes-file-type.validator';
 
 /** 10 MB matches the existing listing upload ceiling in the V3 editor. */
 export const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
@@ -38,8 +39,8 @@ export class MediaController {
     @UploadedFile(new ParseFilePipe({
       validators: [
         new MaxFileSizeValidator({ maxSize: MEDIA_MAX_BYTES, message: 'Choose an image smaller than 10 MB.' }),
-        // Nest 11 checks the file's magic bytes, not only the declared type.
-        new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif|avif)$/ }),
+        // Checks the file's magic bytes, not only the declared type.
+        new MagicBytesFileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif|avif)$/ }),
       ],
       errorHttpStatusCode: HttpStatus.BAD_REQUEST,
       exceptionFactory: (error: string) => new BadRequestException(/size/i.test(error) ? 'Choose an image smaller than 10 MB.' : 'Choose a JPEG, PNG, WebP, GIF or AVIF image.'),

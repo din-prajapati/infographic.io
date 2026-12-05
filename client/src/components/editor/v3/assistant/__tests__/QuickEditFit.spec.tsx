@@ -22,6 +22,7 @@ import { resetAssistantSession } from '../../../../../hooks/useV3Assistant';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { fitTextToBox } from '../../../../../lib/v3FitText';
 import { QUICK_EDIT_MENUS } from '../quick-edit/menus';
+import { resetToolbarMode } from '../quick-edit/toolbarMode';
 
 const measure = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock('../../../../../lib/canvasExport', async importOriginal => ({
@@ -46,8 +47,16 @@ const labelText = (i: Element) => { const c = i.cloneNode(true) as Element; c.qu
 const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => labelText(i) === label);
 const mount = () => act(() => root.render(<V3ElementToolbar element={element} onEditImage={() => {}} />));
 const select = () => useCanvasStore.setState({ elements: [element], selectedElementIds: [element.id], history: { past: [], future: [] } });
-const openBox = async () => { await click(document.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Quick edit"]')!); expect(box()).not.toBeNull(); };
-const runFit = async () => { await openBox(); await click(labelled(box()!, 'Size')!); await click(menuItem('Fit to box')!); await flush(); };
+const aiBar = () => document.querySelector<HTMLElement>('[data-v3-ai-bar]');
+// US-EDIT-056 (board C2-1): Quick edit lives in the toolbar's ✦ AI mode; options sit in "⋯ All AI actions", grouped.
+const openBox = async () => { await click(document.querySelector<HTMLButtonElement>('[role="radiogroup"][aria-label="Toolbar mode"] [role="radio"]:last-child')!); expect(aiBar()).not.toBeNull(); };
+const allMenu = () => document.querySelector<HTMLElement>('[role="menu"][aria-label="All AI actions"]');
+const openAll = async () => { if (!allMenu()) await click(document.querySelector<HTMLButtonElement>('button[aria-label="All AI actions"]')!); };
+const group = (label: string) => document.querySelector<HTMLElement>(`[role="menu"][aria-label="All AI actions"] [role="group"][aria-label="${label}"]`);
+const pickAi = async (label: string) => { await openAll(); await click(menuItem(label)!); await flush(); };
+const promptInput = () => document.querySelector<HTMLInputElement>('[data-v3-ai-describe]')!;
+const submitTyped = async () => { await act(async () => { promptInput().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await flush(); };
+const runFit = async () => { await openBox(); await pickAi('Fit to box'); };
 const preview = () => useV3ElementPreview.getState().preview;
 const stored = () => useCanvasStore.getState().elements[0] as { fontSize: number; content: string };
 const keepButton = () => labelled(box()!, 'Keep');
@@ -57,6 +66,7 @@ const linear = (k: number) => (el: { fontSize: number }) => el.fontSize * k;
 
 beforeEach(() => {
   resetAssistantSession();
+  resetToolbarMode();
   useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, bindings: {}, detached: [] } }));
   fetchMock = vi.fn(async () => sse([{ type: 'done' }]));
   vi.stubGlobal('fetch', fetchMock);
@@ -83,9 +93,8 @@ describe('menus registry', () => {
 //   Condition: overflowing free text 300x100 at 32px
 describe('AC1 Fit to box, free text', () => {
   it('Size menu offers Fit to box for free text', async () => {
-    mount(); await openBox();
-    await click(labelled(box()!, 'Size')!);
-    expect(menuItem('Fit to box')).toBeTruthy();
+    mount(); await openBox(); await openAll();
+    expect(group('Size')!.textContent).toContain('Fit to box');
   });
 
   it('runs with NO request and previews the largest fitting size', async () => {
@@ -179,12 +188,14 @@ describe('AC5 linked fact', () => {
     useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, bindings: { [element.id]: { slot: 'property.price' } } } }));
   });
 
-  it('shows Size but not Wording/Language, and keeps the Listing guard', async () => {
+  // US-EDIT-056 / C2-4: the Listing guard is now "Change in Listing →" in the bar; wording is listed but disabled.
+  it('shows Size but no wording actions, and keeps the way to Listing', async () => {
     mount(); await openBox();
-    expect(labelled(box()!, 'Size')).toBeTruthy();
-    expect(labelled(box()!, 'Wording')).toBeUndefined();
-    expect(labelled(box()!, 'Language')).toBeUndefined();
-    expect(box()!.textContent).toContain('comes from your listing');
+    expect(aiBar()!.textContent).toContain('Change in Listing →');
+    await openAll();
+    expect(group('Size')).not.toBeNull();
+    expect(menuItem('Rewrite · linked to Listing')!.hasAttribute('disabled')).toBe(true);
+    expect(group('Language')).toBeNull();
   });
 
   // Integration: select linked price -> Quick edit -> Size > Fit to box -> Keep -> fontSize = fitTextToBox; Undo restores
@@ -203,8 +214,8 @@ describe('AC5 linked fact', () => {
 });
 
 // AC7 Contract:
-//   Expected: overflowing variant's option button contains "Longer than the box"; a fitting variant's does not
-//   Location: ResultCard option group (.v3-result-card [role=group] button)
+//   Expected: while an overflowing variant is on the canvas the bar says "Longer than the box" (with Fit to box); a fitting
+//   variant does not. Location: the floating preview bar (US-EDIT-057), flipped with Next option
 //   Condition: wording variants measured with the shared measureTextElementHeight
 describe('AC7 variant overflow note', () => {
   const variantResult = (contents: string[]) => ({ type: 'result', actionId: 'rewrite-text', data: { kind: 'element-patches', variants: contents.map((content, i) => ({ name: `Option ${i + 1}`, patches: [{ id: element.id, patch: { content } }] })) } });
@@ -213,19 +224,21 @@ describe('AC7 variant overflow note', () => {
     measure.fn.mockImplementation((el: { content: string }) => (el.content.includes('LONG') ? 999 : 10));
     fetchMock.mockImplementationOnce(async () => sse([variantResult(['Short and sweet', 'LONG ' + 'word '.repeat(30), 'Also fine']), { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Warmer')!); await flush();
-    const options = document.querySelectorAll('.v3-result-card [role="group"] button');
-    expect(options).toHaveLength(3);
-    expect(options[0].textContent).not.toContain('Longer than the box');
-    expect(options[1].textContent).toContain('Longer than the box');
-    expect(options[2].textContent).not.toContain('Longer than the box');
+    await pickAi('Warmer');
+    const next = () => click(labelled(box()!, 'Next option')!);
+    expect(box()!.textContent).not.toContain('Longer than the box');
+    await next();
+    expect(box()!.textContent).toContain('Longer than the box');
+    expect(labelled(box()!, 'Fit to box')).toBeTruthy();
+    await next();
+    expect(box()!.textContent).not.toContain('Longer than the box');
   });
 
   it('negative: all variants fit -> no option carries the note', async () => {
     measure.fn.mockImplementation(() => 10);
     fetchMock.mockImplementationOnce(async () => sse([variantResult(['One', 'Two']), { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    await pickAi('Shorter');
     expect(box()!.textContent).not.toContain('Longer than the box');
   });
 
@@ -233,8 +246,8 @@ describe('AC7 variant overflow note', () => {
     measure.fn.mockImplementation(() => 999);
     fetchMock.mockImplementationOnce(async () => sse([variantResult(['Too big for the box']), { type: 'done' }]));
     mount(); await openBox();
-    await click(labelled(box()!, 'Wording')!); await click(menuItem('Shorter')!); await flush();
+    await pickAi('Shorter');
     expect(preview()?.patch).toEqual({ content: 'Too big for the box' });
-    expect(document.querySelectorAll('.v3-result-card [role="group"] button')[0].textContent).toContain('Longer than the box');
+    expect(box()!.textContent).toContain('Longer than the box');
   });
 });

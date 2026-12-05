@@ -17,7 +17,15 @@ const thread = { headId: 'a1', messages: [
   { message: { id: 'u1', role: 'user', content: [{ type: 'text', text: 'Make it warmer' }] }, parentId: null },
   { message: { id: 'a1', role: 'assistant', content: [{ type: 'text', text: 'Done' }] }, parentId: 'u1' },
 ] };
-const row = { id: ID, title: 'Make it warmer', designId: 'd1', updatedAt: new Date('2026-12-03T10:00:00Z'), messageCount: 2 };
+// US-EDIT-054: rows carry the ADR-005 columns (surface, status, leaf, Ask anchor, handoff target).
+const row = {
+  id: ID, title: 'Make it warmer', designId: 'd1', updatedAt: new Date('2026-12-03T10:00:00Z'), messageCount: 2,
+  surface: 'panel', status: 'open', currentLeafId: null, elementId: null, anchorX: null, anchorY: null, continuedInId: null,
+};
+const rowSummary = {
+  id: ID, title: 'Make it warmer', designId: 'd1', updatedAt: '2026-12-03T10:00:00.000Z', messageCount: 2,
+  surface: 'panel', status: 'open', currentLeafId: null, anchor: null, continuedInId: null,
+};
 let service: AssistantConversationsService;
 beforeEach(() => {
   vi.resetAllMocks();
@@ -31,9 +39,10 @@ beforeEach(() => {
 describe('AssistantConversationsService', () => {
   it('TC-01 list is scoped to the caller user and org, newest first, optionally per design', async () => {
     db.assistantConversation.findMany.mockResolvedValue([row]);
-    await expect(service.list(user, 'd1')).resolves.toEqual([{ ...row, updatedAt: '2026-12-03T10:00:00.000Z' }]);
+    await expect(service.list(user, 'd1')).resolves.toEqual([rowSummary]);
     const call = db.assistantConversation.findMany.mock.calls[0][0];
-    expect(call.where).toEqual({ userId: 'user-1', organizationId: 'org-1', designId: 'd1' });
+    // US-EDIT-054 AC4: the list is per surface (panel by default), so Asks never appear in the panel history.
+    expect(call.where).toEqual({ userId: 'user-1', organizationId: 'org-1', designId: 'd1', surface: 'panel' });
     expect(call.orderBy).toEqual({ updatedAt: 'desc' });
   });
 
