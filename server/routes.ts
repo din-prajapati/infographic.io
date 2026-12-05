@@ -1,10 +1,20 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { paymentProviderFactory } from "./payments/providers/payment-provider.factory";
-import { 
+import * as providerFactoryModule from "./payments/providers/payment-provider.factory";
+import {
   type PaymentProvider 
 } from "@shared/schema";
+
+// server/payments/ is a CommonJS scope (BL-39, server/payments/package.json) while
+// this file is ESM. Under tsx on Node 22 a named import from it fails ("does not
+// provide an export named"); only `default` (module.exports) is visible. The esbuild
+// production bundle exposes the named export directly. Read whichever is present.
+type ProviderFactoryModule = typeof providerFactoryModule;
+const paymentProviderFactory =
+  providerFactoryModule.paymentProviderFactory ??
+  (providerFactoryModule as ProviderFactoryModule & { default?: ProviderFactoryModule }).default!
+    .paymentProviderFactory;
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // ==========================================
