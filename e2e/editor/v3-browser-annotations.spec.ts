@@ -95,7 +95,8 @@ for(const theme of ['light','dark'])for(const selected of ['text','image'])test(
   await expect(overflow.getByRole('button',{name:'Link field',exact:true})).toHaveCount(0);
   await expect(overflow.getByRole('button',{name:/^More /})).toHaveCount(0);
   const actions=overflow.getByRole('menu',{name:'Element actions',exact:true});
-  await expect(actions.getByRole('menuitem')).toHaveText(['Copy','Paste','Duplicate','Delete','Bring forward','Send backward','Bring to front','Send to back','Hide','Lock']);
+  // US-EDIT-061 contract change: a text's More list also ends with ✦ Ask Buildographic.
+  await expect(actions.getByRole('menuitem')).toHaveText(['Copy','Paste','Duplicate','Delete','Bring forward','Send backward','Bring to front','Send to back','Hide','Lock',...(selected==='text'?[/Ask Buildographic/]:[])]);
   await expect(actions.getByRole('menuitem',{name:'Copy',exact:true})).toBeEnabled();
   await expect(actions.getByRole('menuitem',{name:'Paste',exact:true})).toBeDisabled();
   await page.screenshot({path:info.outputPath(`toolbar-${selected}-${theme}.png`)});
