@@ -203,7 +203,7 @@ function AskThreadItem({ ask, message, name, current, holding, onFlip, onOnly, o
     const changed = changedOf(message);
     return <li className={`v3-ask-row v3-ask-row--result${current ? ' v3-ask-row--current' : ''}`}>
       <span className="v3-ask-who"><span aria-hidden="true">✦</span> Buildographic · changed {changed} only · {credits ? creditsLabel(credits) : 'free'}</span>
-      <p className="v3-ask-option">{typeof option.patch.content === 'string' ? `“${option.patch.content}”` : `${option.name} · weight ${option.patch.fontWeight}`}</p>
+      <p className="v3-ask-option">{[typeof option.patch.content === 'string' ? `“${option.patch.content}”` : option.name, typeof option.patch.fontWeight === 'number' && changed === 'weight' ? `weight ${option.patch.fontWeight}` : ''].filter(Boolean).join(' · ')}</p>
       {current && ask.status === 'open' && <div className="v3-ask-options">
         {options.length > 1 && <>
           <button type="button" className="v3-ask-icon" aria-label="Previous option" title="Previous option (←)" disabled={index === 0} onClick={() => onFlip(-1)}><ChevronLeft aria-hidden="true" /></button>

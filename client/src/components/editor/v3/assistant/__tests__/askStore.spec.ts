@@ -134,3 +134,23 @@ describe('askSync', () => {
     expect(useV3Asks.getState().asks).toHaveLength(1);
   });
 });
+
+// US-EDIT-061: a Bolder step is stored as an element-patches result (so the panel previews it); the US-EDIT-059
+// `ask-style` part still reads in Asks saved before.
+describe('weight steps', () => {
+  it('an element-patches weight step reads as an option with its weight; changed says weight', async () => {
+    const { optionsOf, changedOf } = await import('../asks/askStore');
+    const step: AskMessage = { id: 's', role: 'assistant', createdAt: 3, content: [
+      { type: 'tool-call', toolCallId: 'local-bolder-1', toolName: 'rewrite-text', args: {}, argsText: '{}', result: { kind: 'element-patches', variants: [{ name: 'Bolder', patches: [{ id: 'headline', patch: { content: 'Refined', fontWeight: 500, x: 9 } }] }] } },
+      { type: 'data', name: 'ask-step', data: { direction: 'bolder' } },
+    ] };
+    expect(optionsOf(step, 'headline')).toEqual([{ name: 'Bolder', patch: { content: 'Refined', fontWeight: 500 } }]);
+    expect(changedOf(step)).toBe('weight');
+  });
+  it('the earlier ask-style part still reads', async () => {
+    const { optionsOf, changedOf } = await import('../asks/askStore');
+    const legacy: AskMessage = { id: 'l', role: 'assistant', createdAt: 3, content: [{ type: 'data', name: 'ask-style', data: { name: 'Bolder', patch: { fontWeight: 700 } } }] };
+    expect(optionsOf(legacy, 'headline')).toEqual([{ name: 'Bolder', patch: { fontWeight: 700 } }]);
+    expect(changedOf(legacy)).toBe('weight');
+  });
+});
