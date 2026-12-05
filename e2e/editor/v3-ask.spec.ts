@@ -214,3 +214,23 @@ test('TC-06 Continue in Assistant from a whole-poster request puts the words in 
   expect(api.runs).toHaveLength(1);
   expect(api.stored.continued).toHaveLength(1);
 });
+
+// US-EDIT-061: Ask is reachable from a text's ⋯ More menu at any toolbar width, and a Bolder step moves to the panel
+// as a preview with the rest of the Ask.
+test('TC-07 ⋯ More › Ask Buildographic opens an Ask; Bolder carries into the Assistant as a preview', async ({ page }) => {
+  const api = await setup(page);
+  await select(page, 'headline');
+  await page.getByRole('toolbar', { name: 'text formatting' }).getByRole('button', { name: /^More (text|formatting) options$/ }).click();
+  await page.getByRole('menuitem', { name: /Ask Buildographic/ }).click();
+  await expect(card(page)).toContainText('@Headline');
+  await card(page).getByRole('button', { name: 'Bolder' }).click();
+  await expect(card(page)).toContainText('changed weight only · free');
+  await expect(art(page, 'headline').getByText(ORIGINAL)).toHaveCSS('font-weight', '500');
+  expect(api.runs).toHaveLength(0);
+  await card(page).getByRole('button', { name: 'Open in Assistant ↗' }).click();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page)).toContainText('Bolder');
+  await expect(panel(page)).not.toContainText("This isn't available yet");
+  await expect(page.locator('.v3-canvas-caption', { hasText: 'Preview · not kept yet' })).toBeVisible();
+  expect(api.runs).toHaveLength(0);
+});
