@@ -65,6 +65,15 @@ Story cards for 059–061 are written (STORY.md + TASKS.md) when each story star
   needs its surface recorded (`ask`) for now.
 - US-EDIT-060 is unchanged: a handoff creates no run and charges nothing.
 
+## Follow-ups recorded for later milestones (2026-12-05)
+
+- **Next milestone:** ADR-005 contract step — drop the legacy full-thread `PUT`, the `thread` column and its read
+  fallback, after the message backfill has run in each environment.
+- **Image milestone backlog:** "✦ Ask on photos" — reuse the Ask card, markers and paid confirm for photo requests once
+  the pixel actions (remove object, sky, stage a room…) exist. Until then Ctrl J on a photo says Asks are for text.
+- **Later, on demand:** drag a marker to re-anchor it; choose an existing conversation to continue an Ask into (the API
+  already supports it).
+
 ## Out of Scope
 
 - Layout-edit action, place-photo action, "Duplicate as format" (next milestone)
@@ -80,4 +89,4 @@ Story cards for 059–061 are written (STORY.md + TASKS.md) when each story star
 - [ ] All eight stories merged to the milestone branch with their ACs ticked
 - [x] Gate 1 (`npm run check`, `npm run test:unit`) green on the last commit
 - [x] Assistant e2e specs green, updated where C2 replaces screens C and I
-- [ ] ADR-005 accepted
+- [x] ADR-005 accepted (2026-12-05)
