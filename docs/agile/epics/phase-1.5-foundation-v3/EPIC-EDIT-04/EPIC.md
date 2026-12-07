@@ -6,7 +6,7 @@ type: epic
 
 tags: [orion, epic, edit, phase-1.5]
 
-updated: 2026-10-31
+updated: 2026-12-07
 
 ---
 
@@ -14,7 +14,7 @@ updated: 2026-10-31
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 21/34 stories Done — V3 editor merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30), on staging; production promotion pending (BL-57). Remaining: M-EDIT-08 AI Assistant (12, re-planned and hardened 2026-12-01 — see its [runbook](milestones/M-EDIT-08-RUNBOOK.md)) and M-EDIT-10 extraction review (1).
+> **Status:** 🟡 *(2026-12-07: M-EDIT-12 ✅ merged in PR #114 — US-EDIT-054 to 061 Done; the count below predates it and M-EDIT-08's rows need reconciling)* 21/34 stories Done — V3 editor merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30), on staging; production promotion pending (BL-57). Remaining: M-EDIT-08 AI Assistant (12, re-planned and hardened 2026-12-01 — see its [runbook](milestones/M-EDIT-08-RUNBOOK.md)) and M-EDIT-10 extraction review (1).
 
 > **Owner:** Dinesh
 
@@ -55,7 +55,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | [M-EDIT-09-v3-shell](milestones/M-EDIT-09-v3-shell.md) | Approved V3 shell, floating Tools, footer Layers, Property and Agent panels, autosave — light and dark | ✅ Done (PR #91) |
 | [M-EDIT-10-extraction-review](milestones/M-EDIT-10-extraction-review.md) | Edit Elements review — confirm links before a poster becomes editable | 🔲 |
 | [M-EDIT-11-v3-editor-slice](milestones/M-EDIT-11-v3-editor-slice.md) | Opt-in fresh V3 shell: open → edit → save → reload → PNG export | ✅ Done (PR #91) |
-| [M-EDIT-12-assistant-quick-edit-v2](milestones/M-EDIT-12-assistant-quick-edit-v2.md) | Design \| ✦ AI toolbar, canvas preview, ✦ Ask with Assistant handoff, message storage (ADR-005) | 🟡 In progress |
+| [M-EDIT-12-assistant-quick-edit-v2](milestones/M-EDIT-12-assistant-quick-edit-v2.md) | Design \| ✦ AI toolbar, canvas preview, ✦ Ask with Assistant handoff, message storage (ADR-005) | ✅ Done (PR #114, 2026-12-05) |
 
 ---
 
@@ -97,6 +97,14 @@ facts, generate a background without touching the text, and is stopped at Export
 | 32 | [US-EDIT-051](stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M-EDIT-08 | M | 🔲 |
 | 33 | [US-EDIT-052](stories/US-EDIT-052/STORY.md) | Curated listing templates show Sale/rent and listing status (BL-58) | M-EDIT-08 | S | ✅ Done (#96, into milestone branch) |
 | 34 | [US-EDIT-053](stories/US-EDIT-053/STORY.md) | Template badge polish: room for long statuses, readable contrast, no doubled "Open house" | M-EDIT-08 | S | 🔲 |
+| 35 | [US-EDIT-054](stories/US-EDIT-054/STORY.md) | Storage: message rows, conversation surfaces, runs history API (ADR-005) | M-EDIT-12 | M | ✅ Done (PR #114) |
+| 36 | [US-EDIT-055](stories/US-EDIT-055/STORY.md) | Panel on message storage, History with Quick edits by session, shared activity group | M-EDIT-12 | M | ✅ Done (PR #114) |
+| 37 | [US-EDIT-056](stories/US-EDIT-056/STORY.md) | Design \| ✦ AI switch in one element toolbar | M-EDIT-12 | M | ✅ Done (PR #114) |
+| 38 | [US-EDIT-057](stories/US-EDIT-057/STORY.md) | Run on click, preview bar with options, Keep / Discard, hold B | M-EDIT-12 | M | ✅ Done (PR #114) |
+| 39 | [US-EDIT-058](stories/US-EDIT-058/STORY.md) | Paid confirm, credit cost table, linked style actions, skill effect labels | M-EDIT-12 | M | ✅ Done (PR #114) |
+| 40 | [US-EDIT-059](stories/US-EDIT-059/STORY.md) | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks | M-EDIT-12 | M | ✅ Done (PR #114) |
+| 41 | [US-EDIT-060](stories/US-EDIT-060/STORY.md) | Ask → Assistant handoff, "Continued in Assistant" marker | M-EDIT-12 | S | ✅ Done (PR #114) |
+| 42 | [US-EDIT-061](stories/US-EDIT-061/STORY.md) | Ask follow-ups: Ask in ⋯ More, Bolder in the panel, discarded-Ask cleanup, ADR-005 accepted | M-EDIT-12 | S | ✅ Done (PR #114) |
 
 ---
 
@@ -196,3 +204,12 @@ US-EDIT-022 T7/T8 and AC5–8: Design-mode Save split button and themed naming/c
 - Review round 2 (2026-12-02): server refuses on ANY stored listing binding (element.slot or v3Listing bindings) unless detached; new optional `args.sourceText` (<=5000) carries the live full text; Quick edit requests time out client-side at 35 s with the retry copy. The exact "Longer than the box" note moved to US-EDIT-049.
 - Review round 3 (2026-12-02): message requests may carry `sourceText` (<=5000); the service forwards it to rewrite-text on quick-edit only; variants up to 5000 chars are returned whole, longer ones reject the response.
 - Final round (2026-12-02): text over 5000 chars sends nothing and shows "Too long to rewrite"; an error or early stream end after variants wins over the preview (no ResultCard, no Keep).
+
+## Implementation Update — 2026-12-07
+
+- **M-EDIT-12 closed.** PR #113 (M-EDIT-11 assistant mockup parity) and PR #114 (M-EDIT-12 Quick edit v2, ✦ Ask and
+  message storage) merged to `main` on 2026-12-05; the Node 22 boot fix merged as PR #115. US-EDIT-054 to US-EDIT-061
+  are Done (8/8, all ACs ticked). ADR-005 accepted. Follow-ups: ADR-005 contract step (next milestone), "✦ Ask on
+  photos" (image milestone), credits and fair use (EPIC-PAY-06).
+- **Not reconciled here:** the M-EDIT-08 story rows (US-EDIT-045 to 053) still read 🔲 although M-EDIT-08 work merged
+  earlier; the epic headline count needs a recount.

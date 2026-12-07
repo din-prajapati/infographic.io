@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-060
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, ask]
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-060 — Ask → Assistant handoff, "Continued in Assistant" marker
 
-> **Status:** ✅ Done on the milestone branch — 2026-12-04
+> **Status:** ✅ Done — merged to `main` in [PR #114](https://github.com/din-prajapati/infographic.io/pull/114) on 2026-12-05 (finished on the milestone branch 2026-12-04)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-12-assistant-quick-edit-v2](../../milestones/M-EDIT-12-assistant-quick-edit-v2.md)
 > **Size:** S
@@ -76,3 +76,4 @@ updated: 2026-12-04
   Gate 1 green: `npm run check`; unit 1389 backend + 1490 client (1 skipped, pre-existing). Mocked editor e2e: 277/278
   on the full run — the one failure is the known `v3-browser-annotations` "…between inspectors" flake, 12/12 when
   repeated alone; `v3-ask.spec.ts` 6/6 (2 new), panel spec green.
+- 2026-12-07 — Merged to `main` in PR #114 (2026-12-05), with the milestone; closeout recorded.

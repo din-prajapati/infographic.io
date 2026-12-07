@@ -2,15 +2,15 @@
 title: M-EDIT-12-assistant-quick-edit-v2 — Quick edit v2, ✦ Ask and message storage
 type: milestone
 tags: [orion, milestone, phase-1.5, ai-assistant]
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # M-EDIT-12-assistant-quick-edit-v2 — Quick edit v2, ✦ Ask and message storage
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🟡 In review — started 2026-12-04, PR #114 opened 2026-12-05
+> **Status:** ✅ Done — merged to `main` in [PR #114](https://github.com/din-prajapati/infographic.io/pull/114) on 2026-12-05 (started 2026-12-04); closed 2026-12-07
 > **Milestone branch:** `feat/edit/m-12-assistant-quick-edit-v2` (stacked on `feat/edit/m-11-assistant-mockup-parity`, PR #113)
-> **PR:** #114 — merges after #111 → #112 → #113
+> **PR:** #114 — merged 2026-12-05, after #113 (M-EDIT-11 assistant mockup parity); Node 22 boot fix merged separately in #115
 > **Decision record:** [ADR-005 — Assistant conversation storage](../../../../decisions/ADR-005-assistant-conversation-storage.md)
 > **Mockups:** design canvas page "V3 · Assistant", boards C2-1 … C2-7
 
@@ -30,14 +30,14 @@ requests on one element with a handoff to the Assistant panel, and move conversa
 
 | Order | Story | Title | Size | Blocked By | Status |
 |:-----:|-------|-------|:----:|------------|:------:|
-| 1 | [US-EDIT-054](../stories/US-EDIT-054/STORY.md) | Storage: message rows, conversation surfaces, runs history API (ADR-005) | M | — | ✅ Done (milestone branch) |
-| 2 | [US-EDIT-055](../stories/US-EDIT-055/STORY.md) | Panel on message storage + History with Quick edits by session (C2-6) and the shared activity group (C2-7) | M | 054 | ✅ Done (milestone branch) |
-| 3 | [US-EDIT-056](../stories/US-EDIT-056/STORY.md) | Design \| ✦ AI switch in one element toolbar (C2-1) | M | — | ✅ Done (milestone branch) |
-| 4 | [US-EDIT-057](../stories/US-EDIT-057/STORY.md) | Run on click, preview bar with options, Keep / Discard, hold B (C2-2) | M | 056 | ✅ Done (milestone branch) |
-| 5 | [US-EDIT-058](../stories/US-EDIT-058/STORY.md) | Paid confirm (generic, stubbed) with the credit cost table, linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | ✅ Done (milestone branch) |
-| 6 | [US-EDIT-059](../stories/US-EDIT-059/STORY.md) | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | ✅ Done (milestone branch) |
-| 7 | [US-EDIT-060](../stories/US-EDIT-060/STORY.md) | Ask → Assistant handoff, "Continued in Assistant" marker (C2-5) | S | 055, 059 | ✅ Done (milestone branch) |
-| 8 | [US-EDIT-061](../stories/US-EDIT-061/STORY.md) | Ask follow-ups: Ask in ⋯ More and All AI actions, Bolder in the panel, discarded-Ask cleanup, ADR-005 accepted | S | 059, 060 | ✅ Done (milestone branch) |
+| 1 | [US-EDIT-054](../stories/US-EDIT-054/STORY.md) | Storage: message rows, conversation surfaces, runs history API (ADR-005) | M | — | ✅ Done (PR #114) |
+| 2 | [US-EDIT-055](../stories/US-EDIT-055/STORY.md) | Panel on message storage + History with Quick edits by session (C2-6) and the shared activity group (C2-7) | M | 054 | ✅ Done (PR #114) |
+| 3 | [US-EDIT-056](../stories/US-EDIT-056/STORY.md) | Design \| ✦ AI switch in one element toolbar (C2-1) | M | — | ✅ Done (PR #114) |
+| 4 | [US-EDIT-057](../stories/US-EDIT-057/STORY.md) | Run on click, preview bar with options, Keep / Discard, hold B (C2-2) | M | 056 | ✅ Done (PR #114) |
+| 5 | [US-EDIT-058](../stories/US-EDIT-058/STORY.md) | Paid confirm (generic, stubbed) with the credit cost table, linked fields style-only (C2-3, C2-4), "Creates a copy / Changes this design" on skills | M | 057 | ✅ Done (PR #114) |
+| 6 | [US-EDIT-059](../stories/US-EDIT-059/STORY.md) | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks (C2-5, C2-7) | M | 054, 057 | ✅ Done (PR #114) |
+| 7 | [US-EDIT-060](../stories/US-EDIT-060/STORY.md) | Ask → Assistant handoff, "Continued in Assistant" marker (C2-5) | S | 055, 059 | ✅ Done (PR #114) |
+| 8 | [US-EDIT-061](../stories/US-EDIT-061/STORY.md) | Ask follow-ups: Ask in ⋯ More and All AI actions, Bolder in the panel, discarded-Ask cleanup, ADR-005 accepted | S | 059, 060 | ✅ Done (PR #114) |
 
 Story cards for 059–061 are written (STORY.md + TASKS.md) when each story starts. US-EDIT-061 was added on 2026-12-05 for the follow-ups agreed after US-EDIT-060.
 
@@ -92,6 +92,11 @@ Story cards for 059–061 are written (STORY.md + TASKS.md) when each story star
 - Items deferred from #113: Sold badge styles, single-variant thumbnails, grouped More menu, brand/template/conversation
   mentions, WhatsApp caption skill
 - People's comments (collaboration)
+
+## Closeout (2026-12-07)
+
+- PR #114 merged to `main` on 2026-12-05; all eight story cards marked merged.
+- On staging with `main`; production promotion follows the EPIC-EDIT-04 release path (BL-57).
 
 ## Acceptance
 

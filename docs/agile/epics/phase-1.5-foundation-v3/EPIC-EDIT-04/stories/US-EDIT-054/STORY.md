@@ -2,18 +2,18 @@
 title: Story Card — US-EDIT-054
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, storage, prisma]
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-054 — Storage: message rows, conversation surfaces, runs history API
 
-> **Status:** ✅ Done on the milestone branch — 2026-12-04
+> **Status:** ✅ Done — merged to `main` in [PR #114](https://github.com/din-prajapati/infographic.io/pull/114) on 2026-12-05 (finished on the milestone branch 2026-12-04)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-12-assistant-quick-edit-v2](../../milestones/M-EDIT-12-assistant-quick-edit-v2.md)
 > **Size:** M
 > **Depends on:** — (builds on the M-EDIT-10 conversation, run and feedback tables)
 > **Decision:** [ADR-005](../../../../../decisions/ADR-005-assistant-conversation-storage.md)
-> **Created:** 2026-12-04 | **Closed:** —
+> **Created:** 2026-12-04 | **Closed:** 2026-12-04
 
 ---
 
@@ -91,3 +91,4 @@ updated: 2026-12-04
   (no new provider, so existing DI wiring is unchanged). One client line guards the now-optional legacy `thread` in
   `V3AssistantPanel.restoreConversation`. Tests: 30 new service tests, 1 run-record test, 2 HTTP tests. Gate 1 green:
   `npm run check`; unit 1352 backend + 1366 client passed (1 client test skipped, pre-existing).
+- 2026-12-07 — Merged to `main` in PR #114 (2026-12-05), with the milestone; closeout recorded.

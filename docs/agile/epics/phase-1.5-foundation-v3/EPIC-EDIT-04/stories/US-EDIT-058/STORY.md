@@ -2,19 +2,19 @@
 title: Story Card — US-EDIT-058
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, quick-edit, credits]
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-058 — Paid confirm, credit cost table, linked style actions, skill effect labels
 
-> **Status:** ✅ Done on the milestone branch — 2026-12-04
+> **Status:** ✅ Done — merged to `main` in [PR #114](https://github.com/din-prajapati/infographic.io/pull/114) on 2026-12-05 (finished on the milestone branch 2026-12-04)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-12-assistant-quick-edit-v2](../../milestones/M-EDIT-12-assistant-quick-edit-v2.md)
 > **Size:** M
 > **Depends on:** US-EDIT-057 (preview bar)
 > **Pricing basis:** "Buildographic — Credits, Pricing & Margin" (proposal, 2026-12-04). Credits are the only meter;
 > the numbers are a proposal until 4–6 weeks of usage-ledger data, so they live in one table and nowhere else.
-> **Created:** 2026-12-04 | **Closed:** —
+> **Created:** 2026-12-04 | **Closed:** 2026-12-04
 
 ---
 
@@ -91,3 +91,4 @@ allow, and skills to say whether they change this design
   they change the open design. Allowance texts say "AI designs". Tests that pinned "1 credit" or "credits" changed
   with the contract and say so. Gate 1 green: `npm run check`; unit 1366 backend + 1436 client (1 skipped,
   pre-existing). Mocked editor e2e 272/272.
+- 2026-12-07 — Merged to `main` in PR #114 (2026-12-05), with the milestone; closeout recorded.

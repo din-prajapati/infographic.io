@@ -1,5 +1,7 @@
 # Team Status Board — InfographicAI
 
+> **Update — 2026-12-07:** M-EDIT-12 (Quick edit v2, ✦ Ask, message storage — US-EDIT-054 to 061) merged to `main` in [PR #114](https://github.com/din-prajapati/infographic.io/pull/114) on 2026-12-05, after M-EDIT-11 assistant mockup parity ([PR #113](https://github.com/din-prajapati/infographic.io/pull/113)) and with the Node 22 boot fix ([PR #115](https://github.com/din-prajapati/infographic.io/pull/115)). ADR-005 accepted. Next: EPIC-PAY-06 Credits & Usage Metering (M-PAY-06, stories being refined).
+
 > **Update — 2026-12-01:** the V3 editor + Listing Workspace merged to `main` in [PR #91](https://github.com/din-prajapati/infographic.io/pull/91) (2026-11-30). Phase 1.5 now has **28/42 stories Done** (EDIT 21/25 · PROP 7/12 · OBS 0/5); US-PROP-005 closed 2026-12-01 after its staging seed refresh. **Staging** deploys from `main`; **production is paused on `release/production` @ `4334eab`** and is promoted only through [BL-57](BACKLOG.md). Staging acceptance sweep [BL-56](BACKLOG.md): automated parts passed 2026-12-01; your UI/font fidelity review and an independent code review remain. Next: M-PROP-02 Brand profile · M-EDIT-08 AI Assistant · M-EDIT-10 · M-OBS-01.
 
 
@@ -110,6 +112,8 @@ V3 work is committed on isolated branches, not merged to main. Current candidate
 **Phase:** 0 (MVP) ✅ · **Last updated:** 2026-10-29
 
 ### Now
+> **2026-12-07:** M-EDIT-12 ✅ merged in PR #114 (2026-12-05) — 8/8 stories (US-EDIT-054 to 061).
+>
 > **2026-10-29 — current state:** no DESIGN epic is active. The V3 editor's visual work (Design tab, AI Assistant, export dialog) is tracked in [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md); component polish stays in EPIC-DESIGN-03 (backlog). The table below is history.
 >
 

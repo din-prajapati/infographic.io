@@ -2,18 +2,18 @@
 title: Story Card — US-EDIT-055
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, history, storage]
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-055 — Panel on message storage, History with Quick edits by session
 
-> **Status:** ✅ Done on the milestone branch — 2026-12-04
+> **Status:** ✅ Done — merged to `main` in [PR #114](https://github.com/din-prajapati/infographic.io/pull/114) on 2026-12-05 (finished on the milestone branch 2026-12-04)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-12-assistant-quick-edit-v2](../../milestones/M-EDIT-12-assistant-quick-edit-v2.md)
 > **Size:** M
 > **Depends on:** US-EDIT-054
 > **Decision:** [ADR-005](../../../../../decisions/ADR-005-assistant-conversation-storage.md) · Mockups C2-6, C2-7
-> **Created:** 2026-12-04 | **Closed:** —
+> **Created:** 2026-12-04 | **Closed:** 2026-12-04
 
 ---
 
@@ -80,3 +80,4 @@ updated: 2026-12-04
   server implements create / append instead of PUT. Gates: `npm run check`; unit 1360 backend + 1397 client passed
   (1 client skip, pre-existing); e2e `v3-assistant-panel` 16/16 and the quick-edit / cost / ideas / version specs 17/17,
   on the bundled Chromium via a local, uncommitted copy of `mocked.config.ts` (the Chrome channel is not installed here).
+- 2026-12-07 — Merged to `main` in PR #114 (2026-12-05), with the milestone; closeout recorded.

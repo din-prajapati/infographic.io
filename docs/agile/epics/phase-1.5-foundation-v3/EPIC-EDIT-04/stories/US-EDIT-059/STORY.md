@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-059
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, ask]
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-059 — ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks
 
-> **Status:** ✅ Done on the milestone branch — 2026-12-04
+> **Status:** ✅ Done — merged to `main` in [PR #114](https://github.com/din-prajapati/infographic.io/pull/114) on 2026-12-05 (finished on the milestone branch 2026-12-04)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-12-assistant-quick-edit-v2](../../milestones/M-EDIT-12-assistant-quick-edit-v2.md)
 > **Size:** M
@@ -111,3 +111,4 @@ updated: 2026-12-04
   "Written, not run". Footer: "N asks · M open", Show asks, Run N asks (one run per ask, one total confirm, activity
   group). ADR-005's open questions are answered there. Gate 1 green: `npm run check`; unit 1389 backend + 1479 client
   (1 skipped, pre-existing). Mocked editor e2e 276/276 (272 + 4 new in `v3-ask.spec.ts`).
+- 2026-12-07 — Merged to `main` in PR #114 (2026-12-05), with the milestone; closeout recorded.
