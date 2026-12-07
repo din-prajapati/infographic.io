@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-053
 type: story
 tags: [orion, story, phase-1.5, templates, data, design]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-053 — Template badge polish: room for long statuses, readable contrast, no doubled "Open house"
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Status:** ✅ Done — merged to the milestone in [PR #97](https://github.com/din-prajapati/infographic.io/pull/97), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07). The AC checklist on this card was not updated at merge; acceptance is recorded in [M-EDIT-08](../../milestones/M-EDIT-08-ai-assistant.md).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** S
@@ -97,3 +97,5 @@ Rules: touch only mapped files; tests first (another agent writes them); gates; 
 - Gates: vitest templates + template-version-proven 90/90 green; `npm run check` clean.
 - Codex review fix (PR #97): MLS status now one line on its own row, x 816 y 580 w 400 h 24 left-aligned (357 needed); intent x 816 y 554 w 160 h 22.
 - AC5 wrap fix: ig ps-status h 56→80 (ends 1680, CTA 1752); square sq-intent y 736, sq-status y 772 h 48 (ends 820, card 824).
+
+- 2026-12-07 — Reconciled: merged in PR #97 (milestone branch) and PR #110 (`main`, 2026-12-03).

@@ -2,12 +2,12 @@
 title: Story Card — US-AI-015
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, quick-edit]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-AI-015 — Quick edit: element menus, text wording and language
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01 (re-scoped from "Quick Refine chips", 2026-04-28)
+> **Status:** ✅ Done — merged to the milestone in [PR #101](https://github.com/din-prajapati/infographic.io/pull/101), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07). The AC checklist on this card was not updated at merge; acceptance is recorded in [M-EDIT-08](../../milestones/M-EDIT-08-ai-assistant.md).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md) (moved from EPIC-AI-03 on 2026-10-29)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -106,3 +106,5 @@ Rules: touch only mapped files; tests first; gates; report ≤10 lines.
 ---
 
 *Story created: 2026-04-28 · hardened: 2026-12-01*
+
+- 2026-12-07 — Reconciled: merged in PR #101 (milestone branch) and PR #110 (`main`, 2026-12-03).

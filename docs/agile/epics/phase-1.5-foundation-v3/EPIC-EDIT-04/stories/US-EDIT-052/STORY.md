@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-052
 type: story
 tags: [orion, story, phase-1.5, templates, data]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-052 — Curated listing templates show Sale/rent and listing status (BL-58)
 
-> **Status:** 🟡 In review — PR #96 approved by Claude reviewer-agent (Opus) 2026-12-01; squash-merge into the milestone branch pending CI Gate 1
+> **Status:** ✅ Done — merged to the milestone in [PR #96](https://github.com/din-prajapati/infographic.io/pull/96), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** S
@@ -102,3 +102,5 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 - Gates 2–4 not triggered: seed data and unit tests only; no components, CSS, critical user flow, backend modules, controllers, services, schema or middleware changed. Working tree only; no commit, push, PR, ORION state writes or parent-document edits, per the explicit scope.
 - **Orchestrator gate run (2026-12-01, packages linked):** `npx vitest run tests/templates tests/canvas/template-version-proven.spec.ts` → 76 passed · `npm run check` → exit 0 · backend unit → 994 passed · client unit → 980 passed, 1 skipped (plus the pre-existing BL-61 flake, unrelated). The earlier failed runs were the Codex worktree having no `node_modules` (runner bug, fixed in PR #94).
 - Review (Opus): Approve; non-blocking design notes — long statuses may overflow the narrow MLS/square boxes, `#0ca0eb` intent text is ~2.6–2.9:1 contrast, the flyer could print "Open house" twice. Left for the owner as template-design decisions.
+
+- 2026-12-07 — Reconciled: merged in PR #96 (milestone branch) and PR #110 (`main`, 2026-12-03).

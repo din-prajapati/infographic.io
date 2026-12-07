@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-049
 type: story
 tags: [orion, story, phase-1.5, quick-edit]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-049 — Quick edit: Fit text to its box (no AI)
 
-> **Status:** 🟡 In review — PR #104, Opus review: code approved (paperwork only); merge after CI Gate 1
+> **Status:** ✅ Done — merged to the milestone in [PR #104](https://github.com/din-prajapati/infographic.io/pull/104), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** S
@@ -111,3 +111,5 @@ Rules: touch only mapped files; gates; report ≤10 lines.
 - After retiring the stub-era empty-Fit assertion: `npm run check` exit 0; client unit **1160 passed / 1 skipped**, 0 unhandled errors; backend 1212 passed (Codex run).
 - E2E TC-04 `e2e/editor/v3-quick-edit-fit.spec.ts` → **1 passed** (local Vite via `e2e/editor/playwright.config.ts`, mocked API, `--workers=1`).
 - Opus review (PR #104): canvasExport extraction behaviour-preserving; single measure; no request; one undo step. Non-blocking notes recorded for follow-up (changed-list wording after a variant, 4px pad comment, sub-8px message, local-action kind, overflow-measure comment).
+
+- 2026-12-07 — Reconciled: merged in PR #104 (milestone branch) and PR #110 (`main`, 2026-12-03).

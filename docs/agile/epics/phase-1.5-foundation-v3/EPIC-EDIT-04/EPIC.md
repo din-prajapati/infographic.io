@@ -14,7 +14,7 @@ updated: 2026-12-07
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 *(2026-12-07: M-EDIT-12 ✅ merged in PR #114 — US-EDIT-054 to 061 Done; the count below predates it and M-EDIT-08's rows need reconciling)* 21/34 stories Done — V3 editor merged in PR #91 (`main` @ `cfd6f7c`, 2026-11-30), on staging; production promotion pending (BL-57). Remaining: M-EDIT-08 AI Assistant (12, re-planned and hardened 2026-12-01 — see its [runbook](milestones/M-EDIT-08-RUNBOOK.md)) and M-EDIT-10 extraction review (1).
+> **Status:** 🟡 **40/42 stories Done** (recounted from the story cards 2026-12-07). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); US-EDIT-051 moved out (D8 → BL-66). On staging; production promotion pending (BL-57).
 
 > **Owner:** Dinesh
 
@@ -51,7 +51,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | [M-EDIT-03-single-editable-path](milestones/M-EDIT-03-single-editable-path.md) | One way to get editable text, on the canvas — *moved from EPIC-EDIT-03* | ✅ 2026-10-29 |
 | [M-EDIT-06-linked-editing](milestones/M-EDIT-06-linked-editing.md) | Linked-element inspector + Manage links · export review dialog + out-of-date image guard | ✅ Done (PR #91) |
 | [M-EDIT-07-design-tab](milestones/M-EDIT-07-design-tab.md) | Design tab: Look · Accent · Property photo · Format & logo; Design/Property/Contact tabs | ✅ Done (PR #91) |
-| [M-EDIT-08-ai-assistant](milestones/M-EDIT-08-ai-assistant.md) | AI Assistant (Create design / Generate Background) · refine chips · quota badge | 🔲 |
+| [M-EDIT-08-ai-assistant](milestones/M-EDIT-08-ai-assistant.md) | AI Assistant (Create design / Generate Background) · refine chips · quota badge | 🟡 Merged (PR #110, 2026-12-03) — owner demo on staging pending |
 | [M-EDIT-09-v3-shell](milestones/M-EDIT-09-v3-shell.md) | Approved V3 shell, floating Tools, footer Layers, Property and Agent panels, autosave — light and dark | ✅ Done (PR #91) |
 | [M-EDIT-10-extraction-review](milestones/M-EDIT-10-extraction-review.md) | Edit Elements review — confirm links before a poster becomes editable | 🔲 |
 | [M-EDIT-11-v3-editor-slice](milestones/M-EDIT-11-v3-editor-slice.md) | Opt-in fresh V3 shell: open → edit → save → reload → PNG export | ✅ Done (PR #91) |
@@ -67,9 +67,9 @@ facts, generate a background without touching the text, and is stopped at Export
 | 2 | [US-EDIT-020](stories/US-EDIT-020/STORY.md) | Linked-element inspector and Manage links | M-EDIT-06 | M | ✅ Done (PR #91) |
 | 3 | [US-EDIT-021](stories/US-EDIT-021/STORY.md) | Export review dialog and out-of-date image guard | M-EDIT-06 | M | ✅ Done (PR #91) |
 | 4 | [US-EDIT-022](stories/US-EDIT-022/STORY.md) | Design tab simplification | M-EDIT-07 | M | ✅ Done (PR #91) |
-| 5 | [US-EDIT-023](stories/US-EDIT-023/STORY.md) | Assistant panel on assistant-ui: home, streaming thread, composer — *re-scoped 2026-12-01* | M-EDIT-08 | M | 🔲 |
-| 6 | [US-AI-015](stories/US-AI-015/STORY.md) | Quick edit: element menus, text wording and language — *re-scoped 2026-12-01* | M-EDIT-08 | M | 🔲 |
-| 7 | [US-EDIT-008](stories/US-EDIT-008/STORY.md) | Cost on every AI action and the monthly allowance in the Assistant — *re-scoped 2026-12-01* | M-EDIT-08 | M | 🔲 |
+| 5 | [US-EDIT-023](stories/US-EDIT-023/STORY.md) | Assistant panel on assistant-ui: home, streaming thread, composer — *re-scoped 2026-12-01* | M-EDIT-08 | M | ✅ Done (PR #100 → #110) |
+| 6 | [US-AI-015](stories/US-AI-015/STORY.md) | Quick edit: element menus, text wording and language — *re-scoped 2026-12-01* | M-EDIT-08 | M | ✅ Done (PR #101 → #110) |
+| 7 | [US-EDIT-008](stories/US-EDIT-008/STORY.md) | Cost on every AI action and the monthly allowance in the Assistant — *re-scoped 2026-12-01* | M-EDIT-08 | M | ✅ Done (PR #106 → #110) |
 | 8 | [US-EDIT-024](stories/US-EDIT-024/STORY.md) | Approved editor shell and existing capability adapters | M-EDIT-09 | L | ✅ Done (PR #91) |
 | 9 | [US-EDIT-027](stories/US-EDIT-027/STORY.md) | Autosave and save status | M-EDIT-09 | M | ✅ Done (PR #91) |
 | 10 | [US-EDIT-025](stories/US-EDIT-025/STORY.md) | Property and Contact tabs in the V3 layout | M-EDIT-09 | M | ✅ Done (PR #91) |
@@ -88,15 +88,15 @@ facts, generate a background without touching the text, and is stopped at Export
 | 23 | [US-EDIT-042](stories/US-EDIT-042/STORY.md) | Stable layer ordering, overlap geometry and row actions | M-EDIT-11 | M | ✅ Done (PR #91) |
 | 24 | [US-EDIT-043](stories/US-EDIT-043/STORY.md) | Layers sidebar with actual previews, row menus and drag ordering | M-EDIT-11 | M | ✅ Done (PR #91) |
 | 25 | [US-EDIT-044](stories/US-EDIT-044/STORY.md) | Responsive V3 editor shell | M-EDIT-11 | M | ✅ Done (PR #91) |
-| 26 | [US-EDIT-045](stories/US-EDIT-045/STORY.md) | Assistant run endpoint: streaming, allowlisted actions, server-loaded context | M-EDIT-08 | M | 🔲 |
-| 27 | [US-EDIT-046](stories/US-EDIT-046/STORY.md) | Result card and canvas preview: Keep or Discard, one undo step | M-EDIT-08 | M | 🔲 |
-| 28 | [US-EDIT-047](stories/US-EDIT-047/STORY.md) | Design ideas from my listing | M-EDIT-08 | M | 🔲 |
-| 29 | [US-EDIT-048](stories/US-EDIT-048/STORY.md) | Make a version: Open house, Sold, Price improved | M-EDIT-08 | M | 🔲 |
-| 30 | [US-EDIT-049](stories/US-EDIT-049/STORY.md) | Quick edit: Fit text to its box (no AI) | M-EDIT-08 | S | 🔲 |
-| 31 | [US-EDIT-050](stories/US-EDIT-050/STORY.md) | Quick edit for photos: re-centre, brighten, warmer tone | M-EDIT-08 | M | 🔲 |
-| 32 | [US-EDIT-051](stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M-EDIT-08 | M | 🔲 |
-| 33 | [US-EDIT-052](stories/US-EDIT-052/STORY.md) | Curated listing templates show Sale/rent and listing status (BL-58) | M-EDIT-08 | S | ✅ Done (#96, into milestone branch) |
-| 34 | [US-EDIT-053](stories/US-EDIT-053/STORY.md) | Template badge polish: room for long statuses, readable contrast, no doubled "Open house" | M-EDIT-08 | S | 🔲 |
+| 26 | [US-EDIT-045](stories/US-EDIT-045/STORY.md) | Assistant run endpoint: streaming, allowlisted actions, server-loaded context | M-EDIT-08 | M | ✅ Done (PR #95 → #110) |
+| 27 | [US-EDIT-046](stories/US-EDIT-046/STORY.md) | Result card and canvas preview: Keep or Discard, one undo step | M-EDIT-08 | M | ✅ Done (PR #98 → #110) |
+| 28 | [US-EDIT-047](stories/US-EDIT-047/STORY.md) | Design ideas from my listing | M-EDIT-08 | M | ✅ Done (PR #102 → #110) |
+| 29 | [US-EDIT-048](stories/US-EDIT-048/STORY.md) | Make a version: Open house, Sold, Price improved | M-EDIT-08 | M | ✅ Done (PR #103 → #110) |
+| 30 | [US-EDIT-049](stories/US-EDIT-049/STORY.md) | Quick edit: Fit text to its box (no AI) | M-EDIT-08 | S | ✅ Done (PR #104 → #110) |
+| 31 | [US-EDIT-050](stories/US-EDIT-050/STORY.md) | Quick edit for photos: re-centre, brighten, warmer tone | M-EDIT-08 | M | ✅ Done (PR #105 → #110) |
+| 32 | [US-EDIT-051](stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M-EDIT-08 | M | ⏭️ Moved out (D8 → BL-66) |
+| 33 | [US-EDIT-052](stories/US-EDIT-052/STORY.md) | Curated listing templates show Sale/rent and listing status (BL-58) | M-EDIT-08 | S | ✅ Done (PR #96 → #110) |
+| 34 | [US-EDIT-053](stories/US-EDIT-053/STORY.md) | Template badge polish: room for long statuses, readable contrast, no doubled "Open house" | M-EDIT-08 | S | ✅ Done (PR #97 → #110) |
 | 35 | [US-EDIT-054](stories/US-EDIT-054/STORY.md) | Storage: message rows, conversation surfaces, runs history API (ADR-005) | M-EDIT-12 | M | ✅ Done (PR #114) |
 | 36 | [US-EDIT-055](stories/US-EDIT-055/STORY.md) | Panel on message storage, History with Quick edits by session, shared activity group | M-EDIT-12 | M | ✅ Done (PR #114) |
 | 37 | [US-EDIT-056](stories/US-EDIT-056/STORY.md) | Design \| ✦ AI switch in one element toolbar | M-EDIT-12 | M | ✅ Done (PR #114) |
@@ -211,5 +211,10 @@ US-EDIT-022 T7/T8 and AC5–8: Design-mode Save split button and themed naming/c
   message storage) merged to `main` on 2026-12-05; the Node 22 boot fix merged as PR #115. US-EDIT-054 to US-EDIT-061
   are Done (8/8, all ACs ticked). ADR-005 accepted. Follow-ups: ADR-005 contract step (next milestone), "✦ Ask on
   photos" (image milestone), credits and fair use (EPIC-PAY-06).
-- **Not reconciled here:** the M-EDIT-08 story rows (US-EDIT-045 to 053) still read 🔲 although M-EDIT-08 work merged
-  earlier; the epic headline count needs a recount.
+- **Reconciled the same day:** the M-EDIT-08 rows and cards now show their merges (story PRs #95–#106 into the milestone
+  branch, PR #110 to `main` on 2026-12-03); US-EDIT-051 shows "moved out". Recount from the cards: **40/42 Done**
+  (US-EDIT-026 not started; US-EDIT-051 moved out). Four M-EDIT-08 cards (US-AI-015, US-EDIT-023, US-EDIT-045,
+  US-EDIT-053) still have unticked AC checklists; their acceptance is recorded in the milestone doc.
+- **Assistant work with no story cards:** PRs #111 (assistant redesign — docked panel, context chips, message editing),
+  #112 (assistant foundation — run records, feedback, saved history, @ mentions, Skills A) and #113 (assistant mockup
+  parity) merged on 2026-12-05 under the mislabelled ids M-EDIT-09/10/11. Their scope lives in the PR descriptions only.

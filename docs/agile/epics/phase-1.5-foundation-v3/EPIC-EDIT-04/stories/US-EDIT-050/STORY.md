@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-050
 type: story
 tags: [orion, story, phase-1.5, quick-edit, photo]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-050 — Quick edit for photos: re-centre, brighten, warmer tone (free)
 
-> **Status:** 🟡 In review — PR open; Claude Opus review
+> **Status:** ✅ Done — merged to the milestone in [PR #105](https://github.com/din-prajapati/infographic.io/pull/105), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -108,3 +108,5 @@ Rules: touch only mapped files; skip icon elements; gates; report ≤10 lines.
 
 - TC-05 root cause (Codex investigation): cropped and plain `<img>` branches shared one DOM node, so Undo restored the element but reordered attributes. Fix: distinct `key`s in `ImageElement.tsx` (approved map row).
 - Gates (orchestrator, outside the Codex sandbox, which hit EPERM on linked node_modules): `npm run check` exit 0; client unit **1197 passed / 1 skipped**; backend 1241 (Codex run); E2E `v3-quick-edit-photo` **2/2**.
+
+- 2026-12-07 — Reconciled: merged in PR #105 (milestone branch) and PR #110 (`main`, 2026-12-03).

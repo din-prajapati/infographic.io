@@ -59,7 +59,7 @@ Every PR is traceable from `git log` → Story → Milestone → Epic.
 |---------|-------|--------|---------|
 | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) | Structured Observability (Sentry · uptime) — moved from Phase 1 | 🟡 0/5 — US-OBS-005 waits on T5 (BL-34); reconcile US-OBS-002/003 against the existing Sentry wiring | US-OBS-001 to US-OBS-005 |
 | [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) | Property & Brand Foundation (Property record · structured price + intent · Auto-Fill · Brand profile · template contract) | 🟡 7/12 Done (M-PROP-01, M-PROP-03); M-PROP-02 not started | US-PROP-001 to 007 · US-AI-028 · US-LAUNCH-016/017 · US-EDIT-006/007 |
-| [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) | V3 Editor Simplification (single editable path · linked editing · Design tab · AI Assistant · export review · V3 shell, light + dark · Property/Contact tabs · autosave · Edit Elements review) | 🟡 21/25 Done (PR #91, 2026-11-30); M-EDIT-08 and M-EDIT-10 not started | US-EDIT-008/009 · US-EDIT-020 to 027 · US-EDIT-031 to 044 · US-AI-015 |
+| [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) | V3 Editor Simplification (single editable path · linked editing · Design tab · AI Assistant · export review · V3 shell, light + dark · Property/Contact tabs · autosave · Edit Elements review) | 🟡 40/42 Done — M-EDIT-03/06/07/09/11 (PR #91) · M-EDIT-08 merged (PR #110, demo pending) · M-EDIT-12 (PR #114); left: US-EDIT-026; US-EDIT-051 moved out | US-EDIT-008/009 · US-EDIT-020 to 027 · US-EDIT-031 to 061 · US-AI-015 |
 
 ## AI Capability Epics (Phase 0.5 → Phase 3)
 

@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-048
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, lifecycle]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-048 — Make a version: Open house, Sold, Price improved
 
-> **Status:** 🟡 In review — PR #103 approved (Codex rounds 1–3, Opus round 4); CI green
+> **Status:** ✅ Done — merged to the milestone in [PR #103](https://github.com/din-prajapati/infographic.io/pull/103), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -112,3 +112,5 @@ existing actions, STOP and ask — do not edit useV3ListingWorkflow.ts.
 - Four review rounds (Codex 1–3, Claude Opus 4 — Codex out of quota). Round-4 Opus NB1/NB2 fixed with a fail-before/pass-after test.
 - Gates: `npm run check` exit 0; assistant client tests **134/134**; API `tests/assistant` **228/228**; E2E `v3-assistant-make-version` **2/2**; CI Gate 1 + Scope **pass**.
 - Follow-up (not blocking): when the design has no applied price, the no-change notice keeps the server's wording (Opus NB3).
+
+- 2026-12-07 — Reconciled: merged in PR #103 (milestone branch) and PR #110 (`main`, 2026-12-03).

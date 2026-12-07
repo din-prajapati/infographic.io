@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-047
 type: story
 tags: [orion, story, phase-1.5, ai-assistant]
-updated: 2026-12-02
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-047 — Design ideas from my listing
 
-> **Status:** Implementation complete; verification recorded below; review/merge pending
+> **Status:** ✅ Done — merged to the milestone in [PR #102](https://github.com/din-prajapati/infographic.io/pull/102), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -98,3 +98,5 @@ Rules: replace only your two stub files + tests; gates; report ≤10 lines.
 ---
 
 *Story hardened: 2026-12-01*
+
+- 2026-12-07 — Reconciled: merged in PR #102 (milestone branch) and PR #110 (`main`, 2026-12-03).

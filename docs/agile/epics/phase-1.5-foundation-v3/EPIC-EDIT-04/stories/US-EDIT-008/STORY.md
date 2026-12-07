@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-008
 type: story
 tags: [orion, edit, quota, billing-ux, ai-assistant]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-008 — Cost on every AI action and the monthly allowance in the Assistant
 
-> **Status:** 🟡 In review — PR #106 approved by Codex (round 3); CI green
+> **Status:** ✅ Done — merged to the milestone in [PR #106](https://github.com/din-prajapati/infographic.io/pull/106), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -108,3 +108,5 @@ Rules: display only — never change charging; touch only mapped files; gates; r
 - Gates: `npm run check` exit 0; client unit **1312 passed / 1 skipped** + 2 round-3 tests (fail-before/pass-after); assistant + Quick edit E2E **19/19**; CI Gate 1 + Scope pass.
 - D8: `GENERATE_BACKGROUND_ENABLED = false` hides the paid pill; AC3 receipt moves with US-EDIT-051 (BL-66).
 - Follow-up (non-blocking, Codex): an Enter-key test for a typed paid request at 0 left with the flag on.
+
+- 2026-12-07 — Reconciled: merged in PR #106 (milestone branch) and PR #110 (`main`, 2026-12-03).

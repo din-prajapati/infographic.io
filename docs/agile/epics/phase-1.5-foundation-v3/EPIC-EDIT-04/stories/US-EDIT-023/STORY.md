@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-023
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, frontend, assistant-ui]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-023 — Assistant panel on assistant-ui: home, streaming thread, composer
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01 (re-scoped from the 2026-10-29 "Create design or Generate Background" draft)
+> **Status:** ✅ Done — merged to the milestone in [PR #100](https://github.com/din-prajapati/infographic.io/pull/100), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07). The AC checklist on this card was not updated at merge; acceptance is recorded in [M-EDIT-08](../../milestones/M-EDIT-08-ai-assistant.md).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -118,3 +118,5 @@ Rules: touch only mapped files; tests first; gates; report ≤10 lines.
 ---
 
 *Story drafted: 2026-10-29 · hardened: 2026-12-01*
+
+- 2026-12-07 — Reconciled: merged in PR #100 (milestone branch) and PR #110 (`main`, 2026-12-03).

@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-045
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, backend, streaming]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-045 — Assistant run endpoint: streaming, allowlisted actions, server-loaded context
 
-> **Status:** 🔲 Not Started — hardened 2026-12-01
+> **Status:** ✅ Done — merged to the milestone in [PR #95](https://github.com/din-prajapati/infographic.io/pull/95), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07). The AC checklist on this card was not updated at merge; acceptance is recorded in [M-EDIT-08](../../milestones/M-EDIT-08-ai-assistant.md).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -136,3 +136,5 @@ Gates: npm run check && npm run test:unit — quote real output. Final report �
 
 - Message wording is a heuristic. The backstops are the structural rule (rewrite-text on a listing-slot element is always refused) and handlers that never write listing facts.
 - Direct `rewrite-text` instructions are re-checked by the real handler (US-AI-015 AC10/AC11). Further phrasing edge cases are tracked as BL-62.
+
+- 2026-12-07 — Reconciled: merged in PR #95 (milestone branch) and PR #110 (`main`, 2026-12-03).

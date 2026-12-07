@@ -149,7 +149,7 @@ far past this point). **Full detail, all phases: [HUMAN_TASKS.md](HUMAN_TASKS.md
 |---|------|--------|-------|--------|
 | 0 | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) | INFRA | Observability — M-OBS-01 first; reconcile the partly-built Sentry cards; US-OBS-005 T5 closes BL-34 | 🟡 0/5 |
 | 1 | [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) | PROP | Property record · structured price + intent · Auto-Fill · Brand profile · template contract | 🟡3/12 implementation candidates;0 formally Done |
-| 2 | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) | EDIT | Single editable path (BL-26) · linked editing · Design tab · AI Assistant · export review · V3 shell (light + dark) · Property/Contact tabs · autosave · Edit Elements review | 🟡21/25 implementation candidates including 1 formally Done |
+| 2 | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) | EDIT | Single editable path (BL-26) · linked editing · Design tab · AI Assistant · export review · V3 shell (light + dark) · Property/Contact tabs · autosave · Edit Elements review | 🟡 40/42 Done — M-EDIT-03/06/07/09/11 (PR #91) · M-EDIT-08 merged (PR #110, demo pending) · M-EDIT-12 (PR #114); left: US-EDIT-026; US-EDIT-051 moved out |
 
 
 ---

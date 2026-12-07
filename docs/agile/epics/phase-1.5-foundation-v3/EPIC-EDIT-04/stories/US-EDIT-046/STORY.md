@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-046
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, frontend, canvas]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Story Card — US-EDIT-046 — Result card and canvas preview: Keep or Discard, one undo step
 
-> **Status:** Implemented; Gate 1 blocked by existing client harness error; review/merge pending (2026-12-01)
+> **Status:** ✅ Done — merged to the milestone in [PR #98](https://github.com/din-prajapati/infographic.io/pull/98), to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 (reconciled 2026-12-07).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
 > **Size:** M
@@ -115,3 +115,5 @@ Rules: touch only mapped files; tests first; npm run check && npm run test:unit;
 - **Gate 1 output:** `npm run check` exit 0 (root `tsc` and API `tsc --noEmit`, 0 errors). `npm run test:unit` exit 1: backend `Test Files 71 passed (71)` / `Tests 942 passed (942)`; client `Test Files 82 passed (82)` / `Tests 1010 passed | 1 skipped (1011)` / `Errors 1 error`. The error is the pre-existing `TypeError: saveFeedback.current?.scrollIntoView is not a function` at `client/src/components/editor/v3/V3ListingPanel.tsx:340`, outside this story's allowed files. No test was weakened, deleted or newly skipped.
 - **Other verification:** baseline `npm run test:module -- editor` and E2E `npm run test:module -- editor --e2e` both exit 1 before tests with `EPERM: operation not permitted, lstat 'C:\Users\dinpr'`. Gate 2 visual review is not run; Gate 3 has no executed browser results because of that launch error. Gate 4 is not applicable to this client-only story. These checks remain pending; the story is not marked Done or Gate 1 green.
 - **Deviation:** corrected an existing unescaped apostrophe in the AC8 ResultCard test title using a template literal so the contract suite parses; assertions are unchanged. Added boundary and canvas-presentation tests in the two mapped specs. Missing per-story scaffold metadata did not expand the user's two-file implementation contract.
+
+- 2026-12-07 — Reconciled: merged in PR #98 (milestone branch) and PR #110 (`main`, 2026-12-03).

@@ -2,13 +2,13 @@
 title: M-EDIT-08-ai-assistant — AI Assistant
 type: milestone
 tags: [orion, milestone, phase-1.5, ai-assistant]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # M-EDIT-08-ai-assistant — AI Assistant
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🔲 Not Started — 12 stories hardened 2026-12-01 (US-EDIT-053 added as a follow-up to the #96 review); execution per the [runbook](./M-EDIT-08-RUNBOOK.md)
+> **Status:** 🟡 Merged to `main` in [PR #110](https://github.com/din-prajapati/infographic.io/pull/110) on 2026-12-03 — 11/11 in-scope stories merged, US-EDIT-051 moved out (D8 → BL-66). Open: the owner demo on staging (last acceptance item). *(Status line reconciled 2026-12-07; it still read "Not Started".)*
 > **Milestone branch:** `feat/edit/m-08-ai-assistant` (from `main` @ `a8de8f2`)
 > **Target date:** TBD — estimate ~6 working days with three lanes (runbook §1)
 
