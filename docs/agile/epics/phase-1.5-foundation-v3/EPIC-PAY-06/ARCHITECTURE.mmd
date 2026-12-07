@@ -1,0 +1,30 @@
+%% EPIC-PAY-06 — Credits & Usage Metering. Stub created 2026-12-07; refine as stories land.
+%% M-PAY-06: every AI call writes a ledger row with its provider cost; free actions pass the fair-use check first.
+%% M-PAY-07 (planned): paid actions reserve credits, confirm on success, release on failure.
+flowchart LR
+  subgraph Client["Editor (V3)"]
+    QE["Quick edit / AI mode"]
+    ASK["✦ Ask"]
+    PANEL["Assistant panel"]
+    GEN["AI design generation"]
+  end
+
+  subgraph API["NestJS API"]
+    RUNS["POST /assistant/runs\n(surface: panel · quick-edit · ask)"]
+    GENAPI["AI generation endpoints"]
+    FAIR["Fair-use check\n10/day Free · 50/day per user paid · 20/min"]
+    LEDGER[("Usage ledger\nappend-only · ids + amounts only")]
+    COSTS["shared/credits.ts\ncredit cost table"]
+    MON["Cost monitoring\nper day · action · plan"]
+  end
+
+  QE --> RUNS
+  ASK --> RUNS
+  PANEL --> RUNS
+  GEN --> GENAPI
+  RUNS --> FAIR
+  FAIR -->|allowed| LEDGER
+  GENAPI --> LEDGER
+  COSTS -.-> RUNS
+  COSTS -.-> GENAPI
+  LEDGER --> MON
