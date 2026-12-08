@@ -1,0 +1,93 @@
+---
+title: Story Card — US-TPL-003
+type: story
+tags: [orion, story, tpl, locale]
+updated: 2026-12-08
+---
+
+# Story Card — US-TPL-003 — Saved default market per organization
+
+> **Status:** 🔲 Not Started
+> **Feature:** F-TPL-02 — Market data layer + saved default market
+> **Epic:** [EPIC-TPL-01](../../EPIC.md)
+> **Milestone:** [M-TPL-01-market-foundation](../../milestones/M-TPL-01-market-foundation.md)
+> **Linear:** LIN-XXX
+> **Size:** M
+> **Created:** 2026-12-08 | **Closed:** —
+> **Supersedes:** US-MKT-002 (EPIC-MKT-01). **Closes:** [BL-05](../../../../BACKLOG.md) (`resolveLocale()` accepts `orgDefault` but nothing stores it).
+> **Blocked by:** US-TPL-002
+
+---
+
+## Story
+
+*As an* agency that markets listings in one country
+*I want* to set my organization's market once in Settings
+*So that* every template, price and label defaults to my market without guessing from my browser's timezone
+
+---
+
+## Acceptance Criteria
+
+- [ ] **AC1 [happy-path]:** `api/prisma/schema.prisma` adds `Organization.defaultMarket String?` with a migration under `api/prisma/migrations/`; existing rows stay `null`.
+- [ ] **AC2 [happy-path]:** `GET /api/v1/users/organization` returns `defaultMarket`; new `PATCH /api/v1/users/organization` with body `{ defaultMarket: MarketId | null }` saves it for **the caller's own organization** (taken from `req.user`, never from the body) and returns the updated value.
+- [ ] **AC3 [error-path]:** A value outside `MarketId` returns 400 with `{ message: 'defaultMarket must be one of IN, US, GB, AE, EU' }`; nothing is written.
+- [ ] **AC4 [security]:** Unauthenticated requests get 401 (`AuthGuard('jwt')`); a body containing `organizationId` is ignored; the endpoint cannot change `planTier`, `monthlyLimit` or any other column (DTO whitelist).
+- [ ] **AC5 [happy-path]:** Settings → Organization (`client/src/features/settings/panes/OrganizationPane.tsx`) shows a "Market" select (India, United States, United Kingdom, UAE, Europe, "Detect automatically"); saving updates the org and the settings search registry lists it (`settingsRegistry.ts`).
+- [ ] **AC6 [happy-path]:** Every client `resolveLocale()` call (`PropertyDetailsForm.tsx`, `AIChatBox.tsx`, and the V3 equivalents) passes `orgDefault: localeForMarket(org.defaultMarket)`; precedence stays override → typed symbol → org default → timezone → none.
+- [ ] **AC7 [null-input]:** `defaultMarket = null` ("Detect automatically") behaves exactly as today (timezone fallback).
+
+---
+
+## Out of Scope
+
+- Per-user market override, per-Property market override UI (EPIC-MKT-01 US-MKT-005)
+- Roles/permissions on who may change org settings (EPIC-ORG-01)
+- Changing billing currency
+
+---
+
+## Engineering / PR
+
+- **Branch:** `feat/tpl/epic-tpl-01-market-templates`
+- **PR:** #_____ (M-TPL-01 PR)
+- **Primary files touched:**
+  - `api/prisma/schema.prisma` + new migration folder
+  - `api/src/modules/users/users.controller.ts`, `users.service.ts`, new DTO under `api/src/modules/users/dto/`
+  - `api/tests/users/organization-market.spec.ts` (new, mock-based)
+  - `client/src/lib/api.ts` — `usersApi.updateOrganization`
+  - `client/src/features/settings/panes/OrganizationPane.tsx`, `settingsRegistry.ts`
+  - `client/src/components/editor/PropertyDetailsForm.tsx`, `client/src/components/ai-chat/AIChatBox.tsx` (and V3 callers found by `grep -rn "resolveLocale(" client/src`)
+
+---
+
+## AI Implementation Prompt
+
+```
+Story: US-TPL-003 — Saved default market per organization (supersedes US-MKT-002, closes BL-05).
+Org id ALWAYS from req.user; validate against MarketId from shared/locale.ts (US-TPL-002). Prisma via the
+singleton import pattern in CLAUDE.md; do not re-provide PrismaService. Add the migration with
+npx prisma migrate dev --schema=api/prisma/schema.prisma --name org_default_market (or hand-write SQL matching
+existing migration style). Touch only listed files. Gate 1 + Gate 4 (API smoke).
+```
+
+---
+
+## Test Cases
+
+| TC ID | Type | Priority | Scenario | Status | Finding |
+|-------|------|:--------:|----------|:------:|---------|
+| TC-TPL-003-01 | Unit | P0 | PATCH {defaultMarket:'IN'} → saved on req.user's org | 🔲 | |
+| TC-TPL-003-02 | Unit | P0 | PATCH {defaultMarket:'FR'} → 400, no write | 🔲 | |
+| TC-TPL-003-03 | Unit | P0 | PATCH {defaultMarket:'GB', organizationId:'other'} → writes caller's org only | 🔲 | |
+| TC-TPL-003-04 | Unit | P1 | resolveLocale with orgDefault en-IN and no symbol → source org-default | 🔲 | |
+| TC-TPL-003-05 | Manual | P1 | Settings → Organization → Market = UK → new listing price shows £ | 🔲 | |
+
+---
+
+## Definition of Done
+
+- [ ] All ACs ✅ · tests recorded · Gates 1, 2, 4 pass
+- [ ] Migration added to the BL-54 production migration check list
+- [ ] BL-05 marked closed in BACKLOG.md
+- [ ] PR merged · [TASKS.md](./TASKS.md) checked · status ✅ Done

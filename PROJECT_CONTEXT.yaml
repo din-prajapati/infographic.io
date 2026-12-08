@@ -40,6 +40,8 @@ domains:
     scope: "Test infrastructure, coverage, QA automation"
   - prefix: "MOBILE"
     scope: "React Native / PWA mobile app"
+  - prefix: "TPL"
+    scope: "Curated template library, sample photos, market-aware templates (locales, default market, wording)"
   - prefix: "KIT"
     scope: "Multi-format kits, lifecycle, recurring content, compliance"
   - prefix: "PROP"
@@ -75,6 +77,7 @@ counters:
   API: { epic: 3, feature: 1, story: 1 }
   TEST: { epic: 2, feature: 1, story: 1 }
   MOBILE: { epic: 2, feature: 1, story: 1 }
+  TPL: { epic: 2, feature: 5, story: 7 } # 2026-12-08: EPIC-TPL-01, F-TPL-01..04, US-TPL-001..006
   KIT: { epic: 2, feature: 5, story: 7 }
   PROP: { epic: 2, feature: 1, story: 8 } # 2026-10-30: EPIC-PROP-01, US-PROP-001..007 (006 split from 001 by /new-story; 007 split from 002 after the Opus review)
   GEN: { epic: 2, feature: 3, story: 3 }
@@ -283,6 +286,9 @@ ac_coverage:
     # KIT — multi-format kits, recurring content. Content generation; no money, no
     # permissions, no multi-step writes to get half-done.
     KIT: []
+    # TPL — template content + locale data; one migration (Organization.defaultMarket) and one
+    # org-scoped PATCH. Security matters on that endpoint (org id from req.user).
+    TPL: [security, null-input]
     # GEN — image-generation pipeline quality, prompt engineering, cost control. Output
     # quality is judged by eye and by cost assertions, not by a typed risk category.
     GEN: []

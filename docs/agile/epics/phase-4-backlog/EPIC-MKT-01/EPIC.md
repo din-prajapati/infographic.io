@@ -8,7 +8,7 @@ updated: 2026-09-07
 # EPIC-MKT-01 — Market-Aware Generation
 
 > **Phase:** Phase 4 Backlog (moved 2026-10-29 from Phase 1; parked, trigger unchanged — [ADR-003](../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md))
-> **Status:** 🔲 Not Started — drafted 2026-09-07
+> **Status:** 🔲 Not Started — drafted 2026-09-07 · **2026-12-08:** US-MKT-001/002 moved to [EPIC-TPL-01](../../phase-2-ai-refine/EPIC-TPL-01/EPIC.md); US-MKT-003 now depends on US-TPL-002/003
 > **Source:** [BL-22](../../../BACKLOG.md) steps 2–5. Steps 0–1 shipped separately in `cd6f8e5`.
 > **Depends on:** [BL-05](../../../BACKLOG.md) (persisted `Organization.defaultLocale`) — required by US-MKT-002
 > **Related:** [US-KIT-006](../../phase-2-ai-refine/EPIC-KIT-01/stories/US-KIT-006/STORY.md) (compliance layer) consumes this epic's compliance data — see Boundary below
@@ -93,8 +93,8 @@ This is the concrete shape of "the user can override when creating assets for ov
 
 | Story ID | Title | Milestone | Size | Est. | Status | PR |
 |----------|-------|-----------|------|------|--------|----|
-| US-MKT-001 | `MarketProfile` in `shared/locale.ts` — IN, US, AE, GB | M-MKT-01 | L | ~6–8h | 🔲 | — |
-| US-MKT-002 | Market resolution + persisted org default (closes BL-05) | M-MKT-01 | M | ~3–4h | 🔲 | — |
+| ~~US-MKT-001~~ | `MarketProfile` in `shared/locale.ts` — IN, US, AE, GB | M-MKT-01 | L | ~6–8h | ➡️ Moved → [US-TPL-002](../../phase-2-ai-refine/EPIC-TPL-01/stories/US-TPL-002/STORY.md) (2026-12-08) | — |
+| ~~US-MKT-002~~ | Market resolution + persisted org default (closes BL-05) | M-MKT-01 | M | ~3–4h | ➡️ Moved → [US-TPL-003](../../phase-2-ai-refine/EPIC-TPL-01/stories/US-TPL-003/STORY.md) (2026-12-08) | — |
 | US-MKT-003 | Market context into extraction + orchestrator | M-MKT-01 | M | ~4h | 🔲 | — |
 | US-MKT-004 | Three-axis market model — subject, author, audience | M-MKT-02 | L | ~5h | 🔲 | — |
 | US-MKT-005 | Market + persona override UI | M-MKT-02 | M | ~3h | 🔲 | — |

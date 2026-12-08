@@ -3,7 +3,7 @@
 > **Phase:** Phase 2 — Kits & Asset Quality (moved back from Phase 1 on 2026-10-29 — [ADR-003](../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md))
 > ⚠️ **Re-scope before implementing:** a kit is a set of **proven templates** applied to a saved **Property** and **Brand profile** (EPIC-PROP-01, Phase 1.5), with AI producing the visuals — not an extraction-driven AI batch as US-KIT-001 is written.
 > **Status:** 🔲 Not Started
-> **Depends on:** EPIC-GEN-01 (V4 pipeline), US-AI-011 (format selector, EPIC-AI-02 — pull forward first)
+> **Depends on:** [EPIC-TPL-01](../EPIC-TPL-01/EPIC.md) (market-ready proven templates, WhatsApp templates, compliance slot — runs first, 2026-12-08), EPIC-PROP-01 M-PROP-02 (Brand profile), EPIC-GEN-01 (V4 pipeline). ~~US-AI-011~~ superseded.
 > **Linear Project:** LIN-EPIC-KIT-01
 > **Target date:** TBD
 > **Owner:** Dinesh
