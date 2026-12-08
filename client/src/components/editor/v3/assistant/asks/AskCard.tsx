@@ -7,6 +7,8 @@ import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { clearElementPreview, previewElementPatch } from '../../../../../hooks/useV3ElementPreview';
 import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
 import { useAssistantQuota } from '../../../../../hooks/useAssistantQuota';
+import { useFairUseState } from '../useFairUse';
+import { ASSISTANT_MESSAGES } from '../assistantAdapter';
 import { PreviewBar } from '../quick-edit/PreviewBar';
 import {
   changedOf, closeAsk, creditsOfMessage, errorOf, handoverOf, latestResult, optionsOf, previewPatchOf,
@@ -20,13 +22,15 @@ import { continueAskInAssistant } from './askHandoff';
  * US-EDIT-059 (board C2-5) — the small card beside an element while its Ask is open: the thread, chips, a reply box and
  * Keep / Discard. The latest result previews on the canvas; Esc closes the card and the Ask stays.
  */
-export const ASK_REPLY_PLACEHOLDER = 'Reply to refine… “warmer”, “try Hindi”';
+export const ASK_REPLY_PLACEHOLDER = 'Reply to refine… "warmer", "try Hindi"';
 const ago = (at: number, now = Date.now()) => {
   const minutes = Math.floor((now - at) / 60_000);
   return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} d ago`;
 };
 
 export function AskCard({ ask }: { ask: Ask }) {
+  // AC2/AC5/AC8 (US-PAY-122): fair-use limit state — Shorter and Translate disabled; Bolder stays; placeholder changes.
+  const fairUse = useFairUseState();
   const element = useCanvasStore(state => state.elements.find(item => item.id === ask.elementId));
   const selected = useCanvasStore(state => state.selectedElementIds.length === 1 && state.selectedElementIds[0] === ask.elementId);
   const text = ask.draft;
@@ -150,10 +154,11 @@ export function AskCard({ ask }: { ask: Ask }) {
     {ask.pending && <AskConfirm ask={ask} />}
     {live && !ask.pending && <>
       <div className="v3-ask-chips" role="group" aria-label="Refine">
-        {!linked && <button type="button" disabled={ask.running} onClick={() => run({ kind: 'tone', label: 'Shorter', tone: 'shorter' })}>Shorter</button>}
+        {/* AC5 (US-PAY-122): Shorter + Translate are free server calls — disabled at daily limit. Bolder is local, stays on. */}
+        {!linked && <button type="button" disabled={ask.running || fairUse.dailyLimitReached} onClick={() => run({ kind: 'tone', label: 'Shorter', tone: 'shorter' })}>Shorter</button>}
         <button type="button" disabled={ask.running} onClick={() => run({ kind: 'style', label: 'Bolder', direction: 'bolder' })}>Bolder</button>
         {!linked && <span className="v3-ask-menu-anchor">
-          <button type="button" aria-haspopup="menu" aria-expanded={languages} disabled={ask.running} onClick={() => setLanguages(value => !value)}>Translate<ChevronDown aria-hidden="true" /></button>
+          <button type="button" aria-haspopup="menu" aria-expanded={languages} disabled={ask.running || fairUse.dailyLimitReached} onClick={() => setLanguages(value => !value)}>Translate<ChevronDown aria-hidden="true" /></button>
           {languages && <span role="menu" aria-label="Translate" className="v3-ask-menu">
             {REWRITE_TEXT_LANGUAGES.map((language, index) => <button key={language} type="button" role="menuitem" autoFocus={index === 0}
               onClick={() => run({ kind: 'tone', label: language, tone: `translate:${language}` })}>{language}</button>)}
@@ -161,10 +166,13 @@ export function AskCard({ ask }: { ask: Ask }) {
         </span>}
       </div>
       <form className="v3-ask-reply" onSubmit={event => { event.preventDefault(); send(); }}>
-        <input ref={input} type="text" aria-label="Reply to refine" placeholder={ask.messages.length ? ASK_REPLY_PLACEHOLDER : 'Ask in your own words… “more premium, under 6 words”'}
-          value={text} maxLength={1000} onChange={event => setText(event.target.value)}
+        {/* AC8 (US-PAY-122): placeholder switches to limit message when daily cap reached. */}
+        <input ref={input} type="text" aria-label="Reply to refine"
+          placeholder={fairUse.dailyLimitReached ? 'Free AI replies are back at midnight IST' : ask.messages.length ? ASK_REPLY_PLACEHOLDER : 'Ask in your own words… "more premium, under 6 words"'}
+          value={text} maxLength={1000} disabled={fairUse.dailyLimitReached}
+          onChange={event => setText(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !text.trim() && patch) { event.preventDefault(); keep(); } }} />
-        <button type="submit" className="v3-ask-send" aria-label="Send" disabled={!text.trim() || ask.running}><ArrowUp aria-hidden="true" /></button>
+        <button type="submit" className="v3-ask-send" aria-label="Send" disabled={!text.trim() || ask.running || fairUse.dailyLimitReached}><ArrowUp aria-hidden="true" /></button>
       </form>
       <footer className="v3-ask-foot">
         <button type="button" className="v3-ask-keep" disabled={!patch} onClick={keep}>Keep <kbd aria-hidden="true">⏎</kbd></button>
@@ -194,7 +202,11 @@ function AskThreadItem({ ask, message, name, current, holding, onFlip, onOnly, o
     </li>;
   }
   const error = errorOf(message);
-  if (error) return <li className="v3-ask-row v3-ask-row--error" role="alert">{error}</li>;
+  if (error) return <li className="v3-ask-row v3-ask-row--error" role="alert">
+    {error}
+    {/* AC8 (US-PAY-122): sub-copy under the daily-limit message on the ask card thread. */}
+    {error === ASSISTANT_MESSAGES.dailyLimit && <span className="v3-ask-sub-copy">Your ask is saved. Bolder still works, and you can edit the text yourself.</span>}
+  </li>;
   const options = optionsOf(message, ask.elementId);
   if (options.length) {
     const index = current ? Math.min(ask.index, options.length - 1) : 0;
@@ -203,7 +215,7 @@ function AskThreadItem({ ask, message, name, current, holding, onFlip, onOnly, o
     const changed = changedOf(message);
     return <li className={`v3-ask-row v3-ask-row--result${current ? ' v3-ask-row--current' : ''}`}>
       <span className="v3-ask-who"><span aria-hidden="true">✦</span> Buildographic · changed {changed} only · {credits ? creditsLabel(credits) : 'free'}</span>
-      <p className="v3-ask-option">{[typeof option.patch.content === 'string' ? `“${option.patch.content}”` : option.name, typeof option.patch.fontWeight === 'number' && changed === 'weight' ? `weight ${option.patch.fontWeight}` : ''].filter(Boolean).join(' · ')}</p>
+      <p className="v3-ask-option">{[typeof option.patch.content === 'string' ? `"${option.patch.content}"` : option.name, typeof option.patch.fontWeight === 'number' && changed === 'weight' ? `weight ${option.patch.fontWeight}` : ''].filter(Boolean).join(' · ')}</p>
       {current && ask.status === 'open' && <div className="v3-ask-options">
         {options.length > 1 && <>
           <button type="button" className="v3-ask-icon" aria-label="Previous option" title="Previous option (←)" disabled={index === 0} onClick={() => onFlip(-1)}><ChevronLeft aria-hidden="true" /></button>

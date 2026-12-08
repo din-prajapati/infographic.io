@@ -40,6 +40,7 @@ import {
 import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
 import { keepCandidate } from '../../../../lib/v3AssistantApply';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from './quickEditEvents';
+import { useFairUse, notifyDailyLimit, notifyBurstLimit } from './useFairUse';
 import './v3-assistant.css';
 
 export interface V3AssistantPanelProps {
@@ -460,6 +461,9 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
       const sent = [...options.messages].reverse().find(message => message.role === 'user');
       if (sent) requests.current.set(sent.id, options.runConfig?.custom as AssistantRunConfigCustom | undefined);
       const error = parts.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
+      // AC3 (US-PAY-122): notify fair-use state so all surfaces update atomically.
+      if (error?.code === 'daily_limit' && error.resetsAt) notifyDailyLimit(error.resetsAt);
+      if (error?.code === 'burst_limit' && error.retryAfterSeconds !== undefined) notifyBurstLimit(error.retryAfterSeconds);
       // AC3: a completed paid run refreshes the allowance from the server; free runs leave it alone.
       const ranPaid = parts.some(part => part.type === 'tool-call' && isPaidAction(part.toolName));
       if (!aborted && !error && ranPaid) void invalidateAssistantQuota(queryClientRef.current).catch(() => {});
@@ -525,6 +529,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const activeId = useV3Assistant(state => state.activeId);
   const thread = useThreadState(runtime);
   const quota = useAssistantQuota();
+  // AC4 (US-PAY-122): reads /api/v1/assistant/fair-use on mount; remaining=0 starts in limit state.
+  const fairUse = useFairUse();
   // Only a settled server answer of 0 blocks paid actions; a refetch in flight unblocks them (AC5).
   const outOfCredits = quota?.remaining === 0 && !quota.stale;
   const [view, setView] = useState<'chat' | 'history'>('chat');
@@ -967,7 +973,9 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     ];
   }
   const linkedLabel = (() => { const key = linkedSlot.replace(/^(property|agent)\./, ''); return key === 'amount' ? 'Price' : key.charAt(0).toUpperCase() + key.slice(1); })();
-  const placeholder = selected && showSelection ? `Ask about the selected ${selectionName.toLowerCase()}…`
+  // AC3 (US-PAY-122): daily limit overrides the normal placeholder.
+  const placeholder = fairUse.dailyLimitReached ? 'Free AI requests are back at midnight IST'
+    : selected && showSelection ? `Ask about the selected ${selectionName.toLowerCase()}…`
     : listingName ? `Ask about ${listingName}, or select an element…` : 'Ask for a change, or select an element…';
   const plusItem = (label: string, Icon: typeof Sparkles, run: () => void) => <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); run(); }}><Icon aria-hidden="true" />{label}</button>;
   // A pill-started request carries its action's cost; typed text shows the cost of the paid wording it contains (AC6).
@@ -977,8 +985,9 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const answeringAction = assistantActionIds.has(questionAction ?? '') ? questionAction as AssistantActionId : null;
   const sendActionId = pending ? pending.actionId : answeringAction ?? detectTypedCost(draft).actionId;
   const sendCost = sendActionId ? costLabelFor(sendActionId) : 'Free';
-  const sendBlocked = outOfCredits && isPaidAction(sendActionId);
   const sendPaid = isPaidAction(sendActionId);
+  // AC3 (US-PAY-122): daily limit blocks free sends; paid sends stay enabled per AC5.
+  const sendBlocked = (outOfCredits && sendPaid) || (fairUse.dailyLimitReached && !sendPaid);
 
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
@@ -1066,10 +1075,14 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     <div className="v3-assistant-compose">
       {fixesOpen && !home && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
       {linkedSlot && showSelection && selected?.type === 'text' && <button type="button" className="v3-assistant-linked-link" onClick={() => actions['open-listing']()}>Change the {linkedLabel.toLowerCase()} in Listing →</button>}
-      {sendBlocked && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
+      {sendBlocked && sendPaid && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
         <p><strong>{ALLOWANCE_USED_UP}</strong></p>
         <p>This costs {sendCost}. Free actions still work. Your request is saved.</p>
         <div><Link href="/pricing" className="v3-assistant-credits-plans">See plans</Link><button type="button" onClick={() => setCreditsDismissed(draft)}>Not now</button></div>
+      </div>}
+      {fairUse.dailyLimitReached && <div className="v3-assistant-daily-limit" role="status">
+        <p><strong>Daily limit reached</strong> · resets at midnight IST</p>
+        <p>Paid skills and manual editing still work.</p>
       </div>}
       {suggestions.length > 0 && <div className="v3-assistant-suggest" role="group" aria-label={suggestLabel}>
         <span>{suggestLabel}</span>
