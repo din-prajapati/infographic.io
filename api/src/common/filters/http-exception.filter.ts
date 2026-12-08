@@ -13,6 +13,21 @@ import { Response } from 'express';
  * Nest's default filter returns 500 "Internal server error" and hides the real message.
  * This filter returns the actual error message so clients and logs see the cause.
  */
+/**
+ * US-PAY-121 — the few extra fields a typed error may carry to the client, by name. The fair-use 429s
+ * (`daily_limit`, `burst_limit`) need them for the editor's limit message (US-PAY-122): without them the client
+ * cannot say when free actions come back. Only numbers and strings, only these names — never arbitrary payloads.
+ */
+const PASSTHROUGH_FIELDS = ['limit', 'used', 'remaining', 'resetsAt', 'retryAfterSeconds'] as const;
+function pickDetails(res: Record<string, unknown>): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const key of PASSTHROUGH_FIELDS) {
+    const value = res[key];
+    if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) out[key] = value;
+  }
+  return out;
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -36,6 +51,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // BETA_MODE_ACTIVE) used to be discarded here, so clients could only match on
     // the status + message text. Passed through when present; never invented.
     let code: string | undefined;
+    let details: Record<string, string | number> = {};
     if (isHttpException) {
       const res = (exception as HttpException).getResponse();
       message = typeof res === 'object' && res !== null && 'message' in res
@@ -43,6 +59,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         : String(res);
       if (typeof res === 'object' && res !== null && typeof (res as any).code === 'string') {
         code = (res as any).code;
+        details = pickDetails(res as Record<string, unknown>);
       }
     } else {
       message = exception instanceof Error
@@ -57,7 +74,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message: message || 'Internal server error',
-      ...(code ? { code } : {}),
+      ...(code ? { code, ...details } : {}),
     });
   }
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { AllExceptionsFilter } from '../../src/common/filters/http-exception.filter';
+import { FairUseLimitError } from '../../src/modules/usage/fair-use.service';
 
 // ---------------------------------------------------------------------------
 // Helpers — a minimal ArgumentsHost capturing what the filter writes
@@ -75,5 +76,29 @@ describe('AllExceptionsFilter — typed error code pass-through (US-LAUNCH-014 T
 
     const body = json.mock.calls[0][0];
     expect('code' in body).toBe(false);
+  });
+});
+
+// US-PAY-121 / US-PAY-122 — the editor needs resetsAt / retryAfterSeconds to show the limit message. Before this, the
+// filter reduced the fair-use 429 to { statusCode, message, code } and the client fell back to a generic error.
+describe('AllExceptionsFilter — fair-use 429 details reach the client', () => {
+  it('keeps limit, used and resetsAt on daily_limit, and retryAfterSeconds on burst_limit', () => {
+    const filter = new AllExceptionsFilter();
+    const daily = makeHost();
+    filter.catch(new FairUseLimitError({ code: 'daily_limit', limit: 20, used: 20, resetsAt: '2026-12-08T18:30:00.000Z' }), daily.host);
+    expect(daily.status).toHaveBeenCalledWith(429);
+    expect(daily.json).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 429, code: 'daily_limit', limit: 20, used: 20, resetsAt: '2026-12-08T18:30:00.000Z' }));
+
+    const burst = makeHost();
+    filter.catch(new FairUseLimitError({ code: 'burst_limit', retryAfterSeconds: 12 }), burst.host);
+    expect(burst.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'burst_limit', retryAfterSeconds: 12 }));
+  });
+
+  it('passes only the named scalar fields, never other payload', () => {
+    const filter = new AllExceptionsFilter();
+    const { host, json } = makeHost();
+    filter.catch(new ForbiddenException({ code: 'X', message: 'm', resetsAt: { nested: true }, secret: 'nope', limit: Number.NaN }), host);
+    const body = json.mock.calls[0][0];
+    expect(body).toEqual({ statusCode: 403, message: 'm', code: 'X' });
   });
 });
