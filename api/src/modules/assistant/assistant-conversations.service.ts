@@ -28,6 +28,7 @@ import {
   type AssistantRunHistoryItem,
 } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
+import { UsageLedgerService } from '../usage/usage-ledger.service';
 
 export interface ConversationUser { id: string; organizationId?: string | null }
 
@@ -133,6 +134,9 @@ function branch(messages: MessageRow[], leafId: string | null): MessageRow[] {
  */
 @Injectable()
 export class AssistantConversationsService {
+  /** US-PAY-117: local presets are recorded in the usage ledger as free, zero-cost rows. */
+  private readonly ledger = new UsageLedgerService();
+
   private scope(user: ConversationUser) { return { userId: user.id, organizationId: user.organizationId ?? null }; }
 
   private id(raw: string): string {
@@ -451,6 +455,22 @@ export class AssistantConversationsService {
         finishedAt: now,
       },
       select: RUN_HISTORY,
+    });
+    // US-PAY-117: a browser preset never calls a provider and costs nothing, but it is still one ledger row.
+    await this.ledger.record({
+      userId: user.id,
+      organizationId: user.organizationId ?? null,
+      designId: input.designId,
+      source: 'local',
+      surface: 'quick-edit',
+      actionId: input.variant === 'brighten' || input.variant === 'warmer-tone' ? 'photo-adjust' : null,
+      outcome: 'ok',
+      providerCalled: false,
+      credits: 0,
+      providerCostUsd: 0,
+      latencyMs: 0,
+      runId: row?.id ?? null,
+      idempotencyKey: input.idempotencyKey,
     });
     return runItem(row);
   }
