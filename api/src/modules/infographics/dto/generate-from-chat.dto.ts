@@ -1,5 +1,6 @@
-import { IsString, IsOptional, IsEnum, IsNumber, Min, Max, IsArray, ValidateNested, Matches } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsIn, IsNumber, Min, Max, IsArray, ValidateNested, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
+import { QUALITY_TIERS, type QualityTier } from '@shared/quality';
 
 class AgentDto {
   @IsString()
@@ -62,9 +63,24 @@ export class GenerateFromChatDto {
   style?: string;
 
   @ApiProperty({
-    example: 'ideogram-turbo',
-    description: 'AI model to use for image generation',
+    example: 'standard',
+    description: 'Output quality. The server picks the model for the tier; HD and Ultra are refused until tiers launch (US-PAY-119).',
     required: false,
+    enum: QUALITY_TIERS,
+    default: 'standard',
+  })
+  @IsIn(QUALITY_TIERS)
+  @IsOptional()
+  quality?: QualityTier;
+
+  /**
+   * @deprecated US-PAY-119 (ADR-006 rule 8): accepted so older clients don't fail validation, but IGNORED — the browser
+   * never chooses a model. The tier's model comes from api/src/config/quality-tiers.config.ts.
+   */
+  @ApiProperty({
+    description: 'Deprecated and ignored. Use quality.',
+    required: false,
+    deprecated: true,
     enum: ['ideogram-turbo', 'ideogram-v2', 'nano-banana-pro', 'ideogram-3', 'ideogram-4']
   })
   @IsEnum(['ideogram-turbo', 'ideogram-v2', 'nano-banana-pro', 'ideogram-3', 'ideogram-4'])
@@ -93,7 +109,8 @@ export class GenerateFromChatDto {
 
   @ApiProperty({
     example: 3,
-    description: 'Number of variations to generate (1-5)',
+    description: 'Deprecated and ignored (US-PAY-119): the number of options is fixed per quality tier.',
+    deprecated: true,
     required: false,
     default: 3
   })
