@@ -56,9 +56,9 @@ The week-6 pricing review, the fair-use caps and M-PAY-07's charging all need on
 ## Consequences
 
 - One table answers "what did this cost": per day, tier, action and plan (US-PAY-123), and the week-6 review reads it.
-- Until US-PAY-120, Assistant cost is a per-call estimate from `LLM_MODELS`; afterwards it is tokens × rates.
-- Photo-adjust's vision call is made outside the run's metered model handle and is not yet counted; US-PAY-120 routes
-  it through the metered handle.
+- Assistant cost is tokens × `LLM_TOKEN_RATES` (US-PAY-120); a call that returns no token counts costs the per-call
+  estimate from `LLM_MODELS` and is logged as `llm_usage_missing`. Photo-adjust's vision call goes through the run's
+  metered handle, so every Assistant model call is counted.
 - The ledger grows by one row per AI call. Indexes on (`userId`, `createdAt`), (`organizationId`, `createdAt`) and
   (`createdAt`) cover the fair-use count and the cost reports; archiving is out of scope until volume needs it.
 - Deleting a user cascades to their ledger rows (same as `UsageRecord`); deleting an organization keeps rows with a
