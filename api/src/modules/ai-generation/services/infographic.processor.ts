@@ -8,6 +8,10 @@ import { StorageService } from '../../storage/services/storage.service';
 import { getTotalCost } from '../../../config/ai-models.config';
 import { normalizeImageModel } from '../../../config/image-generation.config';
 import { buildImagePrompt } from './infographic-prompt.builder';
+import { UsageLedgerService } from '../../usage/usage-ledger.service';
+import { CREDIT_COSTS } from '@shared/credits';
+
+const usageLedger = new UsageLedgerService();
 
 @Processor('infographic-generation')
 @Injectable()
@@ -126,6 +130,25 @@ export class InfographicProcessor {
           costUsd,
           creditsUsed: 1,
         },
+      });
+
+      // US-PAY-118: the queue path meters the same way as the orchestrator — one ledger row per generation.
+      const tier = (propertyData as any).qualityTier;
+      await usageLedger.record({
+        userId: infographic.userId,
+        organizationId: infographic.organizationId ?? null,
+        source: 'generation',
+        actionId: 'ai-design',
+        tier: tier === 'standard' || tier === 'hd' || tier === 'ultra' ? tier : null,
+        provider: 'ideogram',
+        model: aiModel,
+        outcome: 'ok',
+        providerCalled: !isDemoMode,
+        credits: CREDIT_COSTS['ai-design'],
+        providerCostUsd: costUsd,
+        latencyMs: Date.now() - startTime,
+        infographicId,
+        idempotencyKey: infographicId,
       });
 
       const elapsed = Date.now() - startTime;
