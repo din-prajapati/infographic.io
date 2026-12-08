@@ -7,13 +7,13 @@ updated: 2026-12-08
 
 # Story Card — US-PAY-117
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (milestone branch) — awaiting the M-PAY-06 milestone PR
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-06-usage-ledger-fair-use](../../milestones/M-PAY-06-usage-ledger-fair-use.md)
 > **Linear:** —
 > **Size:** M
-> **Created:** 2026-12-08 | **Closed:** —
+> **Created:** 2026-12-08 | **Closed:** 2026-12-08
 
 ---
 
@@ -29,32 +29,32 @@ against.
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** A new Prisma model `UsageLedger` in `api/prisma/schema.prisma` has: `id`, `createdAt`,
+- [x] **AC1 [happy-path]:** A new Prisma model `UsageLedger` in `api/prisma/schema.prisma` has: `id`, `createdAt`,
       `userId`, `organizationId?`, `designId?`, `propertyId?`, `source` (`assistant` | `local` | `generation` |
       `make-editable`), `surface?`, `actionId?`, `tier?` (`standard` | `hd` | `ultra`), `provider?`, `model?`,
       `outcome`, `providerCalled` (boolean), `credits` (the credits the action is priced at, from `shared/credits.ts`),
       `providerCostUsd` (float, default 0), `inputTokens?`, `outputTokens?`, `latencyMs?`, `runId?`, `infographicId?`,
       `idempotencyKey`; unique on (`userId`, `source`, `idempotencyKey`); indexed on (`userId`, `createdAt`),
       (`organizationId`, `createdAt`) and (`createdAt`).
-- [ ] **AC2 [happy-path]:** `UsageLedgerService.record()` in `api/src/modules/usage/usage-ledger.service.ts` inserts one
+- [x] **AC2 [happy-path]:** `UsageLedgerService.record()` in `api/src/modules/usage/usage-ledger.service.ts` inserts one
       row and is exported by a new `UsageModule` registered in `api/src/app.module.ts`.
-- [ ] **AC3 [happy-path]:** When an Assistant run finishes (any outcome, any surface), `AssistantService.finishRun()` in
+- [x] **AC3 [happy-path]:** When an Assistant run finishes (any outcome, any surface), `AssistantService.finishRun()` in
       `api/src/modules/assistant/assistant.service.ts` writes one ledger row with `source: 'assistant'`, the run's
       surface, action, outcome, credits, latency, `runId`, `providerCalled` (true only if a model call was made),
       provider, model and a per-call cost estimate from `LLM_MODELS` in `api/src/config/ai-models.config.ts`
       (US-PAY-120 replaces the estimate with token-based cost).
-- [ ] **AC4 [happy-path]:** When a local preset is recorded, `recordLocalRun()` in
+- [x] **AC4 [happy-path]:** When a local preset is recorded, `recordLocalRun()` in
       `api/src/modules/assistant/assistant-conversations.service.ts` writes one ledger row with `source: 'local'`,
       `providerCalled: false`, `providerCostUsd: 0`, `credits: 0`.
-- [ ] **AC5 [idempotency]:** Recording the same (`userId`, `source`, `idempotencyKey`) twice leaves exactly one row, and
+- [x] **AC5 [idempotency]:** Recording the same (`userId`, `source`, `idempotencyKey`) twice leaves exactly one row, and
       the second call does not throw.
-- [ ] **AC6 [error-path]:** If the ledger write fails, the Assistant run still streams its answer and the failure is
+- [x] **AC6 [error-path]:** If the ledger write fails, the Assistant run still streams its answer and the failure is
       logged as structured JSON (`msg: 'usage_ledger_write_failed'`, `userId`, `source`, error name) — same best-effort
       rule as `AssistantRun`.
-- [ ] **AC7 [security]:** No ledger column and no ledger log line contains prompt text, listing facts, element text or
+- [x] **AC7 [security]:** No ledger column and no ledger log line contains prompt text, listing facts, element text or
       typed messages; a unit test asserts the row written for a message run with text "SECRET-PROMPT" contains no field
       with that text.
-- [ ] **AC8 [happy-path]:** `docs/agile/decisions/ADR-006-usage-ledger-and-charging.md` records: a new ledger table
+- [x] **AC8 [happy-path]:** `docs/agile/decisions/ADR-006-usage-ledger-and-charging.md` records: a new ledger table
       (and why not `UsageRecord` / `AssistantRun`), append-only, idempotent on the client key, ids and amounts only,
       charge only on success and refund on failure (M-PAY-07), tiers not models, provider names never shown to
       customers.
@@ -115,28 +115,40 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-117-01 | Unit | P0 | Given a finished quick-edit run with a model call, when `finishRun` runs, then one ledger row has source `assistant`, surface `quick-edit`, `providerCalled: true`, provider, model and cost > 0 | 🔲 | |
-| TC-PAY-117-02 | Unit | P0 | Given a recorded local preset, then one ledger row has source `local`, cost 0, credits 0, `providerCalled: false` | 🔲 | |
-| TC-PAY-117-03 | Unit | P0 | Given the same idempotency key recorded twice, then one row exists and no error is thrown | 🔲 | |
-| TC-PAY-117-04 | Unit | P0 | Given a message run containing "SECRET-PROMPT", then no ledger field contains that text | 🔲 | |
-| TC-PAY-117-05 | Unit | P1 | Given the ledger write throws, then the run still yields its events and logs `usage_ledger_write_failed` | 🔲 | |
-| TC-PAY-117-06 | Unit | P1 | Given a run refused before any model call, then the row has `providerCalled: false` and cost 0 | 🔲 | |
+| TC-PAY-117-01 | Unit | P0 | Given a finished quick-edit run with a model call, when `finishRun` runs, then one ledger row has source `assistant`, surface `quick-edit`, `providerCalled: true`, provider, model and cost > 0 | ✅ | |
+| TC-PAY-117-02 | Unit | P0 | Given a recorded local preset, then one ledger row has source `local`, cost 0, credits 0, `providerCalled: false` | ✅ | |
+| TC-PAY-117-03 | Unit | P0 | Given the same idempotency key recorded twice, then one row exists and no error is thrown | ✅ | |
+| TC-PAY-117-04 | Unit | P0 | Given a message run containing "SECRET-PROMPT", then no ledger field contains that text | ✅ | |
+| TC-PAY-117-05 | Unit | P1 | Given the ledger write throws, then the run still yields its events and logs `usage_ledger_write_failed` | ✅ | |
+| TC-PAY-117-06 | Unit | P1 | Given a run refused before any model call, then the row has `providerCalled: false` and cost 0 | ✅ | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes
-- [ ] Gate 4 passes (backend)
-- [ ] Assistant, quick-edit and Ask mocked e2e still green
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded
+- [x] Gate 1 passes
+- [x] Gate 4 passes (backend)
+- [x] Assistant, quick-edit and Ask mocked e2e still green
+- [x] [TASKS.md](./TASKS.md) task list fully checked
+- [x] STORY.md status updated to ✅ Done
 
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — implemented on the milestone branch
+- `UsageLedger` model (`api/prisma/schema.prisma`); `UsageLedgerService` + global `UsageModule`; Assistant runs and
+  local presets write one row each (`assistant.service.ts`, `assistant-conversations.service.ts`); ADR-006 (Proposed).
+- Every model call in a run goes through a counted proxy of the run's LLM handle, so `providerCalled` is exact for
+  `route` and every action handler. `assistant-llm.service.ts` gained `textModel()` (internal, for the ledger only).
+- Known gap, handed to US-PAY-120: photo-adjust's vision call is made with its own `AssistantLlmService`, outside the
+  metered handle, so it is not counted yet.
+- Schema is applied by `prisma db push` on deploy (`npm run db:deploy` in `railway.json`); not pushed from this
+  container (no database here).
+- Gate 1 green (typecheck; 1,422 backend + 1,500 client unit tests). Mocked e2e: assistant panel, quick edit (text,
+  photo, fit), Ask, cost, make-version, design ideas — 40/40 passed.
 
 ---
 

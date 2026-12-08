@@ -16,10 +16,10 @@ updated: 2026-12-08
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -131,16 +131,16 @@ npx playwright test -c e2e/mocked.config.ts e2e/editor/v3-assistant-panel.spec.t
 
 ## Task Checklist
 
-- [ ] T1 — UsageLedger model (`feat`)
-- [ ] T2 — UsageLedgerService + UsageModule (`feat`)
-- [ ] T3 — Assistant runs write ledger rows (`feat`)
-- [ ] T4 — Local presets write ledger rows (`feat`)
-- [ ] T5 — Tests (`test`)
-- [ ] T6 — ADR-006 (`docs`)
-- [ ] Gate 1 passes ✅
-- [ ] Gate 2/3/4 passes for applicable domains ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] T1 — UsageLedger model (`feat`)
+- [x] T2 — UsageLedgerService + UsageModule (`feat`)
+- [x] T3 — Assistant runs write ledger rows (`feat`)
+- [x] T4 — Local presets write ledger rows (`feat`)
+- [x] T5 — Tests (`test`)
+- [x] T6 — ADR-006 (`docs`)
+- [x] Gate 1 passes ✅
+- [x] Gate 2/3/4 passes for applicable domains ✅
+- [x] STORY.md ACs ticked off ✅
+- [x] EPIC.md "Implementation Update" log appended ✅
 
 ---
 
