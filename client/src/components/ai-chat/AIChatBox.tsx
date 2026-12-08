@@ -48,7 +48,7 @@ import {
 import { toast } from "sonner";
 import {
   InfographicOrientation,
-  ImageQualityModel,
+  QualityTier,
 } from "../../lib/aiGenerationSettings";
 import { useGenerationWebSocket } from "../../hooks/useGenerationWebSocket";
 import { useAgentStore } from "../../hooks/useAgentStore";
@@ -131,8 +131,8 @@ export function AIChatBox({
       const { canvasWidth, canvasHeight } = useCanvasStore.getState();
       return deriveOrientationFromCanvas(canvasWidth, canvasHeight);
     });
-  const [generationQualityModel, setGenerationQualityModel] =
-    useState<ImageQualityModel>("ideogram-turbo");
+  const [generationQualityTier, setGenerationQualityTier] =
+    useState<QualityTier>("standard");
 
   // US-EDIT-009 AC9 — the surviving editable path (CanvasEditToolbar) resolves
   // the generation to compose from this store, so every surface that produces
@@ -782,22 +782,10 @@ export function AIChatBox({
       const generationResult = await generationsApi.generate({
         prompt: promptText,
         conversationId: conversationId,
-        // DELIBERATE, AND A PRICING DECISION — not a UI constant.
-        //
-        // The customer is billed one design credit per prompt (UsageRecord.creditsUsed = 1)
-        // no matter how many images come back, but WE pay Ideogram per image. So this number
-        // multiplies provider spend directly: getTotalCost(model, variations) in
-        // ai-models.config.ts. At 3, a design costs 3 x $0.06 + $0.004 = $0.184.
-        //
-        // Changing it changes COGS proportionally with zero change in revenue. Raising it to
-        // 4 (the Canva / Adobe Firefly norm) is defensible, but it is a ~33% COGS increase
-        // and should be decided as such, not shipped as "we now show more options".
-        //
-        // Per-prompt metering with variations absorbed is the category standard: Canva's
-        // Magic Media returns 4 images for 1 credit, and Adobe states credits are "defined
-        // per generation or per action, and not multiplied by the number of images shown".
-        variations: 3,
-        model: generationQualityModel,
+        // US-PAY-119 (ADR-006 rule 8): the browser sends a quality tier, never a model or an
+        // option count. The number of options per design is a pricing decision and now lives
+        // server-side with the tier's model in api/src/config/quality-tiers.config.ts.
+        quality: generationQualityTier,
         orientation: generationOrientation,
         locale: resolvedLocale.id ?? undefined,
         currencyToken: resolvedLocale.currencyToken ?? undefined,
@@ -1143,9 +1131,9 @@ export function AIChatBox({
   // Shared props for both AIChatInputField instances
   const inputFieldSettings = {
     orientation: generationOrientation,
-    qualityModel: generationQualityModel,
+    qualityTier: generationQualityTier,
     onOrientationChange: setGenerationOrientation,
-    onQualityModelChange: setGenerationQualityModel,
+    onQualityTierChange: setGenerationQualityTier,
   };
 
   // NEW: Conversation handlers
