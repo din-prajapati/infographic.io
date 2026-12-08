@@ -33,14 +33,15 @@ that model without changing what I'm offered.
       until M-PAY-07 adds plan checks and credits). Approved descriptions (2026-12-08): Standard "Everyday listing posts,
       fast." · HD "Sharper detail for featured listings." · Ultra "Finest detail for premium properties."
 - [x] **AC2 [happy-path]:** `api/src/config/quality-tiers.config.ts` (new, server only) maps each tier to
-      `{ provider, model, variations }`: standard → Ideogram `ideogram-4-turbo`, 3; hd → `ideogram-4`, 3; ultra →
-      `ideogram-4-quality`, 3. It is the only place a tier's model is set.
+      `{ provider, model, variations }`: standard → Ideogram `ideogram-4` (V4 Default), 3; hd → `ideogram-4-quality`, 3;
+      ultra → `ideogram-4-quality`, 3 (Ultra's own model is chosen in M-PAY-07). Revised 2026-12-08 from Standard =
+      `ideogram-4-turbo`, to keep today's poster text quality. It is the only place a tier's model is set.
 - [x] **AC3 [happy-path]:** `generate-from-chat.dto.ts` accepts an optional `quality` (one of `QUALITY_TIERS`, default
       `standard`). `generations.service.ts` resolves the model and variations from the tier config; a Standard design
-      generates 3 images on `ideogram-4-turbo`, and the recorded `aiModel` / `costUsd` reflect it.
+      generates 3 images on `ideogram-4`, and the recorded `aiModel` / `costUsd` reflect it.
 - [x] **AC4 [security]:** The browser can no longer choose a model: a request carrying the legacy `model` field (e.g.
       `ideogram-v2`, `nano-banana-pro`) or a `variations` value still generates the tier's model and 3 images; a unit
-      test proves `model: 'ideogram-v2'` produces `ideogram-4-turbo`.
+      test proves `model: 'ideogram-v2'` produces `ideogram-4`.
 - [x] **AC5 [error-path]:** While `QUALITY_TIERS_ENABLED` is false, a request with `quality: 'hd'` or `'ultra'` is
       rejected with 400 and `code: 'quality_unavailable'` before any provider call.
 - [x] **AC6 [happy-path]:** The client never shows a model name. The current Standard / Premium toggle in
@@ -107,8 +108,8 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-119-01 | Unit | P0 | Given `quality: 'standard'`, then generation uses `ideogram-4-turbo` with 3 variations | ✅ | |
-| TC-PAY-119-02 | Unit | P0 | Given legacy `model: 'ideogram-v2'` and `variations: 5`, then generation still uses `ideogram-4-turbo` with 3 | ✅ | |
+| TC-PAY-119-01 | Unit | P0 | Given `quality: 'standard'`, then generation uses `ideogram-4` with 3 variations | ✅ | |
+| TC-PAY-119-02 | Unit | P0 | Given legacy `model: 'ideogram-v2'` and `variations: 5`, then generation still uses `ideogram-4` with 3 | ✅ | |
 | TC-PAY-119-03 | Unit | P0 | Given flag off and `quality: 'ultra'`, then 400 `quality_unavailable` and no provider call | ✅ | |
 | TC-PAY-119-04 | Unit (client) | P0 | Given flag off, no quality picker is rendered, the request sends `quality: 'standard'`, and no provider name appears | ✅ | |
 | TC-PAY-119-05 | Unit (client) | P1 | Given flag on (test override), the picker renders Standard, HD, Ultra and sends `quality` | ✅ | |
@@ -141,9 +142,9 @@ Rules:
   not rendered while only Standard exists; requests send `quality`. The legacy editor's request also sends
   `quality: "standard"` instead of a model (one line in `RightSidebar.tsx`, needed so no client sends a model).
 - `modelLabels.ts` left as is: it is unused and already maps ids to friendly names, never showing a model name.
-- **Quality risk to watch:** `ideogram.service.ts` records a 2026-07-03 experiment where TURBO text rendering was
-  weaker than DEFAULT. If Standard posters' text degrades, switch Standard to `ideogram-4` in
-  `quality-tiers.config.ts` (one line, ~2× image cost).
+- **Revised the same day (product owner):** Standard moved from `ideogram-4-turbo` back to `ideogram-4` (V4 Default),
+  the model production already uses, because a 2026-07-03 experiment found TURBO poster text weaker. HD and Ultra use
+  `ideogram-4-quality` until M-PAY-07. Test expectations updated with a contract-change comment.
 - TC-PAY-119-06 not run: the chat bar's generation suite (`e2e/ai-generation`) needs the real backend and is not part
   of the mocked config; the request shape is covered by the unit tests instead.
 - Gate 1 green (typecheck; 1,422 backend + 1,500 client unit tests).

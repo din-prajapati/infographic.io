@@ -23,7 +23,7 @@ updated: 2026-12-08
 
 **Outcome:** Credits become the only thing Buildographic bills. Every AI call is recorded with its quality tier, model
 and real cost; free AI actions are protected by a fair-use cap; paid actions charge credits from one monthly allowance,
-and every paid plan keeps at least 85% margin even when a customer uses everything.
+and every paid plan keeps about 80% margin even when a customer uses everything (about 90% at typical use).
 
 **Why now:** The editor already quotes credit costs before paid actions (US-EDIT-058) and records every Assistant run
 (including Asks, US-EDIT-059), but nothing is charged, the server still counts "AI designs", free actions have no limit,
@@ -71,14 +71,17 @@ refunds on failure, the balance the UI shows matches the ledger, and actual marg
 ### Pricing rules
 
 - **Credits are the only billing meter.** No listing quota, no asset generation limit, no separate editable cap.
-- **Margin floor: at least 85% on every paid plan** when a customer uses every credit (on editable Standard designs) and
+- **Margin floor: about 80% on every paid plan at full use** (revised 2026-12-08 from 85%, when Standard stayed on
+  Ideogram V4 Default to keep today's poster text quality) when a customer uses every credit (on editable Standard designs) and
   every free action every day. Typical use (40%) lands at ~93%. Payment fees (2% Razorpay, 3% global) are included;
   hosting and support are not.
 - **Quality tiers: Standard, HD, Ultra.** Customers buy a tier and its credit cost, never a model. The model behind each
   tier is a server-side setting and can change without changing prices.
-- **Standard stays on Ideogram V4 Turbo** until make editable is tested on Nano Banana images.
+- **Standard is Ideogram V4 Default** (the text quality customers get today). V4 Turbo (a 2026-07-03 test found its
+  poster text weaker) and Nano Banana move into Standard only after passing a test on 10–20 real posters: text
+  sharpness, and make editable working on their images. HD and Ultra use V4 Quality until M-PAY-07 picks Ultra's model.
 - **Ultra is gated with trials** (see the access table).
-- **Credits per action follow cost**, so every action costs us at most ~₹1.33 per credit and plan margins hold whatever
+- **Credits per action follow cost**, so every action costs us at most ~₹2.00 per credit and plan margins hold whatever
   mix of tiers a customer uses.
 - Credits reset each billing cycle and **do not roll over**; annual plans get credits monthly.
 - **Charge only on success**; a failed or aborted action charges nothing.
@@ -92,12 +95,12 @@ refunds on failure, the balance the UI shows matches the ledger, and actual marg
 
 | Plan | India / month | Annual (~20% off) | Global / month | Credits / month | ≈ designs (editable) | Seats | Free AI actions | Provider cost at full use | Margin at full use (India) | Margin at full use (global) | Margin at typical 40% use |
 |---|---:|---:|---:|---:|---|---:|---|---:|---:|---:|---:|
-| Free | ₹0 | — | $0 | 30 | 3 (2) | 1 | 5 a day | ~₹54 | marketing cost | — | — |
-| Starter | ₹1,499 | ₹14,399 | $19 | 100 | 10 (8) | 1 | 20 a day | ₹190 | 85.3% | 85.2% | 93% |
-| Solo | ₹2,999 | ₹28,799 | $49 | 250 | 25 (20) | 1 | 20 a day | ₹386 | 85.1% | 87.7% | 93% |
-| Pro | ₹5,999 | ₹57,599 | $99 | 550 | 55 (45) | 1 | 20 a day | ₹777 | 85.0% | 87.8% | 93% |
-| Team | ₹11,999 | ₹1,15,199 | $199 | 950, shared | 95 (79) | 5 | 20 a day each | ₹1,539 | 85.2% | 87.9% | 93% |
-| Agency | ₹24,999 | ₹2,39,999 | $399 | 2,000, shared | 200 (166) | 10 | 20 a day each | ₹3,208 | 85.2% | 87.5% | 93% |
+| Free | ₹0 | — | $0 | 30 | 3 (2) | 1 | 5 a day | ~₹75 | marketing cost | — | — |
+| Starter | ₹1,499 | ₹14,399 | $19 | 100 | 10 (8) | 1 | 20 a day | ₹260 | 80.7% | 80.9% | 91% |
+| Solo | ₹2,999 | ₹28,799 | $49 | 250 | 25 (20) | 1 | 20 a day | ₹560 | 79.3% | 83.6% | 90% |
+| Pro | ₹5,999 | ₹57,599 | $99 | 550 | 55 (45) | 1 | 20 a day | ₹1,160 | 78.7% | 83.2% | 90% |
+| Team | ₹11,999 | ₹1,15,199 | $199 | 950, shared | 95 (79) | 5 | 20 a day each | ₹2,200 | 79.7% | 84.0% | 91% |
+| Agency | ₹24,999 | ₹2,39,999 | $399 | 2,000, shared | 200 (166) | 10 | 20 a day each | ₹4,600 | 79.6% | 83.4% | 91% |
 
 - Plus a burst limit of 20 AI actions a minute on every plan. Local browser presets (Bolder, Lighter, Fit to box,
   Brighten, Warmer tone) are not counted.
@@ -139,17 +142,18 @@ refunds on failure, the balance the UI shows matches the ledger, and actual marg
 
 | Tier / action | Model today | Provider cost | Margin at Pro (₹10.9 per credit) |
 |---|---|---:|---:|
-| Standard design + editable (12 credits) | Ideogram V4 Turbo ×3 + Layerize | ~₹16 | 86% |
-| HD design + editable (22) | Ideogram V4 Default ×3 + Layerize | ~₹24 | 88% |
-| Ultra design + editable (42) | Ideogram V4 Quality ×3 + Layerize | ~₹34 | 89% |
+| Standard design + editable (12 credits) | Ideogram V4 Default ×3 + Layerize | ~₹24 | 80% |
+| HD design + editable (22) | Ideogram V4 Quality ×3 + Layerize | ~₹34 | 84% |
+| Ultra design + editable (42) | Ideogram V4 Quality ×3 + Layerize (model to be chosen in M-PAY-07) | ~₹34 | 91% |
 | Extra editable version (6) | Layerize | ₹7.65 | 86% |
-| Background image / photo action (5) | V4 Turbo / photo tool | ~₹1–3.3 | 92%+ |
+| Background image / photo action (5) | V4 Default / photo tool | ~₹1–5.1 | 89%+ |
 | HD photo (10) | to be chosen | ~₹11.4 | 87.5% |
-| Listing kit (20) | V4 Turbo remix ×6 | ~₹16 | 91% |
+| Listing kit (20) | V4 Default remix ×6 | ~₹31 | 84% |
 | Free text action | small model (Gemini Flash / GPT-4o-mini class) | ~₹0.10 | covered by the plan |
 
 Assumptions: $1 = ₹85; photo-tool, staging and Nano Banana prices are estimates; the ₹0.10 text cost needs the small-
-model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Turbo. Both are M-PAY-06 scope.
+model switch; the ₹24 design cost needs generation fixed at 3 images per design (done in US-PAY-119). Both are
+M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full use once it passes the poster test.
 
 ### Room to change models (the breathing window)
 
@@ -160,7 +164,7 @@ model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Tur
 
    | Alert | Response |
    |---|---|
-   | Any tier above ₹1.50 per credit for a week | Swap the model |
+   | Any tier above ₹2.30 per credit for a week (≈15% over the expected ₹2.00) | Swap the model |
    | Free actions above ₹0.15 each | Swap the text model |
    | Any plan below 80% margin at actual usage | Price review |
 
@@ -193,7 +197,7 @@ model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Tur
 
 | Milestone | Scope | Target | Status |
 |-----------|-------|--------|:------:|
-| [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger (tier, model, provider cost) for every AI call; fair-use caps; free actions on a small model; generation fixed at 3 images on V4 Turbo; cost and margin monitoring with alerts; ADR-006. Prices unchanged. | — | 🔲 |
+| [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger (tier, model, provider cost) for every AI call; fair-use caps; free actions on a small model; generation fixed at 3 images per design on V4 Default; cost and margin monitoring with alerts; ADR-006. Prices unchanged. | — | 🔲 |
 | M-PAY-07-credits-pricing-switch *(planned, not created)* | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | 🔲 Unblocked — create after M-PAY-06 cards |
 
 ---
@@ -203,7 +207,7 @@ model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Tur
 | Order | Story ID | Title | Feature | Milestone | Size | Blocked By | Status | PR |
 |:-----:|----------|-------|---------|-----------|:----:|------------|:------:|:--:|
 | 1 | [US-PAY-117](stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
-| 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Turbo × 3 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
+| 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Default × 3 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | 🔲 | — |
 | 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | 🔲 | — |
 | 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | 🔲 | — |
@@ -248,7 +252,7 @@ flowchart LR
 | `api/prisma/schema.prisma` (usage ledger model or `UsageRecord` / `AssistantRun` extension, migration) | M-PAY-06 | db | 🔲 |
 | `api/src/modules/assistant/assistant.service.ts`, `assistant-llm.service.ts` (record cost, enforce fair use, small model for free actions) | M-PAY-06 | backend | 🔲 |
 | `api/src/modules/infographics/services/*`, `api/src/modules/ai-generation/services/*` (generations into the ledger) | M-PAY-06 | backend | 🔲 |
-| `api/src/config/ai-models.config.ts`, `api/src/config/image-generation.config.ts` (provider rates, tier → model, 3 images on V4 Turbo) | M-PAY-06 | backend | 🔲 |
+| `api/src/config/ai-models.config.ts`, `api/src/config/image-generation.config.ts` (provider rates, tier → model, 3 images per design) | M-PAY-06 | backend | 🔲 |
 | `shared/credits.ts`, `shared/assistant.ts` (fair-use constants; tier credits in M-PAY-07) | M-PAY-06 / 07 | shared | 🔲 |
 | `client/src/components/editor/v3/assistant/**` (daily-limit state in preview bar, Ask card, panel) | M-PAY-06 | frontend | 🔲 |
 | `shared/schema.ts` `PLAN_CONFIG`, `api/src/modules/payments/**`, `api/src/modules/infographics/dto/generate-from-chat.dto.ts` (server-side tier check), export watermark, `client/src/pages/PricingPage.tsx` | M-PAY-07 | full stack | 🔲 |
@@ -304,17 +308,28 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 
 ## Implementation Update (log)
 
+### 2026-12-08 — Standard stays on Ideogram V4 Default; margin floor ~80% at full use
+- **Decision (product owner):** keep Standard on V4 Default so poster text quality at launch matches production
+  (a 2026-07-03 experiment found V4 Turbo text weaker). Accept about 80% margin at full use (about 90% typical) rather
+  than cut designs by a third. V4 Turbo and Nano Banana get a 10–20 real-poster test (text, and make editable on their
+  images) before Standard moves; the "background image + canvas text" architecture is a candidate epic that removes
+  the text risk and the layerize cost on any model. Price check 2026-12-08: Nano Banana ~$0.039 / image, Nano Banana
+  Pro $0.134, GPT-image high ~$0.17 (third-party sources).
+- **Changed:** `api/src/config/quality-tiers.config.ts` (Standard `ideogram-4`, HD and Ultra `ideogram-4-quality`),
+  its test, the plan table's cost and margin columns, the internal cost table, and the tier alert threshold
+  (₹1.50 → ₹2.30 per credit).
+
 ### 2026-12-08 — US-PAY-117 and US-PAY-119 done (milestone branch)
 - **Stories:** US-PAY-117 (usage ledger for Assistant runs and local presets, ADR-006 Proposed); US-PAY-119 (quality
-  tiers decide the model on the server; Standard = Ideogram V4 Turbo ×3; picker hidden while only Standard exists).
+  tiers decide the model on the server; Standard = Ideogram V4 Default ×3; picker hidden while only Standard exists).
 - **Files touched:** `api/prisma/schema.prisma`, `api/src/modules/usage/**`, `api/src/app.module.ts`,
   `api/src/modules/assistant/{assistant,assistant-llm,assistant-conversations}.service.ts`, `shared/quality.ts`,
   `api/src/config/quality-tiers.config.ts`, `api/src/modules/infographics/{dto/generate-from-chat.dto,services/generations.service}.ts`,
   `client/src/lib/{aiGenerationSettings,api}.ts`, `client/src/components/ai-chat/{AIChatIconBar,AIChatInputField,AIChatBox}.tsx`,
   `client/src/components/editor/legacy/RightSidebar.tsx`, tests, `docs/agile/decisions/ADR-006-usage-ledger-and-charging.md`.
 - **Gates:** Gate 1 green; mocked assistant / quick-edit / Ask e2e 40/40.
-- **Notes:** watch Standard posters' text quality on V4 Turbo (2026-07-03 experiment found TURBO text weaker than
-  DEFAULT); photo-adjust's vision call is not yet metered (US-PAY-120).
+- **Notes:** photo-adjust's vision call is not yet metered (US-PAY-120). Standard first shipped on V4 Turbo in the
+  branch, then moved back to V4 Default the same day (see the next entry).
 
 ### 2026-12-08 — Pricing decisions final
 - **Notes:** Third pricing revision closed. 85% floor at full use; Standard / HD / Ultra tiers with provider names

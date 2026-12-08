@@ -18,7 +18,7 @@ updated: 2026-12-08
 
 Every AI call — free or paid, from the Assistant, Quick edit, Ask, AI design generation or make editable — is recorded
 with its quality tier, model and real provider cost; free AI actions stop at a fair-use cap with a clear message; and the
-two cost assumptions the agreed plans depend on (₹16 per editable Standard design, ~₹0.10 per free action) become true
+two cost assumptions the agreed plans depend on (₹24 per editable Standard design, ~₹0.10 per free action) become true
 in the code. **Prices and plans do not change in this milestone**; it gives the 4–6 weeks of data the week-6 review needs
 and the meter M-PAY-07 charges against.
 
@@ -39,10 +39,10 @@ and the meter M-PAY-07 charges against.
 >   counted. Decide in the card which outcomes count (e.g. refused / aborted).
 > - **Free AI actions on a small model** — move Quick edit, Ask and panel text actions from GPT-4o to a small, cheap
 >   model (~₹0.10 a call) behind the existing routing seam, with quality checked on the current assistant e2e suite.
-> - **Generation fixed at 3 images on the Standard model** — Standard designs use Ideogram V4 Turbo with 3 options;
+> - **Generation fixed at 3 images on the Standard model** — Standard designs use Ideogram V4 Default with 3 options;
 >   the tier → model mapping lives server-side in one config. (The server-side plan check for tiers is M-PAY-07.)
 > - **Cost and margin monitoring** — credits used and provider cost per day, per tier, per action and per plan; margin
->   per plan against the plan price; the alert thresholds (any tier above ₹1.50 per credit for a week, free actions above
+>   per plan against the plan price; the alert thresholds (any tier above ₹2.30 per credit for a week, free actions above
 >   ₹0.15 each, any plan below 80% margin at actual usage). The view the week-6 review reads.
 > - **ADR-006** — ledger, charging and tier rules (append-only, charge on success, refund on failure, ids-only privacy,
 >   tiers not models, provider names hidden), written with the first story so M-PAY-07 builds on it.
@@ -50,7 +50,7 @@ and the meter M-PAY-07 charges against.
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
 | 1 | [US-PAY-117](../stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | M | — | ✅ Done (milestone branch) | — |
-| 1 | [US-PAY-119](../stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Turbo × 3 | M | — | ✅ Done (milestone branch) | — |
+| 1 | [US-PAY-119](../stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Default × 3 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-118](../stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | S | US-PAY-117, US-PAY-119 | 🔲 | — |
 | 2 | [US-PAY-120](../stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | S | US-PAY-117 | 🔲 | — |
 | 2 | [US-PAY-121](../stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | M | US-PAY-117 | 🔲 | — |
@@ -72,7 +72,7 @@ and the meter M-PAY-07 charges against.
 - [ ] Free AI actions stop at the daily cap (5 Free / 20 paid per user) and the burst limit, with the limit message in
       the preview bar, Ask card and panel; paid actions and manual editing are unaffected
 - [ ] Free AI actions run on the small model, and their recorded cost averages ≤ ₹0.15 a call
-- [ ] Standard AI designs generate 3 images on Ideogram V4 Turbo, and their recorded cost matches
+- [ ] Standard AI designs generate 3 images on Ideogram V4 Default, and their recorded cost matches
 - [ ] Credits used, provider cost and margin can be read per day, per tier, per action and per plan, and the three alerts
       fire at their thresholds
 - [ ] No provider or model name reaches the customer (UI, errors, emails)
