@@ -73,3 +73,5 @@
 /* US-EDIT-061 — ✦ Ask in the ⋯ menus. */
 .v3-layer-menu .v3-menu-kbd{margin-left:auto;padding-left:12px;font-family:inherit;font-size:11px;color:var(--v3-muted)}
 .v3-ai-menu kbd{font-family:inherit;font-size:11px;color:var(--v3-muted)}
+.v3-ask-batch-limit{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--v3-warn-bg);color:var(--v3-warn-ink);font-size:12px;line-height:1.45}
+.v3-ask-batch-limit strong{display:block;font-weight:600}
