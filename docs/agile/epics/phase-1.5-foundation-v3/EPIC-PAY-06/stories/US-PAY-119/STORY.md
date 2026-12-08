@@ -30,7 +30,8 @@ that model without changing what I'm offered.
 
 - [ ] **AC1 [happy-path]:** `shared/quality.ts` (new) exports `QUALITY_TIERS = ['standard', 'hd', 'ultra']`, their
       customer labels ("Standard", "HD", "Ultra") and `QUALITY_TIERS_ENABLED = false` (HD and Ultra hidden and refused
-      until M-PAY-07 adds plan checks and credits).
+      until M-PAY-07 adds plan checks and credits). Approved descriptions (2026-12-08): Standard "Everyday listing posts,
+      fast." · HD "Sharper detail for featured listings." · Ultra "Finest detail for premium properties."
 - [ ] **AC2 [happy-path]:** `api/src/config/quality-tiers.config.ts` (new, server only) maps each tier to
       `{ provider, model, variations }`: standard → Ideogram `ideogram-4-turbo`, 3; hd → `ideogram-4`, 3; ultra →
       `ideogram-4-quality`, 3. It is the only place a tier's model is set.

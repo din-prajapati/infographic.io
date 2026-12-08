@@ -43,6 +43,14 @@ updated: 2026-12-08
       `retryAfterSeconds`, then re-enables the options; it never shows the daily-limit message.
 - [ ] **AC7 [edge-case]:** When `resetsAt` passes while the editor is open, the surfaces leave the limit state without a
       reload.
+- [ ] **AC8 [happy-path]:** Approved copy (2026-12-08, mockup canvas "Fair-use limit mockups"), exactly:
+      - Quick edit, under the limit message: "Bolder, Lighter, Fit to box and paid actions still work."
+      - Ask card, under the limit message: "Your ask is saved. Bolder still works, and you can edit the text yourself."
+        Reply box placeholder: "Free AI replies are back at midnight IST".
+      - Assistant panel, under the limit message: "Paid skills and manual editing still work." Composer placeholder:
+        "Free AI requests are back at midnight IST".
+      - Run N asks footer when some asks hit the limit: "Asks 1–3 keep their results. 4 and 5 stay on the design as
+        drafts; run them after midnight IST." (numbers follow the batch).
 
 ---
 
