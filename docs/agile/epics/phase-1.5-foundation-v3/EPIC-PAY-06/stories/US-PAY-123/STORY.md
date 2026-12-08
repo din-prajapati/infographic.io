@@ -37,7 +37,8 @@ updated: 2026-12-08
 - [ ] **AC3 [happy-path]:** INR figures use `USD_INR_RATE` (env, default 85). Both new variables are added to
       `docs/agile/epics/phase-1.5-foundation-v3/EPIC-PAY-06/ENV.yaml` and `.env.example` (no real values).
 - [ ] **AC4 [happy-path]:** A daily job (`@Cron`, outside 06:00–09:00 PT) in `api/src/modules/usage/cost-alerts.service.ts`
-      evaluates the trailing 7 days and raises an alert when: any tier's `costPerCreditInr` > 1.50; the average cost of
+      evaluates the trailing 7 days and raises an alert when: any tier's `costPerCreditInr` > 2.30 (revised 2026-12-08
+      with Standard on V4 Default, expected ~₹2.00); the average cost of
       free Assistant calls (`credits = 0`, `providerCalled = true`) > ₹0.15; any paid plan's `marginPct` < 80.
 - [ ] **AC5 [happy-path]:** Each alert is one structured `warn` log (`msg: 'cost_alert'`, `alert`, `group`, `value`,
       `threshold`) and one `Sentry.captureMessage` at warning level; no alert when every value is within threshold.
@@ -100,7 +101,7 @@ Rules:
 |-------|------|:--------:|----------|:------:|---------|
 | TC-PAY-123-01 | Unit | P0 | Given ledger rows across two tiers, `groupBy=tier` returns credits, cost and cost per credit per tier | 🔲 | |
 | TC-PAY-123-02 | Unit | P0 | Given a non-admin user, the endpoint returns 404; an admin gets 200 | 🔲 | |
-| TC-PAY-123-03 | Unit | P0 | Given standard-tier cost of ₹1.60 per credit over 7 days, the job logs one `cost_alert` and calls Sentry once | 🔲 | |
+| TC-PAY-123-03 | Unit | P0 | Given standard-tier cost of ₹2.40 per credit over 7 days, the job logs one `cost_alert` and calls Sentry once | 🔲 | |
 | TC-PAY-123-04 | Unit | P0 | Given all values within thresholds, no alert is raised | 🔲 | |
 | TC-PAY-123-05 | Unit | P1 | Given a plan with no paying organizations, `marginPct` is null and no margin alert fires | 🔲 | |
 | TC-PAY-123-06 | Unit | P1 | Given free-call average ₹0.20, the free-action alert fires | 🔲 | |

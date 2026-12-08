@@ -25,7 +25,7 @@ updated: 2026-12-08
 
 ## PR Scope Summary
 
-**One-liner:** Quality tiers replace model names; tier → model on the server; Standard = V4 Turbo × 3; HD/Ultra behind a flag.
+**One-liner:** Quality tiers replace model names; tier → model on the server; Standard = V4 Default × 3; HD/Ultra behind a flag.
 
 ```
 feat(pay): T{n} <summary> — M-PAY-06

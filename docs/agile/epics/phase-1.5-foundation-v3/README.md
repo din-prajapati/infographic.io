@@ -31,7 +31,7 @@ Template library — versioned, "proven"       ← M-PROP-03  (this phase)
 | 0 | [EPIC-OBS-00](EPIC-OBS-00/EPIC.md) | Observability — M-OBS-01 first (moved from Phase 1); reconcile the partly-built Sentry cards | 🟡 US-OBS-005 waits on T5 (BL-34) |
 | 1 | [EPIC-PROP-01](EPIC-PROP-01/EPIC.md) | Property & Brand Foundation — Property record, structured price + intent, Auto-Fill, Brand profile, template contract | 🟡3/12 reconciled implementations;0 merged Done |
 | 2 | [EPIC-EDIT-04](EPIC-EDIT-04/EPIC.md) | V3 Editor Simplification — single editable path, linked editing, Design tab, AI Assistant, export review, V3 shell (light and dark), Property and Contact tabs, autosave, Edit Elements review | 🟡 40/42 Done — M-EDIT-03/06/07/09/11 (PR #91) · M-EDIT-08 merged (PR #110, demo pending) · M-EDIT-12 (PR #114); left: US-EDIT-026; US-EDIT-051 moved out |
-| 3 | [EPIC-PAY-06](EPIC-PAY-06/EPIC.md) | Credits & Usage Metering — usage ledger with tier, model and cost; fair-use caps; Standard / HD / Ultra tiers; credit plans at an 85% margin floor | 🔲 Not Started — pricing final 2026-12-08; M-PAY-06 cards written (US-PAY-117–123), M-PAY-07 planned |
+| 3 | [EPIC-PAY-06](EPIC-PAY-06/EPIC.md) | Credits & Usage Metering — usage ledger with tier, model and cost; fair-use caps; Standard / HD / Ultra tiers; credit plans at a ~80% full-use margin floor | 🔲 Not Started — pricing final 2026-12-08; M-PAY-06 cards written (US-PAY-117–123), M-PAY-07 planned |
 
 ## Order and dependencies
 
