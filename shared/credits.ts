@@ -30,3 +30,15 @@ export function designsWorth(credits: number): string | null {
   if (!Number.isFinite(credits) || credits <= design * 2) return null;
   return `about ${Math.floor(credits / design)} designs' worth`;
 }
+
+/**
+ * US-PAY-121 — fair use on FREE AI actions (credits 0: Quick edit, Ask, panel wording). Counted per user per day on the
+ * server from the usage ledger, only for runs that actually called a provider. Paid actions, local browser presets and
+ * manual editing are never capped. The day resets at 00:00 Asia/Kolkata for every user (EPIC-PAY-06, 2026-12-08).
+ */
+export const FAIR_USE = {
+  freePlanDaily: 5,
+  paidPlanDaily: 20,
+  burstPerMinute: 20,
+  resetTimeZone: 'Asia/Kolkata',
+} as const;

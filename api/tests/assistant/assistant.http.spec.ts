@@ -109,17 +109,19 @@ describe('POST /assistant/runs over HTTP', () => {
     expect(runs).toBe(before);
   });
 
-  // AC6 Contract: 21st request within a minute from one IP -> 429 (first 20 succeed).
-  it('returns 429 on the 21st request from one IP within a minute', async () => {
+  // Contract changed in US-PAY-121 (2026-12-08): the 20-a-minute limit is now per USER (FairUseService, 429
+  // `burst_limit`, unit-tested in tests/usage/fair-use.service.spec.ts; this file stubs AssistantService). The per-IP
+  // throttle is an abuse backstop at 60, so this pins 61st request from one IP -> 429 (first 60 succeed).
+  it('returns 429 on the 61st request from one IP within a minute', async () => {
     const h = { authorization: `Bearer ${token}`, 'x-forwarded-for': '10.0.0.3' };
     const statuses: number[] = [];
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 61; i++) {
       const r = await post(h);
       statuses.push(r.status);
       await r.text();
     }
-    expect(statuses.slice(0, 20).every((s) => s === 200)).toBe(true);
-    expect(statuses[20]).toBe(429);
+    expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);
+    expect(statuses[60]).toBe(429);
   });
 });
 
