@@ -121,6 +121,11 @@ Rules:
 
 ## Implementation Update (log)
 
+### 2026-12-08 — reviewed and squash-merged into the milestone branch
+- Merged from `feat/pay/us-pay-123-cost-monitoring`; resolved a conflict in `usage.module.ts` with US-PAY-121's
+  `FairUseService`. Review fix: a missing, malformed or reversed `from` / `to` now returns 400 `invalid_range` to an
+  admin instead of an empty list (non-admins still get 404 first). Backend suite 101 files / 1,470 tests green.
+
 ### 2026-12-08 — US-PAY-123 implementation complete (pre-PR)
 - **Files touched:** `api/src/modules/usage/usage-costs.service.ts`, `usage-costs.controller.ts`, `cost-alerts.service.ts`, `usage.module.ts`, `api/src/config/env.validation.ts`, `docs/agile/epics/phase-1.5-foundation-v3/EPIC-PAY-06/ENV.yaml`, `.env.example`, `api/tests/usage/usage-costs.service.spec.ts`, `cost-alerts.service.spec.ts`, `usage-costs.controller.spec.ts`
 - **ACs covered:** AC1, AC2, AC3, AC4, AC5, AC6, AC7 (all covered by unit tests)
