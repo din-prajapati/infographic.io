@@ -101,9 +101,20 @@ async function fetchFairUse(): Promise<FairUseResponse> {
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 /**
+ * Subscribe to the fair-use module state without fetching — safe to use in components that may
+ * render outside a QueryClientProvider (e.g. QuickEdit in isolated tests). The state is updated by
+ * notifyDailyLimit / notifyBurstLimit and by useFairUse when the GET endpoint returns.
+ */
+export function useFairUseState(): FairUseState {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/**
  * AC4 (US-PAY-122): Reads /api/v1/assistant/fair-use on editor load.
  * When remaining=0 the surfaces start in the limit state without the user hitting an error first.
  * AC7: When resetsAt passes, the limit state clears without a reload.
+ * Requires QueryClientProvider in the tree — mount this in the editor shell (V3AssistantPanel,
+ * or any component that is always rendered inside App's QueryClientProvider).
  */
 export function useFairUse(): FairUseState {
   const externalState = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
