@@ -487,7 +487,8 @@ export class GenerationsService {
         await this.aiOrchestrator.generateInfographic(
           newGeneration.id,
           propertyData,
-          { style },
+          // US-PAY-118: the ledger records this as a regenerate, not a new AI design.
+          { style, usageAction: 'regenerate-design' },
           this.progressGateway,
         );
 
