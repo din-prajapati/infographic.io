@@ -45,6 +45,7 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   listingProfile          ListingProfile?
   assistantRuns           AssistantRun[]
+  usageLedger             UsageLedger[]
   assistantFeedback       AssistantFeedback[]
   assistantConversations  AssistantConversation[]
 
@@ -74,6 +75,7 @@ model Organization {
   subscriptions        Subscription[]
   properties           Property[]
   assistantRuns        AssistantRun[]
+  usageLedger          UsageLedger[]
 
   @@index([planTier])
   @@index([activeSubscriptionId])
@@ -459,6 +461,42 @@ model PricingCampaign {
 
 /// M-EDIT-10 — one row per Assistant run (POST /api/v1/assistant/runs). Ids, outcome, latency and
 /// credits only: never request text, listing facts or element text (same rule as the run log).
+/// US-PAY-117 (ADR-006) — append-only usage ledger: one row per AI call (Assistant, local preset, generation, make
+/// editable). Ids, amounts, costs and outcomes only — never prompt text, listing facts or element text. Provider and
+/// model names are internal and never sent to the customer.
+model UsageLedger {
+  id              String        @id @default(cuid())
+  createdAt       DateTime      @default(now())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  designId        String?
+  propertyId      String?
+  source          String // assistant | local | generation | make-editable
+  surface         String? // panel | quick-edit | ask
+  actionId        String?
+  tier            String? // standard | hd | ultra
+  provider        String?
+  model           String?
+  outcome         String
+  providerCalled  Boolean       @default(false)
+  /// The credits the action is priced at in shared/credits.ts when it ran (not a charge; charging is M-PAY-07).
+  credits         Int           @default(0)
+  providerCostUsd Float         @default(0)
+  inputTokens     Int?
+  outputTokens    Int?
+  latencyMs       Int?
+  runId           String?
+  infographicId   String?
+  idempotencyKey  String
+
+  @@unique([userId, source, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([createdAt])
+}
+
 model AssistantRun {
   id             String              @id @default(cuid())
   userId         String
