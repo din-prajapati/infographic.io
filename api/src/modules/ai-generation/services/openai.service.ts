@@ -63,7 +63,7 @@ Return ONLY the headline text. Examples: "Stunning Hilltop Retreat", "Modern Urb
       const model = this.gemini!.getGenerativeModel({ model: 'gemini-2.5-flash' });
       const result = await model.generateContent(prompt);
       const headline = result.response.text().trim() || 'Beautiful Property';
-      console.log(`✅ [LLM] Gemini 2.5 Flash headline: "${headline}"`);
+      console.log(`✅ [LLM] Gemini 2.5 Flash headline (${headline.length} chars)`);
       return headline;
     }
 

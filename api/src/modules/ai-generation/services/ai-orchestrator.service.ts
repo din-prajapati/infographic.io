@@ -361,7 +361,8 @@ export class AiOrchestrator {
                 // real fact it merged with invented words is re-added cleanly.
                 const { jsonPrompt: stripped, removed } = stripInventedTextElements(converted, expectedTexts);
                 if (removed.length > 0) {
-                  logGen({ generationId: infographicId, event: 'v4:jsonprompt:invented-text-removed', removed }, 'warn');
+                  // A count only: the removed strings are copy from the image prompt and can carry listing words.
+                  logGen({ generationId: infographicId, event: 'v4:jsonprompt:invented-text-removed', removedCount: removed.length }, 'warn');
                 }
                 const { jsonPrompt, repairs } = verifyAndRepairV4JsonPrompt(stripped, expectedTexts);
                 if (repairs.length > 0) {
