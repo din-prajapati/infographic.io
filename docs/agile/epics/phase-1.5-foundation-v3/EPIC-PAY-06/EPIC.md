@@ -200,12 +200,41 @@ model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Tur
 
 ## Stories in this Epic
 
-> Story cards are not written yet. They will be refined next and added here and to the milestone with `/new-story`,
-> starting at US-PAY-117.
-
 | Order | Story ID | Title | Feature | Milestone | Size | Blocked By | Status | PR |
 |:-----:|----------|-------|---------|-----------|:----:|------------|:------:|:--:|
-| — | — | *to be written* | — | M-PAY-06 | — | — | — | — |
+| 1 | [US-PAY-117](stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | — | M-PAY-06 | M | — | 🔲 | — |
+| 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Turbo × 3 | — | M-PAY-06 | M | — | 🔲 | — |
+| 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | 🔲 | — |
+| 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | 🔲 | — |
+| 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | 🔲 | — |
+| 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | 🔲 | — |
+| 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | 🔲 | — |
+
+## Story Dependency DAG
+
+```mermaid
+flowchart LR
+  subgraph M["M-PAY-06 — Usage ledger & fair use"]
+    US117["US-PAY-117\nUsage ledger + ADR-006"]:::ready
+    US119["US-PAY-119\nQuality picker"]:::ready
+    US118["US-PAY-118\nGenerations into ledger"]:::blocked
+    US120["US-PAY-120\nSmall model + token cost"]:::blocked
+    US121["US-PAY-121\nFair-use caps (server)"]:::blocked
+    US122["US-PAY-122\nDaily-limit UI"]:::blocked
+    US123["US-PAY-123\nCost monitoring + alerts"]:::blocked
+  end
+
+  US117 --> US118
+  US119 --> US118
+  US117 --> US120
+  US117 --> US121
+  US121 --> US122
+  US118 --> US123
+  US120 --> US123
+
+  classDef ready    fill:#1e3a5f,stroke:#2563eb,color:#eff6ff;
+  classDef blocked  fill:#3b2a0b,stroke:#a16207,color:#fef9c3;
+```
 
 ---
 
