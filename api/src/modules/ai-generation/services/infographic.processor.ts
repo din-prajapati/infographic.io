@@ -83,7 +83,7 @@ export class InfographicProcessor {
       } else {
         console.log(`📊 [Processor] Calling OpenAI for ${infographicId}...`);
         headline = await this.openAiService.analyzeProperty(propertyData, planTier);
-        console.log(`✍️ [Processor] Generated headline: ${headline}`);
+        console.log(`✍️ [Processor] Generated headline (${headline?.length ?? 0} chars)`);
 
         // Build canonical text prompt (pure TS — FREE, no AI call)
         const imagePrompt = buildImagePrompt(propertyData, headline);

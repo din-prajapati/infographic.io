@@ -43,7 +43,8 @@ export class GenerationsController {
   @ApiOperation({ summary: 'Generate infographic from AI chat prompt' })
   async generateFromChat(@ValidatedBody(GenerateFromChatDto) dto: GenerateFromChatDto, @Req() req: any) {
     console.log('\n🟢 ========== GENERATION REQUEST RECEIVED ==========');
-    console.log(`📝 [GenerationsController] user=${req.user.id} prompt="${dto.prompt?.substring(0, 80)}" model=${dto.model} orient=${dto.orientation}`);
+    // Ids and sizes only — never prompt text or listing facts (CLAUDE.md security / observability rules).
+    console.log(`📝 [GenerationsController] user=${req.user.id} promptChars=${dto.prompt?.length ?? 0} orient=${dto.orientation}`);
     console.log('===================================================\n');
     const userId = req.user.id;
     const organizationId = req.user.organizationId ?? null;

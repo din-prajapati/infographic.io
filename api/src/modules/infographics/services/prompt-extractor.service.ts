@@ -69,7 +69,7 @@ export class PromptExtractorService {
     organizationId?: string,
     conversationId?: string,
   ): Promise<ExtractionResult> {
-    console.log(`🔍 [Extractor] Extracting property data from prompt: "${prompt.substring(0, 100)}..."`);
+    console.log(`🔍 [Extractor] Extracting property data from prompt (${prompt.length} chars)`);
 
     const isDemoMode = process.env.DEMO_MODE === 'true';
     
