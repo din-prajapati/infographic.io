@@ -49,9 +49,12 @@ describe('AssistantController route contract', () => {
     expect(guards.length).toBeGreaterThanOrEqual(1);
     expect(guards).not.toContain(ProxyAwareThrottlerGuard);
   });
-  it('limits the route to 20 requests per minute', () => {
+  // Contract changed in US-PAY-121 (2026-12-08): the 20-a-minute limit is now per USER, enforced by FairUseService
+  // (429 `burst_limit`, see tests/usage/fair-use.service.spec.ts). The per-IP throttle stays as an abuse backstop at 60,
+  // so several agents behind one office IP never hit it before their own limit.
+  it('keeps a per-IP backstop of 60 requests per minute on the route', () => {
     const handler = AssistantController.prototype.run;
-    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', handler)).toBe(20);
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', handler)).toBe(60);
     expect(Reflect.getMetadata('THROTTLER:TTLdefault', handler)).toBe(60_000);
   });
   it('is mounted at assistant/runs as POST', () => {
