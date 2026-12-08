@@ -198,3 +198,36 @@ describe('M-EDIT-10 run record', () => {
     expect(out[out.length - 1].metadata).toBeUndefined();
   });
 });
+
+// TC-PAY-122-01: 429 with typed JSON body is parsed into a typed error part (AC1 / AC6).
+describe('US-PAY-122 adapter 429 parsing', () => {
+  const json429 = (payload: object) => ({
+    ok: false, status: 429,
+    json: async () => payload,
+    body: null,
+  } as unknown as Response);
+
+  it('TC-PAY-122-01a 429 daily_limit JSON -> error.code=daily_limit + resetsAt', async () => {
+    const resetsAt = new Date(Date.now() + 3_600_000).toISOString();
+    const f = vi.fn().mockResolvedValue(json429({ code: 'daily_limit', resetsAt }));
+    const err = part(last(await collect(streamAssistantRun(body, { fetch: f as any }))), 'error');
+    expect(err.code).toBe('daily_limit');
+    expect(err.message).toBe('Daily limit reached · resets at midnight IST');
+    expect(err.resetsAt).toBe(resetsAt);
+  });
+
+  it('TC-PAY-122-01b 429 burst_limit JSON -> error.code=burst_limit + retryAfterSeconds', async () => {
+    const f = vi.fn().mockResolvedValue(json429({ code: 'burst_limit', retryAfterSeconds: 30 }));
+    const err = part(last(await collect(streamAssistantRun(body, { fetch: f as any }))), 'error');
+    expect(err.code).toBe('burst_limit');
+    expect(err.message).toBe('Too many requests — try again in a moment');
+    expect(err.retryAfterSeconds).toBe(30);
+  });
+
+  it('TC-PAY-122-01c 429 no JSON body still falls back to generic rate-limited message', async () => {
+    // sseResponse mock has no .json() method: guard typeof response.json === 'function' applies.
+    const f = vi.fn().mockResolvedValue(sseResponse([], { ok: false, status: 429 }));
+    const err = part(last(await collect(streamAssistantRun(body, { fetch: f as any }))), 'error');
+    expect(err.message).toBe('Too many requests — try again in a minute');
+  });
+});
