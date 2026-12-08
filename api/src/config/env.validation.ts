@@ -68,6 +68,10 @@ const envSchema = z.object({
   STRIPE_PUBLISHABLE_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
 
+  // US-PAY-123 — cost monitoring. Both optional; absence means endpoint disabled / rate defaults to 85.
+  OPS_ADMIN_USER_IDS: z.string().optional(),
+  USD_INR_RATE: z.string().optional(),
+
   // Other optional/graceful-fallback vars.
   GEMINI_API_KEY: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
