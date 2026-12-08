@@ -80,6 +80,10 @@
 .v3-preview-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--v3-pass-bg)}
 .v3-preview-bar--running .v3-preview-dot{background:var(--v3-accent);animation:v3-preview-pulse 1s ease-in-out infinite}
 .v3-preview-bar--error .v3-preview-dot{background:var(--v3-warn-bg)}
+/* US-PAY-122: daily-limit state uses warn colouring; sub-copy sits below the message on its own line. */
+.v3-preview-bar--limit .v3-preview-dot{background:var(--v3-warn-bg)}
+.v3-preview-message--limit{color:var(--v3-warn-bg);font-weight:600}
+.v3-preview-sub-copy{opacity:.8;font-size:11px;white-space:normal;line-height:1.35;max-width:320px}
 .v3-preview-title{font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .v3-preview-meta{opacity:.8}
 .v3-preview-message{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:normal;line-height:1.35}

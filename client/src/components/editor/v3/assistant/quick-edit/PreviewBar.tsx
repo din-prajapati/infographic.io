@@ -15,6 +15,8 @@ export type PreviewBarState =
   | { kind: 'result'; index: number; count: number; note?: React.ReactNode }
   | { kind: 'error'; message: string; onRetry?: () => void }
   | { kind: 'notice'; message: string; onRetry?: () => void }
+  /** AC1 (US-PAY-122): daily limit reached — warn-coloured message + sub-copy, Dismiss only. */
+  | { kind: 'limit'; message: string; subCopy: string }
   | { kind: 'confirm'; cost: string; detail?: string; worth?: string | null; runLabel: string; onRun: () => void; blocked?: boolean };
 
 export interface PreviewBarProps {
@@ -55,6 +57,7 @@ export const PreviewBar = forwardRef<HTMLDivElement, PreviewBarProps>(function P
     </>}
     {result?.note && <span className="v3-preview-note">{result.note}</span>}
     {(state.kind === 'error' || state.kind === 'notice') && <span className={`v3-preview-message${state.kind === 'error' ? ' v3-preview-message--error' : ''}`} role={state.kind === 'error' ? 'alert' : 'status'}>{state.message}</span>}
+    {state.kind === 'limit' && <><span className="v3-preview-message v3-preview-message--limit" role="status">{state.message}</span><span className="v3-preview-sub-copy">{state.subCopy}</span></>}
     <span className="v3-preview-divider" aria-hidden="true" />
     {result && <button type="button" className="v3-preview-keep" aria-label="Keep" title="Keep (Enter)" onClick={onKeep}>Keep <kbd aria-hidden="true">⏎</kbd></button>}
     {state.kind === 'confirm' && (state.blocked

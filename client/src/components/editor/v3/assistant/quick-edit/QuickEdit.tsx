@@ -10,7 +10,8 @@ import { clearElementPreview, previewElementPatch } from '../../../../../hooks/u
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { openAssistant } from '../../../../../hooks/useV3Assistant';
 import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
-import { runIdOf, streamAssistantRun, type AssistantPart } from '../assistantAdapter';
+import { runIdOf, streamAssistantRun, ASSISTANT_MESSAGES, type AssistantPart } from '../assistantAdapter';
+import { useFairUseState, notifyDailyLimit, notifyBurstLimit } from '../useFairUse';
 import { assistantRunsApi } from '../../../../../lib/assistantApi';
 import { QUICK_EDIT_RECORDED_EVENT } from '../quickEditHistory';
 import type { AssistantRunDecision, QuickEditLocalVariant } from '@shared/assistant';
@@ -94,6 +95,8 @@ const kindOf = (element: CanvasElement, linked: boolean) => element.type === 'te
 export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth = 1000 }: {
   element: CanvasElement; onOpenListing?: () => void; view?: 'bar' | 'headless'; barWidth?: number;
 }) {
+  // AC1/AC4/AC5 (US-PAY-122): fair-use limit state — updated by notifyDailyLimit and useFairUse in the panel.
+  const fairUse = useFairUseState();
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
   const detached = useV3ListingStore(state => !!state.snapshot.detached?.includes(element.id));
   // A detached element is free text again, whatever stale slot or binding it still carries.
@@ -104,6 +107,8 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Set when the last run returned 429 daily_limit; cleared on reset. */
+  const [dailyLimitHit, setDailyLimitHit] = useState(false);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [result, setResult] = useState<{ variants: Variant[]; index: number } | null>(null);
   const [fitResult, setFitResult] = useState<Partial<TextElement> | null>(null);
@@ -146,7 +151,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     record('discarded');
     run.current?.abort(); run.current = null;
     clearElementPreview(element.id);
-    setOpen(false); setBusy(false); setError(false); setNotice(null); setMenuOpen(null); setResult(null); setFitResult(null); setStyleResult(null); setPhotoResult(null); setPhotoRetry(null); setQuote(null);
+    setOpen(false); setBusy(false); setError(false); setNotice(null); setDailyLimitHit(false); setMenuOpen(null); setResult(null); setFitResult(null); setStyleResult(null); setPhotoResult(null); setPhotoRetry(null); setQuote(null);
     submitted.current = null; holdingRef.current = false; setHolding(false);
   }, [element.id]);
 
@@ -218,7 +223,18 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
     const failure = parts.find(part => part.type === 'error');
     const message = parts.find((part): part is Extract<AssistantPart, { type: 'text' | 'question' }> => part.type === 'text' || part.type === 'question');
     // An error after variants wins: nothing is previewed and Keep is never offered.
-    if (failure) { setError(true); return; }
+    if (failure) {
+      if (failure.type === 'error' && failure.code === 'daily_limit' && failure.resetsAt) {
+        notifyDailyLimit(failure.resetsAt);
+        setDailyLimitHit(true);
+      } else if (failure.type === 'error' && failure.code === 'burst_limit' && failure.retryAfterSeconds !== undefined) {
+        notifyBurstLimit(failure.retryAfterSeconds);
+        setNotice(ASSISTANT_MESSAGES.burstLimit);
+      } else {
+        setError(true);
+      }
+      return;
+    }
     if (tool) {
       const found = readVariants(tool.result, element.id);
       if (found.length && previewElementPatch(element.id, { content: found[0].content })) {
@@ -560,13 +576,16 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       if (chip.type === 'translate') return languages.length > 0 && <button key="translate" ref={translateRef} type="button" className="v3-ai-chip"
         aria-haspopup="menu" aria-expanded={barMenu?.kind === 'translate'} onClick={() => toggleMenu('translate')}>Translate<ChevronDown aria-hidden="true" /></button>;
       const option = optionByLabel(chip.label);
-      return option && <button key={chip.label} type="button" className="v3-ai-chip" onClick={() => runOption(option)}>
+      // AC5 (US-PAY-122): local presets + paid options stay enabled in limit state; free server calls are disabled.
+      const chipBlocked = !!(option && fairUse.dailyLimitReached && !isLocalOption(option) && optionCredits(option) === 0);
+      return option && <button key={chip.label} type="button" className="v3-ai-chip" disabled={chipBlocked} onClick={() => runOption(option)}>
         {optionLabel(option)}{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>;
     })}
     {lastOption && <button type="button" className="v3-ai-again" title="Repeat your last action on this element" onClick={() => runOption(lastOption)}>↻ Again: {optionLabel(lastOption)}</button>}
     <form className="v3-ai-describe" onSubmit={event => { event.preventDefault(); submit(); }}>
-      <input ref={input} type="text" data-v3-ai-describe aria-label="Describe a change" placeholder={linkedSlot ? 'Describe how it should look…' : 'Describe a change…'}
-        value={prompt} maxLength={500} disabled={busy} onChange={event => setPrompt(event.target.value)} />
+      <input ref={input} type="text" data-v3-ai-describe aria-label="Describe a change"
+        placeholder={fairUse.dailyLimitReached ? 'Free AI requests are back at midnight IST' : linkedSlot ? 'Describe how it should look…' : 'Describe a change…'}
+        value={prompt} maxLength={500} disabled={busy || fairUse.dailyLimitReached} onChange={event => setPrompt(event.target.value)} />
       <kbd aria-hidden="true">/</kbd>
     </form>
     <button ref={allRef} type="button" className="v3-ai-all" aria-label="All AI actions" title="All AI actions" aria-haspopup="menu" aria-expanded={barMenu?.kind === 'all'}
@@ -613,6 +632,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       runLabel: optionLabel(quote), onRun: () => runOption(quote, true) }
     : busy ? { kind: 'running' }
     : error ? { kind: 'error', message: QUICK_EDIT_ERROR, onRetry: retry.current ?? undefined }
+    : dailyLimitHit ? { kind: 'limit', message: ASSISTANT_MESSAGES.dailyLimit, subCopy: 'Bolder, Lighter, Fit to box and paid actions still work.' }
     : result && current ? { kind: 'result', index: result.index, count: result.variants.length,
       note: overflowsBox(element, current.content) ? <>Longer than the box · <button type="button" className="v3-preview-inline" onClick={fit}>Fit to box</button></> : undefined }
     : fitResult || styleResult || photoResult ? { kind: 'result', index: 0, count: 1, note: notice ?? undefined }

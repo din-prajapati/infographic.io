@@ -130,13 +130,13 @@ npx playwright test -c e2e/mocked.config.ts e2e/editor/v3-assistant-fair-use.spe
 
 ## Task Checklist
 
-- [ ] T1 — Parse 429 codes (`feat`)
-- [ ] T2 — useFairUse hook (`feat`)
-- [ ] T3 — Preview bar + Quick edit (`feat`)
-- [ ] T4 — Ask card (`feat`)
-- [ ] T5 — Assistant panel (`feat`)
-- [ ] T6 — Tests (`test`)
-- [ ] Gate 1 passes ✅
+- [x] T1 — Parse 429 codes (`feat`)
+- [x] T2 — useFairUse hook (`feat`)
+- [x] T3 — Preview bar + Quick edit (`feat`)
+- [x] T4 — Ask card (`feat`)
+- [x] T5 — Assistant panel (`feat`)
+- [x] T6 — Tests (`test`)
+- [x] Gate 1 passes ✅
 - [ ] Gate 2/3/4 passes for applicable domains ✅
 - [ ] STORY.md ACs ticked off ✅
 - [ ] EPIC.md "Implementation Update" log appended ✅
