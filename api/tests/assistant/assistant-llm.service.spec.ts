@@ -43,7 +43,10 @@ describe('AssistantLlmService security hardening', () => {
     const prompt: string = gen.generateContent.mock.calls[0][0];
     expect(prompt.length).toBeLessThanOrEqual(8000);
   });
+  // Contract changed in US-PAY-120 (2026-12-08): Brokerage no longer routes to OpenAI; OpenAI is reached only as the
+  // fallback when Gemini is not configured, so this case removes the Gemini key. The 8000-char budget is unchanged.
   it('keeps the OpenAI user prompt within 8000 chars for worst-case input', async () => {
+    delete process.env.GEMINI_API_KEY;
     await new AssistantLlmService().route('m'.repeat(2000), ctx(20, 500) as any, new AbortController().signal, 'brokerage');
     const user = openaiCreate.mock.calls[0][0].messages.find((m: any) => m.role === 'user').content as string;
     expect(user.length).toBeLessThanOrEqual(8000);
