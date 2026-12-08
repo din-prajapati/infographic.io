@@ -8,7 +8,7 @@ updated: 2026-12-08
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117 to 121 done on the milestone branch (5/7)
+> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117 to 121 and 123 done on the milestone branch (6/7)
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
@@ -215,7 +215,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | ✅ Done (milestone branch) | — |
 | 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | 🔲 | — |
-| 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | 🔲 | — |
+| 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | ✅ Done (milestone branch) | — |
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
 
 ## Story Dependency DAG
@@ -229,7 +229,7 @@ flowchart LR
     US120["US-PAY-120\nSmall model + token cost"]:::done
     US121["US-PAY-121\nFair-use caps (server)"]:::done
     US122["US-PAY-122\nDaily-limit UI"]:::ready
-    US123["US-PAY-123\nCost monitoring + alerts"]:::ready
+    US123["US-PAY-123\nCost monitoring + alerts"]:::done
   end
 
   US117 --> US118
@@ -311,6 +311,12 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — US-PAY-123 done (squash-merged from `feat/pay/us-pay-123-cost-monitoring`)
+- **Story:** admin-only `GET /usage/costs` (day / tier / action / plan; database-side aggregation; INR via
+  `USD_INR_RATE`; margin per plan = plan price × active paying orgs, pro-rated) and a daily alert job (03:43 PT) for
+  tier cost per credit > ₹2.30, free-action cost > ₹0.15 and plan margin < 80% (warn log + Sentry). New env vars
+  `OPS_ADMIN_USER_IDS`, `USD_INR_RATE` (ENV.yaml, `.env.example`). Revenue uses today's org plans, not history.
 
 ### 2026-12-08 — US-PAY-121 done (squash-merged from `feat/pay/us-pay-121-fair-use`)
 - **Story:** server-side fair-use caps on free AI actions (5 Free / 20 paid per user a day, IST reset, 20 a minute per
