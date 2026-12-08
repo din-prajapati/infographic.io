@@ -35,6 +35,14 @@ npm run check && npm run test:unit      # baseline must be green before T1
 5. For US-TPL-002/003: `docs/agile/epics/phase-4-backlog/EPIC-MKT-01/EPIC.md` (design constraints, MarketProfile shape).
 6. For US-TPL-006: `docs/agile/epics/phase-4-backlog/EPIC-AI-09/EPIC.md` (template shape, tag rules).
 
+## 2a. UI mockups
+
+[Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) — open it in a browser from the repo
+(it loads the real photos from `client/public/template-assets/`). Seven screens, each tagged with its story; dashed
+outlines and NEW tags mark additions, everything else exists today. Use the market and theme switches at the top to
+check every market in light and dark. Match layout and copy; take colours from existing theme tokens. Gate 2 compares
+the running app against these screens.
+
 ## 3. Order of work
 
 | Step | Story | Notes |
