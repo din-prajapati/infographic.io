@@ -12,7 +12,8 @@ import {
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { UsageLedgerService } from '../usage/usage-ledger.service';
-import { LLM_MODELS } from '../../config/ai-models.config';
+import { LLM_MODELS, tokenCostUsd } from '../../config/ai-models.config';
+import type { LlmUsage } from './assistant-llm.service';
 import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
 import { getSkill, missingSkillInputs, skillArgs } from '@shared/skills';
 import { getActionHandler, type AssistantActionInput, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
@@ -125,7 +126,14 @@ export function normalizeRouteResult(raw: unknown): unknown {
 
 type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'model_unavailable' | 'aborted';
 /** US-PAY-117: `modelCalls` counts every model call the run made, so the ledger knows whether a provider was called. */
-interface RunState { outcome: Outcome; actionId?: AssistantActionId; credits?: number; modelCalls?: number }
+interface RunState {
+  outcome: Outcome; actionId?: AssistantActionId; credits?: number; modelCalls?: number;
+  /** US-PAY-120: token usage reported by the model calls, summed over the run. */
+  usage?: { reports: number; inputTokens: number; outputTokens: number; costUsd: number; provider?: string; model?: string };
+}
+
+/** US-PAY-120: where each LLM method takes its optional usage sink (after planTier). */
+const USAGE_ARG_INDEX: Record<string, number> = { route: 4, streamText: 3, vision: 4 };
 
 const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
 
@@ -181,24 +189,51 @@ export class AssistantService {
   /** US-PAY-117: the run's view of the model — every call through it is counted in `state.modelCalls`. */
   private metered(state: RunState): AssistantLlm {
     const llm = this.llm;
+    const logger = this.logger;
     const count = () => { state.modelCalls = (state.modelCalls ?? 0) + 1; };
+    // US-PAY-120: each call reports its tokens here; cost is tokens × rates, or the per-call estimate when a provider
+    // returned no counts (logged as llm_usage_missing, ids only).
+    const sink = (u: LlmUsage) => {
+      const usage = state.usage ??= { reports: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+      usage.reports += 1;
+      usage.provider = u.provider;
+      usage.model = u.model;
+      const exact = tokenCostUsd(u.model, u.inputTokens, u.outputTokens);
+      if (exact === null) {
+        usage.costUsd += LLM_MODELS[u.model]?.costPerRequest ?? 0;
+        logger.warn(JSON.stringify({ msg: 'llm_usage_missing', model: u.model }));
+        return;
+      }
+      usage.inputTokens += u.inputTokens as number;
+      usage.outputTokens += u.outputTokens as number;
+      usage.costUsd += exact;
+    };
     return new Proxy(llm, {
       get(target, prop, receiver) {
         const value = Reflect.get(target, prop, receiver);
         if (typeof value !== 'function' || prop === 'textModel') return value;
-        return (...args: unknown[]) => { count(); return value.apply(target, args); };
+        const at = typeof prop === 'string' ? USAGE_ARG_INDEX[prop] : undefined;
+        return (...args: unknown[]) => {
+          count();
+          if (at !== undefined) { const padded = args.slice(0, at); padded.length = at; padded[at] = sink; return value.apply(target, padded); }
+          return value.apply(target, args);
+        };
       },
     });
   }
 
   /**
    * US-PAY-117 (ADR-006): one ledger row per finished run, any outcome, any surface. Ids, amounts and outcome only.
-   * Cost is a per-call estimate from LLM_MODELS until US-PAY-120 records token-based cost.
+   * US-PAY-120: cost is the reported tokens × LLM_TOKEN_RATES, plus the per-call estimate for any call that reported none.
    */
   private async recordUsage(user: AssistantActionUser, body: AssistantRunRequest, context: AssistantContext, state: RunState, runId: string | null, latencyMs: number): Promise<void> {
     const calls = state.modelCalls ?? 0;
+    const usage = state.usage;
     const described = calls > 0 ? this.llm.textModel?.(user.planTier) : undefined;
-    const perCall = described ? LLM_MODELS[described.model]?.costPerRequest ?? 0 : 0;
+    // Calls that reported no usage at all (a provider error, a cancel, a test double) cost the per-call estimate.
+    const unreported = Math.max(0, calls - (usage?.reports ?? 0));
+    const model = usage?.model ?? described?.model;
+    const estimate = model ? LLM_MODELS[model]?.costPerRequest ?? 0 : 0;
     await this.ledger.record({
       userId: user.id,
       organizationId: user.organizationId ?? null,
@@ -207,12 +242,14 @@ export class AssistantService {
       source: 'assistant',
       surface: body.surface,
       actionId: state.actionId ?? null,
-      provider: described?.provider ?? null,
-      model: described?.model ?? null,
+      provider: usage?.provider ?? described?.provider ?? null,
+      model: model ?? null,
       outcome: state.outcome,
       providerCalled: calls > 0,
       credits: state.credits ?? 0,
-      providerCostUsd: perCall * calls,
+      providerCostUsd: (usage?.costUsd ?? 0) + unreported * estimate,
+      inputTokens: usage && usage.reports > 0 ? usage.inputTokens : null,
+      outputTokens: usage && usage.reports > 0 ? usage.outputTokens : null,
       latencyMs,
       runId,
       idempotencyKey: body.idempotencyKey,
