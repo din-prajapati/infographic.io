@@ -97,6 +97,8 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
 }) {
   // AC1/AC4/AC5 (US-PAY-122): fair-use limit state — updated by notifyDailyLimit and useFairUse in the panel.
   const fairUse = useFairUseState();
+  // US-PAY-122: a free AI option (not a browser preset, priced at 0 credits) is blocked while today's limit is reached.
+  const limitBlocks = (option: QuickEditOption) => fairUse.dailyLimitReached && !isLocalOption(option) && optionCredits(option) === 0;
   const selectedIds = useCanvasStore(state => state.selectedElementIds);
   const detached = useV3ListingStore(state => !!state.snapshot.detached?.includes(element.id));
   // A detached element is free text again, whatever stale slot or binding it still carries.
@@ -572,16 +574,17 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       if (open) { event.preventDefault(); event.stopPropagation(); reset(); }
     }}>
     {chips.map(chip => {
+      // AC1 / AC5 (US-PAY-122): every free AI option is disabled at the daily limit — chips, Translate and both menus.
       if (chip.type === 'listing') return <button key="listing" type="button" className="v3-ai-link" onClick={openListing}>Change in Listing →</button>;
       if (chip.type === 'translate') return languages.length > 0 && <button key="translate" ref={translateRef} type="button" className="v3-ai-chip"
-        aria-haspopup="menu" aria-expanded={barMenu?.kind === 'translate'} onClick={() => toggleMenu('translate')}>Translate<ChevronDown aria-hidden="true" /></button>;
+        aria-haspopup="menu" aria-expanded={barMenu?.kind === 'translate'} disabled={fairUse.dailyLimitReached} onClick={() => toggleMenu('translate')}>Translate<ChevronDown aria-hidden="true" /></button>;
       const option = optionByLabel(chip.label);
       // AC5 (US-PAY-122): local presets + paid options stay enabled in limit state; free server calls are disabled.
-      const chipBlocked = !!(option && fairUse.dailyLimitReached && !isLocalOption(option) && optionCredits(option) === 0);
+      const chipBlocked = !!(option && limitBlocks(option));
       return option && <button key={chip.label} type="button" className="v3-ai-chip" disabled={chipBlocked} onClick={() => runOption(option)}>
         {optionLabel(option)}{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>;
     })}
-    {lastOption && <button type="button" className="v3-ai-again" title="Repeat your last action on this element" onClick={() => runOption(lastOption)}>↻ Again: {optionLabel(lastOption)}</button>}
+    {lastOption && <button type="button" className="v3-ai-again" title="Repeat your last action on this element" disabled={limitBlocks(lastOption)} onClick={() => runOption(lastOption)}>↻ Again: {optionLabel(lastOption)}</button>}
     <form className="v3-ai-describe" onSubmit={event => { event.preventDefault(); submit(); }}>
       <input ref={input} type="text" data-v3-ai-describe aria-label="Describe a change"
         placeholder={fairUse.dailyLimitReached ? 'Free AI requests are back at midnight IST' : linkedSlot ? 'Describe how it should look…' : 'Describe a change…'}
@@ -607,12 +610,12 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       if (!event.currentTarget.contains(next) && next !== allRef.current && next !== translateRef.current) closeMenu(false);
     }}>
     {barMenu.kind === 'translate'
-      ? languages.map((option, index) => <button key={option.label} type="button" role="menuitem" autoFocus={index === 0} onClick={() => pick(option)}>{option.label}</button>)
+      ? languages.map((option, index) => <button key={option.label} type="button" role="menuitem" autoFocus={index === 0} disabled={limitBlocks(option)} onClick={() => pick(option)}>{option.label}</button>)
       : <>
         {linkedSlot && element.type === 'image' && !element.icon && <p className="v3-ai-menu-note">{PHOTO_GUARD}</p>}
         {menus.map((group, groupIndex) => <div key={group.label} role="group" aria-label={group.label} className="v3-ai-menu-group">
           <span className="v3-ai-menu-heading" aria-hidden="true">{group.label}</span>
-          {group.options.map((option, index) => <button key={option.label} type="button" role="menuitem" autoFocus={groupIndex === 0 && index === 0} disabled={busy}
+          {group.options.map((option, index) => <button key={option.label} type="button" role="menuitem" autoFocus={groupIndex === 0 && index === 0} disabled={busy || limitBlocks(option)}
             onClick={() => pick(option)}><span>{optionLabel(option)}</span>{optionCost(option) && <span className="v3-cost" aria-hidden="true">{optionCost(option)}</span>}</button>)}
         </div>)}
         {linkedSlot && element.type === 'text' && <div role="group" aria-label="Wording" className="v3-ai-menu-group">
