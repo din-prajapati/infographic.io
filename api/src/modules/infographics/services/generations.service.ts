@@ -10,6 +10,8 @@ import { composeCacheKey } from '../../ai-generation/services/ai-orchestrator.se
 import { AiComposition, resolveAiComposition } from '../../ai-generation/types/ai-composition.types';
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
 import { GenerateFromChatDto } from '../dto/generate-from-chat.dto';
+import { availableQualityTiers, DEFAULT_QUALITY_TIER, type QualityTier } from '@shared/quality';
+import { modelForTier } from '../../../config/quality-tiers.config';
 import { ComposedDesign } from '../../ai-generation/types/composed-design.types';
 
 export interface GenerationStatus {
@@ -46,6 +48,14 @@ export class GenerationsService {
     organizationId: string | null,
   ): Promise<{ id: string; status: string; conversationId?: string }> {
     console.log(`🚀 [GenerationsService] Starting chat-based generation for user ${userId}`);
+
+    // US-PAY-119 (ADR-006 rule 8): the tier decides the model and the number of options; any `model` or `variations`
+    // the browser sends is ignored. Tiers that are not on yet are refused before any provider call or quota check.
+    const qualityTier: QualityTier = dto.quality ?? DEFAULT_QUALITY_TIER;
+    if (!availableQualityTiers().includes(qualityTier)) {
+      throw new BadRequestException({ code: 'quality_unavailable', message: 'This quality is not available yet.' });
+    }
+    const tierModel = modelForTier(qualityTier);
 
     const resolvedOrgId = await this.usageLimitService.assertCanGenerateForUser(userId, 1);
 
@@ -156,7 +166,8 @@ export class GenerationsService {
       sqft: extractedData.sqft || 0,
       features: extractedData.features || [],
       agent: agentData,
-      aiModel: dto.model || 'ideogram-turbo',
+      aiModel: tierModel.model,
+      qualityTier,
       orientation: dto.orientation || 'landscape',
       // undefined = no user headline → orchestrator will call LLM to generate one
       headline: dto.headline?.trim() || undefined,
@@ -185,7 +196,7 @@ export class GenerationsService {
         templateId,
         propertyData: propertyData as any,
         imageUrl: '',
-        aiModel: dto.model || 'ideogram-turbo',
+        aiModel: tierModel.model,
         status: 'processing',
       },
     });
@@ -205,7 +216,7 @@ export class GenerationsService {
             infographic.id,
             propertyData,
             {
-              variations: dto.variations || 3,
+              variations: tierModel.variations,
               style: dto.style,
               orientation: dto.orientation || 'landscape',
               // US-EDIT-009: renderMode is no longer threaded. The orchestrator
