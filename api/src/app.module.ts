@@ -21,6 +21,7 @@ import { ProxyAwareThrottlerGuard } from './common/guards/proxy-aware-throttler.
 import { validate } from './config/env.validation';
 import { PropertiesModule } from './modules/properties/properties.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
+import { UsageModule } from './modules/usage/usage.module';
 
 
 @Module({
@@ -54,6 +55,7 @@ import { AssistantModule } from './modules/assistant/assistant.module';
     DesignsModule,
     PropertiesModule,
     AssistantModule,
+    UsageModule,
     ConversationsModule,
     PaymentsModule,
     UsersModule,
