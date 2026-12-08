@@ -1,0 +1,142 @@
+---
+title: PR Task List — US-PAY-118
+type: tasks
+tags: [orion, pay, m-pay-06]
+updated: 2026-12-08
+---
+
+# PR Task List — US-PAY-118
+
+> **Story:** [STORY.md](./STORY.md)
+> **Milestone branch:** `feat/pay/m-06-usage-ledger-fair-use`
+> **PR:** milestone PR (see .orion/rules/AGILE.md §"Git Standards")
+> **Linear:** —
+
+---
+
+## Four Pillars Pre-flight
+
+- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+
+---
+
+## PR Scope Summary
+
+**One-liner:** AI design, regenerate and make editable write ledger rows with tier, model and cost.
+
+```
+feat(pay): T{n} <summary> — M-PAY-06
+```
+
+---
+
+## Task Breakdown
+
+> Changes are filled in during implementation, after runtime inspection.
+
+### T1 — Orchestrator generation rows
+- **File:** `api/src/modules/ai-generation/services/ai-orchestrator.service.ts`
+- **Type:** `feat`
+- **AC(s) covered:** AC1, AC5, AC6, AC7
+- **Changes:** _(filled during implementation)_
+
+**Commit:** `feat(pay): T1 orchestrator generation rows — M-PAY-06`
+
+---
+
+### T2 — Queue-path generation rows
+- **File:** `api/src/modules/ai-generation/services/infographic.processor.ts`
+- **Type:** `feat`
+- **AC(s) covered:** AC2, AC5
+- **Changes:** _(filled during implementation)_
+
+**Commit:** `feat(pay): T2 queue-path generation rows — M-PAY-06`
+
+---
+
+### T3 — Regenerate action id
+- **File:** `api/src/modules/infographics/services/generations.service.ts`
+- **Type:** `feat`
+- **AC(s) covered:** AC3
+- **Changes:** _(filled during implementation)_
+
+**Commit:** `feat(pay): T3 regenerate action id — M-PAY-06`
+
+---
+
+### T4 — Make editable rows
+- **File:** `api/src/modules/ai-generation/services/layer-extraction.service.ts or generations.controller.ts (TBC)`
+- **Type:** `feat`
+- **AC(s) covered:** AC4, AC7
+- **Changes:** _(filled during implementation)_
+
+**Commit:** `feat(pay): T4 make editable rows — M-PAY-06`
+
+---
+
+### T5 — Tests
+- **File:** `api/tests/ai-generation/*.spec.ts, api/tests/infographics/*.spec.ts`
+- **Type:** `test`
+- **AC(s) covered:** AC1–AC8
+- **Changes:** _(filled during implementation)_
+
+**Commit:** `test(pay): T5 tests — M-PAY-06`
+
+---
+
+## File-to-Task Mapping
+
+| File | Task(s) | AC(s) |
+|------|---------|-------|
+| `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T1 | AC1, AC5, AC6, AC7 |
+| `api/src/modules/ai-generation/services/infographic.processor.ts` | T2 | AC2, AC5 |
+| `api/src/modules/infographics/services/generations.service.ts` | T3 | AC3 |
+| `api/src/modules/ai-generation/services/layer-extraction.service.ts or generations.controller.ts (TBC)` | T4 | AC4, AC7 |
+| `api/tests/ai-generation/*.spec.ts, api/tests/infographics/*.spec.ts` | T5 | AC1–AC8 |
+
+---
+
+## Exact Test Commands
+
+```bash
+# Gate 1 — mandatory
+npm run check && npm run test:unit
+
+# Backend only
+cd api && npx vitest run --config vitest.config.ts
+```
+
+---
+
+## Task Checklist
+
+- [ ] T1 — Orchestrator generation rows (`feat`)
+- [ ] T2 — Queue-path generation rows (`feat`)
+- [ ] T3 — Regenerate action id (`feat`)
+- [ ] T4 — Make editable rows (`feat`)
+- [ ] T5 — Tests (`test`)
+- [ ] Gate 1 passes ✅
+- [ ] Gate 2/3/4 passes for applicable domains ✅
+- [ ] STORY.md ACs ticked off ✅
+- [ ] EPIC.md "Implementation Update" log appended ✅
+
+---
+
+## Test Is Truth
+
+> Do not weaken, skip, or modify a failing test to make it pass. Fix the code. When an expectation changes because the contract changed, say so in a comment in the test.
+
+---
+
+## Anti-Patterns to Avoid in This Story
+
+- Do NOT change models or image counts (US-PAY-119).
+- Do NOT remove or alter the UsageRecord write.
+- Do NOT log prompts or listing facts in new lines.
+
+---
+
+*Tasks created: 2026-12-08*
