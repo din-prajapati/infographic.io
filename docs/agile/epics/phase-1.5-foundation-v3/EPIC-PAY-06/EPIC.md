@@ -8,7 +8,7 @@ updated: 2026-12-08
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🔲 Not Started — pricing decisions final 2026-12-08; M-PAY-06 story cards to be written next
+> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117 and US-PAY-119 done on the milestone branch (2/7)
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
@@ -202,8 +202,8 @@ model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Tur
 
 | Order | Story ID | Title | Feature | Milestone | Size | Blocked By | Status | PR |
 |:-----:|----------|-------|---------|-----------|:----:|------------|:------:|:--:|
-| 1 | [US-PAY-117](stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | — | M-PAY-06 | M | — | 🔲 | — |
-| 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Turbo × 3 | — | M-PAY-06 | M | — | 🔲 | — |
+| 1 | [US-PAY-117](stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
+| 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Turbo × 3 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | 🔲 | — |
 | 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | 🔲 | — |
 | 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | 🔲 | — |
@@ -215,8 +215,8 @@ model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Tur
 ```mermaid
 flowchart LR
   subgraph M["M-PAY-06 — Usage ledger & fair use"]
-    US117["US-PAY-117\nUsage ledger + ADR-006"]:::ready
-    US119["US-PAY-119\nQuality picker"]:::ready
+    US117["US-PAY-117\nUsage ledger + ADR-006"]:::done
+    US119["US-PAY-119\nQuality picker"]:::done
     US118["US-PAY-118\nGenerations into ledger"]:::blocked
     US120["US-PAY-120\nSmall model + token cost"]:::blocked
     US121["US-PAY-121\nFair-use caps (server)"]:::blocked
@@ -234,6 +234,7 @@ flowchart LR
 
   classDef ready    fill:#1e3a5f,stroke:#2563eb,color:#eff6ff;
   classDef blocked  fill:#3b2a0b,stroke:#a16207,color:#fef9c3;
+  classDef done     fill:#0b3b2e,stroke:#14532d,color:#ecfdf5;
 ```
 
 ---
@@ -302,6 +303,18 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — US-PAY-117 and US-PAY-119 done (milestone branch)
+- **Stories:** US-PAY-117 (usage ledger for Assistant runs and local presets, ADR-006 Proposed); US-PAY-119 (quality
+  tiers decide the model on the server; Standard = Ideogram V4 Turbo ×3; picker hidden while only Standard exists).
+- **Files touched:** `api/prisma/schema.prisma`, `api/src/modules/usage/**`, `api/src/app.module.ts`,
+  `api/src/modules/assistant/{assistant,assistant-llm,assistant-conversations}.service.ts`, `shared/quality.ts`,
+  `api/src/config/quality-tiers.config.ts`, `api/src/modules/infographics/{dto/generate-from-chat.dto,services/generations.service}.ts`,
+  `client/src/lib/{aiGenerationSettings,api}.ts`, `client/src/components/ai-chat/{AIChatIconBar,AIChatInputField,AIChatBox}.tsx`,
+  `client/src/components/editor/legacy/RightSidebar.tsx`, tests, `docs/agile/decisions/ADR-006-usage-ledger-and-charging.md`.
+- **Gates:** Gate 1 green; mocked assistant / quick-edit / Ask e2e 40/40.
+- **Notes:** watch Standard posters' text quality on V4 Turbo (2026-07-03 experiment found TURBO text weaker than
+  DEFAULT); photo-adjust's vision call is not yet metered (US-PAY-120).
 
 ### 2026-12-08 — Pricing decisions final
 - **Notes:** Third pricing revision closed. 85% floor at full use; Standard / HD / Ultra tiers with provider names

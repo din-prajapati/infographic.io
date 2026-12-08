@@ -16,10 +16,10 @@ updated: 2026-12-08
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -141,17 +141,17 @@ npx playwright test -c e2e/mocked.config.ts e2e/ai-generation --trace off
 
 ## Task Checklist
 
-- [ ] T1 — Shared quality tiers + flag (`feat`)
-- [ ] T2 — Server tier → model config (`feat`)
-- [ ] T3 — DTO accepts quality, ignores model (`feat`)
-- [ ] T4 — Resolve model and variations from tier (`feat`)
-- [ ] T5 — Client quality picker (`feat`)
-- [ ] T6 — Remove model names from the client (`refactor`)
-- [ ] T7 — Tests (`test`)
-- [ ] Gate 1 passes ✅
-- [ ] Gate 2/3/4 passes for applicable domains ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] T1 — Shared quality tiers + flag (`feat`)
+- [x] T2 — Server tier → model config (`feat`)
+- [x] T3 — DTO accepts quality, ignores model (`feat`)
+- [x] T4 — Resolve model and variations from tier (`feat`)
+- [x] T5 — Client quality picker (`feat`)
+- [x] T6 — Remove model names from the client (`refactor`)
+- [x] T7 — Tests (`test`)
+- [x] Gate 1 passes ✅
+- [x] Gate 2/3/4 passes for applicable domains ✅ (Gate 3 for the chat bar N/A: real-backend suite)
+- [x] STORY.md ACs ticked off ✅
+- [x] EPIC.md "Implementation Update" log appended ✅
 
 ---
 
