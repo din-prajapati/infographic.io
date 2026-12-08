@@ -7,13 +7,13 @@ updated: 2026-12-08
 
 # Story Card — US-PAY-118
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (milestone branch) — awaiting the M-PAY-06 milestone PR
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-06-usage-ledger-fair-use](../../milestones/M-PAY-06-usage-ledger-fair-use.md)
 > **Linear:** —
 > **Size:** S
-> **Created:** 2026-12-08 | **Closed:** —
+> **Created:** 2026-12-08 | **Closed:** 2026-12-08
 
 ---
 
@@ -28,28 +28,28 @@ model and provider cost
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When an AI design generation completes in
+- [x] **AC1 [happy-path]:** When an AI design generation completes in
       `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` (Step 4, next to the existing `UsageRecord`
       write), one ledger row is written with `source: 'generation'`, `actionId: 'ai-design'`, the tier, provider
       `ideogram`, the image model, `providerCalled: true`, `providerCostUsd` equal to the `costUsd` already computed,
       `credits: CREDIT_COSTS['ai-design']`, `infographicId`, and `idempotencyKey` = the infographic id.
-- [ ] **AC2 [happy-path]:** The same holds for the queue path in
+- [x] **AC2 [happy-path]:** The same holds for the queue path in
       `api/src/modules/ai-generation/services/infographic.processor.ts`, so a generation writes one ledger row whichever
       path ran it.
-- [ ] **AC3 [happy-path]:** A regenerate (`generations.service.ts` regenerate path) writes a row with
+- [x] **AC3 [happy-path]:** A regenerate (`generations.service.ts` regenerate path) writes a row with
       `actionId: 'regenerate-design'` and `credits: CREDIT_COSTS['regenerate-design']`.
-- [ ] **AC4 [happy-path]:** When make editable calls layerize via `layer-extraction.service.ts` (route in
+- [x] **AC4 [happy-path]:** When make editable calls layerize via `layer-extraction.service.ts` (route in
       `generations.controller.ts`), one row is written with `source: 'make-editable'`, `actionId: 'make-editable'`,
       provider `ideogram`, model `layerize-text`, `credits: CREDIT_COSTS['make-editable']`, and
       `providerCostUsd: LAYERIZE_COST_PER_IMAGE` only when the provider returned a result (the existing billing rule),
       else 0 with `outcome: 'failed'`.
-- [ ] **AC5 [error-path]:** A generation that fails after the provider returned images records the cost spent with
+- [x] **AC5 [error-path]:** A generation that fails after the provider returned images records the cost spent with
       `outcome: 'failed'`; a generation that fails before any provider call records `providerCalled: false`, cost 0.
-- [ ] **AC6 [idempotency]:** A retried usage write for the same infographic (the existing 500 ms retry) leaves one
+- [x] **AC6 [idempotency]:** A retried usage write for the same infographic (the existing 500 ms retry) leaves one
       ledger row.
-- [ ] **AC7 [error-path]:** A failing ledger write never fails the generation or make editable; it logs
+- [x] **AC7 [error-path]:** A failing ledger write never fails the generation or make editable; it logs
       `usage_ledger_write_failed` with ids only. The existing `UsageRecord` write and quota counting are unchanged.
-- [ ] **AC8 [security]:** No generation ledger row or its log line contains the prompt or listing facts.
+- [x] **AC8 [security]:** No generation ledger row or its log line contains the prompt or listing facts.
 
 ---
 
@@ -103,26 +103,40 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-118-01 | Unit | P0 | Given a completed orchestrated generation, then one ledger row has source `generation`, action `ai-design`, model, tier and cost = costUsd | 🔲 | |
-| TC-PAY-118-02 | Unit | P0 | Given make editable returns blocks, then one row has source `make-editable`, cost 0.09; given it returns null, cost 0 and outcome `failed` | 🔲 | |
-| TC-PAY-118-03 | Unit | P0 | Given the usage write is retried, then one ledger row exists | 🔲 | |
-| TC-PAY-118-04 | Unit | P1 | Given the ledger write throws, then the generation still completes and UsageRecord is still written | 🔲 | |
-| TC-PAY-118-05 | Unit | P1 | Given a regenerate, then the row has action `regenerate-design` | 🔲 | |
+| TC-PAY-118-01 | Unit | P0 | Given a completed orchestrated generation, then one ledger row has source `generation`, action `ai-design`, model, tier and cost = costUsd | ✅ | |
+| TC-PAY-118-02 | Unit | P0 | Given make editable returns blocks, then one row has source `make-editable`, cost 0.09; given it returns null, cost 0 and outcome `failed` | ✅ | |
+| TC-PAY-118-03 | Unit | P0 | Given the usage write is retried, then one ledger row exists | ✅ | |
+| TC-PAY-118-04 | Unit | P1 | Given the ledger write throws, then the generation still completes and UsageRecord is still written | ✅ | |
+| TC-PAY-118-05 | Unit | P1 | Given a regenerate, then the row has action `regenerate-design` | ✅ | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes
-- [ ] Gate 4 passes (backend)
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded
+- [x] Gate 1 passes
+- [x] Gate 4 passes (backend)
+- [x] [TASKS.md](./TASKS.md) task list fully checked
+- [x] STORY.md status updated to ✅ Done
 
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — implemented on the milestone branch
+- `ai-orchestrator.service.ts`: one ledger row per generation after the `UsageRecord` write (keyed on the infographic
+  id, so the existing retry can't double it), with tier from `propertyData.qualityTier`, model, `costUsd` and
+  `CREDIT_COSTS[action]`; a failure records `outcome: failed` with the cost already spent (only once images arrived).
+  `composeDesignForEdit` records each layerize call: success keyed on the variation (the compose cache prevents a second
+  paid call), failure keyed per attempt with cost 0. The ledger is a field, not a constructor parameter, so the six
+  existing specs that build the orchestrator positionally are unchanged.
+- `infographic.processor.ts`: the queue path writes the same row. `generations.service.ts`: regenerate passes
+  `usageAction: 'regenerate-design'`.
+- **Found, not changed (out of scope):** regenerate calls the orchestrator without `variations`, so it makes **1**
+  image (the orchestrator's default) while a new design makes 3; and `generations.controller.ts` still logs the first
+  80 characters of the prompt. Both noted for follow-up.
+- `UsageRecord` and quota counting are unchanged. Gate 1 green (typecheck; 1,432 backend + 1,500 client unit tests).
 
 ---
 

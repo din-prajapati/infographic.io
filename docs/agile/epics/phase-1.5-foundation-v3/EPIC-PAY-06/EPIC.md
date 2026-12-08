@@ -8,7 +8,7 @@ updated: 2026-12-08
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117 and US-PAY-119 done on the milestone branch (2/7)
+> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117, 118 and 119 done on the milestone branch (3/7)
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
@@ -211,7 +211,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 |:-----:|----------|-------|---------|-----------|:----:|------------|:------:|:--:|
 | 1 | [US-PAY-117](stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
 | 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Default × 3 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | 🔲 | — |
+| 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | 🔲 | — |
 | 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | 🔲 | — |
 | 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | 🔲 | — |
@@ -225,9 +225,9 @@ flowchart LR
   subgraph M["M-PAY-06 — Usage ledger & fair use"]
     US117["US-PAY-117\nUsage ledger + ADR-006"]:::done
     US119["US-PAY-119\nQuality picker"]:::done
-    US118["US-PAY-118\nGenerations into ledger"]:::blocked
-    US120["US-PAY-120\nSmall model + token cost"]:::blocked
-    US121["US-PAY-121\nFair-use caps (server)"]:::blocked
+    US118["US-PAY-118\nGenerations into ledger"]:::done
+    US120["US-PAY-120\nSmall model + token cost"]:::ready
+    US121["US-PAY-121\nFair-use caps (server)"]:::ready
     US122["US-PAY-122\nDaily-limit UI"]:::blocked
     US123["US-PAY-123\nCost monitoring + alerts"]:::blocked
   end
@@ -311,6 +311,14 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — US-PAY-118 done (milestone branch)
+- **Story:** generations (orchestrator and queue paths), regenerates and make editable write ledger rows with tier,
+  model, cost and outcome; failures record what was already spent.
+- **Files touched:** `api/src/modules/ai-generation/services/{ai-orchestrator.service,infographic.processor}.ts`,
+  `api/src/modules/infographics/services/generations.service.ts`, `api/tests/ai-generation/usage-ledger-generation.spec.ts`.
+- **Notes:** regenerate makes 1 image, not 3 (no `variations` passed) — a billing and quality follow-up for M-PAY-07;
+  the prompt-text log line in `generations.controller.ts` is still open. Also set up: spike US-PAY-124 and backlog B-26.
 
 ### 2026-12-08 — Standard stays on Ideogram V4 Default; margin floor ~80% at full use
 - **Decision (product owner):** keep Standard on V4 Default so poster text quality at launch matches production
