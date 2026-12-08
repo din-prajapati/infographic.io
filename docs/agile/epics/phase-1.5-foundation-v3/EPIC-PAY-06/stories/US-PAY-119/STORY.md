@@ -44,8 +44,9 @@ that model without changing what I'm offered.
       rejected with 400 and `code: 'quality_unavailable'` before any provider call.
 - [ ] **AC6 [happy-path]:** The client never shows a model name. The current Standard / Premium toggle in
       `client/src/components/ai-chat/AIChatIconBar.tsx` (backed by `ImageQualityModel` in
-      `client/src/lib/aiGenerationSettings.ts`) becomes a quality picker that sends `quality`, not `model`; with the flag
-      off it shows Standard only (no HD / Ultra buttons rendered); with the flag on it shows Standard, HD, Ultra.
+      `client/src/lib/aiGenerationSettings.ts`) becomes a quality picker that sends `quality`, not `model`. With the flag
+      off the picker is **not rendered at all** and every request sends `quality: 'standard'` (decided 2026-12-08); with
+      the flag on it shows Standard, HD, Ultra. Mockup: "Fair-use limit mockups" canvas, Quality picker board.
 - [ ] **AC7 [happy-path]:** No customer-facing text in `client/src` names Ideogram, Nano Banana, Gemini, OpenAI or GPT
       for generation quality: `modelLabels.ts` model names and the `model` option in `client/src/lib/api.ts` are
       removed or made internal, and a client test asserts the picker renders no provider name.
@@ -108,7 +109,7 @@ Rules:
 | TC-PAY-119-01 | Unit | P0 | Given `quality: 'standard'`, then generation uses `ideogram-4-turbo` with 3 variations | 🔲 | |
 | TC-PAY-119-02 | Unit | P0 | Given legacy `model: 'ideogram-v2'` and `variations: 5`, then generation still uses `ideogram-4-turbo` with 3 | 🔲 | |
 | TC-PAY-119-03 | Unit | P0 | Given flag off and `quality: 'ultra'`, then 400 `quality_unavailable` and no provider call | 🔲 | |
-| TC-PAY-119-04 | Unit (client) | P0 | Given flag off, the picker renders only "Standard" and no provider name | 🔲 | |
+| TC-PAY-119-04 | Unit (client) | P0 | Given flag off, no quality picker is rendered, the request sends `quality: 'standard'`, and no provider name appears | 🔲 | |
 | TC-PAY-119-05 | Unit (client) | P1 | Given flag on (test override), the picker renders Standard, HD, Ultra and sends `quality` | 🔲 | |
 | TC-PAY-119-06 | E2E (mocked) | P1 | Generating from the chat bar sends `quality: 'standard'` and no `model` | 🔲 | |
 
