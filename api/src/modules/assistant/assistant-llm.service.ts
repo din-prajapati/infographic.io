@@ -37,6 +37,8 @@ If the request is ambiguous, ask one question. If it matches no allowed action, 
 export interface AssistantLlm {
   route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string): Promise<unknown>;
   streamText(prompt: string, signal: AbortSignal, planTier?: string): AsyncIterable<string>;
+  /** US-PAY-117: which provider and model a text call on this plan uses — internal, for the usage ledger only. */
+  textModel?(planTier?: string): { provider: string; model: string };
 }
 
 @Injectable()
@@ -53,6 +55,10 @@ export class AssistantLlmService implements AssistantLlm {
     if (!this.openai && !this.gemini) {
       this.logger.warn('Neither OPENAI_API_KEY nor GEMINI_API_KEY is configured — Assistant runs in demo mode.');
     }
+  }
+
+  textModel(planTier?: string): { provider: string; model: string } {
+    return this.useGemini(planTier) ? { provider: 'google', model: 'gemini-2.5-flash' } : { provider: 'openai', model: 'gpt-4o' };
   }
 
   private useGemini(planTier?: string): boolean {

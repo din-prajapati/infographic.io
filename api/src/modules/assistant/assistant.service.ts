@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import {
   ASSISTANT_WHOLE_DESIGN_ACTIONS,
@@ -11,6 +11,8 @@ import {
   type AssistantSelectionItem, quickEditVariantOf, ASSISTANT_ELEMENT_SURFACES, reachesBeyondElement, isRewriteTone } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
+import { UsageLedgerService } from '../usage/usage-ledger.service';
+import { LLM_MODELS } from '../../config/ai-models.config';
 import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
 import { getSkill, missingSkillInputs, skillArgs } from '@shared/skills';
 import { getActionHandler, type AssistantActionInput, type AssistantActionUser, type AssistantContext, type AssistantPropertyFacts } from './actions/registry';
@@ -122,7 +124,8 @@ export function normalizeRouteResult(raw: unknown): unknown {
 }
 
 type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'unavailable' | 'internal' | 'model_unavailable' | 'aborted';
-interface RunState { outcome: Outcome; actionId?: AssistantActionId; credits?: number }
+/** US-PAY-117: `modelCalls` counts every model call the run made, so the ledger knows whether a provider was called. */
+interface RunState { outcome: Outcome; actionId?: AssistantActionId; credits?: number; modelCalls?: number }
 
 const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
 
@@ -170,7 +173,51 @@ const isAbort = (err: unknown, signal: AbortSignal) =>
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
 
-  constructor(@Inject(AssistantLlmService) private readonly llm: AssistantLlm) {}
+  constructor(
+    @Inject(AssistantLlmService) private readonly llm: AssistantLlm,
+    @Optional() @Inject(UsageLedgerService) private readonly ledger: UsageLedgerService = new UsageLedgerService(),
+  ) {}
+
+  /** US-PAY-117: the run's view of the model — every call through it is counted in `state.modelCalls`. */
+  private metered(state: RunState): AssistantLlm {
+    const llm = this.llm;
+    const count = () => { state.modelCalls = (state.modelCalls ?? 0) + 1; };
+    return new Proxy(llm, {
+      get(target, prop, receiver) {
+        const value = Reflect.get(target, prop, receiver);
+        if (typeof value !== 'function' || prop === 'textModel') return value;
+        return (...args: unknown[]) => { count(); return value.apply(target, args); };
+      },
+    });
+  }
+
+  /**
+   * US-PAY-117 (ADR-006): one ledger row per finished run, any outcome, any surface. Ids, amounts and outcome only.
+   * Cost is a per-call estimate from LLM_MODELS until US-PAY-120 records token-based cost.
+   */
+  private async recordUsage(user: AssistantActionUser, body: AssistantRunRequest, context: AssistantContext, state: RunState, runId: string | null, latencyMs: number): Promise<void> {
+    const calls = state.modelCalls ?? 0;
+    const described = calls > 0 ? this.llm.textModel?.(user.planTier) : undefined;
+    const perCall = described ? LLM_MODELS[described.model]?.costPerRequest ?? 0 : 0;
+    await this.ledger.record({
+      userId: user.id,
+      organizationId: user.organizationId ?? null,
+      designId: context.design?.id ?? null,
+      propertyId: body.propertyId ?? null,
+      source: 'assistant',
+      surface: body.surface,
+      actionId: state.actionId ?? null,
+      provider: described?.provider ?? null,
+      model: described?.model ?? null,
+      outcome: state.outcome,
+      providerCalled: calls > 0,
+      credits: state.credits ?? 0,
+      providerCostUsd: perCall * calls,
+      latencyMs,
+      runId,
+      idempotencyKey: body.idempotencyKey,
+    });
+  }
 
   /** Ownership checks run here, before any stream opens, so a 404 is a plain HTTP error. */
   async run({ user, body, signal }: AssistantRunInput): Promise<AsyncIterable<AssistantEvent>> {
@@ -307,7 +354,9 @@ export class AssistantService {
       this.logger.log(
         JSON.stringify({ msg: 'assistant_run', runId, actionId: state.actionId ?? null, userId: user.id, latencyMs: Date.now() - started, outcome: state.outcome }),
       );
-      if (runId) await this.finishRun(runId, state, Date.now() - started);
+      const latencyMs = Date.now() - started;
+      if (runId) await this.finishRun(runId, state, latencyMs);
+      await this.recordUsage(user, body, context, state, runId, latencyMs);
     }
 
     if (!doneSent && !signal.aborted) yield { type: 'done' };
@@ -320,6 +369,7 @@ export class AssistantService {
     signal: AbortSignal,
     state: RunState,
   ): AsyncGenerator<AssistantEvent> {
+    const llm = this.metered(state);
     yield { type: 'step', label: 'Reading your request' };
 
     const message = body.request.kind === 'message' ? body.request.text : null;
@@ -351,7 +401,7 @@ export class AssistantService {
         yield { type: 'handover', text };
         return;
       }
-      const routed = routeResultSchema.safeParse(normalizeRouteResult(await withTimeout(child => this.llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal)));
+      const routed = routeResultSchema.safeParse(normalizeRouteResult(await withTimeout(child => llm.route(text, context, child, user.planTier), MODEL_TIMEOUT_MS, signal)));
       if (signal.aborted) return;
       if (!routed.success || routed.data.type !== 'action') {
         // Text-writing outcomes (refusal, question, unsupported): the broad wording check applies.
@@ -435,7 +485,7 @@ export class AssistantService {
       return;
     }
 
-    for await (const event of handler({ args: args.data, context, user, signal, llm: this.llm } as AssistantActionInput)) {
+    for await (const event of handler({ args: args.data, context, user, signal, llm } as AssistantActionInput)) {
       if (event.type === 'error') state.outcome = event.code;
       // The client answers a make-version question as that action, whatever the question's wording.
       yield event.type === 'question' && id.data === 'make-version' ? { ...event, actionId: id.data, args: { kind: 'open-house' } } : event;
