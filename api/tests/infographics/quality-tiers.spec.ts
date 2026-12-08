@@ -52,12 +52,14 @@ describe('US-PAY-119 quality tiers', () => {
     expect(availableQualityTiers(true)).toEqual(['standard', 'hd', 'ultra']);
   });
 
-  it('TC-PAY-119-01 Standard generates 3 options on ideogram-4-turbo', async () => {
+  // Contract changed 2026-12-08: Standard is V4 DEFAULT (`ideogram-4`), not V4 Turbo, so launch text quality matches
+  // production until Turbo / Nano Banana pass a real-poster test (EPIC-PAY-06 decisions).
+  it('TC-PAY-119-01 Standard generates 3 options on ideogram-4 (V4 Default)', async () => {
     await ctx.service.generateFromChat(dto({ quality: 'standard' }), 'user-1', 'org-1');
     await flush();
-    expect(ctx.prisma.infographic.create.mock.calls[0][0].data.aiModel).toBe('ideogram-4-turbo');
+    expect(ctx.prisma.infographic.create.mock.calls[0][0].data.aiModel).toBe('ideogram-4');
     const [, propertyData, options] = ctx.aiOrchestrator.generateInfographic.mock.calls[0];
-    expect(propertyData).toMatchObject({ aiModel: 'ideogram-4-turbo', qualityTier: 'standard' });
+    expect(propertyData).toMatchObject({ aiModel: 'ideogram-4', qualityTier: 'standard' });
     expect(options.variations).toBe(3);
   });
 
@@ -70,12 +72,12 @@ describe('US-PAY-119 quality tiers', () => {
   it('TC-PAY-119-02 a legacy model and option count from the browser are ignored', async () => {
     await ctx.service.generateFromChat(dto({ model: 'ideogram-v2', variations: 5 }), 'user-1', 'org-1');
     await flush();
-    expect(ctx.prisma.infographic.create.mock.calls[0][0].data.aiModel).toBe('ideogram-4-turbo');
+    expect(ctx.prisma.infographic.create.mock.calls[0][0].data.aiModel).toBe('ideogram-4');
     expect(ctx.aiOrchestrator.generateInfographic.mock.calls[0][2].variations).toBe(3);
     // nano-banana-pro was a label for Ideogram; it is ignored the same way.
     await ctx.service.generateFromChat(dto({ model: 'nano-banana-pro' }), 'user-1', 'org-1');
     await flush();
-    expect(ctx.prisma.infographic.create.mock.calls[1][0].data.aiModel).toBe('ideogram-4-turbo');
+    expect(ctx.prisma.infographic.create.mock.calls[1][0].data.aiModel).toBe('ideogram-4');
   });
 
   it.each(['hd', 'ultra'])('TC-PAY-119-03 %s is refused with quality_unavailable before any provider call', async tier => {
@@ -94,9 +96,9 @@ describe('US-PAY-119 quality tiers', () => {
     expect(errors({ quality: 'ideogram-4' })).toContain('quality');
   });
 
-  it('every tier maps to an Ideogram V4 model with 3 options, and customer copy names no provider', () => {
+  it('every tier maps to an Ideogram V4 model with 3 options (HD and Ultra share V4 Quality until M-PAY-07), and customer copy names no provider', () => {
     expect(Object.values(QUALITY_TIER_MODELS).map(t => [t.model, t.variations])).toEqual([
-      ['ideogram-4-turbo', 3], ['ideogram-4', 3], ['ideogram-4-quality', 3],
+      ['ideogram-4', 3], ['ideogram-4-quality', 3], ['ideogram-4-quality', 3],
     ]);
     expect(JSON.stringify(QUALITY_TIER_COPY)).not.toMatch(/ideogram|nano|banana|gemini|openai|gpt/i);
   });
