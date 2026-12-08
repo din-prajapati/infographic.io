@@ -1,85 +1,191 @@
 ---
 title: EPIC-PAY-06 — Credits & Usage Metering
 type: epic
-tags: [orion, pay, credits, billing, usage-ledger, fair-use]
-updated: 2026-12-07
+tags: [orion, pay, credits, billing, usage-ledger, fair-use, quality-tiers]
+updated: 2026-12-08
 ---
 
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🔲 Not Started — epic and first milestone created 2026-12-07; story cards to be written and refined
+> **Status:** 🔲 Not Started — pricing decisions final 2026-12-08; M-PAY-06 story cards to be written next
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
-> **Source:** research "real-estate-ai-workflow-and-economics", section 7 "Strategic SaaS Pricing & Profit Margin
-> Analysis (Revised, v5)" (not in the repo), and the pricing decisions recorded in
+> **Source:** pricing review 2026-12-04 → 2026-12-08 (third revision; supersedes v5 from research
+> "real-estate-ai-workflow-and-economics" section 7, which is not in the repo), the provider rates in
+> `api/src/config/ai-models.config.ts`, and the decisions in
 > [M-EDIT-12](../EPIC-EDIT-04/milestones/M-EDIT-12-assistant-quick-edit-v2.md) and US-EDIT-058 / 059 / 061.
 
 ---
 
 ## Goal
 
-**Outcome:** Credits become the only thing Buildographic bills. Every AI call is recorded with its real cost, free AI
-actions are protected by a fair-use cap, and paid actions charge credits from one monthly allowance.
+**Outcome:** Credits become the only thing Buildographic bills. Every AI call is recorded with its quality tier, model
+and real cost; free AI actions are protected by a fair-use cap; paid actions charge credits from one monthly allowance,
+and every paid plan keeps at least 85% margin even when a customer uses everything.
 
 **Why now:** The editor already quotes credit costs before paid actions (US-EDIT-058) and records every Assistant run
-(including Asks, US-EDIT-059), but nothing is charged, the server still counts "AI designs", and free actions have no
-limit. Paid photo actions (image milestone) and the v5 prices both need a working meter first.
+(including Asks, US-EDIT-059), but nothing is charged, the server still counts "AI designs", free actions have no limit,
+and nobody knows the real cost per plan. Paid photo actions and the new prices both need a working meter first.
 
-**Success metric:** Every AI call, free or paid, appears in the usage ledger with its provider cost; free actions stop at
-the fair-use cap with a clear message; after M-PAY-07, a paid action deducts credits on success and refunds on failure,
-and the balance the UI shows matches the ledger.
+**Success metric:** Every AI call, free or paid, appears in the usage ledger with tier, model and provider cost; free
+actions stop at the fair-use cap with a clear message; after M-PAY-07, a paid action deducts credits on success and
+refunds on failure, the balance the UI shows matches the ledger, and actual margin per plan is visible every week.
 
 ---
 
 ## Root Cause / Pre-Story Analysis
 
 - **Observed problem:** Three meters disagree. `PLAN_CONFIG` counts AI designs per month plus a separate
-  `editableLimit`; `shared/credits.ts` prices actions in credits; the research's v5 plan sells credit allowances at new
-  prices. Free AI actions (Quick edit, Ask, panel wording) are unlimited and unmetered.
+  `editableLimit`; `shared/credits.ts` prices actions in credits; the agreed plans sell credit allowances at new prices.
+  Free AI actions (Quick edit, Ask, panel wording) are unlimited, unmetered and run on GPT-4o.
 - **Underlying cause:** Billing was built around one product (AI posters), before the editor's AI actions existed. There
-  is no usage ledger, so actual cost per plan is unknown and margins in the research are estimates.
+  is no usage ledger, so actual cost per plan is unknown; every pricing revision so far has been an estimate (real
+  volume in August 2026 was ~34 generations a month).
+- **Cost facts found in the code (2026-12-07):**
+  - Generation defaults to `ideogram-4` at $0.06 an image (`api/src/config/image-generation.config.ts` maps
+    `ideogram-turbo` and `nano-banana-pro` to it), and a request may ask for 1–5 variations
+    (`generate-from-chat.dto.ts`). At today's default an editable design costs ~₹24, not the ₹16 the plans assume.
+  - "Nano Banana" is a label only: it routes to Ideogram on both server and client.
+  - Make editable uses Ideogram Layerize Text (beta, $0.09 per image, `layer-extraction.service.ts`); it accepts images
+    from any model but is untested on non-Ideogram images.
+  - The generate API takes a `model` field from the browser and never checks the plan.
+  - Free AI actions call GPT-4o (`assistant-llm.service.ts`), ~₹0.34 each.
+  - `UsageRecord` already stores `costUsd` and `creditsUsed` per generation, next to `AssistantRun` for Assistant runs.
+  - CLAUDE.md's model prices are stale (ideogram-turbo is $0.05 in the config, not $0.025).
 - **Constraints we must respect:**
   - `shared/credits.ts` is the only place credit costs live (US-EDIT-058).
   - Razorpay Plan objects cannot change price; new prices need new Plan objects (a dashboard task for the owner).
   - Ledger rows hold ids, amounts, costs and outcomes only — never prompt text, listing facts or element text
     (same rule as `AssistantRun`; security and observability rules in `CLAUDE.md`).
+  - Provider and model names never reach the customer (UI, pricing page, emails, errors).
   - Usage limits are per organization today (`org.monthlyLimit`); fair-use caps are per user.
-- **What success looks like:** One number for customers ("credits left"), one ledger the team can trust for margins, and
-  no free-action path that can cost more than the plan earns.
+- **What success looks like:** One number for customers ("credits left", shown as "≈ N designs"), one ledger the team
+  can trust for margins, and no AI path that can cost more than the plan earns.
 
 ---
 
-## Decisions already taken (2026-12-04 → 2026-12-07)
+## Decisions taken (final, 2026-12-08)
 
-- Credits are the only billing meter. No listing quota, no asset generation limit, no separate editable-version cap.
-- Credit costs (provisional until 4–6 weeks of ledger data): AI design 10 · regenerate 10 · first "make editable" per
-  design 0 · extra editable version 5 · background image 5 · photo pixel action (upscale, remove background, sky,
-  remove object, stage a room) 5 · listing kit 20 · premium design 85.
-- Free within fair use: Assistant text actions and Quick edits (shorter, translate, fit to box, brighten, re-centre,
-  colours, layout). Paid, with one confirm: actions that create or change pixels.
+### Pricing rules
+
+- **Credits are the only billing meter.** No listing quota, no asset generation limit, no separate editable cap.
+- **Margin floor: at least 85% on every paid plan** when a customer uses every credit (on editable Standard designs) and
+  every free action every day. Typical use (40%) lands at ~93%. Payment fees (2% Razorpay, 3% global) are included;
+  hosting and support are not.
+- **Quality tiers: Standard, HD, Ultra.** Customers buy a tier and its credit cost, never a model. The model behind each
+  tier is a server-side setting and can change without changing prices.
+- **Standard stays on Ideogram V4 Turbo** until make editable is tested on Nano Banana images.
+- **Ultra is gated with trials** (see the access table).
+- **Credits per action follow cost**, so every action costs us at most ~₹1.33 per credit and plan margins hold whatever
+  mix of tiers a customer uses.
 - Credits reset each billing cycle and **do not roll over**; annual plans get credits monthly.
-- Charge only on success; a failed or aborted action charges nothing.
-- Fair use: 10 free AI actions a day on Free, 50 a day per user on paid plans, plus a burst limit of 20 a minute. Local
-  browser actions (Bolder, Lighter, Fit to box, Brighten, Warmer tone) are not counted.
-- v5 plans: Free ₹0 / 30 credits · Starter ₹999 / 120 · Solo ₹2,999 / 400 · Pro ₹5,999 / 1,000; Team 2,200 and Agency
-  4,800 on hold until ledger data; API/Enterprise metered, on request.
-- **Brokerage is on hold** (not shown on the production pricing page) and gets no credit allowance.
+- **Charge only on success**; a failed or aborted action charges nothing.
+- **GST:** prices exclude GST; 18% is added at checkout.
+- **Watermark:** Free plan exports carry a watermark; every paid plan exports without one.
+- **Brokerage is retired.** API plans stay out of this epic (they need metered billing).
 - No existing subscribers, so no migration or grandfathering work.
-- Pricing pages advertise "≈ N AI designs" until kits ship and the ledger confirms a listings estimate.
+- Pricing pages show "≈ N designs", with credits underneath.
 
-## Decisions still open (needed before M-PAY-07's story cards)
+### Plans (prices exclude 18% GST)
 
-1. **GST:** add 18% at checkout, or show GST-inclusive prices? No GST handling exists in the code today.
-2. **Free plan editable:** first "make editable" free on every design (v5), or keep the single lifetime trial
-   (US-LAUNCH-015)?
-3. **Team and Agency while on hold:** hide them ("Contact us"), or keep selling them at the old design-based prices?
-4. **Launch order:** ledger first, then v5 as launch prices reviewed at 6 weeks (recommended), or wait for 4–6 weeks
-   of ledger data before switching?
+| Plan | India / month | Annual (~20% off) | Global / month | Credits / month | ≈ designs (editable) | Seats | Free AI actions | Provider cost at full use | Margin at full use (India) | Margin at full use (global) | Margin at typical 40% use |
+|---|---:|---:|---:|---:|---|---:|---|---:|---:|---:|---:|
+| Free | ₹0 | — | $0 | 30 | 3 (2) | 1 | 5 a day | ~₹54 | marketing cost | — | — |
+| Starter | ₹1,499 | ₹14,399 | $19 | 100 | 10 (8) | 1 | 20 a day | ₹190 | 85.3% | 85.2% | 93% |
+| Solo | ₹2,999 | ₹28,799 | $49 | 250 | 25 (20) | 1 | 20 a day | ₹386 | 85.1% | 87.7% | 93% |
+| Pro | ₹5,999 | ₹57,599 | $99 | 550 | 55 (45) | 1 | 20 a day | ₹777 | 85.0% | 87.8% | 93% |
+| Team | ₹11,999 | ₹1,15,199 | $199 | 950, shared | 95 (79) | 5 | 20 a day each | ₹1,539 | 85.2% | 87.9% | 93% |
+| Agency | ₹24,999 | ₹2,39,999 | $399 | 2,000, shared | 200 (166) | 10 | 20 a day each | ₹3,208 | 85.2% | 87.5% | 93% |
 
-Global USD pricing needs Stripe (`STRIPE_ENABLED=false` by default) and is proposed as its own milestone, outside this
-epic, unless decided otherwise.
+- Plus a burst limit of 20 AI actions a minute on every plan. Local browser presets (Bolder, Lighter, Fit to box,
+  Brighten, Warmer tone) are not counted.
+- **Annual plans are built and sellable from day one, hidden behind a feature flag**; turning the flag on shows them
+  with no code change.
+- Global USD prices need Stripe (`STRIPE_ENABLED=false`) and ship in their own milestone.
+- Team and Agency cost more per credit than Pro (₹12.5–12.6 against ₹10.9): sell them as "seats plus a shared pool",
+  not cheaper credits.
+
+### What credits buy
+
+| AI action | Standard | HD | Ultra |
+|---|---:|---:|---:|
+| AI design (3 options) / regenerate | 10 | 20 | 40 |
+| Make editable (with a design) | +2 | +2 | +2 |
+| Extra editable version | 6 | 6 | 6 |
+| Background image / photo action (upscale, remove background, sky, remove object) | 5 | — | — |
+| HD photo (stage a room, premium edit) | — | 10 | — |
+| Listing kit (6 formats) | 20 | — | — |
+| Text actions (Quick edit, Ask, rewrite, translate…) | free within the daily cap, every plan | | |
+
+- Extra editable version rises from 5 to 6 credits (84% → 86% at Pro). "Premium design, 85 credits" is dropped; Ultra
+  replaces it.
+
+### Which tiers each plan can use
+
+| | Free | Starter | Solo | Pro | Team / Agency |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Standard design | ✓ | ✓ | ✓ | ✓ | ✓ |
+| HD design | 1 trial | ✓ | ✓ | ✓ | ✓ |
+| Ultra design | — | 1 trial a month | 3 trials a month | ✓ | ✓ |
+| Make editable | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Photo actions | — | ✓ | ✓ | ✓ | ✓ |
+| HD photo (staging) | — | — | ✓ | ✓ | ✓ |
+| Listing kits | — | — | ✓ | ✓ | ✓ |
+| Watermark-free export | — | ✓ | ✓ | ✓ | ✓ |
+
+### Internal cost model (never shown to customers)
+
+| Tier / action | Model today | Provider cost | Margin at Pro (₹10.9 per credit) |
+|---|---|---:|---:|
+| Standard design + editable (12 credits) | Ideogram V4 Turbo ×3 + Layerize | ~₹16 | 86% |
+| HD design + editable (22) | Ideogram V4 Default ×3 + Layerize | ~₹24 | 88% |
+| Ultra design + editable (42) | Ideogram V4 Quality ×3 + Layerize | ~₹34 | 89% |
+| Extra editable version (6) | Layerize | ₹7.65 | 86% |
+| Background image / photo action (5) | V4 Turbo / photo tool | ~₹1–3.3 | 92%+ |
+| HD photo (10) | to be chosen | ~₹11.4 | 87.5% |
+| Listing kit (20) | V4 Turbo remix ×6 | ~₹16 | 91% |
+| Free text action | small model (Gemini Flash / GPT-4o-mini class) | ~₹0.10 | covered by the plan |
+
+Assumptions: $1 = ₹85; photo-tool, staging and Nano Banana prices are estimates; the ₹0.10 text cost needs the small-
+model switch; the ₹16 design cost needs generation fixed at 3 images on V4 Turbo. Both are M-PAY-06 scope.
+
+### Room to change models (the breathing window)
+
+1. Customers are promised a tier and its credit cost; the model per tier is a server setting.
+2. The server checks every tier against the plan; the browser no longer chooses the model.
+3. The ledger records tier, model and provider cost on every call; margins are read weekly.
+4. Alert thresholds, agreed in advance:
+
+   | Alert | Response |
+   |---|---|
+   | Any tier above ₹1.50 per credit for a week | Swap the model |
+   | Free actions above ₹0.15 each | Swap the text model |
+   | Any plan below 80% margin at actual usage | Price review |
+
+5. The pricing page says "Launch pricing"; the terms say models and credit costs may change with 30 days' notice, that
+   credits already granted for a cycle are kept, and that we use third-party AI models.
+6. **Launch order:** the ledger ships first; the plans above then launch as provisional launch prices, reviewed **once**
+   at week 6 against the ledger (cost per credit by tier, free-action cost per user, allowance use, Free → paid
+   conversion, which tier drives upgrades). Then one change.
+
+### Market context (2026-12-08, third-party sources, approximate)
+
+- Canva Pro India ~₹500 a month; Predis.ai $19–40; US real-estate tools (Xara, Tenably) $24–129.
+- Freelancers in India ₹300–1,500 per static post; studios ₹1,500–6,000; retainers ₹15,000–35,000 a month.
+- Virtual staging: human editors ~$24–30 a photo; AI tools ~$0.5–3.
+- Buildographic is ₹109–150 a design: position against freelancers ("cheaper and faster than a freelancer, editable"),
+  not against Canva.
+- Against today's production plans the new plans are ~45% cheaper per month with ~50% fewer designs; price per design
+  is flat to +15%. The pitch is a lower monthly price, editable designs without a separate cap, and quality tiers — not
+  cheaper designs.
+
+### Deferred
+
+- One-off watermark removal (~₹149 per export) — needs a one-time Razorpay payment, same category as top-up packs.
+- Nano Banana as the Standard model — after make editable is tested on its images.
+- Bria Ad Delayer as a second make-editable provider — trial behind `layer-extraction.service.ts` (backlog B-17).
 
 ---
 
@@ -87,15 +193,15 @@ epic, unless decided otherwise.
 
 | Milestone | Scope | Target | Status |
 |-----------|-------|--------|:------:|
-| [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger for every AI call (free and paid) with provider cost; fair-use caps; cost monitoring. Prices unchanged. | — | 🔲 |
-| M-PAY-07-credits-pricing-switch *(planned, not created)* | Switch `PLAN_CONFIG` to v5 credits; Starter tier; Razorpay plans; charge on success and refund on failure; balance in the UI; editable through credits; pricing page; GST | — | 🔲 Needs decisions 1–4 |
+| [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger (tier, model, provider cost) for every AI call; fair-use caps; free actions on a small model; generation fixed at 3 images on V4 Turbo; cost and margin monitoring with alerts; ADR-006. Prices unchanged. | — | 🔲 |
+| M-PAY-07-credits-pricing-switch *(planned, not created)* | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | 🔲 Unblocked — create after M-PAY-06 cards |
 
 ---
 
 ## Stories in this Epic
 
-> Story cards are not written yet. They will be refined in a separate session and added here and to the milestone
-> with `/new-story`.
+> Story cards are not written yet. They will be refined next and added here and to the milestone with `/new-story`,
+> starting at US-PAY-117.
 
 | Order | Story ID | Title | Feature | Milestone | Size | Blocked By | Status | PR |
 |:-----:|----------|-------|---------|-----------|:----:|------------|:------:|:--:|
@@ -109,12 +215,13 @@ epic, unless decided otherwise.
 
 | File / Module | Owner Story | Layer | Status |
 |---------------|-------------|-------|:------:|
-| `api/prisma/schema.prisma` (usage ledger model, migration) | M-PAY-06 | db | 🔲 |
-| `api/src/modules/assistant/assistant.service.ts` (record provider cost, enforce fair use) | M-PAY-06 | backend | 🔲 |
-| `api/src/modules/infographics/services/*` (AI design generations into the ledger) | M-PAY-06 | backend | 🔲 |
-| `shared/credits.ts`, `shared/assistant.ts` (cost table, fair-use constants) | M-PAY-06 | shared | 🔲 |
+| `api/prisma/schema.prisma` (usage ledger model or `UsageRecord` / `AssistantRun` extension, migration) | M-PAY-06 | db | 🔲 |
+| `api/src/modules/assistant/assistant.service.ts`, `assistant-llm.service.ts` (record cost, enforce fair use, small model for free actions) | M-PAY-06 | backend | 🔲 |
+| `api/src/modules/infographics/services/*`, `api/src/modules/ai-generation/services/*` (generations into the ledger) | M-PAY-06 | backend | 🔲 |
+| `api/src/config/ai-models.config.ts`, `api/src/config/image-generation.config.ts` (provider rates, tier → model, 3 images on V4 Turbo) | M-PAY-06 | backend | 🔲 |
+| `shared/credits.ts`, `shared/assistant.ts` (fair-use constants; tier credits in M-PAY-07) | M-PAY-06 / 07 | shared | 🔲 |
 | `client/src/components/editor/v3/assistant/**` (daily-limit state in preview bar, Ask card, panel) | M-PAY-06 | frontend | 🔲 |
-| `shared/schema.ts` `PLAN_CONFIG`, `api/src/modules/payments/**`, `client/src/pages/PricingPage.tsx` | M-PAY-07 | full stack | 🔲 |
+| `shared/schema.ts` `PLAN_CONFIG`, `api/src/modules/payments/**`, `api/src/modules/infographics/dto/generate-from-chat.dto.ts` (server-side tier check), export watermark, `client/src/pages/PricingPage.tsx` | M-PAY-07 | full stack | 🔲 |
 
 ---
 
@@ -122,15 +229,19 @@ epic, unless decided otherwise.
 
 - **Entry points:** `POST /api/v1/assistant/runs` (Assistant, Quick edit, Ask — surface `panel` | `quick-edit` | `ask`),
   `POST /assistant/runs/local` (browser presets, free), the AI design generation endpoints in the `infographics` and
-  `ai-generation` modules.
-- **What exists to build on:** `AssistantRun` rows already record user, organization, design, surface, action, element,
-  outcome, `credits` and latency for every Assistant run; `shared/credits.ts` holds the cost table;
-  `useAssistantQuota` reads the monthly allowance; `UsageLimitService` enforces design counts per organization.
-- **Missing today:** provider cost per call, a `listing_id` (Property) on calls, AI design generations in the same
-  record, any fair-use enforcement, and an append-only ledger a balance can be derived from.
+  `ai-generation` modules, and make editable (`layer-extraction.service.ts`).
+- **What exists to build on:** `AssistantRun` rows record user, organization, design, surface, action, element, outcome,
+  `credits`, latency and `idempotencyKey` for every Assistant run; `UsageRecord` records `aiModel`, `costUsd` and
+  `creditsUsed` per generation; `shared/credits.ts` holds the cost table; `useAssistantQuota` reads the monthly
+  allowance; `UsageLimitService` enforces design counts per organization; text-model routing by plan already exists
+  (`GEMINI_TIERS`).
+- **Missing today:** provider cost and model on Assistant calls, quality tier on any call, a `listing_id` (Property) on
+  calls, one ledger covering both generations and Assistant runs, fair-use enforcement, server-side tier checks, and an
+  append-only ledger a balance can be derived from.
 - **Patterns to follow:** append-only rows, idempotent on the client's key; ids and amounts only in rows and logs;
-  costs read from `shared/credits.ts`; Prisma via `import { prisma } from '../../database/prisma.client'`.
-- **Decision record:** a new ADR (ADR-006 proposed) for the ledger and charging rules, written with the first story.
+  credit costs read from `shared/credits.ts`; provider rates and tier → model mapping server-side only; Prisma via
+  `import { prisma } from '../../database/prisma.client'`.
+- **Decision record:** ADR-006 for the ledger, charging and tier rules, written with the first story.
 
 For the visual diagram see [ARCHITECTURE.mmd](./ARCHITECTURE.mmd).
 For environment variables see [ENV.yaml](./ENV.yaml).
@@ -139,14 +250,14 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 
 ## Out of Scope (Epic Level)
 
-- Credit top-up packs and their checkout
+- Credit top-up packs and one-off watermark removal (one-time payments)
 - Global USD pricing via Stripe (own milestone)
 - API / Enterprise metered billing
-- Team and Agency plan launch (on hold until ledger data)
-- Brokerage tier (on hold)
 - Founding / promo pricing (EPIC-PAY-05 M-PAY-05, on hold)
-- Building the paid features themselves: photo pixel actions, listing kits, premium designs (their own epics)
-- Rewriting sections 5–6 of the research document (a document task, not code)
+- Building the paid features themselves: photo actions, staging, listing kits, HD / Ultra rendering pipelines (their own
+  epics); this epic prices and meters them
+- Replacing Ideogram (Nano Banana, Bria) — deferred until make editable is tested
+- Rewriting the research document (a document task, not code)
 
 ---
 
@@ -163,10 +274,16 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 
 ## Implementation Update (log)
 
+### 2026-12-08 — Pricing decisions final
+- **Notes:** Third pricing revision closed. 85% floor at full use; Standard / HD / Ultra tiers with provider names
+  hidden; Standard on Ideogram V4 Turbo; Ultra gated with trials; Free 30 credits with watermark; extra editable 6
+  credits; GST added at checkout; annual plans behind a feature flag; Brokerage retired; ledger first, provisional
+  launch prices reviewed at week 6. All four previously open decisions closed; M-PAY-07 unblocked. M-PAY-06 gains the
+  small-model switch for free actions and fixing generation at 3 images on V4 Turbo, because the margins depend on both.
+
 ### 2026-12-07 — Epic created
-- **Notes:** EPIC-PAY-06 and M-PAY-06 created from the pricing review of research section 7 (v5). Story cards are to be
-  written in a separate session. Decisions still open for M-PAY-07 are listed above.
+- **Notes:** EPIC-PAY-06 and M-PAY-06 created from the pricing review of research section 7 (v5).
 
 ---
 
-*Epic created: 2026-12-07 | Last updated: 2026-12-07*
+*Epic created: 2026-12-07 | Last updated: 2026-12-08*
