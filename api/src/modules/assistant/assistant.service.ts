@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  ASSISTANT_CREDITS,
   ASSISTANT_WHOLE_DESIGN_ACTIONS,
   assistantActionArgsSchemas,
   assistantActionIdSchema,
@@ -12,6 +13,7 @@ import {
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { UsageLedgerService } from '../usage/usage-ledger.service';
+import { FairUseService } from '../usage/fair-use.service';
 import { LLM_MODELS, tokenCostUsd } from '../../config/ai-models.config';
 import type { LlmUsage } from './assistant-llm.service';
 import { listingPhotos, resolveMentions, type ListingPhoto } from './assistant-mentions';
@@ -184,7 +186,16 @@ export class AssistantService {
   constructor(
     @Inject(AssistantLlmService) private readonly llm: AssistantLlm,
     @Optional() @Inject(UsageLedgerService) private readonly ledger: UsageLedgerService = new UsageLedgerService(),
+    @Optional() @Inject(FairUseService) private readonly fairUse: FairUseService = new FairUseService(),
   ) {}
+
+  /** US-PAY-121: a run is free unless the action it asks for is priced in credits. A typed message is free. */
+  private isFreeRun(body: AssistantRunRequest): boolean {
+    const actionId = body.request.kind === 'action' ? body.request.actionId
+      : body.request.kind === 'skill' ? getSkill(body.request.skillId)?.action.actionId
+        : undefined;
+    return !actionId || (ASSISTANT_CREDITS[actionId as AssistantActionId] ?? 0) === 0;
+  }
 
   /** US-PAY-117: the run's view of the model — every call through it is counted in `state.modelCalls`. */
   private metered(state: RunState): AssistantLlm {
@@ -263,8 +274,10 @@ export class AssistantService {
     const parsed = assistantRunRequestSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const context = await this.loadContext(user, parsed.data);
+    // US-PAY-121: fair use is checked after ownership (404 first) and before any model call; 429 is a plain HTTP error.
+    const release = await this.fairUse.admit(user, this.isFreeRun(parsed.data));
     const runId = await this.startRun(user, parsed.data, context);
-    return this.stream(user, parsed.data, context, signal, runId);
+    return this.stream(user, parsed.data, context, signal, runId, release);
   }
 
   /**
@@ -358,6 +371,7 @@ export class AssistantService {
     context: AssistantContext,
     signal: AbortSignal,
     runId: string | null = null,
+    release: () => void = () => undefined,
   ): AsyncGenerator<AssistantEvent> {
     const started = Date.now();
     const state: RunState = { outcome: 'ok' };
@@ -396,6 +410,8 @@ export class AssistantService {
       const latencyMs = Date.now() - started;
       if (runId) await this.finishRun(runId, state, latencyMs);
       await this.recordUsage(user, body, context, state, runId, latencyMs);
+      // The ledger row now carries this run in the daily count (if it called a provider); drop the in-flight hold.
+      release();
     }
 
     if (!doneSent && !signal.aborted) yield { type: 'done' };
