@@ -3,12 +3,15 @@
  * Attach + chips | Layout toggles | Quality toggles | Utility icons | Send
  */
 
-import { Lightbulb, Paperclip, Monitor, Smartphone, Square, Sparkles, Crown } from 'lucide-react';
+import { Lightbulb, Paperclip, Monitor, Smartphone, Square, Sparkles, Gem, Crown } from 'lucide-react';
 import { Button } from '../ui/button';
 import { CategoryChip } from './types';
 import { ChipTag } from './ChipTag';
 import { AnimatePresence } from 'motion/react';
-import { InfographicOrientation, ImageQualityModel } from '../../lib/aiGenerationSettings';
+import { InfographicOrientation, QualityTier, QUALITY_OPTIONS, SHOW_QUALITY_PICKER } from '../../lib/aiGenerationSettings';
+
+// US-PAY-119: one icon per quality tier; labels come from @shared/quality. No model name is ever shown.
+const QUALITY_ICONS: Record<QualityTier, typeof Sparkles> = { standard: Sparkles, hd: Gem, ultra: Crown };
 
 const ORIENTATION_ICONS = {
   landscape: Monitor,
@@ -34,9 +37,9 @@ interface AIChatIconBarProps {
   paperclipRef?: React.RefObject<HTMLButtonElement>;
   // Layout + Quality controls, inline in the icon bar
   orientation: InfographicOrientation;
-  qualityModel: ImageQualityModel;
+  qualityTier: QualityTier;
   onOrientationChange: (o: InfographicOrientation) => void;
-  onQualityModelChange: (q: ImageQualityModel) => void;
+  onQualityTierChange: (q: QualityTier) => void;
   settingsDisabled?: boolean;
 }
 
@@ -51,9 +54,9 @@ export function AIChatIconBar({
   lightbulbRef,
   paperclipRef,
   orientation,
-  qualityModel,
+  qualityTier,
   onOrientationChange,
-  onQualityModelChange,
+  onQualityTierChange,
   settingsDisabled = false,
 }: AIChatIconBarProps) {
   const orientations: InfographicOrientation[] = ['landscape', 'portrait', 'square'];
@@ -114,30 +117,32 @@ export function AIChatIconBar({
         })}
       </div>
 
-      {/* ── Quality toggles ── */}
-      <div className="flex items-center gap-0.5" title="Quality">
-        {([
-          { id: 'ideogram-turbo', label: 'Standard', Icon: Sparkles, activeColor: 'bg-amber-500/15 text-amber-600 dark:text-amber-400', inactiveColor: 'text-amber-400/50 hover:bg-amber-500/10 hover:text-amber-500' },
-          { id: 'ideogram-v2',    label: 'Premium',  Icon: Crown,    activeColor: 'bg-yellow-500/15 text-yellow-600 dark:text-yellow-400', inactiveColor: 'text-yellow-400/50 hover:bg-yellow-500/10 hover:text-yellow-500' },
-        ] as const).map(({ id, label, Icon, activeColor, inactiveColor }) => {
-          const active = qualityModel === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              disabled={settingsDisabled}
-              title={label}
-              onClick={() => onQualityModelChange(id)}
-              className={`h-7 flex items-center gap-1 px-2 rounded-md text-[11px] font-medium transition-colors ${
-                active ? activeColor : inactiveColor
-              } ${settingsDisabled ? 'opacity-40 cursor-not-allowed' : ''}`}
-            >
-              <Icon className="w-3 h-3" />
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      {/* ── Quality picker (US-PAY-119) — hidden while only Standard exists ── */}
+      {SHOW_QUALITY_PICKER && (
+        <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Quality" data-testid="quality-picker">
+          {QUALITY_OPTIONS.map(({ id, label, description }) => {
+            const Icon = QUALITY_ICONS[id];
+            const active = qualityTier === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={settingsDisabled}
+                title={`${label} — ${description}`}
+                onClick={() => onQualityTierChange(id)}
+                className={`h-7 flex items-center gap-1 px-2 rounded-md text-[11px] font-medium transition-colors ${
+                  active ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'text-muted-foreground hover:bg-amber-500/10 hover:text-amber-500'
+                } ${settingsDisabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+              >
+                <Icon className="w-3 h-3" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* ── Spacer ── */}
       <div className="flex-grow" />

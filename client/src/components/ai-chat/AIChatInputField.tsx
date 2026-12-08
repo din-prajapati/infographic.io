@@ -5,7 +5,7 @@
 
 import { CategoryChip } from './types';
 import { AIChatIconBar } from './AIChatIconBar';
-import { InfographicOrientation, ImageQualityModel } from '../../lib/aiGenerationSettings';
+import { InfographicOrientation, QualityTier } from '../../lib/aiGenerationSettings';
 
 interface AIChatInputFieldProps {
   value: string;
@@ -19,9 +19,9 @@ interface AIChatInputFieldProps {
   lightbulbRef?: React.RefObject<HTMLButtonElement>;
   paperclipRef?: React.RefObject<HTMLButtonElement>;
   orientation: InfographicOrientation;
-  qualityModel: ImageQualityModel;
+  qualityTier: QualityTier;
   onOrientationChange: (o: InfographicOrientation) => void;
-  onQualityModelChange: (q: ImageQualityModel) => void;
+  onQualityTierChange: (q: QualityTier) => void;
 }
 
 export function AIChatInputField({
@@ -36,9 +36,9 @@ export function AIChatInputField({
   lightbulbRef,
   paperclipRef,
   orientation,
-  qualityModel,
+  qualityTier,
   onOrientationChange,
-  onQualityModelChange,
+  onQualityTierChange,
 }: AIChatInputFieldProps) {
   const canGenerate = (value.trim().length > 0 || selectedChips.length > 0) && !isGenerating;
 
@@ -76,9 +76,9 @@ export function AIChatInputField({
           lightbulbRef={lightbulbRef}
           paperclipRef={paperclipRef}
           orientation={orientation}
-          qualityModel={qualityModel}
+          qualityTier={qualityTier}
           onOrientationChange={onOrientationChange}
-          onQualityModelChange={onQualityModelChange}
+          onQualityTierChange={onQualityTierChange}
           settingsDisabled={isGenerating}
         />
       </div>

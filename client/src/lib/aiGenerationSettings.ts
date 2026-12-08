@@ -1,7 +1,10 @@
 /** Infographic layout — matches API orientation field and canvas artboard presets. */
 export type InfographicOrientation = 'landscape' | 'portrait' | 'square';
 
-export type ImageQualityModel = 'ideogram-turbo' | 'ideogram-v2';
+import { QUALITY_TIER_COPY, availableQualityTiers, type QualityTier } from '@shared/quality';
+
+/** US-PAY-119: the create bar offers quality tiers (Standard, HD, Ultra), never model names. */
+export type { QualityTier };
 
 export const ORIENTATION_OPTIONS: Array<{
   id: InfographicOrientation;
@@ -13,14 +16,12 @@ export const ORIENTATION_OPTIONS: Array<{
   { id: 'square', label: 'Square', description: '1:1 — social posts' },
 ];
 
-export const QUALITY_OPTIONS: Array<{
-  id: ImageQualityModel;
-  label: string;
-  description: string;
-}> = [
-  { id: 'ideogram-turbo', label: 'Standard', description: 'Fast generation' },
-  { id: 'ideogram-v2', label: 'Premium', description: 'Higher detail & clarity' },
-];
+/** The tiers a person can pick right now — empty of HD and Ultra while QUALITY_TIERS_ENABLED is false. */
+export const QUALITY_OPTIONS: Array<{ id: QualityTier; label: string; description: string }> =
+  availableQualityTiers().map(id => ({ id, ...QUALITY_TIER_COPY[id] }));
+
+/** The picker is shown only when there is a real choice; with tiers off every design is Standard and no picker shows. */
+export const SHOW_QUALITY_PICKER = QUALITY_OPTIONS.length > 1;
 
 export function previewAspectClass(orientation: InfographicOrientation): string {
   switch (orientation) {
