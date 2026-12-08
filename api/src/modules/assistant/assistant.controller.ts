@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Optional, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
@@ -23,7 +23,9 @@ export class AssistantController {
     @Inject(AssistantService) private readonly assistant: AssistantService,
     @Inject(AssistantFeedbackService) private readonly feedback: AssistantFeedbackService,
     @Inject(AssistantConversationsService) private readonly conversations: AssistantConversationsService,
-    @Inject(FairUseService) private readonly fairUse: FairUseService,
+    // Optional with a default, like AssistantService's usage services: in the app the global UsageModule's single
+    // instance is injected here and in AssistantService, so the endpoint sees the same in-flight count as the runs.
+    @Optional() @Inject(FairUseService) private readonly fairUse: FairUseService = new FairUseService(),
   ) {}
 
   private caller(req: Request) {
