@@ -1,7 +1,7 @@
 // US-PAY-123 — Controller access control: TC-PAY-123-02.
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { UsageCostsController } from '../../src/modules/usage/usage-costs.controller';
 import type { UsageCostsService } from '../../src/modules/usage/usage-costs.service';
 
@@ -43,5 +43,14 @@ describe('TC-PAY-123-02 access control', () => {
       .resolves.toBeDefined();
     await expect(ctrl.getCosts(req('id-x'), '2026-12-01', '2026-12-07', 'plan'))
       .rejects.toThrow(NotFoundException);
+  });
+
+  it('a missing, malformed or reversed range is a 400 for an admin; a non-admin still gets 404 first', async () => {
+    const ctrl = makeController('admin-user-1');
+    for (const [from, to] of [['', ''], ['2026-12-1', '2026-12-07'], ['2026-12-08', '2026-12-01'], ['2026-13-40', '2026-12-07']]) {
+      await expect(ctrl.getCosts(req('admin-user-1'), from, to, 'day')).rejects.toThrow(BadRequestException);
+    }
+    await expect(ctrl.getCosts(req('other-user'), '', '', 'day')).rejects.toThrow(NotFoundException);
+    await expect(ctrl.getCosts(req('admin-user-1'), '2026-12-07', '2026-12-07', 'day')).resolves.toBeDefined();
   });
 });

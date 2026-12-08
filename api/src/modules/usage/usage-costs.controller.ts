@@ -6,7 +6,7 @@
  *
  * AC7: responses contain ids, amounts and group names only — no emails, prompts or listing facts.
  */
-import { Controller, Get, Inject, NotFoundException, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Inject, NotFoundException, Query, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
 import { UsageCostsService, type GroupByOption } from './usage-costs.service';
@@ -44,6 +44,12 @@ export class UsageCostsController {
 
     // 404 — the route is not revealed to non-admin signed-in users (AC2).
     if (!adminIds().has(user.id)) throw new NotFoundException();
+
+    // A missing or malformed range is a 400, not a silent empty list (dates are UTC calendar days, `to` inclusive).
+    const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+    if (!isDay(from) || !isDay(to) || from > to) {
+      throw new BadRequestException({ code: 'invalid_range', message: 'from and to must be YYYY-MM-DD dates with from <= to' });
+    }
 
     const validGroups: GroupByOption[] = ['day', 'tier', 'action', 'plan'];
     const resolvedGroupBy: GroupByOption = validGroups.includes(groupBy as GroupByOption)
