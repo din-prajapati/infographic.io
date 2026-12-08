@@ -5,14 +5,25 @@ import { ASSISTANT_ACTION_IDS, REWRITE_TEXT_TONES } from '@shared/assistant';
 import type { AssistantContext } from './actions/registry';
 
 /**
- * 💰 AI CALLS — text model for the Assistant. Tier routing copied from
- * ai-generation/services/openai.service.ts (not shared, by story scope):
- * Gemini 2.5 Flash for FREE/SOLO/TEAM, GPT-4o for BROKERAGE and as the Gemini fallback,
- * a deterministic demo route when neither key is configured.
+ * 💰 AI CALLS — text model for the Assistant. US-PAY-120: one small model for EVERY plan — Gemini 2.5 Flash, with
+ * GPT-4o mini as the fallback when the Gemini key is missing or a Gemini call fails, and a deterministic demo route when
+ * neither key is configured. Text models are not a plan feature (EPIC-PAY-06), so there is no plan-based switch.
+ * Each call reports its token usage to an optional sink, for the usage ledger; model names never reach the client.
  *
  * Never logs prompt text, listing facts or element text (PII — PR #89).
  */
-const GEMINI_TIERS = new Set(['free', 'solo', 'team']);
+export const ASSISTANT_TEXT_MODEL = { provider: 'google', model: 'gemini-2.5-flash' } as const;
+export const ASSISTANT_FALLBACK_MODEL = { provider: 'openai', model: 'gpt-4o-mini' } as const;
+
+/** US-PAY-120: one model call's token usage. Counts are undefined when the provider did not return them. */
+export interface LlmUsage { provider: string; model: string; inputTokens?: number; outputTokens?: number }
+export type UsageSink = (usage: LlmUsage) => void;
+
+const geminiUsage = (meta: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined): LlmUsage =>
+  ({ ...ASSISTANT_TEXT_MODEL, inputTokens: meta?.promptTokenCount, outputTokens: meta?.candidatesTokenCount });
+const openaiUsage = (usage: { prompt_tokens?: number; completion_tokens?: number } | null | undefined): LlmUsage =>
+  ({ ...ASSISTANT_FALLBACK_MODEL, inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens });
+const isAbortError = (err: unknown, signal: AbortSignal) => signal.aborted || (err as { name?: string } | null)?.name === 'AbortError';
 /** Upper bound on user + selection content sent to a provider (cost and prompt-stuffing guard). */
 export const PROMPT_BUDGET_CHARS = 8000;
 const ROUTER_MAX_OUTPUT_TOKENS = 300;
@@ -35,9 +46,11 @@ Never change listing facts (price, beds, baths, area, address, phone, email, con
 If the request is ambiguous, ask one question. If it matches no allowed action, refuse.`;
 
 export interface AssistantLlm {
-  route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string): Promise<unknown>;
-  streamText(prompt: string, signal: AbortSignal, planTier?: string): AsyncIterable<string>;
-  /** US-PAY-117: which provider and model a text call on this plan uses — internal, for the usage ledger only. */
+  route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string, usage?: UsageSink): Promise<unknown>;
+  streamText(prompt: string, signal: AbortSignal, planTier?: string, usage?: UsageSink): AsyncIterable<string>;
+  /** Vision on an uploaded photo; reports usage like the text calls (US-PAY-120: metered with the run). */
+  vision?(imageUrl: string, prompt: string, signal: AbortSignal, planTier?: string, usage?: UsageSink): Promise<unknown>;
+  /** US-PAY-117: which provider and model a text call uses — internal, for the usage ledger only. */
   textModel?(planTier?: string): { provider: string; model: string };
 }
 
@@ -57,16 +70,24 @@ export class AssistantLlmService implements AssistantLlm {
     }
   }
 
-  textModel(planTier?: string): { provider: string; model: string } {
-    return this.useGemini(planTier) ? { provider: 'google', model: 'gemini-2.5-flash' } : { provider: 'openai', model: 'gpt-4o' };
+  textModel(): { provider: string; model: string } {
+    return this.gemini ? { ...ASSISTANT_TEXT_MODEL } : { ...ASSISTANT_FALLBACK_MODEL };
   }
 
-  private useGemini(planTier?: string): boolean {
-    return GEMINI_TIERS.has((planTier || '').toLowerCase()) && !!this.gemini;
+  /** US-PAY-120: Gemini whenever its key is configured, whatever the plan. */
+  private useGemini(_planTier?: string): boolean {
+    return !!this.gemini;
+  }
+
+  /** A failed Gemini call falls back to GPT-4o mini when OpenAI is configured; a cancel never falls back. */
+  private canFallBack(err: unknown, signal: AbortSignal): boolean {
+    if (isAbortError(err, signal) || !this.openai) return false;
+    this.logger.warn(JSON.stringify({ msg: 'assistant_llm_fallback', from: ASSISTANT_TEXT_MODEL.model, to: ASSISTANT_FALLBACK_MODEL.model, error: (err as Error)?.name ?? 'Error' }));
+    return true;
   }
 
   /** Vision only: references the uploaded image; never downloads or alters pixels. */
-  async vision(imageUrl: string, prompt: string, signal: AbortSignal, planTier?: string): Promise<unknown> {
+  async vision(imageUrl: string, prompt: string, signal: AbortSignal, planTier?: string, usage?: UsageSink): Promise<unknown> {
     const url = new URL(imageUrl);
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Uploaded HTTPS photo required');
     prompt = prompt.slice(0, PROMPT_BUDGET_CHARS);
@@ -78,19 +99,24 @@ export class AssistantLlmService implements AssistantLlm {
     try {
       const pending = (async () => {
         if (this.useGemini(planTier)) {
-          const model = this.gemini!.getGenerativeModel({
-            model: 'gemini-2.5-flash',
-            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS },
-          });
-          const result = await model.generateContent([
-            { text: prompt },
-            { fileData: { mimeType: 'image/jpeg', fileUri: imageUrl } },
-          ], { signal: child.signal });
-          return parseJson(result.response.text());
+          try {
+            const model = this.gemini!.getGenerativeModel({
+              model: ASSISTANT_TEXT_MODEL.model,
+              generationConfig: { responseMimeType: 'application/json', maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS },
+            });
+            const result = await model.generateContent([
+              { text: prompt },
+              { fileData: { mimeType: 'image/jpeg', fileUri: imageUrl } },
+            ], { signal: child.signal });
+            usage?.(geminiUsage(result.response?.usageMetadata));
+            return parseJson(result.response.text());
+          } catch (err) {
+            if (!this.canFallBack(err, child.signal)) throw err;
+          }
         }
         if (this.openai) {
           const response = await this.openai.chat.completions.create({
-            model: 'gpt-4o',
+            model: ASSISTANT_FALLBACK_MODEL.model,
             messages: [{ role: 'user', content: [
               { type: 'text', text: prompt },
               { type: 'image_url', image_url: { url: imageUrl } },
@@ -98,6 +124,7 @@ export class AssistantLlmService implements AssistantLlm {
             response_format: { type: 'json_object' },
             max_completion_tokens: ROUTER_MAX_OUTPUT_TOKENS,
           }, { signal: child.signal });
+          usage?.(openaiUsage(response.usage));
           return parseJson(response.choices[0]?.message?.content ?? '');
         }
         throw new Error('Vision model unavailable');
@@ -118,23 +145,28 @@ export class AssistantLlmService implements AssistantLlm {
    * 💰 AI CALL — returns the model's parsed JSON (or the raw string when it is not JSON).
    * The caller validates it against the shared schemas; nothing here is trusted.
    */
-  async route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string): Promise<unknown> {
+  async route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string, usage?: UsageSink): Promise<unknown> {
     const userPrompt = buildRouterPrompt(text, context);
 
     if (this.useGemini(planTier)) {
-      const model = this.gemini!.getGenerativeModel({
-        model: 'gemini-2.5-flash',
-        systemInstruction: ROUTER_SYSTEM_PROMPT,
-        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS },
-      });
-      const result = await model.generateContent(userPrompt, { signal });
-      return parseJson(result.response.text());
+      try {
+        const model = this.gemini!.getGenerativeModel({
+          model: ASSISTANT_TEXT_MODEL.model,
+          systemInstruction: ROUTER_SYSTEM_PROMPT,
+          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS },
+        });
+        const result = await model.generateContent(userPrompt, { signal });
+        usage?.(geminiUsage(result.response?.usageMetadata));
+        return parseJson(result.response.text());
+      } catch (err) {
+        if (!this.canFallBack(err, signal)) throw err;
+      }
     }
 
     if (this.openai) {
       const response = await this.openai.chat.completions.create(
         {
-          model: 'gpt-4o',
+          model: ASSISTANT_FALLBACK_MODEL.model,
           messages: [
             { role: 'system', content: ROUTER_SYSTEM_PROMPT },
             { role: 'user', content: userPrompt },
@@ -144,6 +176,7 @@ export class AssistantLlmService implements AssistantLlm {
         },
         { signal },
       );
+      usage?.(openaiUsage(response.usage));
       return parseJson(response.choices[0]?.message?.content ?? '');
     }
 
@@ -151,29 +184,42 @@ export class AssistantLlmService implements AssistantLlm {
   }
 
   /** 💰 AI CALL — streams plain text chunks; stops when `signal` aborts. */
-  async *streamText(prompt: string, signal: AbortSignal, planTier?: string): AsyncIterable<string> {
+  async *streamText(prompt: string, signal: AbortSignal, planTier?: string, usage?: UsageSink): AsyncIterable<string> {
     prompt = prompt.slice(0, PROMPT_BUDGET_CHARS);
     if (this.useGemini(planTier)) {
-      const model = this.gemini!.getGenerativeModel({ model: 'gemini-2.5-flash' });
-      const result = await model.generateContentStream(prompt, { signal });
-      for await (const chunk of result.stream) {
-        if (signal.aborted) return;
-        const piece = chunk.text();
-        if (piece) yield piece;
+      let yielded = false;
+      try {
+        const model = this.gemini!.getGenerativeModel({ model: ASSISTANT_TEXT_MODEL.model });
+        const result = await model.generateContentStream(prompt, { signal });
+        for await (const chunk of result.stream) {
+          if (signal.aborted) return;
+          const piece = chunk.text();
+          if (piece) { yielded = true; yield piece; }
+        }
+        // The aggregated response carries the token counts once the stream has finished.
+        let meta: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
+        try { meta = (await result.response)?.usageMetadata; } catch { meta = undefined; }
+        usage?.(geminiUsage(meta));
+        return;
+      } catch (err) {
+        // Only a call that has not streamed anything yet can switch models; a half-written answer is not restarted.
+        if (yielded || !this.canFallBack(err, signal)) throw err;
       }
-      return;
     }
 
     if (this.openai) {
       const stream = await this.openai.chat.completions.create(
-        { model: 'gpt-4o', messages: [{ role: 'user', content: prompt }], stream: true },
+        { model: ASSISTANT_FALLBACK_MODEL.model, messages: [{ role: 'user', content: prompt }], stream: true, stream_options: { include_usage: true } },
         { signal },
       );
+      let reported: LlmUsage | null = null;
       for await (const chunk of stream) {
         if (signal.aborted) return;
+        if (chunk.usage) reported = openaiUsage(chunk.usage);
         const piece = chunk.choices[0]?.delta?.content;
         if (piece) yield piece;
       }
+      usage?.(reported ?? { ...ASSISTANT_FALLBACK_MODEL });
       return;
     }
 
