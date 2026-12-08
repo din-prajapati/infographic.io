@@ -17,6 +17,7 @@ updated: 2026-12-08
 > **Supersedes:** US-MKT-002 (EPIC-MKT-01). **Closes:** [BL-05](../../../../BACKLOG.md) (`resolveLocale()` accepts `orgDefault` but nothing stores it).
 > **Blocked by:** US-TPL-002
 
+> **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screen 1 (Settings → Organization → Market). Match its layout and copy; colours come from the existing theme tokens, not the mockup's literals.
 ---
 
 ## Story
@@ -33,7 +34,7 @@ updated: 2026-12-08
 - [ ] **AC2 [happy-path]:** `GET /api/v1/users/organization` returns `defaultMarket`; new `PATCH /api/v1/users/organization` with body `{ defaultMarket: MarketId | null }` saves it for **the caller's own organization** (taken from `req.user`, never from the body) and returns the updated value.
 - [ ] **AC3 [error-path]:** A value outside `MarketId` returns 400 with `{ message: 'defaultMarket must be one of IN, US, GB, AE, EU' }`; nothing is written.
 - [ ] **AC4 [security]:** Unauthenticated requests get 401 (`AuthGuard('jwt')`); a body containing `organizationId` is ignored; the endpoint cannot change `planTier`, `monthlyLimit` or any other column (DTO whitelist).
-- [ ] **AC5 [happy-path]:** Settings → Organization (`client/src/features/settings/panes/OrganizationPane.tsx`) shows a "Market" select (India, United States, United Kingdom, UAE, Europe, "Detect automatically"); saving updates the org and the settings search registry lists it (`settingsRegistry.ts`).
+- [ ] **AC5 [happy-path]:** Settings → Organization (`client/src/features/settings/panes/OrganizationPane.tsx`) shows a "Market" select (India, United States, United Kingdom, UAE, Europe, "Detect automatically"); it saves on change with a "✓ Saved" confirmation, shows a one-line preview of a sample price and rooms in the chosen market, and the settings search registry lists it under "market", "country", "currency" and "region" (`settingsRegistry.ts`).
 - [ ] **AC6 [happy-path]:** Every client `resolveLocale()` call (`PropertyDetailsForm.tsx`, `AIChatBox.tsx`, and the V3 equivalents) passes `orgDefault: localeForMarket(org.defaultMarket)`; precedence stays override → typed symbol → org default → timezone → none.
 - [ ] **AC7 [null-input]:** `defaultMarket = null` ("Detect automatically") behaves exactly as today (timezone fallback).
 

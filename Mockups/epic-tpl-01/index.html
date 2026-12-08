@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPIC-TPL-01 Mockups</title>
+<style>
+/* Approved V3 Navy & Teal roles (Mockups/approved-v3-editor/README.md) */
+:root{
+  --header-a:#123E62;--header-b:#196965;
+  --page:#F2F4F6;--panel:#FFFFFF;--ink:#202A35;--ink-2:#566372;--line:#DDE2E8;
+  --accent:#076B6C;--accent-ink:#FFFFFF;--selected:#DFF5F0;--hover:#EDF0F3;
+  --warn-bg:#FFF4DD;--warn-ink:#7A5310;--pass-bg:#EDF7F0;--pass-ink:#14684F;
+  --new:#C2410C;--new-bg:#FFF1E8;
+  --radius:10px;--font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --page:#111318;--panel:#1E2228;--ink:#EDF1F5;--ink-2:#AFB9C7;--line:#2E343D;
+  --accent:#7ADBCB;--accent-ink:#0E2B2A;--selected:#203F3E;--hover:#2A3039;
+  --warn-bg:#3A2E14;--warn-ink:#F5D48A;--pass-bg:#16302A;--pass-ink:#8FE0C2;--new:#FDBA74;--new-bg:#3A2414;}}
+:root[data-theme="dark"]{
+  --page:#111318;--panel:#1E2228;--ink:#EDF1F5;--ink-2:#AFB9C7;--line:#2E343D;
+  --accent:#7ADBCB;--accent-ink:#0E2B2A;--selected:#203F3E;--hover:#2A3039;
+  --warn-bg:#3A2E14;--warn-ink:#F5D48A;--pass-bg:#16302A;--pass-ink:#8FE0C2;--new:#FDBA74;--new-bg:#3A2414;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--font)}
+button,select,input{font:inherit;color:inherit}
+.review{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 16px;
+  background:linear-gradient(90deg,var(--header-a),var(--header-b));color:#fff}
+.review h1{font-size:15px;margin:0 8px 0 0;font-weight:650}
+.review .note{font-size:12px;opacity:.85}
+.seg{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:5px 10px;color:#fff;cursor:pointer;font-size:12.5px}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--header-a);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+nav.toc a{font-size:12.5px;color:var(--accent);text-decoration:none;border:1px solid var(--line);padding:4px 10px;border-radius:99px;background:var(--panel)}
+section.screen{margin:0 0 40px}
+.screen-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:10px}
+.screen-head h2{font-size:18px;margin:0}
+.story{font-size:12px;font-weight:600;color:var(--accent);background:var(--selected);padding:2px 8px;border-radius:99px}
+.desc{color:var(--ink-2);font-size:13px;margin:0 0 12px;max-width:820px}
+.frame{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.new{outline:2px dashed var(--new);outline-offset:3px;border-radius:8px;position:relative}
+.new-tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--new);background:var(--new-bg);padding:1px 6px;border-radius:4px;vertical-align:middle;margin-left:6px}
+.annot{margin:10px 0 0;padding:0 0 0 18px;color:var(--ink-2);font-size:12.5px}
+.annot li{margin:3px 0}
+/* Settings dialog */
+.st{display:grid;grid-template-columns:220px 1fr;min-height:420px}
+.st-nav{border-right:1px solid var(--line);padding:16px 10px;background:color-mix(in srgb,var(--panel) 92%,var(--page))}
+.st-search{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:12px;font-size:13px}
+.st-group{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);margin:12px 8px 4px}
+.st-tab{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:7px;font-size:13.5px;cursor:default}
+.st-tab[aria-current]{background:var(--selected);color:var(--accent);font-weight:600}
+.st-pane{padding:20px 24px}
+.st-sec h3{font-size:14px;margin:0 0 4px}
+.st-sec + .st-sec{margin-top:22px}
+.st-row{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.st-row .t{font-weight:600;font-size:13.5px}.st-row .d{color:var(--ink-2);font-size:12.5px;max-width:420px}
+.pill{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--pass-bg);color:var(--pass-ink);font-weight:600}
+.select{border:1px solid var(--line);border-radius:8px;padding:7px 30px 7px 10px;background:var(--panel);min-width:220px;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink-2) 50%),linear-gradient(135deg,var(--ink-2) 50%,transparent 50%);
+  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.saved{font-size:12px;color:var(--pass-ink);margin-top:4px;text-align:right}
+.preview-line{font-size:12px;color:var(--ink-2);margin-top:4px;text-align:right}
+/* Gallery */
+.gal{padding:22px 24px}
+.gal-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.gal-top h3{font-size:22px;margin:0 0 4px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.search{width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:16px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:12px;color:var(--ink-2);background:var(--panel)}
+.market-bar{display:flex;align-items:center;gap:8px;margin:14px 0 18px;padding:9px 12px;border-radius:10px;background:var(--selected);font-size:13px;flex-wrap:wrap}
+.market-bar a{color:var(--accent);font-weight:600;text-decoration:none;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px}
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column}
+.thumb{aspect-ratio:4/3;background:var(--hover);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:10px}
+.badges{display:flex;gap:6px;padding:10px 12px 0;flex-wrap:wrap}
+.badge{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--hover);color:var(--ink-2);font-weight:600}
+.badge.wab{background:#DCF8E6;color:#0B6B3A}
+.card-body{padding:6px 12px 12px}.card-body h4{margin:2px 0 2px;font-size:14px}.card-body p{margin:0;color:var(--ink-2);font-size:12px}
+.card-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--ink-2)}
+.card-foot b{color:var(--accent);font-weight:600}
+/* Mini templates (scaled artwork) */
+.art{position:relative;overflow:hidden;background:#222;color:#fff;font-family:"Inter",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18);flex:none}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.art .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.78))}
+.art .tag{position:absolute;left:7%;top:6%;background:#F4B400;color:#111;font-weight:800;font-size:.62em;letter-spacing:.06em;padding:.25em .6em;border-radius:.25em}
+.art .txt{position:absolute;left:7%;right:7%;bottom:7%}
+.art .price{font-weight:800;font-size:1.25em;line-height:1.05}
+.art .facts{font-size:.6em;font-weight:600;letter-spacing:.05em;margin-top:.3em;opacity:.95}
+.art .loc{font-size:.55em;opacity:.85;margin-top:.15em}
+.art .agent{display:flex;align-items:center;gap:.4em;margin-top:.55em;font-size:.48em;opacity:.95;border-top:1px solid rgba(255,255,255,.35);padding-top:.45em}
+.art .agent img{position:static;width:2.1em;height:2.1em;border-radius:50%;object-fit:cover}
+.art .lic{opacity:.8}
+.art .ph{position:absolute;inset:0;background:repeating-linear-gradient(45deg,#c9cfd6 0 10px,#d7dce2 10px 20px);display:flex;align-items:center;justify-content:center;color:#5d6875;font-size:.6em;font-weight:600}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:18px}
+.compare h4{margin:0 0 8px;font-size:13px;color:var(--ink-2);font-weight:600}
+/* V3 editor */
+.ed{display:grid;grid-template-columns:56px 300px 1fr;min-height:520px}
+.ed-top{grid-column:1/-1;height:46px;background:linear-gradient(90deg,var(--header-a),var(--header-b));color:#fff;display:flex;align-items:center;gap:12px;padding:0 14px;font-size:13px}
+.ed-top .ttl{font-weight:600}.ed-top .sp{flex:1}.ed-top .b{border:1px solid rgba(255,255,255,.4);border-radius:7px;padding:4px 10px}
+.rail{border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;font-size:10px;color:var(--ink-2)}
+.rail span{width:44px;text-align:center;padding:6px 0;border-radius:8px}
+.rail span.on{background:var(--selected);color:var(--accent);font-weight:600}
+.panel{border-right:1px solid var(--line);padding:14px;overflow:hidden}
+.panel label{font-size:12px;color:var(--ink-2)}
+.panel input{width:100%;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.panel h5{font-size:12px;margin:14px 0 8px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2)}
+.v3grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v3card{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11.5px;display:flex;flex-direction:column;gap:6px;align-items:center;background:var(--panel)}
+.v3card .box{height:120px;display:flex;align-items:center;justify-content:center}
+.canvas{background:var(--page);display:flex;align-items:center;justify-content:center;padding:24px}
+.mk{font-size:11.5px;display:flex;align-items:center;gap:6px;justify-content:space-between;margin-top:10px;padding:7px 9px;border-radius:8px;background:var(--selected)}
+.mk a{color:var(--accent);font-weight:600}
+/* Market wording */
+.markets{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;padding:18px}
+.mcol{display:flex;flex-direction:column;align-items:center;gap:8px}
+.mcol h4{margin:0;font-size:13px}
+.mcol table{font-size:11.5px;color:var(--ink-2);border-collapse:collapse;width:100%}
+.mcol td{padding:2px 4px;border-top:1px solid var(--line)}.mcol td:last-child{color:var(--ink);font-weight:600;text-align:right}
+.mcol.current{background:var(--selected);border-radius:12px;padding:10px 6px}
+/* Export review */
+.er{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;padding:20px 22px}
+.er-eyebrow{font-size:11px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+.er h3{margin:2px 0 14px;font-size:18px}
+.er-art{background:var(--page);border-radius:10px;display:flex;align-items:center;justify-content:center;padding:16px}
+.er-side h4{margin:0 0 4px;font-size:15px}.meta{font-size:12px;color:var(--ink-2);margin:2px 0}
+.pass{margin:14px 0;padding:12px;border-radius:6px;font-size:12px;background:var(--pass-bg);color:var(--pass-ink)}
+.warnbox{margin:12px 0;padding:12px;border-radius:6px;background:var(--warn-bg);color:var(--warn-ink);font-size:12px}
+.warnbox b{display:block;font-size:11.5px;margin-bottom:4px}
+.warnbox a{color:inherit;font-weight:700}
+.check{display:flex;gap:8px;font-size:12px;margin:14px 0 6px}
+.actions{display:flex;gap:8px;margin-top:10px}
+/* WhatsApp */
+.wa{display:flex;flex-wrap:wrap;gap:28px;padding:20px;justify-content:center;align-items:flex-start}
+.wa figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.wa figcaption{font-size:12px;color:var(--ink-2);text-align:center}
+.safe-top,.safe-bot{position:absolute;left:0;right:0;background:rgba(229,57,53,.22);border:1px dashed rgba(229,57,53,.9);display:flex;align-items:center;justify-content:center;font-size:.42em;color:#fff;font-weight:700;z-index:3}
+.safe-top{top:0;height:13%}.safe-bot{bottom:0;height:13%}
+@media (max-width:820px){
+  .review{position:static}
+  .st{grid-template-columns:1fr}.st-nav{display:none}
+  .ed{grid-template-columns:1fr}.rail,.canvas{display:none}
+  .compare,.er{grid-template-columns:1fr}
+  .st-row{flex-direction:column;align-items:flex-start}.saved,.preview-line{text-align:left}
+}
+</style>
+</head>
+<body>
+<div class="review" role="region" aria-label="Review controls (not part of the product)">
+  <h1>EPIC-TPL-01 mockups</h1>
+  <span class="note">Review controls only — market:</span>
+  <div class="seg" id="marketSeg"></div>
+  <span class="note">Theme:</span>
+  <div class="seg" id="themeSeg">
+    <button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button><button data-t="system" aria-pressed="true">System</button>
+  </div>
+</div>
+
+<main>
+  <p class="desc">Static design reference for EPIC-TPL-01 (2026-12-08). Layouts follow the shipped components named under each screen and the approved V3 Navy &amp; Teal roles; photos are the real files in <code>client/public/template-assets/</code>. <span class="new-tag">NEW</span> and dashed outlines mark what the epic adds. Everything else already exists. Switch the market above to see every screen change.</p>
+  <nav class="toc" aria-label="Screens">
+    <a href="#s1">1 · Settings → Market</a><a href="#s2">2 · Template Gallery</a><a href="#s3">3 · Before / after photos</a>
+    <a href="#s4">4 · V3 Templates panel</a><a href="#s5">5 · Market wording</a><a href="#s6">6 · Export review warning</a><a href="#s7">7 · WhatsApp templates</a>
+  </nav>
+
+  <!-- 1 -->
+  <section class="screen" id="s1">
+    <div class="screen-head"><h2>1 · Settings → Organization → Market</h2><span class="story">US-TPL-003</span></div>
+    <p class="desc">Existing Settings dialog (<code>features/settings/SettingsDialog.tsx</code>, <code>panes/OrganizationPane.tsx</code>). One new row in the Organization section.</p>
+    <div class="frame">
+      <div class="st">
+        <div class="st-nav">
+          <input class="st-search" placeholder="Search settings" aria-label="Search settings" value="">
+          <div class="st-group">Account</div>
+          <button class="st-tab">Account</button><button class="st-tab">Billing</button><button class="st-tab">Usage</button><button class="st-tab" aria-current="page">Organization</button>
+          <div class="st-group">Preferences</div>
+          <button class="st-tab">Appearance</button><button class="st-tab">Privacy</button>
+        </div>
+        <div class="st-pane">
+          <div class="st-sec">
+            <h3>Organization</h3>
+            <div class="st-row"><div><div class="t">Name</div><div class="d">Shown to everyone in the organization.</div></div><span>Prajapati Realty</span></div>
+            <div class="st-row"><div><div class="t">Plan</div><div class="d">Credits shared by everyone.</div></div><span class="pill">Solo</span></div>
+            <div class="st-row new" style="padding:12px 8px">
+              <div><div class="t">Market <span class="new-tag">NEW</span></div>
+                <div class="d">Where your listings are marketed. Sets template photos, currency, area unit, room wording and the registration label. Billing is not affected.</div></div>
+              <div>
+                <select class="select" id="orgMarket" aria-label="Market"></select>
+                <div class="preview-line" id="orgPreview"></div>
+                <div class="saved">✓ Saved</div>
+              </div>
+            </div>
+            <div class="st-row"><div><div class="t">Seats</div><div class="d">Your plan includes one seat. Team plans add up to 5.</div></div><button class="btn">Compare plans</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ul class="annot">
+      <li>Options: Detect automatically (today's behaviour) · India · United States · United Kingdom · UAE · Europe. Saves on change; "✓ Saved" fades after 2s; error → existing <code>ws-alert-error</code>.</li>
+      <li>The grey preview line shows a sample price and rooms in the chosen market, so the effect is visible before leaving Settings.</li>
+      <li>Settings search finds it under "market", "country", "currency", "region" (<code>settingsRegistry.ts</code>).</li>
+    </ul>
+  </section>
+
+  <!-- 2 -->
+  <section class="screen" id="s2">
+    <div class="screen-head"><h2>2 · Template Gallery</h2><span class="story">US-TPL-001</span><span class="story">US-TPL-004</span><span class="story">US-TPL-006</span></div>
+    <p class="desc">Existing page <code>components/pages/TemplatesPage.tsx</code>. Changes: real photos on every card, a market line under the filters, and two WhatsApp templates.</p>
+    <div class="frame">
+      <div class="gal">
+        <div class="gal-top">
+          <div><h3>Template Gallery</h3><div style="color:var(--ink-2)">Choose from our curated collection of professional marketing design templates</div></div>
+          <button class="btn primary">+ New Template</button>
+        </div>
+        <input class="search" placeholder="Search templates..." aria-label="Search templates">
+        <div class="chips"><span class="chip">listing</span><span class="chip">Instagram Story</span><span class="chip">Instagram Post</span><span class="chip">Print Flyer</span><span class="chip">Email Header</span><span class="chip">Feature Sheet</span><span class="chip new">WhatsApp Post</span><span class="chip new">WhatsApp Status</span></div>
+        <div class="market-bar new"><span>🌍</span><span id="galMarket"></span><a>Change in Settings</a><span class="new-tag">NEW</span></div>
+        <div class="grid" id="galGrid"></div>
+      </div>
+    </div>
+    <ul class="annot">
+      <li>Market line: "Showing templates for India · prices in ₹, BHK, RERA". "Change in Settings" opens <code>#settings/organization</code>. With "Detect automatically" it reads "Showing templates for United States (detected from your time zone)".</li>
+      <li>Card frame, badges and "Use Template" are unchanged; only the image source changes per market (US-TPL-004 photo sets).</li>
+      <li>"Market Report — Email Header" gets a real photo instead of today's SVG thumbnail (US-TPL-001 AC2).</li>
+    </ul>
+  </section>
+
+  <!-- 3 -->
+  <section class="screen" id="s3">
+    <div class="screen-head"><h2>3 · Before / after: what a card shows</h2><span class="story">US-TPL-001</span><span class="story">US-TPL-004</span></div>
+    <p class="desc">Left: what production shows when the second image script has not run (placeholders, BL-25). Right: after the epic — one seed, market photo set.</p>
+    <div class="frame"><div class="compare">
+      <div><h4>Today (seed only)</h4><div class="thumb" style="border-radius:12px" id="beforeThumb"></div></div>
+      <div><h4>After EPIC-TPL-01</h4><div class="thumb" style="border-radius:12px" id="afterThumb"></div></div>
+    </div></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="screen" id="s4">
+    <div class="screen-head"><h2>4 · V3 editor → Templates panel</h2><span class="story">US-TPL-004</span><span class="story">US-TPL-006</span></div>
+    <p class="desc">Existing panel (<code>components/editor/v3/V3Panels.tsx</code>): search, Recently used, More templates. Cards show market photos; a small market line sits under the search.</p>
+    <div class="frame">
+      <div class="ed">
+        <div class="ed-top"><b>Buildographic</b><span>Projects</span><span class="ttl">3 BHK Shela listing</span><span class="sp"></span><span class="b">Preview</span><span class="b">Save</span><span class="b" style="background:#fff;color:var(--header-a)">Export</span></div>
+        <div class="rail"><span class="on">Templates</span><span>Tools</span><span>Text</span><span>Uploads</span><span>Brand</span><span>Property</span><span>Agent</span></div>
+        <div class="panel">
+          <label>Search templates<input type="search" placeholder="Search templates"></label>
+          <div class="mk new"><span id="edMarket"></span><a>Change</a></div>
+          <h5>Recently used</h5>
+          <div class="v3grid" id="edRecent"></div>
+          <h5>More templates</h5>
+          <div class="v3grid" id="edMore"></div>
+        </div>
+        <div class="canvas" id="edCanvas"></div>
+      </div>
+    </div>
+    <ul class="annot">
+      <li>"Change" opens Settings → Organization; the panel does not carry its own market picker (one source of truth).</li>
+      <li>Applying a template fills facts from the Property and uses the market photo only for image slots the agent has not replaced.</li>
+    </ul>
+  </section>
+
+  <!-- 5 -->
+  <section class="screen" id="s5">
+    <div class="screen-head"><h2>5 · Same template, five markets</h2><span class="story">US-TPL-002</span><span class="story">US-TPL-005</span></div>
+    <p class="desc">"Luxury Home Showcase" bound to a comparable listing in each market. Price, rooms, area, sale/rent word and registration label come from <code>MARKETS</code> in <code>shared/locale.ts</code>. The highlighted column is the market chosen above.</p>
+    <div class="frame"><div class="markets" id="markets"></div></div>
+    <ul class="annot">
+      <li>Europe has no registration label, so the line disappears rather than showing an empty label (US-TPL-005 AC2).</li>
+      <li>Saved designs never change wording when the market changes; only new binds and "apply facts" do.</li>
+    </ul>
+  </section>
+
+  <!-- 6 -->
+  <section class="screen" id="s6">
+    <div class="screen-head"><h2>6 · Review &amp; export — missing registration number</h2><span class="story">US-TPL-005</span></div>
+    <p class="desc">Existing dialog <code>components/editor/v3/V3ExportReview.tsx</code>. New: a <b>warning</b> box that does not disable download (today's "Resolve N checks" findings do block). Shown only when the market requires a registration number and the agent has none.</p>
+    <div class="frame">
+      <div class="er">
+        <div>
+          <div class="er-eyebrow">Checked artwork · 1080 × 1080</div>
+          <h3>Review &amp; export</h3>
+          <div class="er-art" id="erArt"></div>
+        </div>
+        <div class="er-side">
+          <h4 id="erTitle"></h4>
+          <p class="meta" id="erSummary"></p>
+          <p class="meta">PNG · 1080 × 1080 px · Luxury Home Showcase</p>
+          <div class="pass">Automated checks passed. Review the artwork on the canvas before continuing.</div>
+          <div class="warnbox new" id="erWarn"></div>
+          <label class="check"><input type="checkbox" checked> I reviewed the facts, photos and any custom values.</label>
+          <p class="meta">Reviewed. Ready to download.</p>
+          <div class="actions"><button class="btn primary">Download PNG</button><button class="btn">Back to design</button></div>
+          <p class="meta" style="margin-top:10px">Downloads a local PNG file. Nothing is published or scheduled.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section class="screen" id="s7">
+    <div class="screen-head"><h2>7 · New WhatsApp templates</h2><span class="story">US-TPL-006</span></div>
+    <p class="desc">Two new curated templates. Status (1080 × 1920) keeps all text out of the top and bottom 250 px where WhatsApp draws its own controls (red bands = design guide only, not rendered).</p>
+    <div class="frame"><div class="wa" id="wa"></div></div>
+  </section>
+</main>
+
+<script>
+const A='../../client/public/template-assets/';
+const MARKETS={
+  IN:{name:'India',set:'in',price:'₹1.2 Cr',rent:'₹45,000 / month',rooms:'3 BHK · 2 BATH',area:'1,650 sq ft',sale:'FOR SALE',rentWord:'FOR RENT',label:'RERA',lic:'PR/GJ/AHM/1234',loc:'Shela, Ahmedabad',agent:'Priya Shah',sym:'₹, BHK, RERA'},
+  US:{name:'United States',set:'us',price:'$450K',rent:'$2,800 / month',rooms:'3 BED · 2 BATH',area:'1,650 sq ft',sale:'FOR SALE',rentWord:'FOR RENT',label:'MLS#',lic:'7745120',loc:'123 Oak St, Austin TX',agent:'Jordan Lee',sym:'$, BED, MLS#'},
+  GB:{name:'United Kingdom',set:'eu',fallback:'Europe photos until a UK set exists',price:'£750K',rent:'£2,500 pcm',rooms:'3 BED · 2 BATH',area:'1,200 sq ft',sale:'FOR SALE',rentWord:'TO LET',label:'EPC',lic:'Band C',loc:'Marylebone, London',agent:'Amelia Clarke',sym:'£, BED, EPC'},
+  AE:{name:'UAE',set:'us',fallback:'US photos until a UAE set exists',price:'AED 2.4M',rent:'AED 140K / year',rooms:'3 BED · 3 BATH',area:'1,900 sq ft',sale:'FOR SALE',rentWord:'FOR RENT',label:'DLD Permit',lic:'71234567',loc:'Dubai Marina',agent:'Omar Haddad',sym:'AED, BED, DLD Permit'},
+  EU:{name:'Europe',set:'eu',price:'€450K',rent:'€1,900 / month',rooms:'3 BED · 2 BATH',area:'110 m²',sale:'FOR SALE',rentWord:'FOR RENT',label:'',lic:'',loc:'Prinsengracht, Amsterdam',agent:'Lena Vogel',sym:'€, m², no registration label'}
+};
+// element photo per set (HANDOFF.md §6)
+const PHOTO={
+  us:{story:'us/ps-hero.jpg',square:'us/sq-hero.jpg',flyer:'us/oh-hero.jpg',mls:'us/ml-hero.jpg',report:'us/neighborhood-community.jpg',wa:'us/warm-daytime-square.jpg',status:'us/ps-hero.jpg'},
+  in:{story:'in/luxury-portrait-alt.jpg',square:'in/warm-daytime-square.jpg',flyer:'in/twilight-cover-landscape.jpg',mls:'in/twilight-cover-landscape.jpg',report:'in/neighborhood-community.jpg',wa:'in/warm-daytime-square.jpg',status:'in/luxury-portrait-alt.jpg'},
+  eu:{story:'eu/luxury-portrait-alt.jpg',square:'eu/warm-daytime-square.jpg',flyer:'eu/twilight-cover-landscape.jpg',mls:'eu/twilight-cover-landscape.jpg',report:'eu/neighborhood-community.jpg',wa:'eu/warm-daytime-square.jpg',status:'eu/luxury-portrait-alt.jpg'}
+};
+const TEMPLATES=[
+  {name:'Premium Listing — Story',kind:'story',w:9,h:16,badge:'Instagram Story',desc:'Full-bleed story with price and agent footer'},
+  {name:'Luxury Home Showcase',kind:'square',w:1,h:1,badge:'Instagram Post',desc:'Square hero with headline, facts and agent'},
+  {name:'Open House Flyer — Print Ready',kind:'flyer',w:1,h:1.414,badge:'Print Flyer',desc:'A4 flyer with date, time and map line'},
+  {name:'MLS Listing Sheet',kind:'mls',w:1,h:1.414,badge:'Feature Sheet',desc:'Detailed sheet with gallery and specs'},
+  {name:'Market Report — Email Header',kind:'report',w:3,h:1,badge:'Email Header',desc:'Monthly market numbers banner'},
+  {name:'WhatsApp Listing Post',kind:'wa',w:1,h:1,badge:'WhatsApp Post',desc:'Square card sized for WhatsApp Business',isNew:true},
+  {name:'WhatsApp Listing Status',kind:'status',w:9,h:16,badge:'WhatsApp Status',desc:'Status with safe areas for WhatsApp controls',isNew:true}
+];
+let market='IN';
+const $=id=>document.getElementById(id);
+function art(m,t,height,opts={}){
+  const M=MARKETS[m],src=A+PHOTO[M.set][t.kind];
+  const w=height*t.w/t.h, fs=Math.max(7,Math.min(w,height)/11);
+  const placeholder=opts.placeholder;
+  const isReport=t.kind==='report';
+  const word=t.kind==='flyer'?'OPEN HOUSE':(t.kind==='report'?'MARKET UPDATE':M.sale);
+  const lic=M.label&&M.lic?`<span class="lic">· ${M.label} ${M.lic}</span>`:'';
+  const agentPhoto=A+(m==='US'||m==='AE'?'agent-1.jpg':m==='IN'?'agent-3.jpg':'agent-2.jpg');
+  const inner=placeholder
+    ?`<div class="ph">Photo placeholder (SVG)</div><div class="tag">${word}</div><div class="txt" style="color:#3b4652"><div class="price">${M.price}</div><div class="facts">${M.rooms}</div></div>`
+    :`<img src="${src}" alt=""><div class="shade"></div>${opts.safe?'<div class="safe-top">WhatsApp controls</div><div class="safe-bot">Reply bar</div>':''}<div class="tag" style="${opts.safe?'top:15%':''}">${word}</div>
+      <div class="txt" style="${opts.safe?'bottom:15%':''}">${isReport?`<div class="price">${m==='IN'?'Avg ₹6,850 / sq ft':m==='EU'?'Avg €5,200 / m²':m==='GB'?'Avg £780 / sq ft':m==='AE'?'Avg AED 1,450 / sq ft':'Avg $285 / sq ft'}</div><div class="facts">${M.loc} · November</div>`
+      :`<div class="price">${M.price}</div><div class="facts">${M.rooms} · ${M.area}</div><div class="loc">${M.loc}</div>
+        <div class="agent"><img src="${agentPhoto}" alt=""><span><b>${M.agent}</b> ${lic}</span></div>`}</div>`;
+  return `<div class="art" style="width:${w}px;height:${height}px;font-size:${fs}px;border-radius:${Math.max(4,fs/3)}px">${inner}</div>`;
+}
+function thumbHeight(t){return t.w/t.h>1.4?78:t.w/t.h>=1?130:140}
+function render(){
+  const M=MARKETS[market];
+  // segs
+  $('marketSeg').innerHTML=Object.keys(MARKETS).map(k=>`<button data-m="${k}" aria-pressed="${k===market}">${MARKETS[k].name}</button>`).join('');
+  $('marketSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{market=b.dataset.m;render()});
+  // settings
+  $('orgMarket').innerHTML=['<option>Detect automatically</option>'].concat(Object.keys(MARKETS).map(k=>`<option value="${k}" ${k===market?'selected':''}>${MARKETS[k].name}</option>`)).join('');
+  $('orgMarket').onchange=e=>{if(MARKETS[e.target.value]){market=e.target.value;render()}};
+  $('orgPreview').textContent=`Preview: ${M.price} · ${M.rooms} · ${M.area}`;
+  // gallery
+  $('galMarket').innerHTML=`Showing templates for <b>${M.name}</b> · ${M.sym}${M.fallback?` · <i>${M.fallback}</i>`:''}`;
+  $('galGrid').innerHTML=TEMPLATES.map(t=>`<div class="card ${t.isNew?'new':''}"><div class="thumb">${art(market,t,thumbHeight(t),{safe:false})}</div>
+    <div class="badges"><span class="badge">Premium</span><span class="badge ${t.kind==='wa'||t.kind==='status'?'wab':''}">${t.badge}</span>${t.isNew?'<span class="new-tag">NEW</span>':''}</div>
+    <div class="card-body"><h4>${t.name}</h4><p>${t.desc}</p><div class="card-foot"><span>Free</span><b>Use Template</b></div></div></div>`).join('');
+  // before/after
+  const sq=TEMPLATES[1];
+  $('beforeThumb').innerHTML=art(market,sq,180,{placeholder:true});
+  $('afterThumb').innerHTML=art(market,sq,180);
+  // editor
+  $('edMarket').innerHTML=`🌍 ${M.name} templates`;
+  const v3=(list)=>list.map(t=>`<div class="v3card ${t.isNew?'new':''}"><div class="box">${art(market,t,t.w/t.h>1.4?40:t.w/t.h>=1?96:110)}</div><span>${t.name}${t.isNew?' <span class="new-tag">NEW</span>':''}</span></div>`).join('');
+  $('edRecent').innerHTML=v3([TEMPLATES[1],TEMPLATES[0]]);
+  $('edMore').innerHTML=v3([TEMPLATES[5],TEMPLATES[6],TEMPLATES[2],TEMPLATES[4]]);
+  $('edCanvas').innerHTML=art(market,TEMPLATES[1],360);
+  // markets
+  $('markets').innerHTML=Object.keys(MARKETS).map(k=>{const X=MARKETS[k];return `<div class="mcol ${k===market?'current':''}"><h4>${X.name}</h4>${art(k,sq,150)}
+    <table><tr><td>Sale</td><td>${X.sale} · ${X.price}</td></tr><tr><td>Rent</td><td>${X.rentWord} · ${X.rent}</td></tr><tr><td>Rooms</td><td>${X.rooms}</td></tr><tr><td>Area</td><td>${X.area}</td></tr><tr><td>Label</td><td>${X.label||'— (hidden)'}</td></tr>${X.fallback?`<tr><td>Photos</td><td>${X.set.toUpperCase()} set</td></tr>`:''}</table></div>`}).join('');
+  // export
+  $('erArt').innerHTML=art(market,sq,250);
+  $('erTitle').textContent=`3 bed in ${M.loc}`;
+  $('erSummary').textContent=`${M.sale} · ${M.price} · ${M.rooms}`;
+  $('erWarn').innerHTML=M.label
+    ?`<b>Recommended before sharing <span class="new-tag">NEW</span></b>Add your ${M.label} number — agents in ${M.name} usually show it on listing marketing. <a>Add in Agent →</a><br><span style="opacity:.8">You can still download.</span>`
+    :`<b>No registration label for ${M.name} <span class="new-tag">NEW</span></b>Nothing to add. This box is not shown in Europe — displayed here only so the reviewer can see the rule.`;
+  // whatsapp
+  $('wa').innerHTML=`<figure>${art(market,TEMPLATES[5],260)}<figcaption>WhatsApp Listing Post · 1080 × 1080</figcaption></figure>
+    <figure>${art(market,TEMPLATES[6],400,{safe:true})}<figcaption>WhatsApp Listing Status · 1080 × 1920<br>text inside the middle 1080 × 1420</figcaption></figure>`;
+}
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#themeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(b.dataset.t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=b.dataset.t;
+});
+render();
+</script>
+</body>
+</html>

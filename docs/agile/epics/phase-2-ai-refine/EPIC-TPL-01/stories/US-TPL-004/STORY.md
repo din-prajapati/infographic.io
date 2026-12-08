@@ -16,6 +16,7 @@ updated: 2026-12-08
 > **Created:** 2026-12-08 | **Closed:** —
 > **Blocked by:** US-TPL-001, US-TPL-002
 
+> **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screens 2–4 (Template Gallery, before/after, V3 Templates panel). Match its layout and copy; colours come from the existing theme tokens, not the mockup's literals.
 ---
 
 ## Story
@@ -32,7 +33,7 @@ updated: 2026-12-08
 - [ ] **AC2 [happy-path]:** `designs.service.ts` `findAdminCuratedTemplates()` returns `markets` and `photoSets`; `GET /canvas-templates?visibility=admin_curated&market=IN` returns only templates whose `markets` include IN, with `thumbnail` and image `src`s resolved to the IN photo set (falls back to `us` when a set or slot is missing).
 - [ ] **AC3 [null-input]:** No `market` query param → behaviour identical to today (all templates, `us` photos).
 - [ ] **AC4 [error-path]:** An invalid `market` value is ignored (treated as no market) — never a 400 (rule: degrade, never block).
-- [ ] **AC5 [happy-path]:** `client/src/components/pages/TemplatesPage.tsx` and `client/src/components/editor/v3/V3Panels.tsx` pass the resolved market (org default from US-TPL-003, else locale from timezone) to `canvasTemplatesApi.getAdminCurated(market)`; the React Query key includes the market.
+- [ ] **AC5 [happy-path]:** `client/src/components/pages/TemplatesPage.tsx` and `client/src/components/editor/v3/V3Panels.tsx` pass the resolved market (org default from US-TPL-003, else locale from timezone) to `canvasTemplatesApi.getAdminCurated(market)`; the React Query key includes the market. Both show a one-line market notice — gallery: "Showing templates for {Market} · {symbols}" with "Change in Settings"; V3 panel: "{Market} templates · Change" — and the link opens `#settings/organization` (no second market picker). With no saved market the notice adds "(detected from your time zone)".
 - [ ] **AC6 [happy-path]:** Applying a template to a design uses the market's photo set for image slots that have not been replaced by the user's own photo; the template's `version` and `sourceTemplateVersion` behaviour is unchanged.
 - [ ] **AC7 [edge-case]:** GB and AE: if `client/public/template-assets/gb/` and `ae/` do not exist when this story is implemented, `MARKETS.GB.photoSet = 'eu'` and `MARKETS.AE.photoSet = 'us'` and the story's Implementation Notes record it; when the owner adds those folders, only `MARKETS` and the seed mapping change.
 

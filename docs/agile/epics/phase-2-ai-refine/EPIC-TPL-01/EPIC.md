@@ -136,7 +136,7 @@ US-TPL-001 and US-TPL-002 can run in parallel.
 
 ## Architecture Notes
 
-See [ARCHITECTURE.mmd](./ARCHITECTURE.mmd). Codex hand-off: [HANDOFF.md](./HANDOFF.md).
+See [ARCHITECTURE.mmd](./ARCHITECTURE.mmd). Codex hand-off: [HANDOFF.md](./HANDOFF.md). UI mockups: [Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) (7 screens, market + theme switch).
 
 Key files relevant to this epic:
 ```
