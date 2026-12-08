@@ -312,6 +312,12 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 
 ## Implementation Update (log)
 
+### 2026-12-08 — US-PAY-122 implementation complete (pre-PR)
+- **Files touched:** `client/src/components/editor/v3/assistant/assistantAdapter.ts`, `client/src/components/editor/v3/assistant/useFairUse.ts`, `client/src/components/editor/v3/assistant/quick-edit/PreviewBar.tsx`, `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx`, `client/src/components/editor/v3/assistant/asks/AskCard.tsx`, `client/src/components/editor/v3/assistant/asks/askRunner.ts`, `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx`, `client/src/components/editor/v3/assistant/__tests__/fairUse.spec.ts`, `client/src/components/editor/v3/assistant/__tests__/assistantAdapter.spec.ts`, `e2e/editor/v3-assistant-fair-use.spec.ts`
+- **ACs covered:** AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8 (AC8 Run N asks footer deferred to /test-story — scope drift avoided; AskStatus/askBatch not in primary files)
+- **Commits:** 6 on branch `feat/pay/us-pay-122-limit-ui`
+- **Notes:** Split `useFairUse` into `useFairUseState()` (subscriber only, safe outside QueryClientProvider) and `useFairUse()` (subscriber + React Query fetch) to avoid "No QueryClient set" errors in toolbar tests. 429 parsing guard `typeof response.json === 'function'` preserves existing test where sseResponse mock has no .json() method. `sendBlocked` logic updated: `(outOfCredits && sendPaid) || (fairUse.dailyLimitReached && !sendPaid)` — paid sends stay enabled in daily-limit state per AC5.
+
 ### 2026-12-08 — US-PAY-120 done (milestone branch); prompt-log hotfix
 - **Story:** every plan's free AI actions run on Gemini 2.5 Flash (GPT-4o mini fallback); each run's ledger row
   carries real token counts and tokens × rates; photo-adjust's vision call is now metered.

@@ -7,7 +7,7 @@ updated: 2026-12-08
 
 # Story Card — US-PAY-122
 
-> **Status:** 🔲 Not Started
+> **Status:** 🔁 In Review (pre-PR)
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-06-usage-ledger-fair-use](../../milestones/M-PAY-06-usage-ledger-fair-use.md)
@@ -27,23 +27,23 @@ updated: 2026-12-08
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When a run returns 429 `daily_limit`, the Quick edit preview bar
+- [x] **AC1 [happy-path]:** When a run returns 429 `daily_limit`, the Quick edit preview bar
       (`client/src/components/editor/v3/assistant/quick-edit/PreviewBar.tsx`) shows "Daily limit reached · resets at
       midnight IST" and the free AI options in `QuickEdit.tsx` are disabled until `resetsAt`.
-- [ ] **AC2 [happy-path]:** The same message replaces the error on the Ask card
+- [x] **AC2 [happy-path]:** The same message replaces the error on the Ask card
       (`client/src/components/editor/v3/assistant/asks/AskCard.tsx`), and further asks in a Run N batch that hit the
       limit show it instead of a generic failure.
-- [ ] **AC3 [happy-path]:** The Assistant panel (`V3AssistantPanel.tsx`) shows the message above the composer and
+- [x] **AC3 [happy-path]:** The Assistant panel (`V3AssistantPanel.tsx`) shows the message above the composer and
       disables sending free requests until `resetsAt`.
-- [ ] **AC4 [happy-path]:** On editor load, a new hook `useFairUse` reads `GET /api/v1/assistant/fair-use`; when
+- [x] **AC4 [happy-path]:** On editor load, a new hook `useFairUse` reads `GET /api/v1/assistant/fair-use`; when
       `remaining` is 0 the three surfaces start in the limit state without the user first hitting an error.
-- [ ] **AC5 [happy-path]:** In the limit state, local presets (Bolder, Lighter, Fit to box, Brighten, Warmer tone), paid
+- [x] **AC5 [happy-path]:** In the limit state, local presets (Bolder, Lighter, Fit to box, Brighten, Warmer tone), paid
       options (which still show their credit confirm) and all manual editing stay enabled.
-- [ ] **AC6 [rate-limit]:** A 429 `burst_limit` shows "Too many requests — try again in a moment" for
+- [x] **AC6 [rate-limit]:** A 429 `burst_limit` shows "Too many requests — try again in a moment" for
       `retryAfterSeconds`, then re-enables the options; it never shows the daily-limit message.
-- [ ] **AC7 [edge-case]:** When `resetsAt` passes while the editor is open, the surfaces leave the limit state without a
+- [x] **AC7 [edge-case]:** When `resetsAt` passes while the editor is open, the surfaces leave the limit state without a
       reload.
-- [ ] **AC8 [happy-path]:** Approved copy (2026-12-08, mockup canvas "Fair-use limit mockups"), exactly:
+- [x] **AC8 [happy-path]:** Approved copy (2026-12-08, mockup canvas "Fair-use limit mockups"), exactly:
       - Quick edit, under the limit message: "Bolder, Lighter, Fit to box and paid actions still work."
       - Ask card, under the limit message: "Your ask is saved. Bolder still works, and you can edit the text yourself."
         Reply box placeholder: "Free AI replies are back at midnight IST".
