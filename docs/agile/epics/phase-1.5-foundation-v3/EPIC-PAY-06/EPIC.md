@@ -188,7 +188,10 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 ### Deferred
 
 - One-off watermark removal (~₹149 per export) — needs a one-time Razorpay payment, same category as top-up packs.
-- Nano Banana as the Standard model — after make editable is tested on its images.
+- Nano Banana or V4 Turbo as the Standard model — only after the real-poster test, spike US-PAY-124 (M-PAY-07,
+  before tiers go live).
+- "Background image + canvas text" — generate only the background and draw headline, price and contact as canvas text
+  from the layout JSON; poster text is exact on any model and make editable no longer needs layerize. Backlog B-26.
 - Bria Ad Delayer as a second make-editable provider — trial behind `layer-extraction.service.ts` (backlog B-17).
 
 ---
@@ -213,6 +216,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | 🔲 | — |
 | 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | 🔲 | — |
 | 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | 🔲 | — |
+| — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
 
 ## Story Dependency DAG
 
