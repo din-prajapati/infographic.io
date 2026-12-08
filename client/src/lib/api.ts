@@ -2,6 +2,7 @@ import type { PrintedListing } from './listingBindings';
 import { apiRequest } from './queryClient';
 import type { RegisterInput, LoginInput, GenerateInfographicInput, AuthResponse, Template, Infographic, PlanTier } from '@shared/schema';
 import type { DesignMetadata } from './storage';
+import type { QualityTier } from '@shared/quality';
 
 // Use environment variable for API base URL
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
@@ -96,8 +97,10 @@ export interface GenerateFromChatInput {
   extractionId?: string;
   conversationId?: string;
   style?: string;
-  model?: 'ideogram-turbo' | 'ideogram-v2' | 'nano-banana-pro' | 'ideogram-3' | 'ideogram-4';
+  /** US-PAY-119: output quality; the server picks the model for the tier. The client never sends a model. */
+  quality?: QualityTier;
   orientation?: 'landscape' | 'portrait' | 'square';
+  /** @deprecated US-PAY-119 — ignored by the server; the number of options is fixed per quality tier. */
   variations?: number;
   agent?: AgentInput;
   /** User-written headline; if provided the backend skips the LLM headline call. */

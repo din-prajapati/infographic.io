@@ -535,8 +535,8 @@ export function RightSidebar() {
         // the editable compose path reads canonical values from. Without this the
         // editable canvas gets an empty headline slot (found live, 2026-08-13).
         headline: property.headline.trim() || undefined,
-        variations: 3,
-        model: "ideogram-turbo",
+        // US-PAY-119: quality, not a model — the server picks the model and the number of options.
+        quality: "standard",
         orientation: deriveOrientationFromCanvas(canvasWidth, canvasHeight),
         locale: resolved.id ?? undefined,
         currencyToken: resolved.currencyToken ?? undefined,
