@@ -8,7 +8,7 @@ updated: 2026-12-08
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117 to 120 done on the milestone branch (4/7)
+> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117 to 121 done on the milestone branch (5/7)
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
@@ -213,7 +213,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Default × 3 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | 🔲 | — |
+| 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | ✅ Done (milestone branch) | — |
 | 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | 🔲 | — |
 | 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | 🔲 | — |
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
@@ -227,8 +227,8 @@ flowchart LR
     US119["US-PAY-119\nQuality picker"]:::done
     US118["US-PAY-118\nGenerations into ledger"]:::done
     US120["US-PAY-120\nSmall model + token cost"]:::done
-    US121["US-PAY-121\nFair-use caps (server)"]:::ready
-    US122["US-PAY-122\nDaily-limit UI"]:::blocked
+    US121["US-PAY-121\nFair-use caps (server)"]:::done
+    US122["US-PAY-122\nDaily-limit UI"]:::ready
     US123["US-PAY-123\nCost monitoring + alerts"]:::ready
   end
 
@@ -311,6 +311,12 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — US-PAY-121 done (squash-merged from `feat/pay/us-pay-121-fair-use`)
+- **Story:** server-side fair-use caps on free AI actions (5 Free / 20 paid per user a day, IST reset, 20 a minute per
+  user), `GET /assistant/fair-use`, per-IP throttle on `/runs` relaxed to a 60/min backstop. In-flight and burst
+  counts live in process memory (fine for one API process). US-PAY-122 and US-PAY-123 run in parallel on their own
+  story branches.
 
 ### 2026-12-08 — US-PAY-120 done (milestone branch); prompt-log hotfix
 - **Story:** every plan's free AI actions run on Gemini 2.5 Flash (GPT-4o mini fallback); each run's ledger row

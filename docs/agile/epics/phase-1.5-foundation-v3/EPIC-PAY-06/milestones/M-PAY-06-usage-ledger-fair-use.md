@@ -8,7 +8,7 @@ updated: 2026-12-08
 # M-PAY-06-usage-ledger-fair-use — Usage ledger & fair use
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🟡 In Progress — 4/7 stories done on the branch (US-PAY-117, 118, 119, 120)
+> **Status:** 🟡 In Progress — 5/7 stories done on the branch (US-PAY-117 to 121); US-PAY-122 and 123 in progress in parallel
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-06-usage-ledger-fair-use`
 
@@ -53,7 +53,7 @@ and the meter M-PAY-07 charges against.
 | 1 | [US-PAY-119](../stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Default × 3 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-118](../stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | S | US-PAY-117, US-PAY-119 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-120](../stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | S | US-PAY-117 | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-121](../stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | M | US-PAY-117 | 🔲 | — |
+| 2 | [US-PAY-121](../stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | M | US-PAY-117 | ✅ Done (milestone branch) | — |
 | 3 | [US-PAY-122](../stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | S | US-PAY-121 | 🔲 | — |
 | 3 | [US-PAY-123](../stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | M | US-PAY-117, 118, 120 | 🔲 | — |
 
