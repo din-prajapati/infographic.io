@@ -2,7 +2,8 @@ import type { AssistantRunRequestInput } from '@shared/assistant';
 import type { TextElement } from '../../../../../lib/canvasTypes';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
-import { streamAssistantRun, runIdOf, type AssistantPart } from '../assistantAdapter';
+import { streamAssistantRun, runIdOf, ASSISTANT_MESSAGES, type AssistantPart } from '../assistantAdapter';
+import { notifyDailyLimit, notifyBurstLimit } from '../useFairUse';
 import { elementSummary, getAssistantContext } from '../assistantContext';
 import { creditsOf, detectTypedCost } from '../assistantCost';
 import { BOLDEST_NOTICE, LIGHTEST_NOTICE, nextFontWeight } from '../quick-edit/menus/style';
@@ -61,7 +62,13 @@ export function buildAskRequest(askId: string, request: Exclude<AskRequest, { ki
 /** The assistant message for a finished run: a wording result, a handover, a reply or an error. */
 export function settleParts(parts: AssistantPart[], elementId: string, credits: number): AskPart[] {
   const failure = parts.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
-  if (failure) return [{ type: 'data', name: 'error', data: { message: ASK_ERROR } }];
+  if (failure) {
+    // AC2 (US-PAY-122): typed limit messages replace the generic error on the ask card thread.
+    const message = failure.code === 'daily_limit' ? ASSISTANT_MESSAGES.dailyLimit
+      : failure.code === 'burst_limit' ? ASSISTANT_MESSAGES.burstLimit
+      : ASK_ERROR;
+    return [{ type: 'data', name: 'error', data: { message, code: failure.code } }];
+  }
   const handover = parts.find((part): part is Extract<AssistantPart, { type: 'handover' }> => part.type === 'handover');
   if (handover) return [{ type: 'data', name: 'handover', data: { text: handover.text, ...(handover.actionId ? { actionId: handover.actionId } : {}) } }];
   const tool = parts.find((part): part is Extract<AssistantPart, { type: 'tool-call' }> => part.type === 'tool-call');
@@ -76,7 +83,7 @@ export function settleParts(parts: AssistantPart[], elementId: string, credits: 
   return [{ type: 'data', name: 'error', data: { message: ASK_ERROR } }];
 }
 
-export type AskRunOutcome = 'done' | 'failed' | 'confirm' | 'skipped';
+export type AskRunOutcome = 'done' | 'failed' | 'daily_limit' | 'confirm' | 'skipped';
 
 /**
  * Runs a request on an Ask. A paid request waits for its confirm unless `confirmed`. `written` re-runs the person's
@@ -127,12 +134,17 @@ export async function runAsk(askId: string, request: AskRequest, opts: { confirm
   controllers.delete(askId);
   if (controller.signal.aborted && !timedOut) { updateAsk(askId, { running: false }); return 'skipped'; }
   if (timedOut) last = [{ type: 'error', code: 'timeout', message: ASK_ERROR }];
+  // AC2 (US-PAY-122): notify fair-use state before settling so the UI updates atomically.
+  const errorPart = last.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
+  if (errorPart?.code === 'daily_limit' && errorPart.resetsAt) notifyDailyLimit(errorPart.resetsAt);
+  if (errorPart?.code === 'burst_limit' && errorPart.retryAfterSeconds !== undefined) notifyBurstLimit(errorPart.retryAfterSeconds);
   const content = settleParts(last, element.id, credits);
   const runId = runIdOf(last);
   if (!getAsk(askId)) return 'skipped';
   addAskMessage(askId, { id: newAskMessageId(), role: 'assistant', content, createdAt: Date.now(), ...(runId ? { runId } : {}) });
   updateAsk(askId, { running: false });
   void persistAsk(askId);
+  if (errorPart?.code === 'daily_limit') return 'daily_limit';
   return content.some(part => part.type === 'data' && part.name === 'error') ? 'failed' : 'done';
 }
 
