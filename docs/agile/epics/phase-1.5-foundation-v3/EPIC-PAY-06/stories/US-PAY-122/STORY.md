@@ -7,13 +7,13 @@ updated: 2026-12-08
 
 # Story Card — US-PAY-122
 
-> **Status:** 🔁 In Review (pre-PR)
+> **Status:** ✅ Done (milestone branch) — in the M-PAY-06 milestone PR
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-06-usage-ledger-fair-use](../../milestones/M-PAY-06-usage-ledger-fair-use.md)
 > **Linear:** —
 > **Size:** S
-> **Created:** 2026-12-08 | **Closed:** —
+> **Created:** 2026-12-08 | **Closed:** 2026-12-08
 
 ---
 
@@ -104,12 +104,12 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-122-01 | Unit (client) | P0 | Given a 429 `daily_limit`, the preview bar shows the message and free options are disabled; local presets stay enabled | 🔲 | |
-| TC-PAY-122-02 | Unit (client) | P0 | Given `remaining: 0` on load, the panel composer starts disabled for free requests with the message | 🔲 | |
-| TC-PAY-122-03 | Unit (client) | P0 | Given a Run N batch where ask 3 hits the limit, ask 3 shows the message, asks 1–2 keep their results | 🔲 | |
-| TC-PAY-122-04 | Unit (client) | P1 | Given `burst_limit` with 5 s, the short message shows and clears after 5 s | 🔲 | |
-| TC-PAY-122-05 | Unit (client) | P1 | Given `resetsAt` passes, the limit state clears without reload | 🔲 | |
-| TC-PAY-122-06 | E2E (mocked) | P1 | With the API mocked to return `daily_limit`, Quick edit shows the message and Bolder still works | 🔲 | |
+| TC-PAY-122-01 | Unit (client) | P0 | Given a 429 `daily_limit`, the preview bar shows the message and free options are disabled; local presets stay enabled | ✅ | |
+| TC-PAY-122-02 | Unit (client) | P0 | Given `remaining: 0` on load, the panel composer starts disabled for free requests with the message | ✅ | |
+| TC-PAY-122-03 | Unit (client) | P0 | Given a Run N batch where ask 3 hits the limit, ask 3 shows the message, asks 1–2 keep their results | ✅ | |
+| TC-PAY-122-04 | Unit (client) | P1 | Given `burst_limit` with 5 s, the short message shows and clears after 5 s | ✅ | |
+| TC-PAY-122-05 | Unit (client) | P1 | Given `resetsAt` passes, the limit state clears without reload | ✅ | |
+| TC-PAY-122-06 | E2E (mocked) | P1 | With the API mocked to return `daily_limit`, Quick edit shows the message and Bolder still works | ✅ | Asserts Fit to box (plain text has no Bolder chip; Bolder is for linked text) |
 
 ---
 
@@ -127,6 +127,21 @@ Rules:
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — reviewed, completed and squash-merged into the milestone branch
+- Built in parallel on `feat/pay/us-pay-122-limit-ui` against the US-PAY-121 contract, then squash-merged.
+- **Integration bug found in review (server side, fixed):** the API's global error filter reduced every error to
+  `{ statusCode, message, code }`, dropping `resetsAt` / `retryAfterSeconds`; the client needs `resetsAt`, so in the
+  real app the limit message would never have shown. `http-exception.filter.ts` now passes `limit`, `used`,
+  `remaining`, `resetsAt`, `retryAfterSeconds` (scalars, by name only) when the error has a typed `code`.
+- **Completed in review:** AC8's Run N footer (the batch stops at the refused ask; refused and waiting asks are marked
+  `limited`; "Asks 1–3 keep their results. 4 and 5 stay on the design as drafts; run them after midnight IST." with
+  the batch's numbers); Translate, both AI menus and "↻ Again" are disabled at the limit (only the top chips and the
+  describe box were).
+- **E2E:** the agent's spec had not been run and could not load the editor (non-cuid design id); rewritten to load the
+  editor, check the start-of-session limit state, a browser preset (Fit to box) still working with no request, and a
+  run refused with the real 429 body showing the message in the preview bar.
+- Gate 1 green on the combined branch (typecheck; 1,473 backend + 1,511 client unit tests). Mocked e2e 42/42.
 
 ---
 

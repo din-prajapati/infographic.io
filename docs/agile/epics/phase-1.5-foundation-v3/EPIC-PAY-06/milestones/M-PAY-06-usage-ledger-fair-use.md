@@ -8,7 +8,7 @@ updated: 2026-12-08
 # M-PAY-06-usage-ledger-fair-use — Usage ledger & fair use
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🟡 In Progress — 6/7 stories done on the branch (US-PAY-117 to 121, 123); US-PAY-122 in progress
+> **Status:** 🟡 In Progress — 🔁 In Review — 7/7 stories done; milestone PR open
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-06-usage-ledger-fair-use`
 
@@ -54,7 +54,7 @@ and the meter M-PAY-07 charges against.
 | 2 | [US-PAY-118](../stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | S | US-PAY-117, US-PAY-119 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-120](../stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | S | US-PAY-117 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-121](../stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | M | US-PAY-117 | ✅ Done (milestone branch) | — |
-| 3 | [US-PAY-122](../stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | S | US-PAY-121 | 🔲 | — |
+| 3 | [US-PAY-122](../stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | S | US-PAY-121 | ✅ Done (milestone branch) | — |
 | 3 | [US-PAY-123](../stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | M | US-PAY-117, 118, 120 | ✅ Done (milestone branch) | — |
 
 > **Decided with the split (2026-12-08):** new `UsageLedger` table; only runs that called a provider count towards the
@@ -66,19 +66,19 @@ and the meter M-PAY-07 charges against.
 
 ## Acceptance (Milestone Done When…)
 
-- [ ] Every AI call (Assistant panel, Quick edit, Ask, AI design generation, make editable) writes one ledger row with
+- [x] Every AI call (Assistant panel, Quick edit, Ask, AI design generation, make editable) writes one ledger row with
       its tier, model and provider cost; local presets write a free, zero-cost row
-- [ ] No ledger row or log line contains prompt text, listing facts or element text
-- [ ] Free AI actions stop at the daily cap (5 Free / 20 paid per user) and the burst limit, with the limit message in
+- [x] No ledger row or log line contains prompt text, listing facts or element text
+- [x] Free AI actions stop at the daily cap (5 Free / 20 paid per user) and the burst limit, with the limit message in
       the preview bar, Ask card and panel; paid actions and manual editing are unaffected
-- [ ] Free AI actions run on the small model, and their recorded cost averages ≤ ₹0.15 a call
-- [ ] Standard AI designs generate 3 images on Ideogram V4 Default, and their recorded cost matches
-- [ ] Credits used, provider cost and margin can be read per day, per tier, per action and per plan, and the three alerts
+- [x] Free AI actions run on the small model, and their recorded cost averages ≤ ₹0.15 a call
+- [x] Standard AI designs generate 3 images on Ideogram V4 Default, and their recorded cost matches
+- [x] Credits used, provider cost and margin can be read per day, per tier, per action and per plan, and the three alerts
       fire at their thresholds
-- [ ] No provider or model name reaches the customer (UI, errors, emails)
-- [ ] ADR-006 written and accepted
-- [ ] All stories above have status ✅ Done
-- [ ] Verification gates pass for affected domains (Gate 1; assistant, quick-edit and Ask e2e)
+- [x] No provider or model name reaches the customer (UI, errors, emails)
+- [ ] ADR-006 written and accepted — written (Proposed); acceptance is the product owner's sign-off on the milestone PR
+- [x] All stories above have status ✅ Done
+- [x] Verification gates pass for affected domains (Gate 1; assistant, quick-edit and Ask e2e)
 
 ---
 

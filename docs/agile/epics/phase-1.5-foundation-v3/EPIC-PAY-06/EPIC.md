@@ -8,7 +8,7 @@ updated: 2026-12-08
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🟡 In Progress — M-PAY-06: US-PAY-117 to 121 and 123 done on the milestone branch (6/7)
+> **Status:** 🟡 In Progress — M-PAY-06: M-PAY-06 7/7 stories done; milestone PR open
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
@@ -214,7 +214,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | ✅ Done (milestone branch) | — |
-| 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | 🔲 | — |
+| 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | ✅ Done (milestone branch) | — |
 | 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | ✅ Done (milestone branch) | — |
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
 
@@ -228,7 +228,7 @@ flowchart LR
     US118["US-PAY-118\nGenerations into ledger"]:::done
     US120["US-PAY-120\nSmall model + token cost"]:::done
     US121["US-PAY-121\nFair-use caps (server)"]:::done
-    US122["US-PAY-122\nDaily-limit UI"]:::ready
+    US122["US-PAY-122\nDaily-limit UI"]:::done
     US123["US-PAY-123\nCost monitoring + alerts"]:::done
   end
 
@@ -311,6 +311,12 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — US-PAY-122 done; M-PAY-06 complete on the branch, milestone PR opened
+- **Story:** the daily-limit message in the Quick edit preview bar, Ask card (incl. Run N asks footer) and Assistant
+  panel; burst message; limit read at editor load and cleared at reset. Review fixed a server-side gap (the global
+  error filter dropped `resetsAt`), disabled the remaining free AI entry points, and rewrote the e2e spec.
+- **Gates on the combined branch:** typecheck; 1,473 backend + 1,511 client unit tests; mocked e2e 42/42.
 
 ### 2026-12-08 — US-PAY-123 done (squash-merged from `feat/pay/us-pay-123-cost-monitoring`)
 - **Story:** admin-only `GET /usage/costs` (day / tier / action / plan; database-side aggregation; INR via
