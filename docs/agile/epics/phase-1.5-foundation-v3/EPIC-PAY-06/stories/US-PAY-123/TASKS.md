@@ -16,10 +16,10 @@ updated: 2026-12-08
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -124,16 +124,16 @@ cd api && npx vitest run --config vitest.config.ts
 
 ## Task Checklist
 
-- [ ] T1 — Cost aggregation service (`feat`)
-- [ ] T2 — Admin-only controller (`feat`)
-- [ ] T3 — Daily alert job (`feat`)
-- [ ] T4 — Module wiring (`chore`)
-- [ ] T5 — Env vars (`docs`)
-- [ ] T6 — Tests (`test`)
-- [ ] Gate 1 passes ✅
+- [x] T1 — Cost aggregation service (`feat`)
+- [x] T2 — Admin-only controller (`feat`)
+- [x] T3 — Daily alert job (`feat`)
+- [x] T4 — Module wiring (`chore`)
+- [x] T5 — Env vars (`docs`)
+- [x] T6 — Tests (`test`)
+- [x] Gate 1 passes ✅
 - [ ] Gate 2/3/4 passes for applicable domains ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] STORY.md ACs ticked off ✅
+- [x] EPIC.md "Implementation Update" log appended ✅
 
 ---
 
