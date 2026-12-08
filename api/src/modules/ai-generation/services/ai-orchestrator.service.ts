@@ -21,6 +21,11 @@ import {
 import { ComposedDesign, ListingField } from '../types/composed-design.types';
 import { resolveAiComposition } from '../types/ai-composition.types';
 import { mapBlocksToFields } from './text-block.mapper';
+import { UsageLedgerService } from '../../usage/usage-ledger.service';
+import { CREDIT_COSTS } from '@shared/credits';
+
+/** US-PAY-118: which paid action a generation is, for the usage ledger. */
+export type GenerationUsageAction = 'ai-design' | 'regenerate-design';
 
 /**
  * Return a stable cache key for a (generation, variation) pair.
@@ -48,6 +53,12 @@ export function composeCacheKey(imageUrl: string): string {
 
 @Injectable()
 export class AiOrchestrator {
+  /**
+   * US-PAY-118 (ADR-006): generations and make editable write usage-ledger rows. A field rather than a constructor
+   * parameter so the existing specs that build this class positionally keep working; the service is stateless.
+   */
+  private readonly ledger = new UsageLedgerService();
+
   constructor(
     @Inject(OpenAiService) private openAiService: OpenAiService,
     @Inject(IdeogramService) private ideogramService: IdeogramService,
@@ -140,6 +151,8 @@ export class AiOrchestrator {
       orientation?: string;
       /** US-AI-051: a real photo → text-free background prompt (see below). */
       photoReference?: string;
+      /** US-PAY-118: ledger action; defaults to 'ai-design'. */
+      usageAction?: GenerationUsageAction;
     },
     progressGateway?: any,
   ): Promise<void> {
@@ -150,6 +163,10 @@ export class AiOrchestrator {
     const photoReference = options?.photoReference;
     const isDemoMode = process.env.DEMO_MODE === 'true';
     const imageModel = normalizeImageModel(propertyData.aiModel || 'ideogram-turbo');
+    const usageAction: GenerationUsageAction = options?.usageAction ?? 'ai-design';
+    // US-PAY-118: what the provider has already been paid for, so a failure after images arrived still records its cost.
+    let imagesReceived = false;
+    let spentUsd = 0;
 
     // Look up plan tier for LLM routing (must happen before gen:start log so textModel is accurate)
     let planTier = '';
@@ -312,6 +329,8 @@ export class AiOrchestrator {
               ),
             );
             imageUrls = await Promise.all(remixPromises);
+            imagesReceived = true;
+            spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
             logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
           } else {
             // ────────────────────────────────────────────────────────────────
@@ -390,6 +409,8 @@ export class AiOrchestrator {
             }
 
             imageUrls = await Promise.all(generationPromises);
+            imagesReceived = true;
+            spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
             logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
           }
 
@@ -493,6 +514,10 @@ export class AiOrchestrator {
           logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel, costUsd, error: retryErr?.message }, 'error');
         }
       }
+      // US-PAY-118: one ledger row per generation, keyed on the infographic id, so the retry above can't double it.
+      await this.recordGenerationUsage(infographicId, propertyData, usageAction, {
+        outcome: 'ok', providerCalled: !isDemoMode, costUsd, imageModel, latencyMs: elapsed(t0),
+      });
 
       // Step 5 — Write variations
       const updatedPropertyData = {
@@ -530,7 +555,46 @@ export class AiOrchestrator {
       });
     } catch (error: any) {
       logGen({ generationId: infographicId, event: 'gen:failed', error: error?.message, totalDurationMs: elapsed(t0) }, 'error');
+      // US-PAY-118 AC5: a failure after the provider returned images records what was spent; one before records nothing spent.
+      await this.recordGenerationUsage(infographicId, propertyData, usageAction, {
+        outcome: 'failed', providerCalled: imagesReceived && !isDemoMode, costUsd: spentUsd, imageModel, latencyMs: elapsed(t0),
+      });
       throw error;
+    }
+  }
+
+  /**
+   * US-PAY-118 (ADR-006): the ledger row for one generation. Never throws — metering must not fail a generation whose
+   * provider fee is already spent. Ids, model, amounts and outcome only; never the prompt or listing facts.
+   */
+  private async recordGenerationUsage(
+    infographicId: string,
+    propertyData: any,
+    action: GenerationUsageAction,
+    run: { outcome: 'ok' | 'failed'; providerCalled: boolean; costUsd: number; imageModel: string; latencyMs: number },
+  ): Promise<void> {
+    try {
+      const owner = await this.prisma.infographic.findUnique({ where: { id: infographicId }, select: { userId: true, organizationId: true } });
+      if (!owner?.userId) return;
+      const tier = propertyData?.qualityTier;
+      await this.ledger.record({
+        userId: owner.userId,
+        organizationId: owner.organizationId ?? null,
+        source: 'generation',
+        actionId: action,
+        tier: tier === 'standard' || tier === 'hd' || tier === 'ultra' ? tier : null,
+        provider: 'ideogram',
+        model: run.imageModel,
+        outcome: run.outcome,
+        providerCalled: run.providerCalled,
+        credits: CREDIT_COSTS[action],
+        providerCostUsd: run.costUsd,
+        latencyMs: run.latencyMs,
+        infographicId,
+        idempotencyKey: infographicId,
+      });
+    } catch (err: any) {
+      logGen({ generationId: infographicId, event: 'gen:ledger:error', error: err?.message }, 'warn');
     }
   }
 
@@ -573,7 +637,7 @@ export class AiOrchestrator {
     const cacheKey = composeCacheKey(imageUrl);
     const record = await this.prisma.infographic.findUnique({
       where: { id: infographicId },
-      select: { composedDesigns: true },
+      select: { composedDesigns: true, userId: true, organizationId: true },
     });
     const cachedDesigns = (record?.composedDesigns as unknown as Record<string, ComposedDesign> | null) ?? {};
     if (cacheKey in cachedDesigns) {
@@ -603,7 +667,29 @@ export class AiOrchestrator {
       infographicId,
     );
 
+    // US-PAY-118 AC4: one ledger row per layerize call. A success is keyed on the variation (the cache stops a second
+    // paid call); a failed call is its own attempt, so a retry is recorded again. Cost only when a result came back.
+    const recordMakeEditable = (ok: boolean) => record?.userId
+      ? this.ledger.record({
+        userId: record.userId,
+        organizationId: record.organizationId ?? null,
+        designId: infographicId,
+        source: 'make-editable',
+        actionId: 'make-editable',
+        provider: 'ideogram',
+        model: 'layerize-text',
+        outcome: ok ? 'ok' : 'failed',
+        providerCalled: true,
+        credits: CREDIT_COSTS['make-editable'],
+        providerCostUsd: ok ? LAYERIZE_COST_PER_IMAGE : 0,
+        latencyMs: elapsed(t0),
+        infographicId,
+        idempotencyKey: ok ? `${infographicId}:${cacheKey}` : `${infographicId}:${cacheKey}:failed:${t0}`,
+      }).then(() => undefined)
+      : Promise.resolve();
+
     if (!extractionResult) {
+      await recordMakeEditable(false);
       // Provider failed — degrade to usable flat design (AC6).
       // Background retains baked-in text; no overlay elements are emitted.
       logGen({ generationId: infographicId, event: 'edit:extract:degraded', durationMs: elapsed(t0) }, 'warn');
@@ -619,6 +705,7 @@ export class AiOrchestrator {
     }
 
     const { backgroundUrl: providerBackgroundUrl, blocks } = extractionResult;
+    await recordMakeEditable(true);
 
     // US-INFRA-002 AC3/AC5 — the erased-text background is a provider URL like any other, and it
     // is the asset the editor renders on every open. Re-host it before the cache write, so the
