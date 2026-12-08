@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Optional, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
@@ -8,6 +8,7 @@ import { AssistantService } from './assistant.service';
 import { AssistantFeedbackService } from './assistant-feedback.service';
 import { AssistantConversationsService } from './assistant-conversations.service';
 import { SKILLS, summarizeSkill } from '@shared/skills';
+import { FairUseService, type FairUseStatus } from '../usage/fair-use.service';
 
 const queryText = (value: unknown): string | undefined => (typeof value === 'string' && value ? value.slice(0, 100) : undefined);
 
@@ -22,11 +23,22 @@ export class AssistantController {
     @Inject(AssistantService) private readonly assistant: AssistantService,
     @Inject(AssistantFeedbackService) private readonly feedback: AssistantFeedbackService,
     @Inject(AssistantConversationsService) private readonly conversations: AssistantConversationsService,
+    // Optional with a default, like AssistantService's usage services: in the app the global UsageModule's single
+    // instance is injected here and in AssistantService, so the endpoint sees the same in-flight count as the runs.
+    @Optional() @Inject(FairUseService) private readonly fairUse: FairUseService = new FairUseService(),
   ) {}
 
   private caller(req: Request) {
     const authed = req.user as AuthedUser;
     return { id: authed.id, organizationId: authed.organizationId ?? null };
+  }
+
+  /** US-PAY-121: today's free AI actions for the signed-in user — `{ limit, used, remaining, resetsAt }` (IST day). */
+  @Get('fair-use')
+  @ApiOperation({ summary: "Today's free AI action count and limit for the signed-in user" })
+  fairUseStatus(@Req() req: Request): Promise<FairUseStatus> {
+    const authed = req.user as AuthedUser;
+    return this.fairUse.status({ id: authed.id, organizationId: authed.organizationId ?? null, planTier: authed.organization?.planTier ?? null });
   }
 
   /** Skills Phase A: the built-in skills for the / menu. Action args stay on the server. */
@@ -136,7 +148,9 @@ export class AssistantController {
    */
   @Post('runs')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  // US-PAY-121: the per-USER burst limit (20 a minute, 429 `burst_limit`) lives in FairUseService. This per-IP limit is
+  // only an abuse backstop, raised so several agents behind one office IP never hit it before their own limit.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @ApiOperation({ summary: 'Run one Assistant request as a server-sent event stream' })
   async run(@Req() req: Request, @Res() res: Response, @Body() body: unknown): Promise<void> {
     const parsed = assistantRunRequestSchema.safeParse(body);
