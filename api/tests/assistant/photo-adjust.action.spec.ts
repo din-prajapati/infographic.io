@@ -191,11 +191,14 @@ describe('photo vision provider contract', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('uses GPT-4o for brokerage with the URL, capped output and no download', async () => {
+  // Contract changed in US-PAY-120 (2026-12-08): no plan uses GPT-4o any more. Every plan sees with Gemini 2.5 Flash;
+  // OpenAI (now GPT-4o mini) is only the fallback when Gemini is missing. The provider-call safety checks are unchanged.
+  it('uses GPT-4o mini as the fallback with the URL, capped output and no download', async () => {
+    delete process.env.GEMINI_API_KEY;
     modelSays('{"x":0.5,"y":0.5}');
     await new AssistantLlmService().vision(URL_OK, 'find the face', new AbortController().signal, 'brokerage');
     const [request, options] = openaiCreate.mock.calls[0];
-    expect(request.model).toBe('gpt-4o');
+    expect(request.model).toBe('gpt-4o-mini');
     expect(request.messages[0].content[1]).toEqual({ type: 'image_url', image_url: { url: URL_OK } });
     expect(request.max_completion_tokens).toBe(300);
     expect(options.signal.aborted).toBe(false);
