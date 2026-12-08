@@ -8,7 +8,7 @@ updated: 2026-12-08
 # M-PAY-06-usage-ledger-fair-use — Usage ledger & fair use
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🔲 Not Started — scope updated with the final pricing decisions 2026-12-08; story cards next
+> **Status:** 🟡 In Progress — 2/7 stories done on the branch (US-PAY-117, US-PAY-119)
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-06-usage-ledger-fair-use`
 
@@ -49,8 +49,8 @@ and the meter M-PAY-07 charges against.
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-PAY-117](../stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | M | — | 🔲 | — |
-| 1 | [US-PAY-119](../stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Turbo × 3 | M | — | 🔲 | — |
+| 1 | [US-PAY-117](../stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | M | — | ✅ Done (milestone branch) | — |
+| 1 | [US-PAY-119](../stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Turbo × 3 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-118](../stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | S | US-PAY-117, US-PAY-119 | 🔲 | — |
 | 2 | [US-PAY-120](../stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | S | US-PAY-117 | 🔲 | — |
 | 2 | [US-PAY-121](../stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | M | US-PAY-117 | 🔲 | — |
