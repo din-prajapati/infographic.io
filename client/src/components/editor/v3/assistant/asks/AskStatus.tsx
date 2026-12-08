@@ -6,7 +6,7 @@ import { useAssistantQuota } from '../../../../../hooks/useAssistantQuota';
 import { ActivityGroup, type ActivityItem, type ActivityStatus } from '../ActivityGroup';
 import { PreviewBar } from '../quick-edit/PreviewBar';
 import { askCounts, setShowAsks, textOf, useV3Asks } from './askStore';
-import { cancelBatch, closeBatch, runBatch, startBatch } from './askBatch';
+import { batchLimitLine, cancelBatch, closeBatch, runBatch, startBatch } from './askBatch';
 import { openAskMarker } from './askEntry';
 
 /**
@@ -39,12 +39,13 @@ function BatchConfirm({ count, credits }: { count: number; credits: number }) {
   </div>;
 }
 
-const ROW_STATUS: Record<string, ActivityStatus> = { waiting: 'waiting', running: 'running', done: 'done', failed: 'failed' };
+const ROW_STATUS: Record<string, ActivityStatus> = { waiting: 'waiting', running: 'running', done: 'done', failed: 'failed', limited: 'skipped' };
 function BatchActivity() {
   const batch = useV3Asks(state => state.batch)!;
   const asks = useV3Asks(state => state.asks);
   const elements = useCanvasStore(state => state.elements);
-  const finished = batch.rows.every(row => row.status === 'done' || row.status === 'failed');
+  const finished = batch.rows.every(row => row.status === 'done' || row.status === 'failed' || row.status === 'limited');
+  const limitLine = batchLimitLine(batch.rows);
   const failed = batch.rows.filter(row => row.status === 'failed').length;
   const count = batch.rows.length;
   const items: ActivityItem[] = batch.rows.map(row => {
@@ -54,7 +55,7 @@ function BatchActivity() {
     return {
       id: row.askId, status: ROW_STATUS[row.status],
       label: <>@{name} — {words}</>, labelText: `@${name} — ${words}`,
-      actions: row.status === 'done' || row.status === 'failed' ? <button type="button" onClick={() => openAskMarker(row.askId)}>Open</button> : undefined,
+      actions: row.status === 'done' || row.status === 'failed' || row.status === 'limited' ? <button type="button" onClick={() => openAskMarker(row.askId)}>Open</button> : undefined,
     };
   });
   return <div className="v3-popover v3-ask-batch">
@@ -63,5 +64,6 @@ function BatchActivity() {
       summary={finished ? `Ran ${count} ${count === 1 ? 'ask' : 'asks'}` : `Running ${count} ${count === 1 ? 'ask' : 'asks'}…`}
       problems={failed ? [{ text: `${failed} didn’t finish`, tone: 'warn' }] : []}
       items={items} label={`Run ${count} asks`} />
+    {limitLine && <p className="v3-ask-batch-limit" role="status"><strong>Daily limit reached · resets at midnight IST</strong> {limitLine}</p>}
   </div>;
 }

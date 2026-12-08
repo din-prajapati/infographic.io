@@ -45,7 +45,8 @@ export type AskRequest =
   | { kind: 'only'; label: string; text: string }
   | { kind: 'style'; label: string; direction: 'bolder' | 'lighter' };
 
-export interface AskBatchRow { askId: string; status: 'waiting' | 'running' | 'done' | 'failed' }
+/** US-PAY-122: `limited` = refused by today's free-action limit; the ask stays on the design to run after the reset. */
+export interface AskBatchRow { askId: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'limited' }
 interface AskState {
   designId: string | null;
   asks: Ask[];
