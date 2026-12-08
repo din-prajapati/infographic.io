@@ -20,9 +20,32 @@ export const LLM_MODELS: Record<string, LLMModelConfig> = {
   'gemini-2.5-flash': {
     name: 'Gemini 2.5 Flash',
     costPerRequest: 0.0006,
-    description: 'Google Gemini 2.5 Flash — FREE and SOLO tiers',
+    description: 'Google Gemini 2.5 Flash — FREE and SOLO tiers; every plan\'s Assistant text model (US-PAY-120)',
+  },
+  'gpt-4o-mini': {
+    name: 'GPT-4o mini',
+    costPerRequest: 0.0003,
+    description: 'OpenAI GPT-4o mini — Assistant fallback when Gemini is missing or unavailable (US-PAY-120)',
   },
 };
+
+/**
+ * US-PAY-120 — per-token list rates, USD per million tokens, for the usage ledger's token-based cost.
+ * Source: provider price pages (Gemini 2.5 Flash paid tier; OpenAI API pricing), checked 2026-12-08. Update here when
+ * a provider changes prices; the ledger's cost alerts (US-PAY-123) show when a rate is off.
+ */
+export const LLM_TOKEN_RATES: Record<string, { inputPerMillion: number; outputPerMillion: number }> = {
+  'gemini-2.5-flash': { inputPerMillion: 0.30, outputPerMillion: 2.50 },
+  'gpt-4o-mini': { inputPerMillion: 0.15, outputPerMillion: 0.60 },
+  'gpt-4o': { inputPerMillion: 2.50, outputPerMillion: 10.00 },
+};
+
+/** Cost of one call from its token counts, or null when the model has no rate or the counts are missing. */
+export function tokenCostUsd(model: string, inputTokens?: number, outputTokens?: number): number | null {
+  const rate = LLM_TOKEN_RATES[model];
+  if (!rate || !Number.isFinite(inputTokens) || !Number.isFinite(outputTokens)) return null;
+  return ((inputTokens as number) * rate.inputPerMillion + (outputTokens as number) * rate.outputPerMillion) / 1_000_000;
+}
 
 export const AI_MODELS: Record<string, AIModelPricing> = {
   // V2 (current production default)
