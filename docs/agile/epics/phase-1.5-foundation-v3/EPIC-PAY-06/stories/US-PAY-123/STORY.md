@@ -7,7 +7,7 @@ updated: 2026-12-08
 
 # Story Card — US-PAY-123
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (milestone branch) — awaiting the M-PAY-06 milestone PR
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-06-usage-ledger-fair-use](../../milestones/M-PAY-06-usage-ledger-fair-use.md)
@@ -27,24 +27,24 @@ updated: 2026-12-08
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** `GET /api/v1/usage/costs?from=YYYY-MM-DD&to=YYYY-MM-DD&groupBy=day|tier|action|plan`
+- [x] **AC1 [happy-path]:** `GET /api/v1/usage/costs?from=YYYY-MM-DD&to=YYYY-MM-DD&groupBy=day|tier|action|plan`
       (new `UsageCostsController` in `api/src/modules/usage/`) returns, per group: `calls`, `providerCalls`,
       `credits`, `providerCostUsd`, `providerCostInr`, `costPerCreditInr` and, for `groupBy=plan`, `revenueInr`
       (plan monthly price from `PLAN_CONFIG` × active paying organizations on that plan, pro-rated to the period) and
       `marginPct`.
-- [ ] **AC2 [security]:** The endpoint is available only to user ids listed in the new env var `OPS_ADMIN_USER_IDS`
+- [x] **AC2 [security]:** The endpoint is available only to user ids listed in the new env var `OPS_ADMIN_USER_IDS`
       (comma-separated); any other signed-in user gets 404 (the route is not revealed), a signed-out caller 401.
-- [ ] **AC3 [happy-path]:** INR figures use `USD_INR_RATE` (env, default 85). Both new variables are added to
+- [x] **AC3 [happy-path]:** INR figures use `USD_INR_RATE` (env, default 85). Both new variables are added to
       `docs/agile/epics/phase-1.5-foundation-v3/EPIC-PAY-06/ENV.yaml` and `.env.example` (no real values).
-- [ ] **AC4 [happy-path]:** A daily job (`@Cron`, outside 06:00–09:00 PT) in `api/src/modules/usage/cost-alerts.service.ts`
+- [x] **AC4 [happy-path]:** A daily job (`@Cron`, outside 06:00–09:00 PT) in `api/src/modules/usage/cost-alerts.service.ts`
       evaluates the trailing 7 days and raises an alert when: any tier's `costPerCreditInr` > 2.30 (revised 2026-12-08
       with Standard on V4 Default, expected ~₹2.00); the average cost of
       free Assistant calls (`credits = 0`, `providerCalled = true`) > ₹0.15; any paid plan's `marginPct` < 80.
-- [ ] **AC5 [happy-path]:** Each alert is one structured `warn` log (`msg: 'cost_alert'`, `alert`, `group`, `value`,
+- [x] **AC5 [happy-path]:** Each alert is one structured `warn` log (`msg: 'cost_alert'`, `alert`, `group`, `value`,
       `threshold`) and one `Sentry.captureMessage` at warning level; no alert when every value is within threshold.
-- [ ] **AC6 [edge-case]:** Groups with no rows return zeros, not errors; a plan with no paying organizations returns
+- [x] **AC6 [edge-case]:** Groups with no rows return zeros, not errors; a plan with no paying organizations returns
       `revenueInr: 0` and `marginPct: null` and raises no margin alert.
-- [ ] **AC7 [security]:** Responses and alert logs contain ids, amounts and group names only — no user emails, prompts
+- [x] **AC7 [security]:** Responses and alert logs contain ids, amounts and group names only — no user emails, prompts
       or listing facts.
 
 ---
@@ -99,27 +99,33 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-123-01 | Unit | P0 | Given ledger rows across two tiers, `groupBy=tier` returns credits, cost and cost per credit per tier | 🔲 | |
-| TC-PAY-123-02 | Unit | P0 | Given a non-admin user, the endpoint returns 404; an admin gets 200 | 🔲 | |
-| TC-PAY-123-03 | Unit | P0 | Given standard-tier cost of ₹2.40 per credit over 7 days, the job logs one `cost_alert` and calls Sentry once | 🔲 | |
-| TC-PAY-123-04 | Unit | P0 | Given all values within thresholds, no alert is raised | 🔲 | |
-| TC-PAY-123-05 | Unit | P1 | Given a plan with no paying organizations, `marginPct` is null and no margin alert fires | 🔲 | |
-| TC-PAY-123-06 | Unit | P1 | Given free-call average ₹0.20, the free-action alert fires | 🔲 | |
+| TC-PAY-123-01 | Unit | P0 | Given ledger rows across two tiers, `groupBy=tier` returns credits, cost and cost per credit per tier | ✅ | |
+| TC-PAY-123-02 | Unit | P0 | Given a non-admin user, the endpoint returns 404; an admin gets 200 | ✅ | |
+| TC-PAY-123-03 | Unit | P0 | Given standard-tier cost of ₹2.40 per credit over 7 days, the job logs one `cost_alert` and calls Sentry once | ✅ | |
+| TC-PAY-123-04 | Unit | P0 | Given all values within thresholds, no alert is raised | ✅ | |
+| TC-PAY-123-05 | Unit | P1 | Given a plan with no paying organizations, `marginPct` is null and no margin alert fires | ✅ | |
+| TC-PAY-123-06 | Unit | P1 | Given free-call average ₹0.20, the free-action alert fires | ✅ | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded
+- [x] Gate 1 passes
 - [ ] Gate 4 passes (backend)
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] [TASKS.md](./TASKS.md) task list fully checked
+- [x] STORY.md status updated to ✅ Done
 
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-08 — US-PAY-123 implementation complete (pre-PR)
+- **Files touched:** `api/src/modules/usage/usage-costs.service.ts`, `usage-costs.controller.ts`, `cost-alerts.service.ts`, `usage.module.ts`, `api/src/config/env.validation.ts`, `docs/agile/epics/phase-1.5-foundation-v3/EPIC-PAY-06/ENV.yaml`, `.env.example`, `api/tests/usage/usage-costs.service.spec.ts`, `cost-alerts.service.spec.ts`, `usage-costs.controller.spec.ts`
+- **ACs covered:** AC1, AC2, AC3, AC4, AC5, AC6, AC7 (all covered by unit tests)
+- **Commits:** 6 on branch `feat/pay/us-pay-123-cost-monitoring`
+- **Notes:** Revenue for `groupBy=plan` is computed as `PLAN_CONFIG[tier].price × activePayingOrgCount × (numDays / 30)`. "Active paying" means `activeSubscriptionId IS NOT NULL AND UPPER(planTier) != 'FREE'`. Organization.planTier can be mixed-case in the DB (lowercase default 'free' from Prisma schema; uppercase 'SOLO'/'TEAM' set by webhook). All SQL normalises via `UPPER()` to match PLAN_CONFIG keys. The cron runs at `43 11 * * *` (11:43 UTC = 03:43 AM Pacific Standard, safely outside 06:00–09:00 Pacific). Gate 4 (integration) deferred to `/test-story`.
 
 ---
 
