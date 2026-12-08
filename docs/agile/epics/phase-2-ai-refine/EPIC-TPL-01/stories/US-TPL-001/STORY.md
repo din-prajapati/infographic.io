@@ -15,6 +15,7 @@ updated: 2026-12-08
 > **Size:** S
 > **Created:** 2026-12-08 | **Closed:** —
 
+> **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screen 3 (before / after). Match its layout and copy; colours come from the existing theme tokens, not the mockup's literals.
 ---
 
 ## Story

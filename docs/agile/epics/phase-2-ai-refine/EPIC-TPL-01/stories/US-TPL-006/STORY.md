@@ -17,6 +17,7 @@ updated: 2026-12-08
 > **Blocked by:** US-TPL-004
 > **Supersedes (first slice):** [EPIC-AI-09](../../../../phase-4-backlog/EPIC-AI-09/EPIC.md) — sample template format expansion. Follow its constraints section (canvasDesign shape, tag rules).
 
+> **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screens 2, 4 and 7 (gallery cards, V3 panel, WhatsApp templates). Match its layout and copy; colours come from the existing theme tokens, not the mockup's literals.
 ---
 
 ## Story

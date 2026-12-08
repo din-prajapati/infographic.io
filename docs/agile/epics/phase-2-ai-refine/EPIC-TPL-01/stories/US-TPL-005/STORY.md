@@ -17,6 +17,7 @@ updated: 2026-12-08
 > **Blocked by:** US-TPL-003, US-TPL-004
 > **Related:** US-KIT-006 (compliance layer) builds on the compliance slot defined here.
 
+> **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screens 5–6 (market wording, Export review warning). Match its layout and copy; colours come from the existing theme tokens, not the mockup's literals.
 ---
 
 ## Story
@@ -34,7 +35,7 @@ updated: 2026-12-08
 - [ ] **AC3 [happy-path]:** `property.intent` text uses `MARKETS[market].listingWords` (`client/src/lib/v3ListingWorkflow.ts`): sale/rent words and the rent period ("/ month", "/ year" for AE annual rent, "pcm" for GB).
 - [ ] **AC4 [happy-path]:** Price, area and rooms on templates already go through `formatPriceForLocale` / `formatAreaForLocale` / `formatRoomsForLocale`; the market's locale is passed in, so a GB template reads "£750K · 3 BED · 1,200 sq ft" and an EU one "€450K · 3 BED · 110 m²".
 - [ ] **AC5 [regression]:** Designs saved before this story keep their text exactly (no re-binding on open); only new binds and explicit "apply facts" use the market wording. `npm run test:unit` listingBindings specs pass with new market cases.
-- [ ] **AC6 [edge-case]:** The Export review (US-EDIT-021) warns, not blocks, when the market's `compliance.required` is true and the licence is empty: "Add your {idLabel} number before sharing".
+- [ ] **AC6 [edge-case]:** The Export review (US-EDIT-021) warns, not blocks, when the market's `compliance.required` is true and the licence is empty: "Add your {idLabel} number — agents in {Market} usually show it on listing marketing." with an "Add in Agent →" link to the Agent panel and the line "You can still download." It is a separate box from the existing blocking findings and never disables "Download PNG".
 
 ---
 
