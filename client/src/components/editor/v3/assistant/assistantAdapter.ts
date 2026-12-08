@@ -10,7 +10,7 @@ export type AssistantPart =
   | { type: 'text'; text: string }
   | { type: 'question'; text: string; options?: string[]; actionId?: AssistantActionId; args?: Record<string, unknown> }
   | { type: 'handover'; text: string; actionId?: AssistantActionId }
-  | { type: 'error'; code: string; message: string }
+  | { type: 'error'; code: string; message: string; resetsAt?: string; retryAfterSeconds?: number }
   /** The server's record of this run (M-EDIT-10). Moved into message metadata; never rendered. */
   | { type: 'run'; runId: string; messageId?: string }
   | { type: 'tool-call'; toolCallId: string; toolName: AssistantActionId; args: Record<string, never>; argsText: string; result: unknown };
@@ -19,6 +19,10 @@ export const ASSISTANT_MESSAGES = {
   unavailable: "This isn't available yet",
   signIn: 'Your session has ended. Sign in again to use the Assistant.',
   rateLimited: 'Too many requests — try again in a minute',
+  /** AC6 (US-PAY-122): burst limit — neutral grey, never daily-limit copy. */
+  burstLimit: 'Too many requests — try again in a moment',
+  /** AC1 (US-PAY-122): daily limit — exact approved copy. */
+  dailyLimit: 'Daily limit reached · resets at midnight IST',
   network: "Connection lost. Your message is back in the box — send it when you're online.",
   unreadable: 'The Assistant sent a reply this editor could not read.',
   endedEarly: 'The reply stopped before it finished. Try again.',
@@ -53,7 +57,9 @@ class PartsBuilder {
     this.set('question', { type: 'question', text, ...(options?.length ? { options: [...options] } : {}), ...(source?.actionId ? { actionId: source.actionId, args: { ...source.args } } : {}) });
   }
   handover(text: string, actionId?: AssistantActionId) { this.set('handover', { type: 'handover', text, ...(actionId ? { actionId } : {}) }); }
-  error(code: string, message: string) { this.set('error', { type: 'error', code, message }); }
+  error(code: string, message: string, extra?: { resetsAt?: string; retryAfterSeconds?: number }) {
+    this.set('error', { type: 'error', code, message, ...extra });
+  }
   run(runId: string, messageId?: string) { this.set('run', { type: 'run', runId, ...(messageId ? { messageId } : {}) }); }
   result(actionId: AssistantActionId, data: unknown) {
     const toolCallId = newId(`result-${actionId}`);
@@ -106,8 +112,21 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
     return;
   }
   if (!response.ok || !response.body) {
-    const { code, message } = response.ok ? { code: 'http', message: ASSISTANT_MESSAGES.failed } : httpError(response.status);
-    parts.error(code, message);
+    if (response.status === 429) {
+      // Try to read a typed body; mocked responses in tests may have no .json() — guard accordingly.
+      let parsed: { code?: string; resetsAt?: string; retryAfterSeconds?: number } | null = null;
+      try { parsed = typeof response.json === 'function' ? await response.json() : null; } catch { /* ignore */ }
+      if (parsed?.code === 'daily_limit' && typeof parsed.resetsAt === 'string') {
+        parts.error('daily_limit', ASSISTANT_MESSAGES.dailyLimit, { resetsAt: parsed.resetsAt });
+      } else if (parsed?.code === 'burst_limit' && typeof parsed.retryAfterSeconds === 'number') {
+        parts.error('burst_limit', ASSISTANT_MESSAGES.burstLimit, { retryAfterSeconds: parsed.retryAfterSeconds });
+      } else {
+        parts.error('rate_limited', ASSISTANT_MESSAGES.rateLimited);
+      }
+    } else {
+      const { code, message } = response.ok ? { code: 'http', message: ASSISTANT_MESSAGES.failed } : httpError(response.status);
+      parts.error(code, message);
+    }
     yield parts.snapshot();
     return;
   }
