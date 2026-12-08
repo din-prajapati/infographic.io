@@ -129,7 +129,7 @@ type Outcome = 'ok' | 'question' | 'refused' | 'handover' | 'unsupported' | 'una
 interface RunState {
   outcome: Outcome; actionId?: AssistantActionId; credits?: number; modelCalls?: number;
   /** US-PAY-120: token usage reported by the model calls, summed over the run. */
-  usage?: { reports: number; inputTokens: number; outputTokens: number; costUsd: number; provider?: string; model?: string };
+  usage?: { reports: number; counted: number; inputTokens: number; outputTokens: number; costUsd: number; provider?: string; model?: string };
 }
 
 /** US-PAY-120: where each LLM method takes its optional usage sink (after planTier). */
@@ -194,7 +194,7 @@ export class AssistantService {
     // US-PAY-120: each call reports its tokens here; cost is tokens × rates, or the per-call estimate when a provider
     // returned no counts (logged as llm_usage_missing, ids only).
     const sink = (u: LlmUsage) => {
-      const usage = state.usage ??= { reports: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+      const usage = state.usage ??= { reports: 0, counted: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
       usage.reports += 1;
       usage.provider = u.provider;
       usage.model = u.model;
@@ -204,6 +204,7 @@ export class AssistantService {
         logger.warn(JSON.stringify({ msg: 'llm_usage_missing', model: u.model }));
         return;
       }
+      usage.counted += 1;
       usage.inputTokens += u.inputTokens as number;
       usage.outputTokens += u.outputTokens as number;
       usage.costUsd += exact;
@@ -248,8 +249,9 @@ export class AssistantService {
       providerCalled: calls > 0,
       credits: state.credits ?? 0,
       providerCostUsd: (usage?.costUsd ?? 0) + unreported * estimate,
-      inputTokens: usage && usage.reports > 0 ? usage.inputTokens : null,
-      outputTokens: usage && usage.reports > 0 ? usage.outputTokens : null,
+      // Unknown, not zero, when no call returned token counts.
+      inputTokens: usage && usage.counted > 0 ? usage.inputTokens : null,
+      outputTokens: usage && usage.counted > 0 ? usage.outputTokens : null,
       latencyMs,
       runId,
       idempotencyKey: body.idempotencyKey,
