@@ -2,7 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { creditsLabel, designsWorth } from '@shared/credits';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
-import { useAssistantQuota } from '../../../../../hooks/useAssistantQuota';
+import { usePaidGate } from '../../../../../hooks/useAssistantQuota';
 import { ActivityGroup, type ActivityItem, type ActivityStatus } from '../ActivityGroup';
 import { PreviewBar } from '../quick-edit/PreviewBar';
 import { askCounts, setShowAsks, textOf, useV3Asks } from './askStore';
@@ -30,11 +30,11 @@ export function AskStatus() {
 }
 
 function BatchConfirm({ count, credits }: { count: number; credits: number }) {
-  const quota = useAssistantQuota();
-  const blocked = !!quota && !quota.unlimited && !quota.stale && quota.remaining === 0;
+  // US-PAY-129: the batch is blocked when the balance can't cover the whole batch (or after a 402).
+  const gate = usePaidGate(credits);
   return <div className="v3-popover v3-ask-batch">
     <PreviewBar title={`Run ${count} ${count === 1 ? 'ask' : 'asks'}`} style={{ position: 'static' }}
-      state={{ kind: 'confirm', cost: `${creditsLabel(credits)} in total`, detail: 'Each ask runs and is charged on its own', worth: designsWorth(credits), runLabel: 'Run', blocked, onRun: () => void runBatch() }}
+      state={{ kind: 'confirm', cost: `${creditsLabel(credits)} in total`, detail: 'Each ask runs and is charged on its own', worth: designsWorth(credits), runLabel: 'Run', ...gate, balanceAfter: undefined, onRun: () => void runBatch() }}
       onPrevious={() => {}} onNext={() => {}} onKeep={() => {}} onDiscard={cancelBatch} />
   </div>;
 }

@@ -53,7 +53,7 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 | 2 | [US-PAY-130](../stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | M | US-PAY-125 | 🔲 | — |
 | 3 | [US-PAY-127](../stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](../stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | M | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-129](../stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | S | US-PAY-126 | 🔲 | — |
+| 4 | [US-PAY-129](../stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | S | US-PAY-126 | ✅ | — |
 | 4 | [US-PAY-131](../stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | S | US-PAY-125, US-PAY-130 | 🔲 | — |
 
 > **Decided with the split (2026-12-09):** one credit pool per organization (Team / Agency seats share it) in a new

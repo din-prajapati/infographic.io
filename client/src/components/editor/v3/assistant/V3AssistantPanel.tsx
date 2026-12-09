@@ -9,10 +9,10 @@ import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ASSISTANT_ACTION_IDS, type AssistantActionId, type AssistantMention } from '@shared/assistant';
+import { ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS, type AssistantActionId, type AssistantMention } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
-import { invalidateAssistantQuota, useAssistantQuota } from '../../../../hooks/useAssistantQuota';
+import { creditsLeftLabel, invalidateCredits, notifyOutOfCredits, useCredits, usePaidGate } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRequestInfo, type AssistantRunConfigCustom } from './assistantAdapter';
 import { elementSummary, getAssistantContext } from './assistantContext';
 import { SKILLS } from '@shared/skills';
@@ -20,7 +20,6 @@ import { ASSISTANT_MENTION_MAX } from '@shared/assistant';
 import { canAddMention, defaultRole, FACTS_LABEL, insertMention, MENTION_SEARCH_HINT, MENTION_SECTIONS, mentionOptions, mentionQueryAt, mentionSection, ROLE_LABELS, type MentionOption } from './mentions';
 import { AssistantText } from './AssistantText';
 import { SkillsMenu, type SkillEntry, type SkillsTab } from './SkillsMenu';
-import { ALLOWANCE_USED_UP } from './quick-edit/PreviewBar';
 import { favouriteSkills, noteSkillUsed, recentSkills, toggleFavouriteSkill } from './skillPrefs';
 import { ResultCard } from './ResultCard';
 import { AssistantIcon } from './AssistantIcon';
@@ -42,6 +41,9 @@ import { keepCandidate } from '../../../../lib/v3AssistantApply';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from './quickEditEvents';
 import { useFairUse, notifyDailyLimit, notifyBurstLimit } from './useFairUse';
 import './v3-assistant.css';
+
+/** US-PAY-129: the cheapest paid Assistant action — a balance below it can pay for nothing in the panel. */
+const CHEAPEST_PAID_ACTION = Math.min(...Object.values(ASSISTANT_CREDITS).filter(credits => credits > 0));
 
 export interface V3AssistantPanelProps {
   designId?: string | null;
@@ -464,9 +466,11 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
       // AC3 (US-PAY-122): notify fair-use state so all surfaces update atomically.
       if (error?.code === 'daily_limit' && error.resetsAt) notifyDailyLimit(error.resetsAt);
       if (error?.code === 'burst_limit' && error.retryAfterSeconds !== undefined) notifyBurstLimit(error.retryAfterSeconds);
+      // US-PAY-129 AC3: a 402 puts every paid surface into "Out of credits · refills on <date>".
+      if (error?.code === 'out_of_credits' && error.resetsAt) notifyOutOfCredits(error.resetsAt);
       // AC3: a completed paid run refreshes the allowance from the server; free runs leave it alone.
       const ranPaid = parts.some(part => part.type === 'tool-call' && isPaidAction(part.toolName));
-      if (!aborted && !error && ranPaid) void invalidateAssistantQuota(queryClientRef.current).catch(() => {});
+      if (!aborted && !error && ranPaid) void invalidateCredits(queryClientRef.current).catch(() => {});
       const composer = runtimeRef.current?.thread.composer;
       if (!aborted && (!error || !KEEP_REQUEST.has(error.code)) || !composer || composer.getState().text) return;
       const lastUser = [...options.messages].reverse().find(message => message.role === 'user');
@@ -528,11 +532,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const conversations = useV3Assistant(state => state.conversations);
   const activeId = useV3Assistant(state => state.activeId);
   const thread = useThreadState(runtime);
-  const quota = useAssistantQuota();
+  const credits = useCredits();
   // AC4 (US-PAY-122): reads /api/v1/assistant/fair-use on mount; remaining=0 starts in limit state.
   const fairUse = useFairUse();
-  // Only a settled server answer of 0 blocks paid actions; a refetch in flight unblocks them (AC5).
-  const outOfCredits = quota?.remaining === 0 && !quota.stale;
+  // US-PAY-129: paid actions are blocked after a 402, or when a settled balance can't cover the cheapest one; a refetch
+  // in flight or an unknown balance blocks nothing (the server still refuses).
+  const paidGate = usePaidGate(CHEAPEST_PAID_ACTION);
+  const outOfCredits = paidGate.blocked;
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const [pending, setPending] = useState<Starter | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -992,13 +998,13 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'AI Assistant'}</span></h2>
-      {/* US-EDIT-058 AC8: the server counts AI designs until the credits migration, so the pill says designs. */}
-      {quota && <span className="v3-assistant-quota">{quota.unlimited ? 'Unlimited AI designs' : `${quota.remaining} of ${quota.limit} AI designs left`}</span>}
+      {/* US-PAY-129 AC1: the balance in credits, with designs' worth. */}
+      {credits && <span className="v3-assistant-quota">{creditsLeftLabel(credits)}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="History" title="History" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'chat' : 'history')}><History aria-hidden="true" /></button>
       <button type="button" className="v3-assistant-icon" aria-label="Close Assistant" title="Collapse" onClick={collapse}><PanelRightClose aria-hidden="true" /></button>
     </header>
-    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">No AI designs left · See plans</Link>}
+    {outOfCredits && <Link href="/pricing" className="v3-assistant-plans">{paidGate.blockedLabel} · See plans</Link>}
     <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     {view === 'history' ? <nav className="v3-assistant-history" aria-label="Conversations">
       <div className="v3-assistant-history-top">
@@ -1076,7 +1082,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       {fixesOpen && !home && <ExportCheckCard onOpenListing={() => actions['open-listing']()} defaultExpanded />}
       {linkedSlot && showSelection && selected?.type === 'text' && <button type="button" className="v3-assistant-linked-link" onClick={() => actions['open-listing']()}>Change the {linkedLabel.toLowerCase()} in Listing →</button>}
       {sendBlocked && sendPaid && draft.trim() && creditsDismissed !== draft && <div className="v3-assistant-credits" role="alert">
-        <p><strong>{ALLOWANCE_USED_UP}</strong></p>
+        <p><strong>{paidGate.blockedLabel}</strong></p>
         <p>This costs {sendCost}. Free actions still work. Your request is saved.</p>
         <div><Link href="/pricing" className="v3-assistant-credits-plans">See plans</Link><button type="button" onClick={() => setCreditsDismissed(draft)}>Not now</button></div>
       </div>}

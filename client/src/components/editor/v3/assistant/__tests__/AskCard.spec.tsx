@@ -10,7 +10,7 @@ import { ASSISTANT_CREDITS } from '@shared/assistant';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3ElementPreview } from '../../../../../hooks/useV3ElementPreview';
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
-import { ASSISTANT_QUOTA_KEY } from '../../../../../hooks/useAssistantQuota';
+import { CREDITS_KEY } from '../../../../../hooks/useAssistantQuota';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { getAsk, resetAsks, setAskDesign, useV3Asks } from '../asks/askStore';
 import { setAskTransport } from '../asks/askSync';
@@ -200,12 +200,12 @@ describe('ask card', () => {
 
   it('AC9: a paid request shows the confirm (cost only) and sends nothing until Run; Cancel sends nothing', async () => {
     table['rewrite-text'] = 5;
-    client.setQueryData(ASSISTANT_QUOTA_KEY, { remaining: 12, limit: 50 });
+    // Contract change (US-PAY-129 AC2): the confirm reads the credit balance and shows the balance after the action.
+    client.setQueryData(CREDITS_KEY, { remaining: 12, granted: 50, used: 38, cycleEnd: '2026-12-20T06:00:00.000Z' });
     await click(btn('Shorter'));
     expect(runs()).toHaveLength(0);
     const bar = card()!.querySelector('.v3-preview-bar')!;
-    expect(bar.textContent).toContain('Uses 5 credits');
-    expect(bar.textContent).not.toMatch(/left|balance/i);
+    expect(bar.textContent).toContain('Uses 5 · 7 left');
     await click(Array.from(bar.querySelectorAll('button')).find(b => b.getAttribute('aria-label') === 'Cancel'));
     expect(card()!.querySelector('.v3-preview-bar')).toBeNull();
     expect(runs()).toHaveLength(0);

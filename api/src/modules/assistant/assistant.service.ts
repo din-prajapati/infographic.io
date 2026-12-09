@@ -193,10 +193,15 @@ export class AssistantService {
 
   /** US-PAY-121: a run is free unless the action it asks for is priced in credits. A typed message is free. */
   private isFreeRun(body: AssistantRunRequest): boolean {
+    return this.runCredits(body) === 0;
+  }
+
+  /** The credits the requested action costs (0 for a typed message or a free action). */
+  private runCredits(body: AssistantRunRequest): number {
     const actionId = body.request.kind === 'action' ? body.request.actionId
       : body.request.kind === 'skill' ? getSkill(body.request.skillId)?.action.actionId
         : undefined;
-    return !actionId || (ASSISTANT_CREDITS[actionId as AssistantActionId] ?? 0) === 0;
+    return actionId ? ASSISTANT_CREDITS[actionId as AssistantActionId] ?? 0 : 0;
   }
 
   /** US-PAY-117: the run's view of the model — every call through it is counted in `state.modelCalls`. */
@@ -285,7 +290,19 @@ export class AssistantService {
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const context = await this.loadContext(user, parsed.data);
     // US-PAY-121: fair use is checked after ownership (404 first) and before any model call; 429 is a plain HTTP error.
-    const release = await this.fairUse.admit(user, this.isFreeRun(parsed.data));
+    const releaseFairUse = await this.fairUse.admit(user, this.isFreeRun(parsed.data));
+    // US-PAY-129 AC3: a paid action the balance can't cover is refused with 402 out_of_credits before any model call.
+    let releaseCredits: () => void = () => undefined;
+    const cost = this.runCredits(parsed.data);
+    if (cost > 0 && user.organizationId) {
+      try {
+        releaseCredits = await this.credits.assertCanSpend(user.organizationId, cost);
+      } catch (err) {
+        releaseFairUse();
+        throw err;
+      }
+    }
+    const release = () => { releaseCredits(); releaseFairUse(); };
     const runId = await this.startRun(user, parsed.data, context);
     return this.stream(user, parsed.data, context, signal, runId, release);
   }

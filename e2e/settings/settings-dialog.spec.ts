@@ -71,7 +71,8 @@ test.describe('opening, routing and closing', () => {
     await expect(tabs(page).getByRole('button', { name: 'Account' })).toHaveAttribute('aria-current', 'page');
     await page.goto('/usage');
     await expect(page).toHaveURL(/\/listings#settings\/usage$/);
-    await expect(dialog(page).getByRole('progressbar', { name: 'Design credits used' })).toBeVisible();
+    // Contract change (US-PAY-129 AC4): one credits meter replaces the design and editable meters.
+    await expect(dialog(page).getByRole('progressbar', { name: 'Credits used' })).toBeVisible();
   });
 });
 
@@ -190,16 +191,17 @@ test.describe('Account tab', () => {
 });
 
 test.describe('Usage, Billing, Team, Appearance, Privacy', () => {
-  test('Usage is simple: two credit meters with the reset date, six months of history, export — no model names or AI cost', async ({ page }) => {
+  // Contract change (US-PAY-129 AC4): one credits meter (granted, used, left in designs) and the refill date from the
+  // organization's cycle replace the design and editable meters and the calendar-month reset.
+  test('Usage is simple: the credits meter with the refill date, six months of history, export — no model names or AI cost', async ({ page }) => {
     await mockWorkspace(page, { plan: SOLO });
     await page.goto('/listings#settings/usage');
-    await expect(dialog(page).getByRole('progressbar', { name: 'Design credits used' })).toHaveAttribute('aria-valuenow', '42');
-    await expect(dialog(page).locator('[data-setting-id="design-credits"]')).toContainText('42 of 50 used');
-    await expect(dialog(page).locator('[data-setting-id="editable-credits"]')).toContainText('3 of 20 used');
-    // The server counts per calendar month, so the reset is the 1st of next month (not the subscription renewal date).
-    const next = await page.evaluate(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); });
-    await expect(dialog(page).getByText(`Credits reset on ${next}.`)).toBeVisible();
-    await expect(dialog(page).getByRole('status').filter({ hasText: 'You’ve used 42 of 50 design credits this month.' })).toBeVisible();
+    await expect(dialog(page).getByRole('progressbar', { name: 'Credits used' })).toHaveAttribute('aria-valuenow', '420');
+    await expect(dialog(page).locator('[data-setting-id="credits"]')).toContainText('420 of 500 used');
+    await expect(dialog(page).locator('[data-setting-id="credits"]')).toContainText('80 credits left · ≈ 8 designs');
+    await expect(dialog(page).locator('[data-setting-id="editable-credits"]')).toHaveCount(0);
+    await expect(dialog(page).getByText('Credits refill on 17 Dec.')).toBeVisible();
+    await expect(dialog(page).getByRole('status').filter({ hasText: 'You’ve used 420 of 500 credits this cycle.' })).toBeVisible();
     await expect(dialog(page).getByRole('list', { name: 'Designs generated per month' }).getByRole('listitem')).toHaveCount(2);
     await expect(dialog(page).locator('.st-table')).toHaveCount(0);
     await expect(dialog(page)).not.toContainText(/ideogram|\$0\./i);

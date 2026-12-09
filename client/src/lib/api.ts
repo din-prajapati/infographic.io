@@ -387,6 +387,17 @@ export const generationsApi = {
   /** US-PAY-128: each quality tier on sale for the signed-in organization — in the plan, or trials left. */
   getQualityAccess: () =>
     apiRequest<{ tiers: import('@shared/quality').QualityTierAccess[] }>(getApiUrl('/usage/quality')),
+  /** US-PAY-129: the organization's credit balance for the current cycle. */
+  getCredits: () =>
+    apiRequest<{
+      organizationId: string;
+      planTier: string;
+      granted: number;
+      used: number;
+      remaining: number;
+      cycleStart: string;
+      cycleEnd: string;
+    }>(getApiUrl('/usage/credits')),
   getUsageQuota: () =>
     apiRequest<{
       organizationId: string | null;
