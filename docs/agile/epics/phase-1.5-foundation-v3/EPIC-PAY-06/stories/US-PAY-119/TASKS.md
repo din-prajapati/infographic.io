@@ -107,17 +107,22 @@ feat(pay): T{n} <summary> — M-PAY-06
 
 ---
 
-## File-to-Task Mapping
+## File → Task Map
 
-| File | Task(s) | AC(s) |
-|------|---------|-------|
-| `shared/quality.ts` | T1 | AC1 |
-| `api/src/config/quality-tiers.config.ts` | T2 | AC2 |
-| `api/src/modules/infographics/dto/generate-from-chat.dto.ts` | T3 | AC3, AC4, AC5 |
-| `api/src/modules/infographics/services/generations.service.ts` | T4 | AC3, AC4, AC5 |
-| `client/src/lib/aiGenerationSettings.ts, client/src/components/ai-chat/AIChatIconBar.tsx` | T5 | AC6 |
-| `client/src/lib/api.ts, client/src/lib/modelLabels.ts` | T6 | AC7 |
-| `api/tests/infographics/*.spec.ts, client picker spec, ai-generation mocked e2e` | T7 | AC1–AC7 |
+| File | Task(s) | AC(s) | Notes |
+|------|---------|-------|-------|
+| `shared/quality.ts` | T1 | AC1 | new |
+| `api/src/config/quality-tiers.config.ts` | T2, T8 | AC2 | new; T8 Standard → V4 Default |
+| `api/src/modules/infographics/dto/generate-from-chat.dto.ts` | T3 | AC3–AC5 |  |
+| `api/src/modules/infographics/services/generations.service.ts` | T4 | AC3–AC5 |  |
+| `client/src/lib/aiGenerationSettings.ts` | T5 | AC6 |  |
+| `client/src/components/ai-chat/AIChatIconBar.tsx` | T5 | AC6 |  |
+| `client/src/components/ai-chat/AIChatInputField.tsx` | T5 | AC6 | prop rename |
+| `client/src/components/ai-chat/AIChatBox.tsx` | T5 | AC6 | sends `quality` |
+| `client/src/lib/api.ts` | T6 | AC7 |  |
+| `client/src/components/editor/legacy/RightSidebar.tsx` | T6 | AC7 | one line: `quality` instead of a model |
+| `api/tests/infographics/quality-tiers.spec.ts` | T7 | AC1–AC5 | new |
+| `client/src/components/ai-chat/__tests__/QualityPicker.spec.tsx` | T7 | AC6, AC7 | new |
 
 ---
 

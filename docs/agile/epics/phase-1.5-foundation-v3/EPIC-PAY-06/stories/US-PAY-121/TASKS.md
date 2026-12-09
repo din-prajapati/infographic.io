@@ -87,15 +87,20 @@ feat(pay): T{n} <summary> — M-PAY-06
 
 ---
 
-## File-to-Task Mapping
+## File → Task Map
 
-| File | Task(s) | AC(s) |
-|------|---------|-------|
-| `shared/credits.ts` | T1 | AC1 |
-| `api/src/modules/usage/fair-use.service.ts` | T2 | AC2, AC5, AC8 |
-| `api/src/modules/assistant/assistant.service.ts` | T3 | AC3, AC5, AC6 |
-| `api/src/modules/assistant/assistant.controller.ts (+ throttler guard, TBC)` | T4 | AC4, AC7 |
-| `api/tests/usage/fair-use.service.spec.ts, api/tests/assistant/*.spec.ts` | T5 | AC1–AC8 |
+| File | Task(s) | AC(s) | Notes |
+|------|---------|-------|-------|
+| `shared/credits.ts` | T1 | AC1 |  |
+| `api/src/modules/usage/fair-use.service.ts` | T2 | AC2, AC4, AC5, AC6, AC8 | new |
+| `api/src/modules/usage/usage.module.ts` | T2 | AC2 |  |
+| `api/src/modules/assistant/assistant.service.ts` | T3 | AC3, AC5, AC6 |  |
+| `api/src/modules/assistant/assistant.controller.ts` | T4 | AC4, AC7 |  |
+| `api/src/common/filters/http-exception.filter.ts` | T4 | AC3, AC4 | 429 details reach the client |
+| `api/tests/assistant/assistant.controller.spec.ts` | T4 | AC4 | contract change |
+| `api/tests/assistant/assistant.http.spec.ts` | T4 | AC4 | contract change |
+| `api/tests/common/http-exception-filter.spec.ts` | T4 | AC3, AC4 |  |
+| `api/tests/usage/fair-use.service.spec.ts` | T5 | AC1–AC8 | new |
 
 ---
 

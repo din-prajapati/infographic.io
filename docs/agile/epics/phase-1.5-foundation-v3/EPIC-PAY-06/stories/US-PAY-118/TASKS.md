@@ -87,15 +87,17 @@ feat(pay): T{n} <summary> — M-PAY-06
 
 ---
 
-## File-to-Task Mapping
+## File → Task Map
 
-| File | Task(s) | AC(s) |
-|------|---------|-------|
-| `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T1 | AC1, AC5, AC6, AC7 |
-| `api/src/modules/ai-generation/services/infographic.processor.ts` | T2 | AC2, AC5 |
-| `api/src/modules/infographics/services/generations.service.ts` | T3 | AC3 |
-| `api/src/modules/ai-generation/services/layer-extraction.service.ts or generations.controller.ts (TBC)` | T4 | AC4, AC7 |
-| `api/tests/ai-generation/*.spec.ts, api/tests/infographics/*.spec.ts` | T5 | AC1–AC8 |
+| File | Task(s) | AC(s) | Notes |
+|------|---------|-------|-------|
+| `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T1, T4 | AC1, AC4–AC8 |  |
+| `api/src/modules/ai-generation/services/infographic.processor.ts` | T2 | AC2, AC5 |  |
+| `api/src/modules/infographics/services/generations.service.ts` | T3 | AC3 |  |
+| `api/tests/ai-generation/usage-ledger-generation.spec.ts` | T5 | AC1–AC8 | new |
+| `api/src/modules/infographics/controllers/generations.controller.ts` | — | AC8 | prompt-log hotfix `a70810c` (cherry-picked; same commit as `hotfix/ai/no-prompt-text-in-logs`) |
+| `api/src/modules/infographics/services/prompt-extractor.service.ts` | — | AC8 | prompt-log hotfix `a70810c` |
+| `api/src/modules/ai-generation/services/openai.service.ts` | — | AC8 | prompt-log hotfix `a70810c` |
 
 ---
 

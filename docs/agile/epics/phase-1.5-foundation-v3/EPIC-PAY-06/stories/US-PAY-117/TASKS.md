@@ -97,16 +97,20 @@ feat(pay): T{n} <summary> — M-PAY-06
 
 ---
 
-## File-to-Task Mapping
+## File → Task Map
 
-| File | Task(s) | AC(s) |
-|------|---------|-------|
-| `api/prisma/schema.prisma` | T1 | AC1 |
-| `api/src/modules/usage/usage-ledger.service.ts, usage.module.ts, api/src/app.module.ts` | T2 | AC2, AC5, AC6 |
-| `api/src/modules/assistant/assistant.service.ts` | T3 | AC3, AC6, AC7 |
-| `api/src/modules/assistant/assistant-conversations.service.ts` | T4 | AC4 |
-| `api/tests/usage/usage-ledger.service.spec.ts, api/tests/assistant/*.spec.ts` | T5 | AC1–AC7 |
-| `docs/agile/decisions/ADR-006-usage-ledger-and-charging.md` | T6 | AC8 |
+| File | Task(s) | AC(s) | Notes |
+|------|---------|-------|-------|
+| `api/prisma/schema.prisma` | T1 | AC1 |  |
+| `api/src/modules/usage/usage-ledger.service.ts` | T2 | AC2, AC5, AC6 |  |
+| `api/src/modules/usage/usage.module.ts` | T2 | AC2 | new |
+| `api/src/app.module.ts` | T2 | AC2 | register UsageModule |
+| `api/src/modules/assistant/assistant.service.ts` | T3 | AC3, AC6, AC7 |  |
+| `api/src/modules/assistant/assistant-llm.service.ts` | T3 | AC3 | `textModel()` for the ledger |
+| `api/src/modules/assistant/assistant-conversations.service.ts` | T4 | AC4 |  |
+| `api/tests/usage/usage-ledger.service.spec.ts` | T5 | AC1–AC7 | new |
+| `api/tests/assistant/assistant-usage-ledger.spec.ts` | T5 | AC1–AC7 | new |
+| `docs/agile/decisions/ADR-006-usage-ledger-and-charging.md` | T6 | AC8 | new |
 
 ---
 
