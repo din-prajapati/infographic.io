@@ -4,9 +4,10 @@ import { ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS } from '@shared/assistant';
 
 // US-EDIT-058 AC1 / AC3 — one credit cost table; Assistant credits derive from it.
 describe('shared credit cost table', () => {
+  // Contract change (US-PAY-127 AC3): make editable is 2 credits and each extra editable version 6.
   it('holds the proposed costs', () => {
     expect(CREDIT_COSTS).toEqual({
-      'ai-design': 10, 'regenerate-design': 10, 'make-editable': 5, 'background-image': 5,
+      'ai-design': 10, 'regenerate-design': 10, 'make-editable': 2, 'extra-editable': 6, 'background-image': 5,
       'photo-pixel-action': 5, 'listing-kit': 20, 'premium-design': 85,
     });
   });

@@ -16,10 +16,10 @@ updated: 2026-12-09
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -42,9 +42,14 @@ updated: 2026-12-09
 | `api/src/modules/ai-generation/services/infographic.processor.ts` | T3 | AC1 |  |
 | `api/src/modules/infographics/services/generations.service.ts` | T3, T4 | AC1, AC4 | regenerate 3 images |
 | `api/src/modules/assistant/assistant.service.ts` | T3 | AC1 | paid actions |
+| `shared/credits.ts` | T3 | AC3 | `make-editable` 2, new `extra-editable` 6 (the rest of the tier table is US-PAY-128) |
 | `api/tests/usage/credits-charging.spec.ts` | T5 | AC1–AC6 | new |
+| `api/tests/infographics/editable-gating.spec.ts` | T5 | AC3 | contract change: credits replace the design count on editable versions |
+| `api/tests/assistant/credits.spec.ts` | T5 | AC3 | contract change: cost table |
 
-> Task details are filled in during implementation, after runtime inspection. One commit per task.
+> Charges are written after the outcome is known, so no normal path needs a refund; `refund()` exists for a charge
+> written early and is covered by tests. The only paid Assistant action (generate background) is still a stub; its
+> charge is wired generically and applies when it ships.
 
 ---
 
@@ -60,15 +65,15 @@ cd api && npx vitest run --config vitest.config.ts
 
 ## Task Checklist
 
-- [ ] T1
-- [ ] T2
-- [ ] T3
-- [ ] T4
-- [ ] T5
-- [ ] T6
-- [ ] Gate 1 passes ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] T1 `CreditsService.charge` (idempotent, linked to the ledger row, never throws)
+- [x] T2 `CreditsService.refund` (once, only for an existing charge, in the charge's cycle)
+- [x] T3 Charges wired: AI design + regenerate (orchestrator, queue processor), make editable 2 / extra 6 with a credit check before extraction, paid Assistant runs
+- [x] T4 Regenerate makes 3 images on the original design's tier model
+- [x] T5 Tests: charging spec; editable-gating and cost-table contract changes
+- [x] T6 `credit_charge_failed` logged with ids only
+- [x] Gate 1 passes ✅
+- [x] STORY.md ACs ticked off ✅
+- [x] EPIC.md "Implementation Update" log appended ✅
 
 ---
 

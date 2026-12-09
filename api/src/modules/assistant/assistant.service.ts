@@ -13,6 +13,7 @@ import {
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { UsageLedgerService } from '../usage/usage-ledger.service';
+import { CreditsService } from '../usage/credits.service';
 import { FairUseService } from '../usage/fair-use.service';
 import { LLM_MODELS, tokenCostUsd } from '../../config/ai-models.config';
 import type { LlmUsage } from './assistant-llm.service';
@@ -187,6 +188,7 @@ export class AssistantService {
     @Inject(AssistantLlmService) private readonly llm: AssistantLlm,
     @Optional() @Inject(UsageLedgerService) private readonly ledger: UsageLedgerService = new UsageLedgerService(),
     @Optional() @Inject(FairUseService) private readonly fairUse: FairUseService = new FairUseService(),
+    @Optional() @Inject(CreditsService) private readonly credits: CreditsService = new CreditsService(),
   ) {}
 
   /** US-PAY-121: a run is free unless the action it asks for is priced in credits. A typed message is free. */
@@ -267,6 +269,14 @@ export class AssistantService {
       runId,
       idempotencyKey: body.idempotencyKey,
     });
+    // US-PAY-127: a paid action is charged only when the run finished with a result; free actions are never charged.
+    if (state.outcome === 'ok' && (state.credits ?? 0) > 0 && state.actionId) {
+      await this.credits.charge({
+        organizationId: user.organizationId, userId: user.id, credits: state.credits as number, actionId: state.actionId,
+        idempotencyKey: body.idempotencyKey,
+        ledger: { userId: user.id, source: 'assistant', idempotencyKey: body.idempotencyKey },
+      });
+    }
   }
 
   /** Ownership checks run here, before any stream opens, so a 404 is a plain HTTP error. */

@@ -18,6 +18,18 @@ export interface CreditBalance {
   cycleEnd: string;
 }
 
+/** One paid action's charge (US-PAY-127). The key is the action's own idempotency key, so a retry never charges twice. */
+export interface CreditCharge {
+  organizationId: string | null | undefined;
+  userId?: string | null;
+  credits: number;
+  actionId: string;
+  tier?: string | null;
+  idempotencyKey: string;
+  /** The usage-ledger row this charge pays for, found by its unique (userId, source, idempotencyKey). */
+  ledger?: { userId: string; source: string; idempotencyKey: string };
+}
+
 export class OutOfCreditsError extends HttpException {
   constructor(body: { remaining: number; needed: number; resetsAt: string }) {
     super({ code: 'out_of_credits', message: 'Not enough credits for this action.', ...body }, HttpStatus.PAYMENT_REQUIRED);
@@ -143,6 +155,70 @@ export class CreditsService {
       const left = (this.reserved.get(organizationId) ?? credits) - credits;
       if (left > 0) this.reserved.set(organizationId, left); else this.reserved.delete(organizationId);
     };
+  }
+
+  /**
+   * US-PAY-127 — writes one `charge` entry for a successful action. Idempotent on (org, charge, key). Never throws: the
+   * action already succeeded, so a failed write is logged as `credit_charge_failed` (ids only) for reconciliation.
+   * Resolves true when the charge exists afterwards (or nothing was due).
+   */
+  async charge(c: CreditCharge): Promise<boolean> {
+    if (!c.organizationId || !(c.credits > 0)) return true;
+    try {
+      const { cycle } = await this.planAndCycle(c.organizationId);
+      const ledgerRow = c.ledger
+        ? await prisma.usageLedger.findUnique({
+          where: { userId_source_idempotencyKey: c.ledger },
+          select: { id: true },
+        }).catch(() => null)
+        : null;
+      await prisma.creditEntry.createMany({
+        data: [{
+          organizationId: c.organizationId,
+          userId: c.userId ?? null,
+          kind: 'charge',
+          credits: -Math.round(c.credits),
+          actionId: c.actionId,
+          tier: c.tier ?? null,
+          usageLedgerId: ledgerRow?.id ?? null,
+          cycleStart: cycle.start,
+          idempotencyKey: c.idempotencyKey,
+        }],
+        skipDuplicates: true,
+      });
+      return true;
+    } catch (err) {
+      this.logger.error(JSON.stringify({
+        msg: 'credit_charge_failed', organizationId: c.organizationId, userId: c.userId ?? null, actionId: c.actionId,
+        credits: c.credits, idempotencyKey: c.idempotencyKey, error: (err as Error)?.name ?? 'Error',
+      }));
+      return false;
+    }
+  }
+
+  /**
+   * US-PAY-127 AC2 — gives back a charge that was written before the action's outcome was known. Writes one `refund`
+   * of the charged amount, in the charge's own cycle, only if that charge exists; idempotent on the same key.
+   */
+  async refund(organizationId: string | null | undefined, idempotencyKey: string): Promise<boolean> {
+    if (!organizationId) return true;
+    try {
+      const charged = await prisma.creditEntry.findUnique({
+        where: { organizationId_kind_idempotencyKey: { organizationId, kind: 'charge', idempotencyKey } },
+      });
+      if (!charged) return true;
+      await prisma.creditEntry.createMany({
+        data: [{
+          organizationId, userId: charged.userId, kind: 'refund', credits: -charged.credits, actionId: charged.actionId,
+          tier: charged.tier, usageLedgerId: charged.usageLedgerId, cycleStart: charged.cycleStart, idempotencyKey,
+        }],
+        skipDuplicates: true,
+      });
+      return true;
+    } catch (err) {
+      this.logger.error(JSON.stringify({ msg: 'credit_refund_failed', organizationId, idempotencyKey, error: (err as Error)?.name ?? 'Error' }));
+      return false;
+    }
   }
 
   /** Grants for an organization after a payment webhook; logs and swallows errors (the next read grants lazily). */
