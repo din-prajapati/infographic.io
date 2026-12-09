@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { PlanTier } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
@@ -69,7 +69,9 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
   // -------------------------------------------------------------------------
   // Contract changed in US-PAY-125: Brokerage is retired, so the availability gate is exercised on a sellable tier that has
   // no plan id yet (STARTER); Brokerage itself is refused earlier with `plan_retired` (test below).
-  it('TC-LAUNCH-007-01: an unconfigured sellable tier (STARTER) without env var → 400 with PLAN_NOT_AVAILABLE code', async () => {
+  // Contract changed in US-PAY-130 AC1: an unconfigured plan answers 503 `plan_not_configured` (it was 400
+  // PLAN_NOT_AVAILABLE) — the plan exists but cannot be bought until its Razorpay id is set.
+  it('TC-LAUNCH-007-01: an unconfigured sellable tier (STARTER) without env var → 503 with plan_not_configured code', async () => {
     mockStorage.getUser.mockResolvedValue({
       id: 'user_001',
       email: 'broker@example.com',
@@ -79,16 +81,10 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
       stripeCustomerId: null,
     });
 
-    await expect(
-      service.createSubscription('user_001', 'STARTER' as any, 'INR'),
-    ).rejects.toThrow(BadRequestException);
-
-    try {
-      await service.createSubscription('user_001', 'STARTER' as any, 'INR');
-    } catch (err: any) {
-      // AC3: response body must include code = PLAN_NOT_AVAILABLE
-      expect(err.response?.code).toBe('PLAN_NOT_AVAILABLE');
-    }
+    const err = await service.createSubscription('user_001', 'STARTER' as any, 'INR').catch((e: any) => e);
+    expect(err).toBeInstanceOf(ServiceUnavailableException);
+    expect(err.getStatus()).toBe(503);
+    expect(err.response?.code).toBe('plan_not_configured');
   });
 
   it('US-PAY-125: BROKERAGE is retired — checkout refuses it with plan_retired, even with a plan id set', async () => {
@@ -146,6 +142,8 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
       delete process.env.RAZORPAY_PLAN_AGENCY;
       delete process.env.RAZORPAY_PLAN_AGENCY_MONTHLY;
       delete process.env.RAZORPAY_PLAN_AGENCY_ANNUAL;
+      delete process.env.RAZORPAY_PLAN_V2_PRO_MONTHLY;
+      delete process.env.RAZORPAY_PLAN_V2_AGENCY_MONTHLY;
     });
 
     it('AC2 / TC-PAY-109-02: PRO configured=false without env var — PricingPage shows "Contact us", not a broken checkout', () => {
@@ -162,8 +160,13 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
       expect(agency!.configured).toBe(false);
     });
 
-    it('AC1 / TC-PAY-109-01: PRO configured=true once RAZORPAY_PLAN_PRO_MONTHLY is set', () => {
-      process.env.RAZORPAY_PLAN_PRO_MONTHLY = 'plan_pro_monthly_test';
+    // Contract changed in US-PAY-130 AC1: PRO is configured by its V2 plan id; the older RAZORPAY_PLAN_PRO_MONTHLY
+    // (an old-price plan) no longer counts.
+    it('AC1 / TC-PAY-109-01: PRO configured=true once RAZORPAY_PLAN_V2_PRO_MONTHLY is set', () => {
+      process.env.RAZORPAY_PLAN_PRO_MONTHLY = 'plan_pro_monthly_old_price';
+      service = new PaymentsService(mockStorage as any);
+      expect(service.getAvailablePlans().find((p) => p.tier === 'PRO')!.configured).toBe(false);
+      process.env.RAZORPAY_PLAN_V2_PRO_MONTHLY = 'plan_pro_monthly_test';
       service = new PaymentsService(mockStorage as any);
 
       const plans = service.getAvailablePlans();

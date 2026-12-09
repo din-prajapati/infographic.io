@@ -397,6 +397,11 @@ export default function PricingPage() {
     queryFn: () => paymentsApi.getPlans(),
   });
 
+  // US-PAY-130 AC4: annual plans sell only when the server says so; while off (or unknown) the toggle is hidden and
+  // every checkout is monthly.
+  const annualEnabled = plansData?.annualEnabled === true;
+  useEffect(() => { if (!annualEnabled) setIsAnnualGlobal(false); }, [annualEnabled]);
+
   // Set of plan tiers that are paid but NOT yet configured with a payment-provider plan ID.
   // Driven by the backend "configured" flag — not hardcoded to any specific tier.
   //
@@ -770,7 +775,7 @@ export default function PricingPage() {
           </div>
 
           <div className="inline-flex flex-col items-center">
-            <div className="bg-white/60 backdrop-blur-md border border-black/10 p-1 rounded-full flex items-center shadow-sm">
+            {annualEnabled && <div className="bg-white/60 backdrop-blur-md border border-black/10 p-1 rounded-full flex items-center shadow-sm" data-testid="billing-period-toggle">
               <button
                 onClick={() => setIsAnnualGlobal(false)}
                 className={`px-5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 ${
@@ -797,7 +802,7 @@ export default function PricingPage() {
                   </span>
                 )}
               </button>
-            </div>
+            </div>}
             <p className="text-xs text-[#68645e] mt-4 font-medium max-w-md mx-auto">
               Your plan is based on marketing output — not per-seat software fees.
             </p>
