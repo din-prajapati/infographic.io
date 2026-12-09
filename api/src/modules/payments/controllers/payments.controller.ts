@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiSecurity, ApiQuery } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
-import { PaymentsService } from '../services/payments.service';
+import { PaymentsService, annualPlansEnabled, businessGstin } from '../services/payments.service';
 import { UsageAnalyticsService } from '../services/usage-analytics.service';
 import { PLAN_CONFIG } from '@shared/schema';
 import { prisma } from '../../../database/prisma.client';
@@ -76,7 +76,8 @@ export class PaymentsController {
   @Get('plans')
   @ApiOperation({ summary: 'Get all available subscription plans' })
   getPlans() {
-    return { plans: this.paymentsService.getAvailablePlans() };
+    // US-PAY-130 AC4: the client hides the annual toggle while annual plans are off.
+    return { plans: this.paymentsService.getAvailablePlans(), annualEnabled: annualPlansEnabled() };
   }
 
   @Post('create-subscription')
@@ -219,7 +220,8 @@ export class PaymentsController {
   async getPaymentHistory(@Req() req: any) {
     const userId = req.user.id;
     const payments = await this.paymentsService.getPaymentHistory(userId);
-    return { payments };
+    // US-PAY-130 AC3: the business GSTIN shown beside the amounts.
+    return { payments, gstin: businessGstin() };
   }
 
   @Post('verify')

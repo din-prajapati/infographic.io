@@ -4,6 +4,7 @@ import {
   NotFoundException,
   Inject,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PaymentProvider, SubscriptionStatus, PaymentStatus, PlanTier } from '@prisma/client';
@@ -12,7 +13,7 @@ import { EmailService } from '../../email/email.service';
 import { paymentReceiptTemplate } from '../../email/templates/payment-receipt.template';
 import { paymentFailedTemplate } from '../../email/templates/payment-failed.template';
 import { prisma } from '../../../database/prisma.client';
-import { PLAN_CONFIG, isSellableTier } from '@shared/schema';
+import { PLAN_CONFIG, isSellableTier, splitGst, withGst } from '@shared/schema';
 import { CreditsService } from '../../usage/credits.service';
 
 // Import payment provider factory from server directory
@@ -21,41 +22,56 @@ import type { PaymentProviderType } from '../../../../../server/payments/interfa
 import { PricingResolutionService } from './pricing-resolution.service';
 import { PricingCampaignService } from './pricing-campaign.service';
 
+/** US-PAY-130 AC4: annual checkout is sold only when this is 'true' (env; default off). */
+export function annualPlansEnabled(): boolean {
+  return process.env.ANNUAL_PLANS_ENABLED === 'true';
+}
+
+/** US-PAY-130 AC3: the business GSTIN shown on receipts and payment history (env; configuration, not code). */
+export function businessGstin(): string | null {
+  return process.env.BUSINESS_GSTIN?.trim() || null;
+}
+
 /** Shape of plan env var names per tier: monthly, annual, and default (optional fallback) */
 type PlanKeysByTier = Record<PlanTier, { monthly: string; annual: string; default: string }>;
 
-/** Razorpay env var names per tier: _MONTHLY, _ANNUAL, and default (optional) */
+/**
+ * Razorpay env var names per tier: _MONTHLY, _ANNUAL, and default (optional).
+ * US-PAY-130: the sellable tiers read only the V2 plan objects (new prices, GST-inclusive) and have no default: the
+ * older RAZORPAY_PLAN_<TIER>[_MONTHLY|_ANNUAL] variables hold plans at the old prices, and checkout must never fall
+ * back to one of those.
+ */
 const RAZORPAY_PLAN_KEYS: PlanKeysByTier = {
   FREE: { monthly: '', annual: '', default: '' },
   SOLO: {
-    monthly: 'RAZORPAY_PLAN_SOLO_MONTHLY',
-    annual: 'RAZORPAY_PLAN_SOLO_ANNUAL',
-    default: 'RAZORPAY_PLAN_SOLO',
+    monthly: 'RAZORPAY_PLAN_V2_SOLO_MONTHLY',
+    annual: 'RAZORPAY_PLAN_V2_SOLO_ANNUAL',
+    default: '',
   },
   // US-PAY-102: entry exists so PRO/AGENCY are real, resolvable tiers (getAvailablePlans()
   // iterates every PlanTier). Real env var values are US-PAY-109's job (EPIC-PAY-05 M-PAY-03) —
   // same key-naming convention as every other tier, not a parallel mechanism.
   // US-PAY-125: the new Starter tier (ids are set with the other new plan objects, US-PAY-130).
   STARTER: {
-    monthly: 'RAZORPAY_PLAN_STARTER_MONTHLY',
-    annual: 'RAZORPAY_PLAN_STARTER_ANNUAL',
-    default: 'RAZORPAY_PLAN_STARTER',
+    monthly: 'RAZORPAY_PLAN_V2_STARTER_MONTHLY',
+    annual: 'RAZORPAY_PLAN_V2_STARTER_ANNUAL',
+    default: '',
   },
   PRO: {
-    monthly: 'RAZORPAY_PLAN_PRO_MONTHLY',
-    annual: 'RAZORPAY_PLAN_PRO_ANNUAL',
-    default: 'RAZORPAY_PLAN_PRO',
+    monthly: 'RAZORPAY_PLAN_V2_PRO_MONTHLY',
+    annual: 'RAZORPAY_PLAN_V2_PRO_ANNUAL',
+    default: '',
   },
   TEAM: {
-    monthly: 'RAZORPAY_PLAN_TEAM_MONTHLY',
-    annual: 'RAZORPAY_PLAN_TEAM_ANNUAL',
-    default: 'RAZORPAY_PLAN_TEAM',
+    monthly: 'RAZORPAY_PLAN_V2_TEAM_MONTHLY',
+    annual: 'RAZORPAY_PLAN_V2_TEAM_ANNUAL',
+    default: '',
   },
   // US-PAY-102: see PRO note above — real env var values are US-PAY-109's job.
   AGENCY: {
-    monthly: 'RAZORPAY_PLAN_AGENCY_MONTHLY',
-    annual: 'RAZORPAY_PLAN_AGENCY_ANNUAL',
-    default: 'RAZORPAY_PLAN_AGENCY',
+    monthly: 'RAZORPAY_PLAN_V2_AGENCY_MONTHLY',
+    annual: 'RAZORPAY_PLAN_V2_AGENCY_ANNUAL',
+    default: '',
   },
   BROKERAGE: {
     monthly: 'RAZORPAY_PLAN_BROKERAGE_MONTHLY',
@@ -232,6 +248,8 @@ export class PaymentsService {
     for (const envVar of envVarsToTry) {
       if (envVar && process.env[envVar]) return process.env[envVar] as string;
     }
+    // US-PAY-130: a sellable tier on Razorpay never falls back to a legacy plan id (old price).
+    if (provider === 'RAZORPAY' && isSellableTier(planTier)) return '';
     return this.PLAN_IDS[planTier][provider] || '';
   }
 
@@ -287,6 +305,10 @@ export class PaymentsService {
     // request. Refused before anything is created at the provider.
     if (!isSellableTier(planTier)) {
       throw new BadRequestException({ code: 'plan_retired', message: `The ${planTier} plan cannot be bought.` });
+    }
+    // US-PAY-130 AC4: annual plans are sold only when ANNUAL_PLANS_ENABLED is on (configuration, not code).
+    if (billingPeriod === 'annual' && !annualPlansEnabled()) {
+      throw new BadRequestException({ code: 'annual_unavailable', message: 'Annual billing is not available yet.' });
     }
     if (!this.storage) {
       throw new BadRequestException(
@@ -395,11 +417,15 @@ export class PaymentsService {
     }
 
     if (!externalPlanId) {
-      throw new BadRequestException({
-        code: 'PLAN_NOT_AVAILABLE',
-        message: `Plan ${planTier} is not available for ${providerName}. Contact us to enable this plan.`,
+      // US-PAY-130 AC1: a plan whose provider id is not set cannot be bought yet — 503, never an older plan.
+      throw new ServiceUnavailableException({
+        code: 'plan_not_configured',
+        message: `Plan ${planTier} (${billingPeriod}) is not available for ${providerName} yet.`,
       });
     }
+
+    // US-PAY-130 AC2: the charge is the price plus 18% GST, in integer paise; the row keeps base, GST and total.
+    const charge = withGst(finalPrice);
 
     // PT-03 fix: Cancel any existing active or pending subscription before creating a new one
     const existingSubscription = await this.storage.getCurrentSubscriptionByUserId(userId);
@@ -505,7 +531,7 @@ export class PaymentsService {
         status: 'PENDING',
         currentPeriodStart: new Date(),
         currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // +30 days
-        amount: finalPrice * 100, // minor units of planCurrency (guarded === currency above)
+        amount: charge.totalPaise, // minor units of planCurrency (guarded === currency above), GST included
         currency: planCurrency,
         provider: 'STRIPE',
       };
@@ -541,7 +567,9 @@ export class PaymentsService {
       billingPeriod: billingPeriod === 'annual' ? 'ANNUAL' : 'MONTHLY',
       currentPeriodStart: providerSubscription.currentPeriodStart,
       currentPeriodEnd: providerSubscription.currentPeriodEnd,
-      amount: finalPrice * 100, // minor units of planCurrency (guarded === currency above)
+      amount: charge.totalPaise, // minor units of planCurrency (guarded === currency above), GST included
+      baseAmount: charge.basePaise,
+      gstAmount: charge.gstPaise,
       currency: planCurrency,
       cancelAtPeriodEnd: false,
       cancelledAt: null,
@@ -653,12 +681,16 @@ export class PaymentsService {
 
     const newPlanConfig = PLAN_CONFIG[newPlanTier];
     const providerName = currentSubscription.paymentProvider as PaymentProviderType;
-
-    // Get new plan ID for this provider
-    const newExternalPlanId = this.PLAN_IDS[newPlanTier][providerName];
-    if (!newExternalPlanId) {
-      throw new BadRequestException(`Plan ${newPlanTier} not configured for ${providerName}`);
+    if (!isSellableTier(newPlanTier)) {
+      throw new BadRequestException({ code: 'plan_retired', message: `The ${newPlanTier} plan cannot be bought.` });
     }
+    // US-PAY-130: the same strict lookup as checkout — the new plan at the subscription's interval, never a legacy id.
+    const period: 'monthly' | 'annual' = currentSubscription.billingPeriod === 'ANNUAL' ? 'annual' : 'monthly';
+    const newExternalPlanId = this.getExternalPlanId(newPlanTier, providerName, period);
+    if (!newExternalPlanId) {
+      throw new ServiceUnavailableException({ code: 'plan_not_configured', message: `Plan ${newPlanTier} (${period}) is not available for ${providerName} yet.` });
+    }
+    const newCharge = withGst(period === 'annual' ? newPlanConfig.annualPrice : newPlanConfig.price);
 
     // Get provider and update subscription
     const provider = paymentProviderFactory.getProvider(null, providerName);
@@ -671,7 +703,9 @@ export class PaymentsService {
     const updatedSubscription = await this.storage.updateSubscription(currentSubscription.id, {
       planTier: newPlanTier,
       externalPlanId: newExternalPlanId,
-      amount: newPlanConfig.price * 100,
+      amount: newCharge.totalPaise,
+      baseAmount: newCharge.basePaise,
+      gstAmount: newCharge.gstPaise,
     });
 
     if (!updatedSubscription) {
@@ -751,8 +785,15 @@ export class PaymentsService {
   /**
    * Get payment history for a user
    */
+  /** US-PAY-130 AC3: each payment with its base, GST and total (worked back from the total for older rows). */
   async getPaymentHistory(userId: string) {
-    return this.storage.getPaymentsByUserId(userId);
+    const rows = await this.storage.getPaymentsByUserId(userId);
+    return rows.map((row: any) => {
+      const split = row.baseAmount != null && row.gstAmount != null
+        ? { basePaise: row.baseAmount, gstPaise: row.gstAmount }
+        : row.currency === 'INR' ? splitGst(row.amount) : { basePaise: null, gstPaise: null };
+      return { ...row, baseAmount: split.basePaise, gstAmount: split.gstPaise };
+    });
   }
 
   private razorpayStatusToUserMessage(rzpStatus: string): string {
@@ -1060,14 +1101,22 @@ export class PaymentsService {
     // (e.g. Razorpay dashboard price drift from PLAN_CONFIG) is logged as a warning, not silently
     // trusted -- but never blocks activation; Razorpay's charge is still the real, authoritative
     // amount, PLAN_CONFIG is just what we expect it to be.
-    const expectedPaise = PLAN_CONFIG[subscription.planTier].price * 100;
+    // US-PAY-130: the expectation is GST-inclusive — the total recorded at checkout (which covers a promo price), else
+    // the plan's list price for the subscription's interval plus GST.
+    const period: 'monthly' | 'annual' = subscription.billingPeriod === 'ANNUAL' ? 'annual' : 'monthly';
+    const listCharge = withGst(period === 'annual' ? PLAN_CONFIG[subscription.planTier].annualPrice : PLAN_CONFIG[subscription.planTier].price);
+    const expectedPaise = subscription.gstAmount != null && subscription.amount > 0 ? subscription.amount : listCharge.totalPaise;
     if (paymentData.amount !== expectedPaise) {
       this.logger.warn(
         `subscription.charged amount mismatch for ${subscription.planTier}: ` +
-          `Razorpay charged ${paymentData.amount} paise, PLAN_CONFIG expects ${expectedPaise} paise ` +
+          `Razorpay charged ${paymentData.amount} paise, expected ${expectedPaise} paise incl. GST ` +
           `(subscription ${subscription.id})`,
       );
     }
+    // The charge's split: as recorded at checkout when the amount matches it, else worked back from the total.
+    const split = subscription.gstAmount != null && subscription.baseAmount != null && paymentData.amount === subscription.amount
+      ? { basePaise: subscription.baseAmount, gstPaise: subscription.gstAmount, totalPaise: subscription.amount }
+      : splitGst(paymentData.amount);
 
     // Create payment record
     const paymentId = randomUUID();
@@ -1087,6 +1136,8 @@ export class PaymentsService {
       // would add nothing either.
       signature: null,
       amount: paymentData.amount,
+      baseAmount: split.basePaise,
+      gstAmount: split.gstPaise,
       currency: paymentData.currency,
       status: PaymentStatus.CAPTURED,
       method: paymentData.method || null,
@@ -1149,7 +1200,6 @@ export class PaymentsService {
     // AC1/AC4: Send receipt email for both initial activation and renewal charges.
     // Wrapped in try/catch so email failure never breaks webhook processing (AC3).
     try {
-      const amountInRupees = Math.round(paymentData.amount / 100);
       const orgName = subscription.organization?.name ?? subscription.user?.name ?? '';
       const paymentDate = new Date().toLocaleDateString('en-IN', {
         day: 'numeric',
@@ -1160,7 +1210,11 @@ export class PaymentsService {
         userName: subscription.user.name ?? subscription.user.email,
         planTier: subscription.planTier,
         billingPeriod: subscription.billingPeriod ?? 'MONTHLY',
-        amountInRupees,
+        // US-PAY-130 AC3: base, GST 18% and total, and the business GSTIN from configuration.
+        basePaise: split.basePaise,
+        gstPaise: split.gstPaise,
+        totalPaise: split.totalPaise,
+        gstin: businessGstin(),
         paymentDate,
         paymentId: paymentData.id,
         orgName,
