@@ -226,7 +226,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | ✅ | — |
 | 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
 | 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
-| 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | 🔲 | — |
+| 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | 🔲 | — |
 | 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | 🔲 | — |
 
@@ -323,6 +323,17 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-09 — US-PAY-128 done (squash-merged from `feat/pay/us-pay-128-tier-costs`)
+- **Story:** tier prices (AI design / regenerate Standard 10 · HD 20 · Ultra 40; HD photo 10; premium design
+  removed). Standard and HD on sale, Ultra off (`ULTRA_ENABLED`). The server checks the plan per tier: HD from
+  Starter, Ultra from Pro; Free gets 1 HD trial per account, Starter 1 and Solo 3 Ultra trials a month; otherwise 403
+  `tier_not_in_plan` before any provider call. A trial is a 0-credit `trial` entry written once the design exists;
+  the design is still charged its tier's credits. `GET /usage/quality` feeds the create-bar picker (cost, trials
+  left, "Starter plan" when locked).
+- **Note:** API plans (API_STARTER / GROWTH / ENTERPRISE) are not in the HD list; say if they should be.
+- **Gates:** typecheck; 1,548 backend + 1,534 client unit tests; mocked e2e 353/355 — the two failures (v3 colour
+  paints picker, settings dialog Escape) are outside this story and passed on a re-run alone (load-sensitive).
 
 ### 2026-12-09 — US-PAY-132 done (squash-merged from `feat/pay/us-pay-132-watermark`)
 - **Story:** "Made with Buildographic" (bottom-right, 40%) on Free exports; none on paid plans; the plan comes from the
