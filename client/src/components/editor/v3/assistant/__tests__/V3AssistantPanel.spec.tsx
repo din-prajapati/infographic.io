@@ -47,8 +47,14 @@ const depthErrors = () => errors.mock.calls.flat().join(' ');
 // US-EDIT-008: the panel reads the monthly allowance through React Query, so it renders inside a provider.
 // Default quota is 3 of 3; routed by URL so the run POSTs and the quota GET never collide.
 let quotaResponse: () => Response | Promise<Response>;
-const quotaJson = (remaining: number, limit = 3) => new Response(JSON.stringify({ organizationId: 'o1', planTier: 'FREE', current: limit - remaining, limit, remaining }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-const isQuotaUrl = (u: unknown) => String(u).includes('/infographics/generations/usage/quota');
+// Contract change (US-PAY-129): the panel reads the credit balance (GET /usage/credits) instead of the designs quota.
+// The helper keeps its "designs" arguments so each test still reads as before: N designs = N × 10 credits, -1 unlimited.
+const CYCLE_END = '2026-12-20T06:00:00.000Z';
+const quotaJson = (remaining: number, limit = 3) => new Response(JSON.stringify(remaining === -1
+  ? { organizationId: 'o1', planTier: 'API_ENTERPRISE', granted: -1, used: 0, remaining: -1, cycleStart: '2026-11-20T06:00:00.000Z', cycleEnd: CYCLE_END }
+  : { organizationId: 'o1', planTier: 'FREE', granted: limit * 10, used: (limit - remaining) * 10, remaining: remaining * 10, cycleStart: '2026-11-20T06:00:00.000Z', cycleEnd: CYCLE_END }),
+  { status: 200, headers: { 'Content-Type': 'application/json' } });
+const isQuotaUrl = (u: unknown) => String(u).includes('/usage/credits');
 let queryClient: QueryClient;
 const withQuery = (ui: React.ReactElement) => <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>;
 
@@ -377,7 +383,9 @@ describe('US-EDIT-047 design-ideas panel behaviour', () => {
 // AC5 Contract: quota 500 => no "N of M AI designs" text anywhere, every pill enabled
 // AC6 Contract: typing "a Diwali backdrop" => Send shows "5 credits", no POST until Send is pressed
 // US-EDIT-058: the background now costs 5 credits (shared credit cost table); these expectations said 1 before.
-// US-EDIT-058 AC8: allowance texts say "AI designs", which is what the server counts until the credits migration;
+// Contract change (US-PAY-129 AC1/AC3): the header reads "N credits left · ≈ M designs" and 0 left reads "Out of
+// credits · refills on <date> · See plans"; test names below keep the old design counts they are built from.
+// US-EDIT-058 AC8: allowance texts said "AI designs", which is what the server counted until the credits migration;
 // these expectations said "credits" before.
 describe('US-EDIT-008 cost labels and monthly allowance', () => {
   const remount = async (response: () => Response | Promise<Response>) => {
@@ -391,20 +399,20 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
 
   it('AC1/AC2: the paid card carries 5 credits, free cards carry no cost, and the header reads "3 of 3 AI designs left"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 AI designs left');
+    expect(node.textContent).toContain('30 credits left · ≈ 3 designs');
     expect(find('Design ideas from my listing')!.textContent).not.toMatch(/Free|credit/);
     expect(find('Generate a background')!.textContent).toContain('5 credits');
     expect(quotaCalls()).toBeGreaterThanOrEqual(1);
   });
   it('AC2: shows the server numbers, not constants ("1 of 50 AI designs left")', async () => {
     await remount(() => quotaJson(1, 50));
-    expect(node.textContent).toContain('1 of 50 AI designs left');
+    expect(node.textContent).toContain('10 credits left · ≈ 1 design');
     expect(node.textContent).not.toContain('3 of 3');
   });
   it('AC4: 0 left disables the paid pill with a See plans link to /pricing; free pills stay enabled', async () => {
     await remount(() => quotaJson(0, 3));
     expect(find('Generate a background')!.disabled).toBe(true);
-    const link = Array.from(node.querySelectorAll('a')).find(a => /No AI designs left/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
+    const link = Array.from(node.querySelectorAll('a')).find(a => /Out of credits · refills on 20 Dec/.test(a.textContent ?? '') && /See plans/.test(a.textContent ?? ''));
     expect(link, 'See plans link').toBeDefined();
     expect(link!.getAttribute('href')).toBe('/pricing');
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
@@ -426,19 +434,19 @@ describe('US-EDIT-008 cost labels and monthly allowance', () => {
   // AC2 (Codex round 3): unlimited plans report remaining = limit = -1.
   it('AC2: an unlimited plan shows "Unlimited AI designs" and keeps paid actions enabled', async () => {
     await remount(() => quotaJson(-1, -1));
-    expect(node.textContent).toContain('Unlimited AI designs');
+    expect(node.textContent).toContain('Unlimited credits');
     expect(node.textContent).not.toMatch(/-1 of -1/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC5: quota endpoint 500 => no count text, actions enabled', async () => {
     await remount(() => new Response('{"message":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
-    expect(node.textContent).not.toMatch(/\d+ of \d+ AI designs/);
+    expect(node.textContent).not.toMatch(/credits left/);
     expect(find('Generate a background')!.disabled).toBe(false);
     expect(find('Design ideas from my listing')!.disabled).toBe(false);
   });
   it('AC5: quota request that never answers => no count text, actions enabled', async () => {
     await remount(() => new Promise<Response>(() => {}));
-    expect(node.textContent).not.toMatch(/\d+ of \d+ AI designs/);
+    expect(node.textContent).not.toMatch(/credits left/);
     expect(find('Generate a background')!.disabled).toBe(false);
   });
   it('AC6: typing "a Diwali backdrop" puts "5 credits" on Send and starts nothing until Send', async () => {
@@ -712,7 +720,7 @@ describe('US-EDIT-008 PR #106 review', () => {
     await remountWith(() => quotaJson(0, 3));
     expect(find('Generate a background')!.disabled).toBe(true);
     quotaResponse = () => new Promise<Response>(() => {});
-    act(() => { void queryClient.invalidateQueries({ queryKey: ['/api/v1/infographics/generations/usage/quota'] }); });
+    act(() => { void queryClient.invalidateQueries({ queryKey: ['/api/v1/usage/credits'] }); });
     await flush();
     expect(find('Generate a background')!.disabled).toBe(false);
     type('a Diwali backdrop'); await flush();
@@ -720,7 +728,7 @@ describe('US-EDIT-008 PR #106 review', () => {
   });
   it('AC3: a completed paid run refetches quota and the header reads "2 of 3"', async () => {
     await flush();
-    expect(node.textContent).toContain('3 of 3 AI designs left');
+    expect(node.textContent).toContain('30 credits left · ≈ 3 designs');
     const before = quotaCount();
     quotaResponse = () => quotaJson(2, 3);
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'result', actionId: 'generate-background', data: { kind: 'background' } }, { type: 'done' }]));
@@ -728,7 +736,7 @@ describe('US-EDIT-008 PR #106 review', () => {
     send(); await flush();
     expect(posts()).toHaveLength(1);
     expect(quotaCount()).toBeGreaterThan(before);
-    expect(node.textContent).toContain('2 of 3 AI designs left');
+    expect(node.textContent).toContain('20 credits left · ≈ 2 designs');
   });
   it('AC3 negative: a free completion (design-ideas) causes no extra quota fetch', async () => {
     await flush();
@@ -753,7 +761,7 @@ describe('US-EDIT-008 Codex round 2', () => {
     renderPanel('d1'); await flush();
   };
   const sendBtn = () => node.querySelector('.v3-assistant-send') as HTMLButtonElement;
-  const KEY = ['/api/v1/infographics/generations/usage/quota'];
+  const KEY = ['/api/v1/usage/credits'];
   afterEach(() => { vi.useRealTimers(); });
 
   it('0 left + pending Open house question: typing "sunset" is free (no cost), enabled, and posts the open-house action', async () => {
@@ -773,12 +781,12 @@ describe('US-EDIT-008 Codex round 2', () => {
 
   it('AC5: a refetch stalled past 1500 ms hides the header count; paid controls stay enabled', async () => {
     await remountWith(() => quotaJson(1, 3));
-    expect(node.textContent).toContain('1 of 3 AI designs left');
+    expect(node.textContent).toContain('10 credits left · ≈ 1 design');
     vi.useFakeTimers();
     quotaResponse = () => new Promise<Response>(() => {});
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-    expect(node.textContent).not.toMatch(/\d+ of \d+ AI designs/);
+    expect(node.textContent).not.toMatch(/credits left/);
     expect(find('Generate a background')!.disabled).toBe(false);
     type('a Diwali backdrop');
     expect(sendBtn().disabled).toBe(false);
@@ -791,11 +799,11 @@ describe('US-EDIT-008 Codex round 2', () => {
     quotaResponse = () => new Promise<Response>(r => { release = () => r(quotaJson(1, 3)); });
     act(() => { void queryClient.invalidateQueries({ queryKey: KEY }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    expect(node.textContent).toContain('1 of 3 AI designs left');
+    expect(node.textContent).toContain('10 credits left · ≈ 1 design');
     expect(find('Generate a background')!.disabled).toBe(false);
     release();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
-    expect(node.textContent).toContain('1 of 3 AI designs left');
+    expect(node.textContent).toContain('10 credits left · ≈ 1 design');
   });
 });
 
@@ -1210,7 +1218,7 @@ describe('M-EDIT-11 states match mockup E', () => {
     type('Generate a background of a garden');
     await flush();
     const card = node.querySelector('.v3-assistant-credits');
-    expect(card?.textContent).toContain("Your plan's AI allowance is used up");
+    expect(card?.textContent).toContain('Out of credits · refills on 20 Dec');
     expect(card?.textContent).toContain('Your request is saved.');
     act(() => Array.from(card!.querySelectorAll('button')).find(b => b.textContent === 'Not now')!.click());
     expect(node.querySelector('.v3-assistant-credits')).toBeNull();
