@@ -1,4 +1,6 @@
-import { Controller, Post, Get, Body, Param, UseGuards, Req, Inject } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, UseGuards, Req, Inject, Optional } from '@nestjs/common';
+import { CreditsService } from '../../usage/credits.service';
+import { CREDIT_COSTS } from '@shared/credits';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiSecurity } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { GenerationsService } from '../services/generations.service';
@@ -13,6 +15,7 @@ export class GenerationsController {
   constructor(
     @Inject(GenerationsService) private readonly generationsService: GenerationsService,
     @Inject(UsageLimitService) private readonly usageLimitService: UsageLimitService,
+    @Optional() @Inject(CreditsService) private readonly credits: CreditsService = new CreditsService(),
   ) {}
 
   @Get('usage/quota')
@@ -20,7 +23,18 @@ export class GenerationsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current monthly generation quota for the organization' })
   async getUsageQuota(@Req() req: any) {
-    return this.usageLimitService.getUsageQuotaForUser(req.user.id);
+    // US-PAY-126 AC5: the old designs-shaped quota, now read from the credit balance (designs = credits ÷ 10) so older
+    // clients keep working until US-PAY-129 moves them to GET /usage/credits.
+    const organizationId = await this.usageLimitService.resolveOrganizationIdForUser(req.user.id);
+    const balance = await this.credits.balance(organizationId);
+    const designs = (credits: number) => (credits < 0 ? -1 : Math.floor(credits / CREDIT_COSTS['ai-design']));
+    return {
+      organizationId,
+      planTier: balance.planTier,
+      current: designs(balance.used),
+      limit: designs(balance.granted),
+      remaining: designs(balance.remaining),
+    };
   }
 
   /**
