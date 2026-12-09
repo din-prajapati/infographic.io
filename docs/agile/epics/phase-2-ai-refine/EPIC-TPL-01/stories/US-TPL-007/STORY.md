@@ -5,7 +5,7 @@ tags: [orion, story, tpl, locale, property]
 updated: 2026-12-09
 ---
 
-# Story Card — US-TPL-007 — The Property's country sets the design's market
+# Story Card — US-TPL-007 — The listing's property country sets the design's market
 
 > **Status:** 🔲 Not Started
 > **Feature:** F-TPL-02 — Market data layer + saved markets
@@ -15,22 +15,23 @@ updated: 2026-12-09
 > **Size:** S
 > **Created:** 2026-12-09 | **Closed:** —
 > **Blocked by:** US-TPL-002
-> **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screen 8 (Listing panel country).
+> **Re-scoped:** 2026-12-09 — no organization market (US-TPL-003 on hold); fallback is the time zone.
+> **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screen 8 (Listing panel country) — Design canvas page "In scope now": https://claude.ai/artifact/LSq33636qY9L6nS443TgeF.
 
 ---
 
 ## Story
 
-*As an* Indian agency that also sells Dubai flats
-*I want* a Dubai listing to use UAE conventions automatically
-*So that* I never have to remember to switch markets, and an Indian setting never leaks onto a Dubai poster
+*As an* agent
+*I want* a design to use the conventions of the country my listing's property is in
+*So that* I never set a market by hand and a Dubai listing never looks like an Indian one
 
 ---
 
 ## Acceptance Criteria
 
 - [ ] **AC1 [happy-path]:** `shared/listingWorkflow.ts` `LISTING_COUNTRIES` adds `AE` and the EU countries from US-TPL-002 AC7; `LISTING_CURRENCIES` adds `AED` and `EUR`; `parseListingPrice` and `pricingPatch` accept `AED`/`د.إ` and `€`/`EUR`; `validateListingRecord` accepts them.
-- [ ] **AC2 [happy-path]:** A pure `designMarket(listing, org)` in `shared/locale.ts` (or `client/src/lib/v3ListingWorkflow.ts` if it must read client state) returns `marketForCountry(listing.property.country)` when it maps, else `org.primaryMarket`, else `null`. Every binder that formats price/area/rooms/labels (`v3ListingWorkflow.ts`, `listingBindings.ts`) uses it instead of reading locale elsewhere.
+- [ ] **AC2 [happy-path]:** A pure `designMarket(listing, fallback?)` in `shared/locale.ts` returns `marketForCountry(listing.property.country)` when it maps, else `fallback` (the caller passes the time-zone market from `resolveLocale`), else `null`. It never reads organization settings. Every binder that formats price/area/rooms/labels (`v3ListingWorkflow.ts`, `listingBindings.ts`) uses it instead of reading locale elsewhere.
 - [ ] **AC3 [happy-path]:** The V3 Listing panel's Country select (`client/src/components/editor/v3/V3ListingPanel.tsx`) lists the new countries and shows a helper line under it: "Templates, price format and licence label follow this country." Changing country to AE with no currency typed sets currency to AED (existing default-currency behaviour extended).
 - [ ] **AC4 [null-input]:** A country with no market mapping formats the price as the user typed it, shows no registration label and uses the default photo set (never guess).
 - [ ] **AC5 [regression]:** Saved Properties and designs from before this story open unchanged (their country is IN/US/GB/CA); `properties.service.ts` country mapping and the existing `listingWorkflow` tests still pass, with new cases for AE and DE.
@@ -42,7 +43,8 @@ updated: 2026-12-09
 
 - Address geocoding to guess the country (the agent picks it)
 - Audience/author axes (EPIC-MKT-01)
-- Licence numbers per market (US-TPL-008)
+- Licence numbers per market (US-TPL-008, on hold)
+- A saved organization market (US-TPL-003, on hold)
 
 ---
 
@@ -74,10 +76,10 @@ Gates 1, 2.
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-TPL-007-01 | Unit | P0 | designMarket({country:'AE'}, {primaryMarket:'IN'}) → 'AE' | 🔲 | |
-| TC-TPL-007-02 | Unit | P0 | designMarket({country:'ZZ'}, {primaryMarket:'IN'}) → 'IN'; with primary null → null | 🔲 | |
+| TC-TPL-007-01 | Unit | P0 | designMarket({country:'AE'}, 'IN') → 'AE' | 🔲 | |
+| TC-TPL-007-02 | Unit | P0 | designMarket({country:'ZZ'}, 'IN') → 'IN'; with no fallback → null | 🔲 | |
 | TC-TPL-007-03 | Unit | P0 | parseListingPrice('AED 2,400,000','AE') → { amount:'2400000', currency:'AED' } | 🔲 | |
-| TC-TPL-007-04 | Manual | P1 | IN org, new listing, country UAE → price "AED 2.4M", label "DLD Permit" | 🔲 | |
+| TC-TPL-007-04 | Manual | P1 | India time zone, new listing, country UAE → price "AED 2.4M", label "DLD Permit" | 🔲 | |
 
 ---
 
