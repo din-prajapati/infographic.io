@@ -29,10 +29,11 @@ updated: 2026-12-08
 ## Acceptance Criteria
 
 - [ ] **AC1 [happy-path]:** `shared/locale.ts` `LocaleId` adds `en-GB`, `en-AE` and `en-EU` (Euro formatting, western grouping, `m²`); each has a `LOCALES` entry: GB `£`/sq ft/"3 BED", AE `AED` (symbol before, space)/sq ft/"3 BED", EU `€`/m²/"3 BED".
-- [ ] **AC2 [happy-path]:** `shared/locale.ts` exports `MarketId = 'IN' | 'US' | 'GB' | 'AE' | 'EU'`, `MARKETS: Record<MarketId, MarketProfile>` and `marketForLocale(id)` / `localeForMarket(id)`. `MarketProfile` holds `{ id, locale, label, photoSet, compliance: { idLabel, required } , listingWords: { sale, rent, rentPeriod } }` with idLabel IN `RERA`, US `MLS#`, GB `EPC`, AE `DLD Permit`, EU empty.
+- [ ] **AC2 [happy-path]:** `shared/locale.ts` exports `MarketId = 'IN' | 'US' | 'GB' | 'AE' | 'EU'`, `MARKETS: Record<MarketId, MarketProfile>` and `marketForLocale(id)` / `localeForMarket(id)`. `MarketProfile` holds `{ id, locale, label, photoSet, compliance: { idLabel, required } , listingWords: { sale, rent, rentPeriod } }` with idLabel IN `RERA`, US `MLS#`, GB `EPC`, AE `DLD Permit`, EU and CA empty; `required` true for IN and AE only (owner to confirm before merge — recorded in Implementation Notes).
 - [ ] **AC3 [currency-edge]:** `localeFromCurrencyToken` maps `£`/`GBP` → en-GB, `AED`/`د.إ` → en-AE, `€`/`EUR` → en-EU; `formatPriceForLocale` renders 750000 GB → "£750K", 2400000 AE → "AED 2.4M", 450000 EU → "€450K" (abbreviation thresholds as en-US).
 - [ ] **AC4 [null-input]:** An unknown or empty token still resolves to `{ id: null, source: 'none' }` and price passthrough is unchanged (rule: never invent a market).
 - [ ] **AC5 [security]:** The existing "never read billing" guard test is extended to cover the new locales: no `shared/locale.ts` export reads plan, subscription or payment currency.
+- [ ] **AC7 [edge-case]:** `CA` (already in `LISTING_COUNTRIES`) is a `MarketId` too: `C$`/CAD, sq ft, "3 BED", no registration label (`required: false`), `us` photo set. `marketForCountry(country)` maps listing countries to markets: IN→IN, US→US, GB→GB, CA→CA, AE→AE, and EU member countries (`DE, FR, ES, IT, NL, IE, PT, BE, AT`)→EU; anything else → `null` (never guess).
 - [ ] **AC6 [regression]:** All existing `shared/locale` tests and every consumer (`listingBindings.ts`, `PropertyDetailsForm.tsx`, `AIChatBox.tsx`, `infographic-prompt.builder.ts`) compile and pass unchanged; `properties.service.ts` country mapping recognises `en-AE`/AED and `en-EU`/EUR.
 
 ---
