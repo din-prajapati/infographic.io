@@ -280,6 +280,7 @@ enum PaymentStatus {
 
 enum PlanTier {
   FREE
+  STARTER // US-PAY-125 (additive; applied by prisma db push on deploy)
   SOLO
   PRO
   TEAM
