@@ -37,6 +37,8 @@ npm run check && npm run test:unit      # baseline must be green before T1
 
 ## 2a. UI mockups
 
+Review copy with comments: [Template Markets Mockups (Design canvas)](https://claude.ai/artifact/LSq33636qY9L6nS443TgeF), the same 10 screens. Comments left there are part of the spec; the repo HTML file is the offline copy.
+
 [Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) — open it in a browser from the repo
 (it loads the real photos from `client/public/template-assets/`). Ten screens (toggle "One-country agent" vs "Agency: India + UAE" at the top), each tagged with its story; dashed
 outlines and NEW tags mark additions, everything else exists today. Use the market and theme switches at the top to
