@@ -225,7 +225,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | ✅ | — |
 | 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | 🔲 | — |
 | 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
-| 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | 🔲 | — |
+| 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | 🔲 | — |
 | 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | 🔲 | — |
 | 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | 🔲 | — |
@@ -323,6 +323,14 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-09 — US-PAY-127 done (squash-merged from `feat/pay/us-pay-127-charge-refund`)
+- **Story:** one `charge` credit entry per successful AI design, regenerate, make editable (2; each further editable
+  version 6; cached versions free) and paid Assistant run, linked to its ledger row and idempotent on the action key;
+  failed or aborted actions are never charged; `refund()` for a charge written early; `credit_charge_failed` logged
+  with ids only. Regenerate now makes 3 images on the original design's tier. Editable versions are checked against
+  credits instead of the old design count.
+- **Gates:** typecheck; 1,536 backend + 1,511 client unit tests.
 
 ### 2026-12-09 — US-PAY-126 done (squash-merged from `feat/pay/us-pay-126-credit-balance`)
 - **Story:** `CreditEntry` table (one pool per organization, append-only, signed credits); `CreditsService` with
