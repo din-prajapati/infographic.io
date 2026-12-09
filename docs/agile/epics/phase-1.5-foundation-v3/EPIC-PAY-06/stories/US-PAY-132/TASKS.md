@@ -41,6 +41,7 @@ updated: 2026-12-09
 | `client/src/components/editor/v3/V3ExportReview.tsx` | T2 | AC4 |  |
 | `client/src/components/editor/v3/V3Editor.tsx` | T2 | AC3 | plan source |
 | `client/src/lib/__tests__/canvasExport.watermark.spec.ts` | T3 | AC1–AC3 | new |
+| `client/src/lib/__tests__/canvasExport.spec.ts` | T1 | AC1–AC2 | existing tests opt-in to 'SOLO' planTier to isolate from watermark side-effects |
 
 > Task details are filled in during implementation, after runtime inspection. One commit per task.
 
