@@ -223,7 +223,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
 | 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | ✅ | — |
-| 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | ✅ | — |
 | 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
 | 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | 🔲 | — |
@@ -323,6 +323,12 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-09 — US-PAY-132 done (squash-merged from `feat/pay/us-pay-132-watermark`)
+- **Story:** "Made with Buildographic" (bottom-right, 40%) on Free exports; none on paid plans; the plan comes from the
+  server quota response and an unknown plan watermarks; the export review preview shows the same watermark.
+- **Review fixes:** design thumbnails (My Designs) are never watermarked; the legacy editor's export passes the plan.
+- **Open:** TC-PAY-132-03 (downloaded PNG matches preview) is a manual check on staging.
 
 ### 2026-12-09 — US-PAY-127 done (squash-merged from `feat/pay/us-pay-127-charge-refund`)
 - **Story:** one `charge` credit entry per successful AI design, regenerate, make editable (2; each further editable

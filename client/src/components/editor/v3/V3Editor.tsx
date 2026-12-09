@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
 import { ArrowLeft, Cloud, CloudUpload, Copy, Download, LayoutTemplate, MousePointer2, Redo2, Save, Type, Undo2, Upload, Palette, House, Scan, X, Shapes, MoreHorizontal, ChevronUp, ChevronDown, NotebookTabs, Link2, Eye, Maximize2, PanelRightClose } from 'lucide-react';
 import { DockResizer } from './assistant/DockResizer';
@@ -9,6 +10,8 @@ import { AssistantIcon } from './assistant/AssistantIcon';
 import { useV3DesignSession } from '../../../hooks/useV3DesignSession';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { downloadCanvas } from '../../../lib/canvasExport';
+import { ASSISTANT_QUOTA_KEY } from '../../../hooks/useAssistantQuota';
+import { generationsApi } from '../../../lib/api';
 import { createTextElement } from '../../../lib/canvasUtils';
 import { useTheme } from '../../../lib/theme-provider';
 import { useAuth } from '../../../lib/auth';
@@ -61,6 +64,9 @@ const rail=[['Templates',LayoutTemplate],['Tools',MousePointer2],['Elements',Sha
 export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3EditorParams) {
   const {user}=useAuth();
   const [,navigate]=useLocation();
+  // Plan tier for watermark decision (US-PAY-132 AC3): server-sourced, unknown → watermark (fail-secure).
+  const { data: quotaData } = useQuery({ queryKey: ASSISTANT_QUOTA_KEY, queryFn: () => generationsApi.getUsageQuota(), staleTime: 30_000 });
+  const planTier = quotaData?.planTier;
   const listing=useV3ListingWorkflow();
   const account=useRef(user?.id);account.current=user?.id;
   const session=useV3DesignSession(designId,user?String(user.id):undefined);
@@ -186,7 +192,7 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
     }
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
   },[ready,save,undo,redo,isPreviewMode,effectsActive,layersOpen,panelVisible]);
-  async function exportDesign(){if(!ready||exportStatus==='exporting')return;setExportStatus('exporting');try{setExportStatus(await downloadCanvas(session.title||'design','png')?'exported':'error');}catch{setExportStatus('error');}}
+  async function exportDesign(){if(!ready||exportStatus==='exporting')return;setExportStatus('exporting');try{setExportStatus(await downloadCanvas(session.title||'design','png',planTier)?'exported':'error');}catch{setExportStatus('error');}}
   const listingArtwork=!!(listing.pending.property.address||listing.pending.property.headline||listing.selectedListingId||Object.keys(listing.bindings).length);
   const requestExport=()=>{if(listingArtwork)setReviewOpen(true);else void exportDesign();};
   async function submitSave(values:V3SaveValues){

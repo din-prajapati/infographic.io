@@ -49,7 +49,7 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
 | 1 | [US-PAY-125](../stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-126](../stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | M | US-PAY-125 | ✅ | — |
-| 2 | [US-PAY-132](../stories/US-PAY-132/STORY.md) | Watermark on Free exports | S | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-132](../stories/US-PAY-132/STORY.md) | Watermark on Free exports | S | US-PAY-125 | ✅ | — |
 | 2 | [US-PAY-130](../stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | M | US-PAY-125 | 🔲 | — |
 | 3 | [US-PAY-127](../stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](../stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | M | US-PAY-126 | 🔲 | — |

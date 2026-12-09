@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { EditorToolbar } from "./EditorToolbar";
 import { CenterCanvas } from "./CenterCanvas";
 import { RightSidebar } from "./RightSidebar";
@@ -17,7 +18,8 @@ import {
   generateId,
   type DesignMetadata,
 } from "../../../lib/storage";
-import { canvasTemplatesApi } from "../../../lib/api";
+import { canvasTemplatesApi, generationsApi } from "../../../lib/api";
+import { ASSISTANT_QUOTA_KEY } from "../../../hooks/useAssistantQuota";
 import {
   getGalleryCanvasTemplateById,
   isGalleryTemplateId,
@@ -40,6 +42,8 @@ interface EditorLayoutProps {
 }
 
 export function EditorLayout({ onBackClick, designId, templateId }: EditorLayoutProps) {
+  // US-PAY-132 AC3: the plan comes from the server; unknown → watermark (same query as the v3 editor).
+  const { data: quotaData } = useQuery({ queryKey: ASSISTANT_QUOTA_KEY, queryFn: () => generationsApi.getUsageQuota(), staleTime: 30_000 });
   
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [designName, setDesignName] = useState("Untitled Design");
@@ -291,7 +295,7 @@ export function EditorLayout({ onBackClick, designId, templateId }: EditorLayout
   const handleExport = async () => {
     const toastId = toast.loading('Exporting design...');
     try {
-      const success = await downloadCanvas(designName || 'design', 'png');
+      const success = await downloadCanvas(designName || 'design', 'png', quotaData?.planTier);
       
       if (success) {
         toast.success('Design exported!', {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { useV3ListingStore } from '../../../hooks/useV3ListingWorkflow';
@@ -6,6 +7,8 @@ import { captureCanvasData } from '../../../lib/canvasState';
 import { exportCanvasToImage } from '../../../lib/canvasExport';
 import { exportRevision, overflowingV3TextIds, prepareReviewedPng, reviewV3Export } from '../../../lib/v3ExportReview';
 import { formatListingPrice } from '@shared/listingWorkflow';
+import { ASSISTANT_QUOTA_KEY } from '../../../hooks/useAssistantQuota';
+import { generationsApi } from '../../../lib/api';
 import './v3-export-review.css';
 
 export function V3ExportReview({ title, onClose }: { title: string; onClose: () => void }) {
@@ -15,6 +18,14 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
   useCanvasStore(state => state.backgroundColor);
   useCanvasStore(state => state.backgroundPaint);
   const listing = useV3ListingStore(state => state.snapshot);
+  // Plan tier for watermark decision (US-PAY-132 AC3): comes from server quota response.
+  // Unknown (loading / error) → planTier undefined → shouldWatermark returns true (fail-secure).
+  const { data: quotaData } = useQuery({
+    queryKey: ASSISTANT_QUOTA_KEY,
+    queryFn: () => generationsApi.getUsageQuota(),
+    staleTime: 30_000,
+  });
+  const planTier = quotaData?.planTier;
   const doc = captureCanvasData();
   const revision = exportRevision(doc);
   const findings = reviewV3Export(doc, overflowingV3TextIds());
@@ -25,15 +36,16 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { setAccepted(false); setMessage(''); }, [revision]);
   // Preview uses the same renderer as the download, so editor chrome never appears in it.
+  // planTier is passed so the preview shows exactly the watermark the downloaded file will carry (AC4).
   const [preview, setPreview] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let current = true;
     setPreview(undefined);
     const timer = window.setTimeout(() => {
-      exportCanvasToImage('png', 1, 0.5).then(url => { if (current) setPreview(url); }, () => { if (current) setPreview(null); });
+      exportCanvasToImage('png', 1, 0.5, planTier).then(url => { if (current) setPreview(url); }, () => { if (current) setPreview(null); });
     }, 120);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [revision]);
+  }, [revision, planTier]);
   const applied = listing?.applied;
   const summary = applied ? [formatListingPrice(applied.property), applied.agent.name].filter(Boolean).join(' · ') : '';
   const listingName = applied ? applied.property.name || applied.property.address : '';
@@ -45,7 +57,7 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
       if (exportRevision(captureCanvasData()) !== revision) throw new Error('The design changed. Review it again before exporting.');
       const fresh = reviewV3Export(captureCanvasData(), overflowingV3TextIds());
       if (fresh.length) throw new Error(fresh.map(f => f.message).join(' '));
-      const png = await prepareReviewedPng(revision, captureCanvasData, () => exportCanvasToImage('png', 1, 1));
+      const png = await prepareReviewedPng(revision, captureCanvasData, () => exportCanvasToImage('png', 1, 1, planTier));
       if (!alive.current) return;
       const link = document.createElement('a');
       link.href = png; link.download = `${title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'design'}.png`;
