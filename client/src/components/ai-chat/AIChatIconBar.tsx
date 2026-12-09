@@ -8,7 +8,11 @@ import { Button } from '../ui/button';
 import { CategoryChip } from './types';
 import { ChipTag } from './ChipTag';
 import { AnimatePresence } from 'motion/react';
-import { InfographicOrientation, QualityTier, QUALITY_OPTIONS, SHOW_QUALITY_PICKER } from '../../lib/aiGenerationSettings';
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { InfographicOrientation, QualityTier, QUALITY_OPTIONS, QUALITY_ACCESS_KEY, SHOW_QUALITY_PICKER } from '../../lib/aiGenerationSettings';
+import { generationsApi } from '../../lib/api';
+import { creditsLabel } from '@shared/credits';
 
 // US-PAY-119: one icon per quality tier; labels come from @shared/quality. No model name is ever shown.
 const QUALITY_ICONS: Record<QualityTier, typeof Sparkles> = { standard: Sparkles, hd: Gem, ultra: Crown };
@@ -60,6 +64,17 @@ export function AIChatIconBar({
   settingsDisabled = false,
 }: AIChatIconBarProps) {
   const orientations: InfographicOrientation[] = ['landscape', 'portrait', 'square'];
+  // US-PAY-128: plan access and trials per tier, only when there is a picker to show.
+  const { data: qualityAccess } = useQuery({
+    queryKey: QUALITY_ACCESS_KEY,
+    queryFn: () => generationsApi.getQualityAccess(),
+    enabled: SHOW_QUALITY_PICKER,
+    staleTime: 30_000,
+  });
+  // A picked tier that is (or becomes) locked falls back to Standard, so Generate never sends a refused tier.
+  const selectedAccess = qualityAccess?.tiers.find(t => t.tier === qualityTier);
+  const selectedLocked = !!selectedAccess && !selectedAccess.allowed && selectedAccess.trialsLeft <= 0;
+  useEffect(() => { if (selectedLocked) onQualityTierChange('standard'); }, [selectedLocked, onQualityTierChange]);
 
   return (
     <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-border -mx-1 flex-wrap">
@@ -120,24 +135,34 @@ export function AIChatIconBar({
       {/* ── Quality picker (US-PAY-119) — hidden while only Standard exists ── */}
       {SHOW_QUALITY_PICKER && (
         <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Quality" data-testid="quality-picker">
-          {QUALITY_OPTIONS.map(({ id, label, description }) => {
+          {QUALITY_OPTIONS.map(({ id, label, description, credits }) => {
             const Icon = QUALITY_ICONS[id];
             const active = qualityTier === id;
+            // US-PAY-128: the server decides access; while it is unknown nothing is locked (the server still refuses).
+            const access = qualityAccess?.tiers.find(t => t.tier === id);
+            const locked = !!access && !access.allowed && access.trialsLeft <= 0;
+            const note = access && !access.allowed
+              ? access.trialsLeft > 0 ? `${access.trialsLeft} trial${access.trialsLeft === 1 ? '' : 's'} left` : `${access.fromPlan} plan`
+              : null;
             return (
               <button
                 key={id}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                disabled={settingsDisabled}
-                title={`${label} — ${description}`}
+                aria-disabled={locked || undefined}
+                disabled={settingsDisabled || locked}
+                data-tier={id}
+                title={`${label} — ${description} ${creditsLabel(credits)} per design.${note ? ` ${note}.` : ''}`}
                 onClick={() => onQualityTierChange(id)}
                 className={`h-7 flex items-center gap-1 px-2 rounded-md text-[11px] font-medium transition-colors ${
                   active ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'text-muted-foreground hover:bg-amber-500/10 hover:text-amber-500'
-                } ${settingsDisabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+                } ${settingsDisabled || locked ? 'opacity-40 cursor-not-allowed' : ''}`}
               >
                 <Icon className="w-3 h-3" />
-                {label}
+                <span data-part="label">{label}</span>
+                <span data-part="cost" className="opacity-70">{credits}</span>
+                {note && <span data-part="note" className="text-[10px] opacity-80">· {note}</span>}
               </button>
             );
           })}

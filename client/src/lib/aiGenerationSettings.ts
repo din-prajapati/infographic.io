@@ -2,6 +2,7 @@
 export type InfographicOrientation = 'landscape' | 'portrait' | 'square';
 
 import { QUALITY_TIER_COPY, availableQualityTiers, type QualityTier } from '@shared/quality';
+import { creditsFor } from '@shared/credits';
 
 /** US-PAY-119: the create bar offers quality tiers (Standard, HD, Ultra), never model names. */
 export type { QualityTier };
@@ -16,11 +17,14 @@ export const ORIENTATION_OPTIONS: Array<{
   { id: 'square', label: 'Square', description: '1:1 — social posts' },
 ];
 
-/** The tiers a person can pick right now — empty of HD and Ultra while QUALITY_TIERS_ENABLED is false. */
-export const QUALITY_OPTIONS: Array<{ id: QualityTier; label: string; description: string }> =
-  availableQualityTiers().map(id => ({ id, ...QUALITY_TIER_COPY[id] }));
+/** US-PAY-128: the tiers on sale (Standard and HD; Ultra after US-PAY-124), each with its AI-design credit cost. */
+export const QUALITY_OPTIONS: Array<{ id: QualityTier; label: string; description: string; credits: number }> =
+  availableQualityTiers().map(id => ({ id, ...QUALITY_TIER_COPY[id], credits: creditsFor('ai-design', id) }));
 
-/** The picker is shown only when there is a real choice; with tiers off every design is Standard and no picker shows. */
+/** The query key for GET /usage/quality (plan access and trials per tier). */
+export const QUALITY_ACCESS_KEY = ['/api/v1/usage/quality'] as const;
+
+/** The picker is shown only when there is a real choice (more than one tier on sale). */
 export const SHOW_QUALITY_PICKER = QUALITY_OPTIONS.length > 1;
 
 export function previewAspectClass(orientation: InfographicOrientation): string {
