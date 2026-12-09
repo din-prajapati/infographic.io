@@ -12,7 +12,7 @@ import { EmailService } from '../../email/email.service';
 import { paymentReceiptTemplate } from '../../email/templates/payment-receipt.template';
 import { paymentFailedTemplate } from '../../email/templates/payment-failed.template';
 import { prisma } from '../../../database/prisma.client';
-import { PLAN_CONFIG } from '@shared/schema';
+import { PLAN_CONFIG, isSellableTier } from '@shared/schema';
 
 // Import payment provider factory from server directory
 import { paymentProviderFactory } from '../../../../../server/payments/providers/payment-provider.factory';
@@ -34,6 +34,12 @@ const RAZORPAY_PLAN_KEYS: PlanKeysByTier = {
   // US-PAY-102: entry exists so PRO/AGENCY are real, resolvable tiers (getAvailablePlans()
   // iterates every PlanTier). Real env var values are US-PAY-109's job (EPIC-PAY-05 M-PAY-03) —
   // same key-naming convention as every other tier, not a parallel mechanism.
+  // US-PAY-125: the new Starter tier (ids are set with the other new plan objects, US-PAY-130).
+  STARTER: {
+    monthly: 'RAZORPAY_PLAN_STARTER_MONTHLY',
+    annual: 'RAZORPAY_PLAN_STARTER_ANNUAL',
+    default: 'RAZORPAY_PLAN_STARTER',
+  },
   PRO: {
     monthly: 'RAZORPAY_PLAN_PRO_MONTHLY',
     annual: 'RAZORPAY_PLAN_PRO_ANNUAL',
@@ -71,6 +77,7 @@ const RAZORPAY_PLAN_KEYS: PlanKeysByTier = {
 /** Stripe env var names per tier: _MONTHLY, _ANNUAL, and default (optional) */
 const STRIPE_PLAN_KEYS: PlanKeysByTier = {
   FREE: { monthly: '', annual: '', default: '' },
+  STARTER: { monthly: 'STRIPE_PLAN_STARTER_MONTHLY', annual: 'STRIPE_PLAN_STARTER_ANNUAL', default: 'STRIPE_PLAN_STARTER' }, // US-PAY-125
   SOLO: {
     monthly: 'STRIPE_PLAN_SOLO_MONTHLY',
     annual: 'STRIPE_PLAN_SOLO_ANNUAL',
@@ -116,6 +123,13 @@ export class PaymentsService {
   /** Fallback plan IDs from env (used when provider plan keys have no value) */
   private PLAN_IDS: Record<PlanTier, Record<PaymentProviderType, string>> = {
     FREE: { RAZORPAY: '', STRIPE: '', PADDLE: '', PAYPAL: '' },
+    // US-PAY-125: empty fallback so an unconfigured STARTER is detected as unconfigured, never a fake id.
+    STARTER: {
+      RAZORPAY: process.env.RAZORPAY_PLAN_STARTER || '',
+      STRIPE: process.env.STRIPE_PLAN_STARTER || '',
+      PADDLE: '',
+      PAYPAL: '',
+    },
     SOLO: {
       RAZORPAY: process.env.RAZORPAY_PLAN_SOLO || 'plan_solo',
       STRIPE: process.env.STRIPE_PLAN_SOLO || '',
@@ -266,6 +280,11 @@ export class PaymentsService {
     shortUrl?: string;
     checkoutUrl?: string;
   }> {
+    // US-PAY-125: only the current plans are sellable — Brokerage is retired, Free needs no checkout, API tiers are on
+    // request. Refused before anything is created at the provider.
+    if (!isSellableTier(planTier)) {
+      throw new BadRequestException({ code: 'plan_retired', message: `The ${planTier} plan cannot be bought.` });
+    }
     if (!this.storage) {
       throw new BadRequestException(
         'PaymentsService: SubscriptionStorageService not injected. Check PaymentsModule providers.',
@@ -958,7 +977,9 @@ export class PaymentsService {
       return {
         tier,
         ...config,
-        configured: config.price === 0 || externalPlanId.length > 0,
+        // US-PAY-125: a retired tier (Brokerage) is never offered, whatever env says.
+        sellable: config.price === 0 || isSellableTier(tier),
+        configured: tier !== 'BROKERAGE' && (config.price === 0 || externalPlanId.length > 0),
       };
     });
   }

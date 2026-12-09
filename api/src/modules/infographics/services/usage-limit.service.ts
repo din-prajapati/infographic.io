@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
 import { prisma } from '../../../database/prisma.client';
-import { PLAN_CONFIG, type PlanTier } from '@shared/schema';
+import { PLAN_CONFIG, effectivePlanTier, type PlanTier } from '@shared/schema';
 
 /**
  * US-LAUNCH-015 AC1 — thrown when a FREE-tier org has already used its one
@@ -30,17 +30,13 @@ export class EditableRequiresUpgradeException extends HttpException {
 }
 
 /** Monthly infographic limits by plan tier (fallback when org.monthlyLimit is unset). */
-export const PLAN_TIER_MONTHLY_LIMITS: Record<string, number> = {
-  free: 3,
-  solo: 50,
-  pro: 100, // US-PAY-102
-  team: 200,
-  agency: 400, // US-PAY-102 — distinct tier from brokerage, different volume (400 vs 1,000/mo)
-  brokerage: 1000,
-  api_starter: 5000,
-  api_growth: 20000,
-  api_enterprise: -1,
-};
+/**
+ * US-PAY-125: DERIVED from PLAN_CONFIG (one source of truth) — designs per month = credits ÷ 10 until US-PAY-126
+ * replaces this quota with the credit balance. A retired BROKERAGE organization gets AGENCY's numbers.
+ */
+export const PLAN_TIER_MONTHLY_LIMITS: Record<string, number> = Object.fromEntries(
+  (Object.keys(PLAN_CONFIG) as PlanTier[]).map(tier => [tier.toLowerCase(), PLAN_CONFIG[effectivePlanTier(tier)].limit]),
+);
 
 /**
  * US-PAY-103 — per-tier cap on credit-charged editable composes per billing cycle. FREE is
