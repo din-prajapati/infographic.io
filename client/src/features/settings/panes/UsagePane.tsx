@@ -2,26 +2,25 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { Download } from 'lucide-react';
-import { generationsApi, usageAnalyticsApi } from '@/lib/api';
+import { usageAnalyticsApi } from '@/lib/api';
 import { SettingRow, SettingSection, UsageMeter } from '../SettingsPrimitives';
+import { creditsLeftLabel, refillDate, useCredits } from '@/hooks/useAssistantQuota';
 import { selectSettingsTab } from '../settingsRoute';
 
 /**
- * Settings → Usage, simplified: the two allowances, when they reset, the last six months, and the export.
+ * Settings → Usage, simplified: this cycle's credits (granted, used, left) and when they refill, the last six months,
+ * and the export. US-PAY-129: credits replace the design and editable allowances.
  * Plan and price live in Billing. Customers never see model names or our AI cost (BL-02, Critical Rule #5).
  */
 export default function UsagePane() {
-  const designQuota = useQuery({ queryKey: ['/api/v1/infographics/generations/usage/quota'], queryFn: () => generationsApi.getUsageQuota() });
-  const editableQuota = useQuery({ queryKey: ['/api/v1/infographics/generations/usage/quota/editable'], queryFn: () => generationsApi.getEditableUsageQuota() });
+  const credits = useCredits();
   const monthly = useQuery({ queryKey: ['/api/v1/payments/usage/monthly', 6], queryFn: () => usageAnalyticsApi.getMonthlyUsage(6) });
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const design = designQuota.data;
-  const editable = editableQuota.data;
-  // The server counts allowances per calendar month (usage-limit.service monthWindow), not per billing period,
-  // so the honest reset date is the 1st of next month — even for plans that renew mid-month.
-  const resets = creditsResetDate();
-  const nearLimit = design && design.limit > 0 && design.current / design.limit >= 0.8;
+  // Credits refill at the end of the organization's cycle (its billing month); until the balance loads, the 1st of
+  // next month (Free's cycle) is shown.
+  const resets = credits ? refillDate(credits.cycleEnd) : creditsResetDate(new Date(), 'en-IN');
+  const nearLimit = credits && !credits.unlimited && credits.granted > 0 && credits.used / credits.granted >= 0.8;
   const rows = monthly.data?.data ?? [];
   const maxCount = Math.max(1, ...rows.map(row => row.count));
 
@@ -41,18 +40,15 @@ export default function UsagePane() {
     <>
       {nearLimit && (
         <div className="ws-alert ws-alert-warn st-banner" role="status">
-          <span>{design.current >= design.limit ? `You’ve used all ${design.limit}` : `You’ve used ${design.current} of ${design.limit}`} design credits this month.</span>
+          <span>{credits.used >= credits.granted ? `You’ve used all ${credits.granted}` : `You’ve used ${credits.used} of ${credits.granted}`} credits this cycle.</span>
           <Link href="/pricing" className="ws-btn ws-btn-small ws-btn-primary">Upgrade plan</Link>
         </div>
       )}
 
-      <SettingSection title="This month" description={`Credits reset on ${resets}.`}
+      <SettingSection title="This cycle" description={`Credits refill on ${resets}.`}
         action={<button type="button" className="ws-text-button" onClick={() => selectSettingsTab('billing', 'current-plan')}>Plan &amp; billing</button>}>
-        <SettingRow id="design-credits" title="Design credits" description="One per new design you generate.">
-          <UsageMeter label="Design credits used" used={design ? design.current : null} limit={design ? design.limit : null} />
-        </SettingRow>
-        <SettingRow id="editable-credits" title="Editable credits" description="One the first time you open a design in the editor.">
-          <UsageMeter label="Editable credits used" used={editable ? editable.editableUsed : null} limit={editable ? editable.editableLimit : null} />
+        <SettingRow id="credits" title="Credits" description={credits ? `${creditsLeftLabel(credits)} · an AI design uses 10` : 'An AI design uses 10.'}>
+          <UsageMeter label="Credits used" used={credits ? credits.used : null} limit={credits ? credits.granted : null} />
         </SettingRow>
       </SettingSection>
 
@@ -79,7 +75,7 @@ export default function UsagePane() {
   );
 }
 
-/** First day of next calendar month — when the server's monthly credit count restarts. */
+/** First day of next calendar month — Free's credit refill, shown until the balance loads. */
 export function creditsResetDate(now = new Date(), locale?: string): string {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 }
