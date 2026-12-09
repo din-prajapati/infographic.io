@@ -40,6 +40,7 @@ within a phase, in the order they unblock downstream work.
 | ~~7~~ | ~~Phase 1~~ | ~~EPIC-PAY-05 (V2)~~ | ~~US-PAY-108 T0~~ | ~~Create 4 Razorpay Offer objects (Founding-100 discount)~~ | ❌ **RETIRED 2026-08-27** — Razorpay Offers are no longer used at all. See §7 |
 | 8 | Phase 0 | EPIC-LAUNCH-01 | US-LAUNCH-001 | Final legal review of Terms/Privacy/Refund wording — drafted content is a starting point, not legal advice, and these pages are already live in production | 🔲 — standing item, no deadline set |
 | 9 | Phase 1 | EPIC-OBS-00 | US-OBS-005 T5 | **Closes BL-34 (P1).** Prove the uptime alert email actually arrives (trigger a failing check); confirm GitHub Actions email notifications are on; set Railway billing alerts in the dashboard | 🔲 **Unblocked** — code merged in PR #57 (2026-10-02) and the Uptime workflow runs on schedule. Added here 2026-10-26; it was missing from this tracker |
+| 10 | Phase 1.5 | EPIC-PAY-06 | US-PAY-130 (M-PAY-07) | Create the **10** v2 Razorpay Plan objects (Starter, Solo, Pro, Team, Agency × monthly / annual) at the **GST-inclusive** amounts in §9, in TEST mode (staging) and LIVE mode (production); set `RAZORPAY_PLAN_V2_<TIER>_<MONTHLY\|ANNUAL>`, `BUSINESS_GSTIN` and (when annual should sell) `ANNUAL_PLANS_ENABLED=true` in each environment | 🔲 — blocks selling the v2 plans: until an id is set, checkout for that plan answers 503 `plan_not_configured` |
 
 **Likely already resolved, worth a quick verify rather than re-doing:**
 
@@ -255,6 +256,40 @@ That new plan-creation task is **not listed here yet on purpose** — the foundi
 still an open product decision, and per the PRD's own Prerequisites the first real ₹ transaction
 (§4 / `US-LAUNCH-005` AC6) should land before any promo work at all.
 
+### 9. US-PAY-130 — v2 Razorpay Plan objects (credits pricing, GST-inclusive)
+
+The v2 prices (EPIC-PAY-06, `PLAN_CONFIG`) are **before tax**; checkout charges the price **+ 18% GST**, so each
+Plan object's amount is the GST-inclusive total. The older `RAZORPAY_PLAN_<TIER>…` ids hold old-price plans: they stay
+for existing subscribers' renewals and are **never** used for a new checkout.
+
+| Plan (suggested name `BG2-<TIER>-<INTERVAL>-<YYYY>-<MM>`) | Price | GST 18% | **Plan amount (₹)** | Env var |
+|---|---:|---:|---:|---|
+| Starter monthly | 1,499 | 269.82 | **1,768.82** | `RAZORPAY_PLAN_V2_STARTER_MONTHLY` |
+| Starter annual | 14,399 | 2,591.82 | **16,990.82** | `RAZORPAY_PLAN_V2_STARTER_ANNUAL` |
+| Solo monthly | 2,999 | 539.82 | **3,538.82** | `RAZORPAY_PLAN_V2_SOLO_MONTHLY` |
+| Solo annual | 28,799 | 5,183.82 | **33,982.82** | `RAZORPAY_PLAN_V2_SOLO_ANNUAL` |
+| Pro monthly | 5,999 | 1,079.82 | **7,078.82** | `RAZORPAY_PLAN_V2_PRO_MONTHLY` |
+| Pro annual | 57,599 | 10,367.82 | **67,966.82** | `RAZORPAY_PLAN_V2_PRO_ANNUAL` |
+| Team monthly | 11,999 | 2,159.82 | **14,158.82** | `RAZORPAY_PLAN_V2_TEAM_MONTHLY` |
+| Team annual | 115,199 | 20,735.82 | **135,934.82** | `RAZORPAY_PLAN_V2_TEAM_ANNUAL` |
+| Agency monthly | 24,999 | 4,499.82 | **29,498.82** | `RAZORPAY_PLAN_V2_AGENCY_MONTHLY` |
+| Agency annual | 239,999 | 43,199.82 | **283,198.82** | `RAZORPAY_PLAN_V2_AGENCY_ANNUAL` |
+
+Steps, per environment (TEST mode for staging, LIVE mode for production):
+
+1. Razorpay Dashboard → Subscriptions → Plans → Create plan. Monthly plans: period monthly, interval 1. Annual plans:
+   period yearly, interval 1. **The amount field takes rupees** (the 2026-08-27 100× mistake, §6, came from entering
+   paise).
+2. Set the ten `RAZORPAY_PLAN_V2_…` variables and `BUSINESS_GSTIN` in the environment (Railway).
+3. Leave `ANNUAL_PLANS_ENABLED` unset (or `false`) until annual should sell; setting it to `true` needs no deploy of
+   new code, only a restart.
+4. Check on staging: a Starter monthly checkout shows ₹1,768.82; after the test charge the receipt email lists
+   price ₹1,499.00, GST 18% ₹269.82, total ₹1,768.82 and the GSTIN.
+
+Note: `npm run audit:razorpay-plans` (`api/scripts/audit-razorpay-plans.ts`) and `scripts/verify-razorpay-plan-prices.mjs`
+compare plan amounts with `PLAN_CONFIG` prices **without GST** and read the older env names, so they do not check the v2
+plans yet; check the ten amounts against this table by hand (or update those scripts in a follow-up).
+
 ### 8. US-LAUNCH-001 — legal review
 **Source:** [`EPIC-LAUNCH-01/stories/US-LAUNCH-001/STORY.md`](epics/phase-1-ai-core/EPIC-LAUNCH-01/stories/US-LAUNCH-001/STORY.md)
 Terms of Service / Privacy Policy / Refund Policy pages are live in production (they were the
@@ -298,3 +333,5 @@ un-tracked indefinitely now that real customers can reach these pages.
 - **2026-10-28** — US-DESIGN-003/004 staging checks done (2026-10-27) and both stories closed; EPIC-DESIGN-01 closed. TC-DS-003-08 (limit message) verified by the product owner.
 - **2026-10-29** — #2 (production smoke test) closed. The row was stale: P-15/16/17 had passed 2026-10-16. The rows actually open were P-18/19 (closed by the 2026-10-19 charge), P-20 and P-25–P-27 (run on production 2026-10-29, all pass) and P-28 (superseded). Phase 0 has no open human items; the Task 3 sign-off line is left for the product owner.
 - **2026-10-29** — Task 3 signed off PASS by the product owner. Phase 0 gate passed: EPIC-INFRA-01 ✅, Phase 0 ✅ in PHASE_TRACKER.
+- **2026-12-09** — Task #10 added (US-PAY-130): 10 v2 Razorpay Plan objects at GST-inclusive amounts, plus
+  `BUSINESS_GSTIN` and `ANNUAL_PLANS_ENABLED`; exact table in §9.
