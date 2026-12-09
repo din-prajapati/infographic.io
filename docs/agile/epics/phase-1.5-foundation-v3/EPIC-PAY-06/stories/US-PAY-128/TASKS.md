@@ -16,10 +16,10 @@ updated: 2026-12-09
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -37,16 +37,25 @@ updated: 2026-12-09
 
 | File | Task(s) | AC(s) | Notes |
 |------|---------|-------|-------|
-| `shared/credits.ts` | T1 | AC1 |  |
-| `shared/quality.ts` | T2, T3 | AC2, AC3 | availability + plan matrix |
-| `api/src/modules/infographics/services/generations.service.ts` | T3 | AC3 |  |
-| `api/src/modules/usage/credits.service.ts` | T4 | AC4 | trials |
-| `client/src/lib/aiGenerationSettings.ts` | T5 | AC5 |  |
-| `client/src/components/ai-chat/AIChatIconBar.tsx` | T5 | AC5 |  |
-| `client/src/components/editor/v3/assistant/assistantCost.ts` | T1 | AC1 | premium-design reader (TBC) |
-| `api/tests/infographics/quality-tiers.spec.ts` | T6 | AC2, AC3 | contract change |
-| `api/tests/usage/tier-trials.spec.ts` | T6 | AC3, AC4 | new |
+| `shared/credits.ts` | T1 | AC1 | tier price table, `creditsFor`, `premium-design` removed, HD photo 10 |
+| `shared/quality.ts` | T2, T3 | AC2, AC3 | per-tier availability (`ULTRA_ENABLED`), plan matrix, trials |
+| `api/src/modules/usage/credits.service.ts` | T3, T4 | AC3, AC4 | `assertTierAccess`, `tierAccess`, `recordTrial`, 403 `tier_not_in_plan` |
+| `api/src/modules/usage/credits.controller.ts` | T5 | AC5 | `GET /usage/quality` for the picker |
+| `api/src/modules/infographics/services/generations.service.ts` | T3 | AC3 | plan check + tier price on generate and regenerate |
+| `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T4 | AC1, AC4 | charge by tier; record the trial on success |
+| `api/src/modules/ai-generation/services/infographic.processor.ts` | T4 | AC1, AC4 | same on the queue path |
+| `client/src/lib/api.ts` | T5 | AC5 | `getQualityAccess` |
+| `client/src/lib/aiGenerationSettings.ts` | T5 | AC5 | options carry credits |
+| `client/src/components/ai-chat/AIChatIconBar.tsx` | T5 | AC5 | cost, trials left, locked plan |
+| `api/tests/usage/tier-trials.spec.ts` | T6 | AC1–AC5 | new |
+| `api/tests/infographics/quality-tiers.spec.ts` | T6 | AC2 | contract change |
+| `api/tests/usage/credits.generation.spec.ts` | T6 | AC3 | contract change: tier-access stub |
+| `api/tests/usage/credits-charging.spec.ts` | T6 | AC3 | contract change: tier-access stub |
+| `api/tests/assistant/credits.spec.ts` | T6 | AC1 | contract change: cost table |
 | `client/src/components/ai-chat/__tests__/QualityPicker.spec.tsx` | T6 | AC5 | contract change |
+
+> `assistantCost.ts` needed no change: it never read `premium-design`. A trial grants access to the tier; the design
+> is still charged the tier's credits (HD 20). A trial is recorded only when the design exists, so a failed run keeps it.
 
 > Task details are filled in during implementation, after runtime inspection. One commit per task.
 
@@ -64,15 +73,15 @@ cd api && npx vitest run --config vitest.config.ts
 
 ## Task Checklist
 
-- [ ] T1
-- [ ] T2
-- [ ] T3
-- [ ] T4
-- [ ] T5
-- [ ] T6
-- [ ] Gate 1 passes ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] T1 Tier price table in `shared/credits.ts`; `premium-design` removed
+- [x] T2 Per-tier availability: Standard + HD on, `ULTRA_ENABLED = false`
+- [x] T3 Server plan checks with trials (403 `tier_not_in_plan` before any provider call) on generate and regenerate
+- [x] T4 Trial entries (0 credits) recorded on success; designs charged by tier
+- [x] T5 `GET /usage/quality`; picker shows cost, trials left, locked plan
+- [x] T6 Tests: tier-trials spec; contract changes in five specs
+- [x] Gate 1 passes ✅
+- [x] STORY.md ACs ticked off ✅
+- [x] EPIC.md "Implementation Update" log appended ✅
 
 ---
 
