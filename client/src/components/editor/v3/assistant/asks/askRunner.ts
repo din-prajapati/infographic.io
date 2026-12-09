@@ -4,6 +4,7 @@ import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { streamAssistantRun, runIdOf, ASSISTANT_MESSAGES, type AssistantPart } from '../assistantAdapter';
 import { notifyDailyLimit, notifyBurstLimit } from '../useFairUse';
+import { notifyOutOfCredits } from '../../../../../hooks/useAssistantQuota';
 import { elementSummary, getAssistantContext } from '../assistantContext';
 import { creditsOf, detectTypedCost } from '../assistantCost';
 import { BOLDEST_NOTICE, LIGHTEST_NOTICE, nextFontWeight } from '../quick-edit/menus/style';
@@ -138,6 +139,12 @@ export async function runAsk(askId: string, request: AskRequest, opts: { confirm
   const errorPart = last.find((part): part is Extract<AssistantPart, { type: 'error' }> => part.type === 'error');
   if (errorPart?.code === 'daily_limit' && errorPart.resetsAt) notifyDailyLimit(errorPart.resetsAt);
   if (errorPart?.code === 'burst_limit' && errorPart.retryAfterSeconds !== undefined) notifyBurstLimit(errorPart.retryAfterSeconds);
+  if (errorPart?.code === 'out_of_credits') {
+    // US-PAY-129 AC3: the confirm comes back, now "Out of credits · refills on <date> · See plans"; nothing was charged.
+    if (errorPart.resetsAt) notifyOutOfCredits(errorPart.resetsAt);
+    if (getAsk(askId)) updateAsk(askId, { running: false, pending: { request, label: requestText(request), credits } });
+    return 'skipped';
+  }
   const content = settleParts(last, element.id, credits);
   const runId = runIdOf(last);
   if (!getAsk(askId)) return 'skipped';

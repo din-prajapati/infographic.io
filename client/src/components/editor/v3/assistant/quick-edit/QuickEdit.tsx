@@ -18,7 +18,7 @@ import type { AssistantRunDecision, QuickEditLocalVariant } from '@shared/assist
 import { getAssistantContext } from '../assistantContext';
 import { costLabelFor, creditsOf, isPaidAction } from '../assistantCost';
 import { creditsLabel, designsWorth } from '@shared/credits';
-import { useAssistantQuota } from '../../../../../hooks/useAssistantQuota';
+import { notifyOutOfCredits, usePaidGate } from '../../../../../hooks/useAssistantQuota';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from '../quickEditEvents';
 import { QUICK_EDIT_MENUS, type QuickEditMenu, type QuickEditOption } from './menus';
 import { isFitOption } from './menus/fit';
@@ -75,13 +75,12 @@ const optionCost = (option: QuickEditOption) => isLocalOption(option) || !isPaid
 const optionCredits = (option: QuickEditOption) => isLocalOption(option) ? 0 : creditsOf(option.action.actionId);
 
 /**
- * The quote reads the monthly allowance only while it shows (the server still counts designs, so the bar shows the
- * cost, never a balance). Free options never mount this, so they never wait on or are blocked by the allowance.
+ * US-PAY-129: the quote reads the credit balance only while it shows — "Uses 10 · 240 left", or "Out of credits ·
+ * refills on <date>" with See plans. Free options never mount this, so they never wait on or are blocked by credits.
  */
 const QuoteBar = React.forwardRef<HTMLDivElement, PreviewBarProps & { state: Extract<PreviewBarState, { kind: 'confirm' }> }>(function QuoteBar(props, ref) {
-  const quota = useAssistantQuota();
-  const blocked = !!quota && !quota.unlimited && !quota.stale && quota.remaining === 0;
-  return <PreviewBar ref={ref} {...props} state={{ ...props.state, blocked }} />;
+  const gate = usePaidGate(props.state.credits ?? 0);
+  return <PreviewBar ref={ref} {...props} state={{ ...props.state, ...gate }} />;
 });
 /** The last option used per element kind, offered next to the Quick edit button (session memory only). */
 const lastUsedByKind = new Map<string, string>();
@@ -118,6 +117,8 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   const [photoResult, setPhotoResult] = useState<{ patch: Partial<ImageElement>; title: string } | null>(null);
   const [photoRetry, setPhotoRetry] = useState<string | null>(null);
   const [quote, setQuote] = useState<QuickEditOption | null>(null);
+  /** The paid option that last ran, so a 402 can put its quote back, now showing "Out of credits". */
+  const lastPaid = useRef<QuickEditOption | null>(null);
   // US-EDIT-057: the action the floating bar names, how to run it again, and the typed text behind the open preview.
   const [runTitle, setRunTitle] = useState('Quick edit');
   const retry = useRef<(() => void) | null>(null);
@@ -229,6 +230,10 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       if (failure.type === 'error' && failure.code === 'daily_limit' && failure.resetsAt) {
         notifyDailyLimit(failure.resetsAt);
         setDailyLimitHit(true);
+      } else if (failure.type === 'error' && failure.code === 'out_of_credits' && failure.resetsAt) {
+        // US-PAY-129 AC3: the quote comes back blocked — "Out of credits · refills on <date> · See plans".
+        notifyOutOfCredits(failure.resetsAt);
+        if (lastPaid.current) setQuote(lastPaid.current); else setError(true);
       } else if (failure.type === 'error' && failure.code === 'burst_limit' && failure.retryAfterSeconds !== undefined) {
         notifyBurstLimit(failure.retryAfterSeconds);
         setNotice(ASSISTANT_MESSAGES.burstLimit);
@@ -513,6 +518,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
       return;
     }
     setQuote(null);
+    lastPaid.current = optionCredits(option) > 0 ? option : null;
     const kind = kindOf(element, !!linkedSlot);
     lastUsedByKind.set(kind, option.label);
     setLastUsed(option.label);
@@ -631,7 +637,7 @@ export function QuickEdit({ element, onOpenListing, view = 'headless', barWidth 
   </div>, host);
 
   const quoteCredits = quote ? optionCredits(quote) : 0;
-  const barState: PreviewBarState = quote ? { kind: 'confirm', cost: creditsLabel(quoteCredits), worth: designsWorth(quoteCredits),
+  const barState: PreviewBarState = quote ? { kind: 'confirm', cost: creditsLabel(quoteCredits), credits: quoteCredits, worth: designsWorth(quoteCredits),
       runLabel: optionLabel(quote), onRun: () => runOption(quote, true) }
     : busy ? { kind: 'running' }
     : error ? { kind: 'error', message: QUICK_EDIT_ERROR, onRetry: retry.current ?? undefined }
