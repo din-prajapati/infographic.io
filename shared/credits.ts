@@ -14,12 +14,28 @@ export const CREDIT_COSTS = {
   'background-image': 5,
   /** Upscale, remove background, sky or twilight, remove object, stage a room. */
   'photo-pixel-action': 5,
+  /** US-PAY-128: a photo action at HD. */
+  'hd-photo-action': 10,
   /** Six formats from one design. */
   'listing-kit': 20,
-  /** Solo and above only. */
-  'premium-design': 85,
 } as const satisfies Record<string, number>;
 export type CreditItem = keyof typeof CREDIT_COSTS;
+
+/**
+ * US-PAY-128 — AI design and regenerate are priced by quality tier (Standard 10 · HD 20 · Ultra 40). `CREDIT_COSTS`
+ * keeps the Standard price under the same keys for the readers that do not know a tier.
+ */
+export const TIER_CREDIT_COSTS = {
+  'ai-design': { standard: 10, hd: 20, ultra: 40 },
+  'regenerate-design': { standard: 10, hd: 20, ultra: 40 },
+} as const satisfies Record<string, Record<'standard' | 'hd' | 'ultra', number>>;
+export type TieredCreditItem = keyof typeof TIER_CREDIT_COSTS;
+
+/** The credits for an action at a tier; an unknown or missing tier is Standard. */
+export function creditsFor(item: TieredCreditItem, tier?: string | null): number {
+  const prices = TIER_CREDIT_COSTS[item];
+  return tier === 'hd' || tier === 'ultra' ? prices[tier] : prices.standard;
+}
 
 /** "Free", "1 credit" or "N credits". Anything that is not a positive whole number reads as free. */
 export function creditsLabel(credits: number | undefined): string {
