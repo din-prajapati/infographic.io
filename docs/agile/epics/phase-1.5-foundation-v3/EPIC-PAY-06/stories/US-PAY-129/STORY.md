@@ -7,7 +7,7 @@ updated: 2026-12-09
 
 # Story Card — US-PAY-129
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-09)
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-07-credits-pricing-switch](../../milestones/M-PAY-07-credits-pricing-switch.md)
@@ -29,10 +29,10 @@ updated: 2026-12-09
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** `useAssistantQuota` becomes `useCredits` reading `GET /api/v1/usage/credits`; the Assistant panel, paid confirm and Usage pane show "N credits left · ≈ M designs" (M = N ÷ 10, rounded down); "N of M AI designs left" is gone.
-- [ ] **AC2 [happy-path]:** The paid confirm shows the action's cost and the balance after it ("Uses 10 · 240 left").
-- [ ] **AC3 [error-path]:** A 402 `out_of_credits` shows "Out of credits · refills on <date>" with "See plans" (link to `/pricing`), in the preview bar, Ask card and panel; free AI actions and manual editing keep working.
-- [ ] **AC4 [happy-path]:** `client/src/features/settings/panes/UsagePane.tsx` shows granted, used and remaining credits for the cycle and the refill date.
+- [x] **AC1 [happy-path]:** `useAssistantQuota` becomes `useCredits` reading `GET /api/v1/usage/credits`; the Assistant panel, paid confirm and Usage pane show "N credits left · ≈ M designs" (M = N ÷ 10, rounded down); "N of M AI designs left" is gone.
+- [x] **AC2 [happy-path]:** The paid confirm shows the action's cost and the balance after it ("Uses 10 · 240 left").
+- [x] **AC3 [error-path]:** A 402 `out_of_credits` shows "Out of credits · refills on <date>" with "See plans" (link to `/pricing`), in the preview bar, Ask card and panel; free AI actions and manual editing keep working.
+- [x] **AC4 [happy-path]:** `client/src/features/settings/panes/UsagePane.tsx` shows granted, used and remaining credits for the cycle and the refill date.
 
 ---
 
@@ -88,20 +88,20 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-129-01 | Unit (client) | P0 | 240 credits → "240 credits left · ≈ 24 designs" | 🔲 | |
-| TC-PAY-129-02 | Unit (client) | P0 | 402 out_of_credits → message + See plans; free chips still enabled | 🔲 | |
-| TC-PAY-129-03 | E2E (mocked) | P1 | cost spec updated for credits wording | 🔲 | |
+| TC-PAY-129-01 | Unit (client) | P0 | 240 credits → "240 credits left · ≈ 24 designs" | ✅ | pass |
+| TC-PAY-129-02 | Unit (client) | P0 | 402 out_of_credits → message + See plans; free chips still enabled | ✅ | pass |
+| TC-PAY-129-03 | E2E (mocked) | P1 | cost spec updated for credits wording | ✅ | pass |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes
-- [ ] Gates 2/3/4 pass where they apply
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded
+- [x] Gate 1 passes
+- [x] Gates 2/3/4 pass where they apply (targeted mocked e2e 25/26; the one failure is flaky on the base branch too)
+- [x] [TASKS.md](./TASKS.md) task list fully checked
+- [x] STORY.md status updated to ✅ Done
 
 ---
 

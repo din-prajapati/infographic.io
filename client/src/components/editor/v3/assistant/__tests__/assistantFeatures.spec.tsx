@@ -12,7 +12,8 @@ import { openAssistant, resetAssistantSession } from '../../../../../hooks/useV3
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let node: HTMLDivElement, root: Root, fetchMock: ReturnType<typeof vi.fn>, remaining = 0;
 const flush = async () => { for (let i = 0; i < 12; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
-const quotaJson = () => new Response(JSON.stringify({ organizationId: 'o1', planTier: 'FREE', current: 3 - remaining, limit: 3, remaining }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+// Contract change (US-PAY-129): the panel reads GET /usage/credits; `remaining` designs = remaining × 10 credits.
+const quotaJson = () => new Response(JSON.stringify({ organizationId: 'o1', planTier: 'FREE', granted: 30, used: 30 - remaining * 10, remaining: remaining * 10, cycleStart: '2026-11-20T06:00:00.000Z', cycleEnd: '2026-12-20T06:00:00.000Z' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const done = () => new Response('data: {"type":"done"}\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 const input = () => node.querySelector('textarea') as HTMLTextAreaElement;
 const sendBtn = () => node.querySelector('.v3-assistant-send') as HTMLButtonElement;
@@ -34,7 +35,7 @@ const mount = async (emptyCanvas: boolean) => {
 beforeEach(() => {
   resetAssistantSession(); openAssistant();
   remaining = 0;
-  fetchMock = vi.fn(async (u: unknown) => (String(u).includes('/infographics/generations/usage/quota') ? quotaJson() : done()));
+  fetchMock = vi.fn(async (u: unknown) => (String(u).includes('/usage/credits') ? quotaJson() : done()));
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
   Element.prototype.scrollTo = Element.prototype.scrollTo ?? (() => {});
@@ -53,8 +54,8 @@ describe('D8: Generate a background ships disabled', () => {
   });
   it('typed "a Diwali backdrop" is free on Send (no cost shown) and stays enabled at 0 left', async () => {
     await mount(false);
-    // US-EDIT-058 AC8: the pill says AI designs (was "credits").
-    expect(node.textContent).toContain('0 of 3 AI designs left');
+    // Contract change (US-PAY-129 AC1): the pill reads the credit balance with designs' worth.
+    expect(node.textContent).toContain('0 credits left · ≈ 0 designs');
     type('a Diwali backdrop'); await flush();
     expect(sendBtn().textContent).not.toMatch(/Free|credit/);
     expect(sendBtn().getAttribute('aria-label')).toBe('Send');

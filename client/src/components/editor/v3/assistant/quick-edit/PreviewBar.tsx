@@ -7,9 +7,10 @@ import { Link } from 'wouter';
  * Running: "Action · Working…" + Cancel. Result: "Action · Option i of n", ‹ ›, Keep ⏎, Discard Esc, "Hold B for
  * before". Error and notice: the message + Try again / Dismiss. It never shows a list: options flip on the canvas.
  * US-EDIT-058 (board C2-3): a paid action first shows its quote — "Uses N credits", an optional detail and designs'
- * worth, Run + Cancel — and runs only on Run. It shows the cost only: no balance until the credits migration.
+ * worth, Run + Cancel — and runs only on Run.
+ * US-PAY-129: with a known balance the quote reads "Uses 10 · 240 left"; when the balance can't cover it (or after a 402)
+ * Run is replaced by "Out of credits · refills on <date> · See plans".
  */
-export const ALLOWANCE_USED_UP = "Your plan's AI allowance is used up";
 export type PreviewBarState =
   | { kind: 'running' }
   | { kind: 'result'; index: number; count: number; note?: React.ReactNode }
@@ -17,7 +18,9 @@ export type PreviewBarState =
   | { kind: 'notice'; message: string; onRetry?: () => void }
   /** AC1 (US-PAY-122): daily limit reached — warn-coloured message + sub-copy, Dismiss only. */
   | { kind: 'limit'; message: string; subCopy: string }
-  | { kind: 'confirm'; cost: string; detail?: string; worth?: string | null; runLabel: string; onRun: () => void; blocked?: boolean };
+  | { kind: 'confirm'; cost: string; detail?: string; worth?: string | null; runLabel: string; onRun: () => void; blocked?: boolean;
+      /** Credits left after this action, when the balance is known. */
+      balanceAfter?: number; credits?: number; blockedLabel?: string };
 
 export interface PreviewBarProps {
   title: string;
@@ -46,7 +49,8 @@ export const PreviewBar = forwardRef<HTMLDivElement, PreviewBarProps>(function P
     <strong className="v3-preview-title">{title}</strong>
     {state.kind === 'running' && <span className="v3-preview-meta" role="status">Working…</span>}
     {state.kind === 'confirm' && <>
-      <span className="v3-preview-cost">Uses {state.cost}</span>
+      <span className="v3-preview-cost">{state.balanceAfter !== undefined && state.credits !== undefined && !state.blocked
+        ? `Uses ${state.credits} · ${state.balanceAfter} left` : `Uses ${state.cost}`}</span>
       {state.detail && <span className="v3-preview-meta">{state.detail}</span>}
       {state.worth && <span className="v3-preview-meta">{state.worth}</span>}
     </>}
@@ -61,7 +65,7 @@ export const PreviewBar = forwardRef<HTMLDivElement, PreviewBarProps>(function P
     <span className="v3-preview-divider" aria-hidden="true" />
     {result && <button type="button" className="v3-preview-keep" aria-label="Keep" title="Keep (Enter)" onClick={onKeep}>Keep <kbd aria-hidden="true">⏎</kbd></button>}
     {state.kind === 'confirm' && (state.blocked
-      ? <Link href="/pricing" className="v3-preview-plans">{ALLOWANCE_USED_UP} · See plans</Link>
+      ? <Link href="/pricing" className="v3-preview-plans">{state.blockedLabel ?? 'Out of credits'} · See plans</Link>
       // Focus lands on Run, so Enter runs it; Esc (above) cancels.
       : <button type="button" className="v3-preview-keep" autoFocus title={`${state.runLabel} (Enter) · nothing is charged if it fails`} onClick={state.onRun}>{state.runLabel} <kbd aria-hidden="true">⏎</kbd></button>)}
     {(state.kind === 'error' || state.kind === 'notice') && state.onRetry && <button type="button" className="v3-preview-secondary" onClick={state.onRetry}>Try again</button>}

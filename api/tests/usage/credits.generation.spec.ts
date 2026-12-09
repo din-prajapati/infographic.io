@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
 import { OutOfCreditsError } from '../../src/modules/usage/credits.service';
+import { AssistantService } from '../../src/modules/assistant/assistant.service';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -75,5 +76,38 @@ describe('US-PAY-126 regenerate', () => {
     expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 10);
     await flush(); await flush();
     expect(ctx.release).toHaveBeenCalled();
+  });
+});
+
+// US-PAY-129 AC3 — a paid Assistant action the balance can't cover is refused with 402 before any model call, so the
+// editor can show "Out of credits · refills on <date>"; free runs never ask for credits.
+describe('US-PAY-129 paid Assistant runs', () => {
+  const user = { id: 'u-1', organizationId: 'org-1', planTier: 'FREE' };
+  const body = (actionId: string) => ({ request: { kind: 'action', actionId, args: {} }, selection: [], idempotencyKey: 'k1', surface: 'panel' }) as any;
+  const build = (refuse: boolean) => {
+    const releaseFairUse = vi.fn();
+    const fairUse = { admit: vi.fn().mockResolvedValue(releaseFairUse) };
+    const credits = { assertCanSpend: refuse
+      ? vi.fn().mockRejectedValue(new OutOfCreditsError({ remaining: 0, needed: 5, resetsAt: '2026-12-20T06:00:00.000Z' }))
+      : vi.fn().mockResolvedValue(vi.fn()) };
+    const llm = { route: vi.fn(), textModel: () => undefined };
+    const service = new AssistantService(llm as any, { record: vi.fn() } as any, fairUse as any, credits as any);
+    return { service, credits, releaseFairUse, llm };
+  };
+
+  it('402 out_of_credits before any model call, and the fair-use hold is released', async () => {
+    const ctx = build(true);
+    const err = await ctx.service.run({ user: user as any, body: body('generate-background'), signal: new AbortController().signal }).catch(e => e);
+    expect(err).toBeInstanceOf(OutOfCreditsError);
+    expect(err.getResponse()).toMatchObject({ code: 'out_of_credits', resetsAt: '2026-12-20T06:00:00.000Z' });
+    expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 5);
+    expect(ctx.releaseFairUse).toHaveBeenCalled();
+    expect(ctx.llm.route).not.toHaveBeenCalled();
+  });
+
+  it('a free action never asks for credits', async () => {
+    const ctx = build(true);
+    await ctx.service.run({ user: user as any, body: body('rewrite-text'), signal: new AbortController().signal }).catch(() => undefined);
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
   });
 });

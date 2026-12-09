@@ -36,8 +36,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { id: 'current-plan', tab: 'billing', section: 'Current plan', label: 'Current plan', description: 'Your plan, price and next billing date.', keywords: ['subscription', 'upgrade', 'downgrade', 'renew', 'tier', 'pricing', 'change plan'] },
   { id: 'payment-history', tab: 'billing', section: 'Payment history', label: 'Payment history', description: 'Past payments, methods and transaction IDs.', keywords: ['invoices', 'receipts', 'payments', 'transactions', 'upi'] },
   { id: 'cancel-plan', tab: 'billing', section: 'Cancellation', label: 'Cancel subscription', description: 'Stop renewing at the end of this billing period.', keywords: ['cancel', 'unsubscribe', 'stop'] },
-  { id: 'design-credits', tab: 'usage', section: 'This month', label: 'Design credits', description: 'Spent each time you generate a new design.', keywords: ['quota', 'limit', 'allowance', 'generations', 'remaining'] },
-  { id: 'editable-credits', tab: 'usage', section: 'This month', label: 'Editable credits', description: 'Spent the first time you open a design in the editor.', keywords: ['quota', 'limit', 'allowance', 'editor'] },
+  // US-PAY-129: one credit balance replaces the design and editable allowances.
+  { id: 'credits', tab: 'usage', section: 'This cycle', label: 'Credits', description: 'Credits left this cycle and when they refill.', keywords: ['quota', 'limit', 'allowance', 'generations', 'remaining', 'designs', 'editable', 'refill'] },
   { id: 'monthly-usage', tab: 'usage', section: 'Last 6 months', label: 'Designs per month', description: 'How many designs you generated each month.', keywords: ['chart', 'history', 'trend', 'activity'] },
   { id: 'export-usage', tab: 'usage', section: 'Last 6 months', label: 'Download usage report', description: 'CSV or JSON.', keywords: ['export', 'csv', 'json', 'download', 'report', 'data'] },
   { id: 'organization-seats', tab: 'organization', section: 'Organization', label: 'Seats', description: 'How many people your plan allows.', keywords: ['team', 'org', 'company', 'brokerage', 'workspace', 'seats', 'users'] },

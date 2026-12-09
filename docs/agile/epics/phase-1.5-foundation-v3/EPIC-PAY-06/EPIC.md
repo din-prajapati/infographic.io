@@ -227,7 +227,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
 | 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | 🔲 | — |
+| 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | ✅ | — |
 | 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | 🔲 | — |
 
 ## Story Dependency DAG
@@ -323,6 +323,15 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-09 — US-PAY-129 done (squash-merged from `feat/pay/us-pay-129-credits-ui`)
+- **Story:** the editor reads GET /usage/credits (`useCredits`): the panel says "N credits left · ≈ M designs"; paid
+  confirms say "Uses 10 · 240 left"; a short balance or a 402 reads "Out of credits · refills on <date> · See plans" in
+  the preview bar, Ask card, batch confirm and panel, while free actions keep working. Paid Assistant runs are now
+  refused with 402 `out_of_credits` before any model call. Settings → Usage shows one credits meter (used of granted,
+  left in designs) and the refill date from the organization's cycle.
+- **Gates:** typecheck; 1,550 backend + 1,543 client unit tests; targeted mocked e2e 25/26 — the failing
+  settings-dialog "Escape … close and reopen" test also fails on the base branch (1 in 3), so it is pre-existing.
 
 ### 2026-12-09 — US-PAY-128 done (squash-merged from `feat/pay/us-pay-128-tier-costs`)
 - **Story:** tier prices (AI design / regenerate Standard 10 · HD 20 · Ultra 40; HD photo 10; premium design
