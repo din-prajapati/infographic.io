@@ -9,9 +9,11 @@ import { getTotalCost } from '../../../config/ai-models.config';
 import { normalizeImageModel } from '../../../config/image-generation.config';
 import { buildImagePrompt } from './infographic-prompt.builder';
 import { UsageLedgerService } from '../../usage/usage-ledger.service';
+import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS } from '@shared/credits';
 
 const usageLedger = new UsageLedgerService();
+const credits = new CreditsService();
 
 @Processor('infographic-generation')
 @Injectable()
@@ -149,6 +151,12 @@ export class InfographicProcessor {
         latencyMs: Date.now() - startTime,
         infographicId,
         idempotencyKey: infographicId,
+      });
+      // US-PAY-127: charged once the design exists; idempotent on the generation id, so a retried job charges once.
+      await credits.charge({
+        organizationId: infographic.organizationId, userId: infographic.userId, credits: CREDIT_COSTS['ai-design'],
+        actionId: 'ai-design', tier: tier ?? null, idempotencyKey: infographicId,
+        ledger: { userId: infographic.userId, source: 'generation', idempotencyKey: infographicId },
       });
 
       const elapsed = Date.now() - startTime;
