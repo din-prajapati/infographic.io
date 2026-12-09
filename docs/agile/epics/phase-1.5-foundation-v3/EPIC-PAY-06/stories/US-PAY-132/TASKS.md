@@ -16,10 +16,10 @@ updated: 2026-12-09
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -59,12 +59,12 @@ cd api && npx vitest run --config vitest.config.ts
 
 ## Task Checklist
 
-- [ ] T1
-- [ ] T2
-- [ ] T3
-- [ ] Gate 1 passes ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] T1
+- [x] T2
+- [x] T3
+- [x] Gate 1 passes ✅
+- [x] STORY.md ACs ticked off ✅
+- [ ] EPIC.md "Implementation Update" log appended ✅ (see instructions — EPIC.md not touched per setup rules)
 
 ---
 
