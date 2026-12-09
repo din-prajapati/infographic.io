@@ -106,6 +106,9 @@ export class SubscriptionStorageService {
     currentPeriodStart: Date;
     currentPeriodEnd: Date;
     amount: number;
+    /** US-PAY-130: before-tax price and GST in paise; `amount` is their sum. */
+    baseAmount?: number | null;
+    gstAmount?: number | null;
     currency: string;
     cancelAtPeriodEnd?: boolean;
     cancelledAt?: Date | null;
@@ -125,6 +128,8 @@ export class SubscriptionStorageService {
         currentPeriodStart: data.currentPeriodStart,
         currentPeriodEnd: data.currentPeriodEnd,
         amount: data.amount,
+        baseAmount: data.baseAmount ?? null,
+        gstAmount: data.gstAmount ?? null,
         currency: data.currency,
         cancelAtPeriodEnd: data.cancelAtPeriodEnd || false,
         cancelledAt: data.cancelledAt,
@@ -140,6 +145,8 @@ export class SubscriptionStorageService {
       planTier: PlanTier;
       externalPlanId: string;
       amount: number;
+      baseAmount: number | null;
+      gstAmount: number | null;
       currentPeriodStart: Date;
       currentPeriodEnd: Date;
       cancelAtPeriodEnd: boolean;
@@ -176,6 +183,9 @@ export class SubscriptionStorageService {
     externalInvoiceId?: string | null;
     signature?: string | null;
     amount: number;
+    /** US-PAY-130: before-tax amount and GST in paise; `amount` is their sum. */
+    baseAmount?: number | null;
+    gstAmount?: number | null;
     currency: string;
     status: PaymentStatus;
     method?: string | null;
@@ -193,6 +203,8 @@ export class SubscriptionStorageService {
         externalInvoiceId: data.externalInvoiceId,
         signature: data.signature,
         amount: data.amount,
+        baseAmount: data.baseAmount ?? null,
+        gstAmount: data.gstAmount ?? null,
         currency: data.currency,
         status: data.status,
         method: data.method,

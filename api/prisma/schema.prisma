@@ -310,6 +310,9 @@ model Subscription {
   cancelledAt            DateTime?
   cancelAtPeriodEnd      Boolean            @default(false)
   amount                 Int // Amount in paise/cents
+  /// US-PAY-130: before-tax price and 18% GST in paise; `amount` is the GST-inclusive total. Null on rows from before GST.
+  baseAmount             Int?
+  gstAmount              Int?
   currency               String             @default("INR")
   renewalReminderSentAt  DateTime?
   createdAt              DateTime           @default(now())
@@ -336,6 +339,9 @@ model Payment {
   externalInvoiceId String?
   signature         String?
   amount            Int // Amount in paise/cents
+  /// US-PAY-130: the charge's before-tax amount and 18% GST in paise (amount = base + GST). Null on rows from before GST.
+  baseAmount        Int?
+  gstAmount         Int?
   currency          String
   status            PaymentStatus   @default(PENDING)
   method            String?
