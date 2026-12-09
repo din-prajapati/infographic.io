@@ -8,7 +8,7 @@ updated: 2026-12-09
 # M-PAY-07-credits-pricing-switch — Credits pricing switch
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🔲 Not Started — story cards written 2026-12-09 (US-PAY-125 to 132)
+> **Status:** 🟡 In Progress — 1/8 stories done (US-PAY-125)
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-07-credits-pricing-switch` (stacked on `feat/pay/m-06-usage-ledger-fair-use`, PR #116)
 
@@ -47,7 +47,7 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-PAY-125](../stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | M | — | 🔲 | — |
+| 1 | [US-PAY-125](../stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-126](../stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | M | US-PAY-125 | 🔲 | — |
 | 2 | [US-PAY-132](../stories/US-PAY-132/STORY.md) | Watermark on Free exports | S | US-PAY-125 | 🔲 | — |
 | 2 | [US-PAY-130](../stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | M | US-PAY-125 | 🔲 | — |
