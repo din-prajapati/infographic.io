@@ -80,12 +80,16 @@ refunds on failure, the balance the UI shows matches the ledger, and actual marg
 - **Standard is Ideogram V4 Default** (the text quality customers get today). V4 Turbo (a 2026-07-03 test found its
   poster text weaker) and Nano Banana move into Standard only after passing a test on 10–20 real posters: text
   sharpness, and make editable working on their images. HD and Ultra use V4 Quality until M-PAY-07 picks Ultra's model.
-- **Ultra is gated with trials** (see the access table).
+- **Ultra is gated with trials** (see the access table). It launches only after spike US-PAY-124 picks its model; M-PAY-07
+  launches Standard and HD (decided 2026-12-09).
+- **Credits are one pool per organization**, stored as append-only `CreditEntry` rows (grant, charge, refund, trial),
+  separate from the usage ledger (decided 2026-12-09).
 - **Credits per action follow cost**, so every action costs us at most ~₹2.00 per credit and plan margins hold whatever
   mix of tiers a customer uses.
 - Credits reset each billing cycle and **do not roll over**; annual plans get credits monthly.
 - **Charge only on success**; a failed or aborted action charges nothing.
-- **GST:** prices exclude GST; 18% is added at checkout.
+- **GST:** prices exclude GST; 18% is added at checkout. The business is GST-registered (confirmed 2026-12-09); the GSTIN
+  is configuration (`BUSINESS_GSTIN`), shown on receipts.
 - **Watermark:** Free plan exports carry a watermark; every paid plan exports without one.
 - **Brokerage is retired.** API plans stay out of this epic (they need metered billing).
 - No existing subscribers, so no migration or grandfathering work.
@@ -201,7 +205,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | Milestone | Scope | Target | Status |
 |-----------|-------|--------|:------:|
 | [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger (tier, model, provider cost) for every AI call; fair-use caps; free actions on a small model; generation fixed at 3 images per design on V4 Default; cost and margin monitoring with alerts; ADR-006. Prices unchanged. | — | 🔲 |
-| [M-PAY-07-credits-pricing-switch](milestones/M-PAY-07-credits-pricing-switch.md) | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | 🔲 Created 2026-12-09 — story split pending |
+| [M-PAY-07-credits-pricing-switch](milestones/M-PAY-07-credits-pricing-switch.md) | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | 🔲 Cards written 2026-12-09 (US-PAY-125 to 132) |
 
 ---
 
@@ -217,6 +221,14 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | ✅ Done (milestone branch) | — |
 | 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | ✅ Done (milestone branch) | — |
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
+| 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | 🔲 | — |
+| 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
+| 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | 🔲 | — |
+| 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | 🔲 | — |
+| 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | 🔲 | — |
+| 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | 🔲 | — |
 
 ## Story Dependency DAG
 
