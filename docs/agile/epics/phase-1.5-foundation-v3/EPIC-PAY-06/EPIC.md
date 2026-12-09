@@ -201,7 +201,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | Milestone | Scope | Target | Status |
 |-----------|-------|--------|:------:|
 | [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger (tier, model, provider cost) for every AI call; fair-use caps; free actions on a small model; generation fixed at 3 images per design on V4 Default; cost and margin monitoring with alerts; ADR-006. Prices unchanged. | — | 🔲 |
-| M-PAY-07-credits-pricing-switch *(planned, not created)* | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | 🔲 Unblocked — create after M-PAY-06 cards |
+| [M-PAY-07-credits-pricing-switch](milestones/M-PAY-07-credits-pricing-switch.md) | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | 🔲 Created 2026-12-09 — story split pending |
 
 ---
 
