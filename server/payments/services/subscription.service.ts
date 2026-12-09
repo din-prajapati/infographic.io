@@ -152,6 +152,13 @@ export class SubscriptionService {
   // Provider plan IDs - configure these in your payment provider dashboard
   private PLAN_IDS: Record<PlanTier, Record<PaymentProvider, string>> = {
     FREE: { RAZORPAY: '', STRIPE: '', PADDLE: '', PAYPAL: '' },
+    // US-PAY-125: the new Starter tier; real plan ids are US-PAY-130's (env, no fallback id there).
+    STARTER: {
+      RAZORPAY: process.env.RAZORPAY_PLAN_STARTER || '',
+      STRIPE: '',
+      PADDLE: '',
+      PAYPAL: ''
+    },
     SOLO: {
       RAZORPAY: process.env.RAZORPAY_PLAN_SOLO || 'plan_solo',
       STRIPE: process.env.STRIPE_PLAN_SOLO || '',
