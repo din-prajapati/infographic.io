@@ -2,13 +2,18 @@
 title: EPIC-TPL-01 — Codex hand-off
 type: handoff
 tags: [orion, tpl, handoff, codex]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # EPIC-TPL-01 — Codex hand-off
 
 Everything an agent needs to work this whole epic on one branch, in its own worktree, without re-reading the chat it
 was planned in.
+
+> **Scope for Codex (owner decision, 2026-12-09): six stories — US-TPL-001, 002, 007, 004, 005, 006 (M-TPL-01 and
+> M-TPL-02).** A design's country comes from its listing's property country; templates and designs get a country tag.
+> **US-TPL-003, 008, 009, 010 (M-TPL-03, multi-market) are on hold — do not start them**, even where an in-scope story
+> mentions them. No organization market setting, no market switcher, no licence-per-market, no Prisma migration.
 
 ## 1. Start
 
@@ -22,7 +27,7 @@ npm run check && npm run test:unit      # baseline must be green before T1
 ```
 
 - Without worktrees: `git checkout -b feat/tpl/epic-tpl-01-market-templates origin/main`.
-- Unit tests are mock-based (no DB). Seed scripts and US-TPL-003's migration need `DATABASE_URL` in a root `.env`
+- Unit tests are mock-based (no DB). Seed scripts need `DATABASE_URL` in a root `.env`
   pointing at a **dev** Neon branch — never staging or production.
 
 ## 2. Read first (in order)
@@ -32,31 +37,32 @@ npm run check && npm run test:unit      # baseline must be green before T1
    "Out-of-Scope is law", "Test is truth".
 3. [EPIC.md](./EPIC.md) — especially *Constraints we must respect* 1–6.
 4. The story's `STORY.md`, then its `TASKS.md`.
-5. For US-TPL-002/003: `docs/agile/epics/phase-4-backlog/EPIC-MKT-01/EPIC.md` (design constraints, MarketProfile shape).
+5. For US-TPL-002: `docs/agile/epics/phase-4-backlog/EPIC-MKT-01/EPIC.md` (design constraints, MarketProfile shape).
 6. For US-TPL-006: `docs/agile/epics/phase-4-backlog/EPIC-AI-09/EPIC.md` (template shape, tag rules).
 
 ## 2a. UI mockups
 
-Review copy with comments: [Template Markets Mockups (Design canvas)](https://claude.ai/artifact/LSq33636qY9L6nS443TgeF), the same 10 screens. Comments left there are part of the spec; the repo HTML file is the offline copy.
+**Source of truth:** [Template Markets Mockups (Design canvas)](https://claude.ai/artifact/LSq33636qY9L6nS443TgeF),
+page **"In scope now"**. Each artboard is tagged with its story; dashed orange outlines and NEW tags mark additions,
+everything else exists today. Comments on the canvas are part of the spec. The page "On hold — multi-market" is
+reference only — do not build it.
 
-[Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) — open it in a browser from the repo
-(it loads the real photos from `client/public/template-assets/`). Ten screens (toggle "One-country agent" vs "Agency: India + UAE" at the top), each tagged with its story; dashed
-outlines and NEW tags mark additions, everything else exists today. Use the market and theme switches at the top to
-check every market in light and dark. Match layout and copy; take colours from existing theme tokens. Gate 2 compares
-the running app against these screens.
+The repo copy [Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) predates the re-scope and
+still shows the multi-market screens (Settings markets, switcher, licence rows, Assistant card); use it only for the
+photos-per-market comparison. Match layout and copy; take colours from existing theme tokens. Gate 2 compares the
+running app against the canvas.
 
 ## 3. Order of work
 
 | Step | Story | Notes |
 |:-:|---|---|
 | 1 | US-TPL-001 and US-TPL-002 | Independent; either order |
-| 2 | US-TPL-003 and US-TPL-007 | Both need `MarketId` from US-TPL-002. 003 adds a Prisma migration (`primaryMarket`, `markets[]`) |
-| 3 | US-TPL-004 | Needs 001's validator, 003's markets and 007's `designMarket()` |
-| — | **M-TPL-01 PR** | `[M-TPL-01] Real photos and market foundation` into `main` once 001–004 and 007 are green |
+| 2 | US-TPL-007 | Needs `MarketId` / `marketForCountry` from 002. `designMarket(listing, fallback)` — fallback is the time-zone market, never an org setting |
+| 3 | US-TPL-004 | Needs 001's validator and 007's `designMarket()`. Country filter in the gallery, country tags on template and design cards |
+| — | **M-TPL-01 PR** | `[M-TPL-01] Real photos and country foundation` into `main` once 001, 002, 007, 004 are green |
 | 4 | US-TPL-005, US-TPL-006 | Either order |
-| — | **M-TPL-02 PR** | `[M-TPL-02] Market wording and WhatsApp templates` |
-| 5 | US-TPL-008 → US-TPL-009 → US-TPL-010 | Strict order |
-| — | **M-TPL-03 PR** | `[M-TPL-03] Cross-market licence checks` |
+| — | **M-TPL-02 PR** | `[M-TPL-02] Country wording and WhatsApp templates` |
+| ⏸ | US-TPL-003, 008, 009, 010 | **On hold** — not part of this hand-off |
 
 Per story: `TASKS.md` is a stub. Fill T1..Tn first (ORION `/new-story US-TPL-00N` harden, or by hand: one task per
 AC × file, exact test commands), then implement T1 → Tn, committing per task. Close with `/close-story`.
@@ -67,10 +73,10 @@ AC × file, exact test commands), then implement T1 → Tn, committing per task.
 npm run check          # Gate 1
 npm run test:unit      # Gate 1
 npm run test:e2e       # Gate 3 — US-TPL-004 gallery filter
-curl -fsS http://localhost:3001/api/v1/health   # Gate 4 — after npm run dev, for US-TPL-003/004
+curl -fsS http://localhost:3001/api/v1/health   # Gate 4 — after npm run dev, for US-TPL-004
 ```
 
-Gate 2 (visual): open `/templates` and the V3 editor Templates panel in light and dark, markets IN / US / EU.
+Gate 2 (visual): open `/templates` (Country filter India / US / Europe), the V3 editor Templates panel with listings in IN / AE / GB, and `/my-designs`, in light and dark.
 
 ## 5. Facts found in the code (2026-12-08, `main` @ `b99c34e`)
 
@@ -93,9 +99,12 @@ Gate 2 (visual): open `/templates` and the V3 editor Templates panel in light an
 - **Org settings:** `GET /api/v1/users/organization` exists, no PATCH. UI: `client/src/features/settings/panes/OrganizationPane.tsx`,
   search registry `settingsRegistry.ts`. No user roles exist yet.
 - **Property:** `Property.locale` exists; `properties.service.ts` maps `en-US`/`en-GB`/`en-CA`/USD/GBP/CAD → country,
-  else IN.
+  else IN. `Property.record` (Json) holds the listing record incl. `property.country`.
+- **Design ↔ Property:** `Infographic.propertyId` (indexed) links a design to its Property (`designs.service.ts`
+  `linkedPropertyId()`); `findAll()` (My Designs) does not return it today — US-TPL-004 AC8 adds `country` with one
+  include, no per-design query.
 
-## 5a. More facts for M-TPL-03 (checked 2026-12-09)
+## 5a. More facts (checked 2026-12-09) — used by US-TPL-005/007; the licence and Assistant notes are for the on-hold M-TPL-03
 
 - **Listing country already exists:** `shared/listingWorkflow.ts` — `property.country` (`LISTING_COUNTRIES = IN, US, GB, CA`),
   `currency` (`INR, USD, GBP, CAD`), single `agent.license`. US-TPL-007 extends the lists; it must not add a parallel field.
@@ -103,7 +112,7 @@ Gate 2 (visual): open `/templates` and the V3 editor Templates panel in light an
   Listing panel `client/src/components/editor/v3/V3ListingPanel.tsx` ("Registration / licence", plus the Country select).
 - **Export findings:** `client/src/lib/v3ExportReview.ts` `reviewV3Export()` → `ExportFinding[]`, shared by `V3ExportReview.tsx`
   and the Assistant's `assistant/ExportCheckCard.tsx` ("Fix N things" chip). **Every finding blocks download** — compliance
-  advisories must be a separate list.
+  advisories must be a separate list (US-TPL-005 AC6 adds `reviewV3Advisories()` for the missing-number warning).
 - **Assistant:** action ids in `shared/assistant.ts` (`ASSISTANT_ACTION_IDS`), server registry
   `api/src/modules/assistant/actions/registry.ts`. Browser-only runs are recorded via `POST /assistant/runs/local` →
   `assistant-conversations.service.ts recordLocalRun()` with `assistantLocalRunSchema` (quick-edit presets only today).
@@ -135,9 +144,10 @@ record it in the story's Implementation Notes. GB → `eu`, AE → `us` until `g
 - Generate new photos — owner (prompts may be added as docs).
 - Anything in EPIC-KIT-01, EPIC-MKT-01 (US-MKT-003..006), EPIC-PAY-06/07.
 - Deciding which markets *require* a licence or what a valid number looks like — defaults are IN and AE required, no format patterns; the owner confirms.
+- Anything in M-TPL-03 (US-TPL-003, 008, 009, 010): organization markets, switcher, licences per market, cross-market checks, Assistant licence card.
 
 ## 8. When the epic is done
 
 Status cascade (manual until the hook is milestone-aware): STORY.md → milestone → EPIC.md → `docs/agile/AGILE_INDEX.md`
 → `docs/agile/PHASE_TRACKER.md` → `docs/agile/epics/phase-2-ai-refine/README.md`. Then tell the owner EPIC-KIT-01 can
-be re-scoped on top of it (US-KIT-006 uses US-TPL-005's compliance slot; kits pick proven templates per market).
+be re-scoped on top of it (US-KIT-006 uses US-TPL-005's compliance slot and missing-number advisory; kits pick proven templates per market).
