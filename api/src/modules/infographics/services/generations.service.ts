@@ -10,7 +10,7 @@ import { composeCacheKey } from '../../ai-generation/services/ai-orchestrator.se
 import { AiComposition, resolveAiComposition } from '../../ai-generation/types/ai-composition.types';
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
 import { GenerateFromChatDto } from '../dto/generate-from-chat.dto';
-import { availableQualityTiers, DEFAULT_QUALITY_TIER, type QualityTier } from '@shared/quality';
+import { availableQualityTiers, DEFAULT_QUALITY_TIER, isQualityTier, type QualityTier } from '@shared/quality';
 import { modelForTier } from '../../../config/quality-tiers.config';
 import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS } from '@shared/credits';
@@ -417,6 +417,7 @@ export class GenerationsService {
     const isExtraCompose = !isCacheHit && Object.keys(existingCache).length > 0;
 
     // Cache hits are free and already paid for — no gate, no credit, on any tier.
+    let release: () => void = () => undefined;
     if (!isCacheHit) {
       const { planTier } = await this.usageLimitService.getEffectiveTier(infographic.organizationId);
       const tier = (planTier || 'free').toLowerCase();
@@ -430,22 +431,26 @@ export class GenerationsService {
         if (await this.usageLimitService.hasUsedEditableTrial(infographic.organizationId)) {
           throw new EditableRequiresUpgradeException();
         }
-      } else if (isExtraCompose) {
-        // AC3/AC4: paid tiers get the first distinct variation per generation
-        // free; each additional distinct variation on the same generation
-        // costs a credit, subject to the same monthly limit the generate
-        // path enforces. Checked BEFORE extraction so a blocked request
-        // never spends the $0.09.
-        await this.usageLimitService.assertCanGenerate(infographic.organizationId, 1);
       }
+      // US-PAY-127 AC3: every new editable version costs credits (the first `make-editable`, each further one
+      // `extra-editable`), checked against the balance BEFORE extraction so a refused request never spends the $0.09.
+      // This replaces the old monthly design count on extra versions. The charge is written on success.
+      release = await this.credits.assertCanSpend(
+        infographic.organizationId,
+        CREDIT_COSTS[isExtraCompose ? 'extra-editable' : 'make-editable'],
+      );
     }
 
-    return this.aiOrchestrator.composeDesignForEdit(
-      variationImageUrl,
-      infographic.propertyData as any,
-      infographicId,
-      { chargeCredit: isExtraCompose },
-    );
+    try {
+      return await this.aiOrchestrator.composeDesignForEdit(
+        variationImageUrl,
+        infographic.propertyData as any,
+        infographicId,
+        { chargeCredit: isExtraCompose },
+      );
+    } finally {
+      release();
+    }
   }
 
   async regenerate(
@@ -466,9 +471,12 @@ export class GenerationsService {
       ? await this.credits.assertCanSpend(original.organizationId, CREDIT_COSTS['regenerate-design'])
       : () => undefined;
 
-    // Create new generation with modifications
-    // This is a simplified version - full implementation would apply modifications to property data
-    const propertyData = original.propertyData as any;
+    // US-PAY-127 AC4: a regenerate runs on the original design's tier — its model and its number of options (3), like
+    // a new design. It made 1 image before. A design from before quality tiers is Standard.
+    const originalData = (original.propertyData as any) ?? {};
+    const regenTier: QualityTier = isQualityTier(originalData.qualityTier) ? originalData.qualityTier : DEFAULT_QUALITY_TIER;
+    const regenModel = modelForTier(regenTier);
+    const propertyData = { ...originalData, qualityTier: regenTier, aiModel: regenModel.model };
     
     // Apply modifications (simplified - would need more sophisticated logic)
     if (modifications) {
@@ -485,7 +493,7 @@ export class GenerationsService {
           templateId: original.templateId,
           propertyData: propertyData,
           imageUrl: '',
-          aiModel: original.aiModel,
+          aiModel: regenModel.model,
           status: 'processing',
         },
       });
@@ -507,7 +515,7 @@ export class GenerationsService {
           newGeneration.id,
           propertyData,
           // US-PAY-118: the ledger records this as a regenerate, not a new AI design.
-          { style, usageAction: 'regenerate-design' },
+          { style, usageAction: 'regenerate-design', variations: regenModel.variations },
           this.progressGateway,
         );
 

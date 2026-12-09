@@ -22,6 +22,7 @@ import { ComposedDesign, ListingField } from '../types/composed-design.types';
 import { resolveAiComposition } from '../types/ai-composition.types';
 import { mapBlocksToFields } from './text-block.mapper';
 import { UsageLedgerService } from '../../usage/usage-ledger.service';
+import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS } from '@shared/credits';
 
 /** US-PAY-118: which paid action a generation is, for the usage ledger. */
@@ -58,6 +59,8 @@ export class AiOrchestrator {
    * parameter so the existing specs that build this class positionally keep working; the service is stateless.
    */
   private readonly ledger = new UsageLedgerService();
+  /** US-PAY-127: charges only (the reservation lives in the request path), so a private instance is fine. */
+  private readonly credits = new CreditsService();
 
   constructor(
     @Inject(OpenAiService) private openAiService: OpenAiService,
@@ -594,6 +597,14 @@ export class AiOrchestrator {
         infographicId,
         idempotencyKey: infographicId,
       });
+      // US-PAY-127: credits are charged only for a design the user actually got; a failed run is never charged.
+      if (run.outcome === 'ok') {
+        await this.credits.charge({
+          organizationId: owner.organizationId, userId: owner.userId, credits: CREDIT_COSTS[action], actionId: action,
+          tier: tier ?? null, idempotencyKey: infographicId,
+          ledger: { userId: owner.userId, source: 'generation', idempotencyKey: infographicId },
+        });
+      }
     } catch (err: any) {
       logGen({ generationId: infographicId, event: 'gen:ledger:error', error: err?.message }, 'warn');
     }
@@ -670,6 +681,10 @@ export class AiOrchestrator {
 
     // US-PAY-118 AC4: one ledger row per layerize call. A success is keyed on the variation (the cache stops a second
     // paid call); a failed call is its own attempt, so a retry is recorded again. Cost only when a result came back.
+    // US-PAY-127 AC3: the first editable version of a design costs `make-editable`, each further one `extra-editable`;
+    // a cached version returned above is never charged again.
+    const editableAction = options?.chargeCredit ? 'extra-editable' : 'make-editable';
+    const successKey = `${infographicId}:${cacheKey}`;
     const recordMakeEditable = (ok: boolean) => record?.userId
       ? this.ledger.record({
         userId: record.userId,
@@ -681,12 +696,18 @@ export class AiOrchestrator {
         model: 'layerize-text',
         outcome: ok ? 'ok' : 'failed',
         providerCalled: true,
-        credits: CREDIT_COSTS['make-editable'],
+        credits: CREDIT_COSTS[editableAction],
         providerCostUsd: ok ? LAYERIZE_COST_PER_IMAGE : 0,
         latencyMs: elapsed(t0),
         infographicId,
-        idempotencyKey: ok ? `${infographicId}:${cacheKey}` : `${infographicId}:${cacheKey}:failed:${t0}`,
-      }).then(() => undefined)
+        idempotencyKey: ok ? successKey : `${successKey}:failed:${t0}`,
+      }).then(() => ok
+        ? this.credits.charge({
+          organizationId: record.organizationId, userId: record.userId, credits: CREDIT_COSTS[editableAction],
+          actionId: editableAction, idempotencyKey: successKey,
+          ledger: { userId: record.userId, source: 'make-editable', idempotencyKey: successKey },
+        }).then(() => undefined)
+        : undefined)
       : Promise.resolve();
 
     if (!extractionResult) {
