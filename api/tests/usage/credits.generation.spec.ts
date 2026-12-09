@@ -20,7 +20,9 @@ function build(opts: { refuse?: boolean; providerFails?: boolean } = {}) {
   const aiOrchestrator = { generateInfographic: opts.providerFails ? vi.fn().mockRejectedValue(new Error('provider')) : vi.fn().mockResolvedValue(undefined) };
   const usageLimitService = { resolveOrganizationIdForUser: vi.fn().mockResolvedValue('org-1') };
   const release = vi.fn();
+  // Contract change (US-PAY-128): generation checks the plan for the tier before credits.
   const credits = {
+    assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }),
     assertCanSpend: opts.refuse
       ? vi.fn().mockRejectedValue(new OutOfCreditsError({ remaining: 4, needed: 10, resetsAt: '2026-12-31T18:30:00.000Z' }))
       : vi.fn().mockResolvedValue(release),
