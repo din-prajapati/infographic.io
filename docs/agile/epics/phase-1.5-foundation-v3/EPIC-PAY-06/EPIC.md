@@ -224,7 +224,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | ✅ | — |
 | 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | ✅ | — |
-| 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | ✅ | — |
 | 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | ✅ | — |
@@ -323,6 +323,18 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-09 — US-PAY-130 done (squash-merged from `feat/pay/us-pay-130-annual-gst`)
+- **Story:** checkout for Starter / Solo / Pro / Team / Agency reads only the v2 Razorpay plan ids
+  (`RAZORPAY_PLAN_V2_<TIER>_<MONTHLY|ANNUAL>`); a missing id answers 503 `plan_not_configured` and never falls back to
+  an old-price plan (plan changes use the same strict lookup). The charge is the price + 18% GST in integer paise
+  (₹1,499 → 176,882); subscription and payment rows keep base, GST and total (new nullable columns). The webhook
+  compares against the GST-inclusive total. Receipts and Settings → Billing show price, GST 18%, total and
+  `BUSINESS_GSTIN`. Annual checkout sells only with `ANNUAL_PLANS_ENABLED=true` (400 `annual_unavailable` otherwise;
+  the pricing toggle hides).
+- **Owner:** HUMAN_TASKS #10 — create the ten GST-inclusive Plan objects and set the env vars. The plan-price audit
+  scripts still compare against prices without GST and the old env names; they need a follow-up.
+- **Gates:** typecheck; 1,562 backend + 1,543 client unit tests; annual-toggle e2e 3/3.
 
 ### 2026-12-09 — US-PAY-129 done (squash-merged from `feat/pay/us-pay-129-credits-ui`)
 - **Story:** the editor reads GET /usage/credits (`useCredits`): the panel says "N credits left · ≈ M designs"; paid
