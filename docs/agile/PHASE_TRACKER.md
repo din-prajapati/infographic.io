@@ -165,7 +165,7 @@ far past this point). **Full detail, all phases: [HUMAN_TASKS.md](HUMAN_TASKS.md
 
 | Epic | Domain | Focus | Status |
 |------|--------|-------|--------|
-| [EPIC-TPL-01](epics/phase-2-ai-refine/EPIC-TPL-01/EPIC.md) | TPL | Market-Ready Templates — **first in Phase 2** (added 2026-12-08): real photos, market photo sets, locales, default market, market wording, WhatsApp templates | 🔲 0/6 |
+| [EPIC-TPL-01](epics/phase-2-ai-refine/EPIC-TPL-01/EPIC.md) | TPL | Market-Ready Templates — **first in Phase 2** (added 2026-12-08): real photos, market photo sets, locales, primary + extra markets, Property market, market wording, WhatsApp templates, cross-market licence checks | 🔲 0/10 |
 | [EPIC-KIT-01](epics/phase-2-ai-refine/EPIC-KIT-01/EPIC.md) | KIT | Listing Marketing Kits — moved from Phase 1; after EPIC-TPL-01; ⚠️ re-scope on Property + proven templates first | 🔲 0/6 |
 | ~~EPIC-AI-01~~ | AI | Conversational AI Core — ➡️ moved to the [backlog](epics/phase-4-backlog/EPIC-AI-01/EPIC.md) | — |
 | [EPIC-AI-03](epics/phase-2-ai-refine/EPIC-AI-03/EPIC.md) | AI | Asset quality — element edit (US-AI-017), semantic layer remainder (US-AI-019), background removal (US-AI-021), print upscale (US-AI-022). US-AI-015 → Phase 1.5; 016/018/020 superseded | 🔲 0/4 |

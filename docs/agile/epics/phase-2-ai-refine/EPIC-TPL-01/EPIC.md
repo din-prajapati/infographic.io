@@ -23,7 +23,16 @@ updated: 2026-12-08
 
 **Why now:** Canva's templates ship with real images; ours ship SVG placeholders unless an operator remembers a second script (BL-25: 17 days blank on production). The photos for India and Europe were generated and committed (`client/public/template-assets/in/`, `eu/`) but nothing points at them. EPIC-KIT-01 needs ≥4 proven templates per market, including a WhatsApp card that does not exist today.
 
-**Success metric:** On staging, after one seed command: every curated template shows a real photo thumbnail and real image slots; switching the default market between IN, US, GB, AE and EU changes the gallery's photos, price/area/room wording and compliance label; WhatsApp Post and WhatsApp Status templates exist for every market.
+**Success metric:** On staging, after one seed command: every curated template shows a real photo thumbnail and real image slots; a single-market agent sees only their market with no switcher; a multi-market agency can switch; a listing's country sets its photos, price/area/room wording and registration label; a Dubai listing by an Indian agent never shows the Indian RERA number, and Export and the Assistant flag it if it would; WhatsApp Post and Status templates exist for every market.
+
+## Market model (decided 2026-12-09)
+
+| User | Behaviour |
+|---|---|
+| Single-country agent (most) | One primary market (Settings, or detected from time zone). No switcher anywhere. |
+| Multi-country agency | Primary + extra markets. A switcher (with "All markets") appears in the gallery and editor only when extra markets exist. |
+| Any design | The Property's country decides the market (US-TPL-007). Resolution: Property → last switcher choice → org primary → time zone → none. |
+| Licences | One number per market (US-TPL-008); never shown under another market's label. Export (US-TPL-009) and the Assistant (US-TPL-010) catch missing or wrong-market numbers — warn, never block, no AI cost. |
 
 ---
 
@@ -52,9 +61,10 @@ updated: 2026-12-08
 | Feature ID | Scope | Stories | Status |
 |------------|-------|---------|:------:|
 | F-TPL-01 | Real sample images, one-step seed | US-TPL-001 | 🔲 |
-| F-TPL-02 | Market data layer + saved default market | US-TPL-002, US-TPL-003 | 🔲 |
+| F-TPL-02 | Market data layer + saved markets + Property market | US-TPL-002, US-TPL-003, US-TPL-007 | 🔲 |
 | F-TPL-03 | Market-aware templates (photos, wording, compliance) | US-TPL-004, US-TPL-005 | 🔲 |
 | F-TPL-04 | Template library expansion | US-TPL-006 | 🔲 |
+| F-TPL-05 | Cross-market compliance (licence per market, Export checks, Assistant card) | US-TPL-008, US-TPL-009, US-TPL-010 | 🔲 |
 
 ---
 
@@ -62,8 +72,9 @@ updated: 2026-12-08
 
 | Milestone | Scope | Target | Status |
 |-----------|-------|--------|:------:|
-| [M-TPL-01-market-foundation](milestones/M-TPL-01-market-foundation.md) | Real images in one seed step · MarketProfile (IN/US/GB/AE/EU) · saved default market · template market tag + regional photo sets | TBD | 🔲 |
-| [M-TPL-02-market-content](milestones/M-TPL-02-market-content.md) | Market wording + compliance defaults on templates · WhatsApp Post/Status templates for every market | TBD | 🔲 |
+| [M-TPL-01-market-foundation](milestones/M-TPL-01-market-foundation.md) | Real images in one seed step · MarketProfile (IN/US/GB/CA/AE/EU) · primary + extra markets · Property country sets the market · market tag, regional photo sets, switcher for multi-market orgs | TBD | 🔲 |
+| [M-TPL-02-market-content](milestones/M-TPL-02-market-content.md) | Market wording + registration label on templates · WhatsApp Post/Status templates for every market | TBD | 🔲 |
+| [M-TPL-03-cross-market-compliance](milestones/M-TPL-03-cross-market-compliance.md) | Licence number per market · compliance checks in Export review · Assistant card for cross-market licences | TBD | 🔲 |
 
 ---
 
@@ -72,13 +83,17 @@ updated: 2026-12-08
 | Order | Story ID | Title | Feature | Milestone | Size | Blocked By | Status | PR |
 |:-----:|----------|-------|---------|-----------|:----:|------------|:------:|:--:|
 | 1 | [US-TPL-001](stories/US-TPL-001/STORY.md) | Seed curated templates with real photos in one step | F-TPL-01 | M-TPL-01 | S | — | 🔲 | — |
-| 1 | [US-TPL-002](stories/US-TPL-002/STORY.md) | MarketProfile in `shared/locale.ts` — IN, US, GB, AE, EU *(was US-MKT-001)* | F-TPL-02 | M-TPL-01 | M | — | 🔲 | — |
-| 2 | [US-TPL-003](stories/US-TPL-003/STORY.md) | Saved default market per organization *(was US-MKT-002, closes BL-05)* | F-TPL-02 | M-TPL-01 | M | US-TPL-002 | 🔲 | — |
-| 3 | [US-TPL-004](stories/US-TPL-004/STORY.md) | Template market tag and regional photo sets | F-TPL-03 | M-TPL-01 | M | US-TPL-001, US-TPL-002 | 🔲 | — |
-| 4 | [US-TPL-005](stories/US-TPL-005/STORY.md) | Market wording and compliance defaults on templates | F-TPL-03 | M-TPL-02 | M | US-TPL-003, US-TPL-004 | 🔲 | — |
-| 5 | [US-TPL-006](stories/US-TPL-006/STORY.md) | WhatsApp Post and Status templates for every market *(first slice of EPIC-AI-09)* | F-TPL-04 | M-TPL-02 | M | US-TPL-004 | 🔲 | — |
+| 1 | [US-TPL-002](stories/US-TPL-002/STORY.md) | MarketProfile in `shared/locale.ts` — IN, US, GB, CA, AE, EU *(was US-MKT-001)* | F-TPL-02 | M-TPL-01 | M | — | 🔲 | — |
+| 2 | [US-TPL-003](stories/US-TPL-003/STORY.md) | Primary market and extra markets per organization *(was US-MKT-002, closes BL-05)* | F-TPL-02 | M-TPL-01 | M | US-TPL-002 | 🔲 | — |
+| 2 | [US-TPL-007](stories/US-TPL-007/STORY.md) | The Property's country sets the design's market | F-TPL-02 | M-TPL-01 | S | US-TPL-002 | 🔲 | — |
+| 3 | [US-TPL-004](stories/US-TPL-004/STORY.md) | Template market tag, regional photo sets, switcher for multi-market orgs | F-TPL-03 | M-TPL-01 | M | US-TPL-001, 003, 007 | 🔲 | — |
+| 4 | [US-TPL-005](stories/US-TPL-005/STORY.md) | Market wording and registration label on templates | F-TPL-03 | M-TPL-02 | M | US-TPL-004 | 🔲 | — |
+| 4 | [US-TPL-006](stories/US-TPL-006/STORY.md) | WhatsApp Post and Status templates for every market *(first slice of EPIC-AI-09)* | F-TPL-04 | M-TPL-02 | M | US-TPL-004 | 🔲 | — |
+| 5 | [US-TPL-008](stories/US-TPL-008/STORY.md) | Licence numbers per market | F-TPL-05 | M-TPL-03 | M | US-TPL-005, US-TPL-007 | 🔲 | — |
+| 6 | [US-TPL-009](stories/US-TPL-009/STORY.md) | Market compliance checks in Export review | F-TPL-05 | M-TPL-03 | S | US-TPL-008 | 🔲 | — |
+| 7 | [US-TPL-010](stories/US-TPL-010/STORY.md) | Assistant card for cross-market licences | F-TPL-05 | M-TPL-03 | M | US-TPL-009 | 🔲 | — |
 
-**Estimate:** ~20–26h (6 stories, one Codex session each).
+**Estimate:** ~34–42h (10 stories, one Codex session each).
 
 ---
 
@@ -87,26 +102,46 @@ updated: 2026-12-08
 ```mermaid
 flowchart LR
   subgraph M1["M-TPL-01 — market foundation"]
-    T1["US-TPL-001\nreal photos, one seed"]:::ready
-    T2["US-TPL-002\nMarketProfile"]:::ready
-    T3["US-TPL-003\nsaved default market"]:::blocked
-    T4["US-TPL-004\nmarket tag + photo sets"]:::blocked
+    T1["US-TPL-001
+real photos, one seed"]:::ready
+    T2["US-TPL-002
+MarketProfile"]:::ready
+    T3["US-TPL-003
+primary + extra markets"]:::blocked
+    T7["US-TPL-007
+Property country → market"]:::blocked
+    T4["US-TPL-004
+market tag, photos, switcher"]:::blocked
   end
   subgraph M2["M-TPL-02 — market content"]
-    T5["US-TPL-005\nwording + compliance"]:::blocked
-    T6["US-TPL-006\nWhatsApp templates"]:::blocked
+    T5["US-TPL-005
+wording + label"]:::blocked
+    T6["US-TPL-006
+WhatsApp templates"]:::blocked
+  end
+  subgraph M3["M-TPL-03 — cross-market compliance"]
+    T8["US-TPL-008
+licence per market"]:::blocked
+    T9["US-TPL-009
+Export checks"]:::blocked
+    T10["US-TPL-010
+Assistant card"]:::blocked
   end
   T2 --> T3
+  T2 --> T7
   T1 --> T4
-  T2 --> T4
-  T3 --> T5
+  T3 --> T4
+  T7 --> T4
   T4 --> T5
   T4 --> T6
+  T5 --> T8
+  T7 --> T8
+  T8 --> T9 --> T10
   classDef ready fill:#1e3a5f,stroke:#2563eb,color:#eff6ff;
   classDef blocked fill:#3b2f0b,stroke:#a16207,color:#fefce8;
 ```
 
-US-TPL-001 and US-TPL-002 can run in parallel.
+US-TPL-001 and US-TPL-002 can run in parallel; then US-TPL-003 and US-TPL-007.
 
 ---
 
@@ -115,7 +150,8 @@ US-TPL-001 and US-TPL-002 can run in parallel.
 - Translating the UI or generated copy into non-English languages (Hindi, Arabic…) — English only; markets change conventions, not language.
 - Three-axis subject/author/audience model and persona override UI (US-MKT-004/005 stay in EPIC-MKT-01).
 - Market context inside AI extraction and the generation orchestrator (US-MKT-003 stays in EPIC-MKT-01).
-- A jurisdiction rule database or legal review of compliance defaults — defaults are editable labels, the agent supplies the number and text.
+- A jurisdiction rule database, registry lookups or legal review of compliance defaults — labels are defaults, the agent supplies the number; the product never invents or guesses one.
+- A server-side or AI-model compliance action — all compliance detection is deterministic code.
 - Kit orchestration and kit UI (EPIC-KIT-01).
 - Templates for Facebook, LinkedIn and the remaining print formats — later EPIC-TPL stories once US-TPL-006 proves the per-market pattern.
 - Uploading user photos into templates (already handled by the editor), and R2 storage for template photos.
@@ -136,7 +172,7 @@ US-TPL-001 and US-TPL-002 can run in parallel.
 
 ## Architecture Notes
 
-See [ARCHITECTURE.mmd](./ARCHITECTURE.mmd). Codex hand-off: [HANDOFF.md](./HANDOFF.md). UI mockups: [Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) (7 screens, market + theme switch).
+See [ARCHITECTURE.mmd](./ARCHITECTURE.mmd). Codex hand-off: [HANDOFF.md](./HANDOFF.md). UI mockups: [Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) (10 screens; switch market, theme, and one-country agent vs multi-market agency).
 
 Key files relevant to this epic:
 ```

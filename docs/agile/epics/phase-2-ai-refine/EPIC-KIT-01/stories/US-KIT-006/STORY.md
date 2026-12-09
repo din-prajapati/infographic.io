@@ -1,5 +1,7 @@
 # US-KIT-006 — Compliance Layer
 
+> ⚠️ **2026-12-09:** licence numbers per market, the registration label and the Export/Assistant compliance checks are now built in [EPIC-TPL-01](../../../EPIC-TPL-01/EPIC.md) (US-TPL-005, 008, 009, 010). Re-scope this story to disclaimer text and brokerage marks only, reusing `licenses` and `reviewV3Compliance()`.
+
 > **Epic:** [EPIC-KIT-01](../../EPIC.md) · **Milestone:** [M-KIT-02](../../milestones/M-KIT-02-retention-content.md)
 > **Size:** M · **Status:** 🔲 Not Started
 

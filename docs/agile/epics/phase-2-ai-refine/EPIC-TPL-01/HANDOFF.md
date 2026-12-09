@@ -38,7 +38,7 @@ npm run check && npm run test:unit      # baseline must be green before T1
 ## 2a. UI mockups
 
 [Mockups/epic-tpl-01/index.html](../../../../../Mockups/epic-tpl-01/index.html) — open it in a browser from the repo
-(it loads the real photos from `client/public/template-assets/`). Seven screens, each tagged with its story; dashed
+(it loads the real photos from `client/public/template-assets/`). Ten screens (toggle "One-country agent" vs "Agency: India + UAE" at the top), each tagged with its story; dashed
 outlines and NEW tags mark additions, everything else exists today. Use the market and theme switches at the top to
 check every market in light and dark. Match layout and copy; take colours from existing theme tokens. Gate 2 compares
 the running app against these screens.
@@ -48,11 +48,13 @@ the running app against these screens.
 | Step | Story | Notes |
 |:-:|---|---|
 | 1 | US-TPL-001 and US-TPL-002 | Independent; either order |
-| 2 | US-TPL-003 | Needs `MarketId` from US-TPL-002. Adds a Prisma migration |
-| 3 | US-TPL-004 | Needs 001's validator and 002's `MARKETS` |
-| — | **M-TPL-01 PR** | Open `[M-TPL-01] Real photos and market foundation` into `main` once 001–004 are green |
+| 2 | US-TPL-003 and US-TPL-007 | Both need `MarketId` from US-TPL-002. 003 adds a Prisma migration (`primaryMarket`, `markets[]`) |
+| 3 | US-TPL-004 | Needs 001's validator, 003's markets and 007's `designMarket()` |
+| — | **M-TPL-01 PR** | `[M-TPL-01] Real photos and market foundation` into `main` once 001–004 and 007 are green |
 | 4 | US-TPL-005, US-TPL-006 | Either order |
-| — | **M-TPL-02 PR** | `[M-TPL-02] Market wording, compliance and WhatsApp templates` |
+| — | **M-TPL-02 PR** | `[M-TPL-02] Market wording and WhatsApp templates` |
+| 5 | US-TPL-008 → US-TPL-009 → US-TPL-010 | Strict order |
+| — | **M-TPL-03 PR** | `[M-TPL-03] Cross-market licence checks` |
 
 Per story: `TASKS.md` is a stub. Fill T1..Tn first (ORION `/new-story US-TPL-00N` harden, or by hand: one task per
 AC × file, exact test commands), then implement T1 → Tn, committing per task. Close with `/close-story`.
@@ -91,6 +93,20 @@ Gate 2 (visual): open `/templates` and the V3 editor Templates panel in light an
 - **Property:** `Property.locale` exists; `properties.service.ts` maps `en-US`/`en-GB`/`en-CA`/USD/GBP/CAD → country,
   else IN.
 
+## 5a. More facts for M-TPL-03 (checked 2026-12-09)
+
+- **Listing country already exists:** `shared/listingWorkflow.ts` — `property.country` (`LISTING_COUNTRIES = IN, US, GB, CA`),
+  `currency` (`INR, USD, GBP, CAD`), single `agent.license`. US-TPL-007 extends the lists; it must not add a parallel field.
+- **Licence UI today:** Agent & Brand `client/src/features/agent-brand/AgentBrandPage.tsx` ("Licence / disclosure") and the V3
+  Listing panel `client/src/components/editor/v3/V3ListingPanel.tsx` ("Registration / licence", plus the Country select).
+- **Export findings:** `client/src/lib/v3ExportReview.ts` `reviewV3Export()` → `ExportFinding[]`, shared by `V3ExportReview.tsx`
+  and the Assistant's `assistant/ExportCheckCard.tsx` ("Fix N things" chip). **Every finding blocks download** — compliance
+  advisories must be a separate list.
+- **Assistant:** action ids in `shared/assistant.ts` (`ASSISTANT_ACTION_IDS`), server registry
+  `api/src/modules/assistant/actions/registry.ts`. Browser-only runs are recorded via `POST /assistant/runs/local` →
+  `assistant-conversations.service.ts recordLocalRun()` with `assistantLocalRunSchema` (quick-edit presets only today).
+  US-TPL-010 extends that schema; it adds no server action and no model call.
+
 ## 6. Photo mapping (US-TPL-004 starting point)
 
 Files present: `client/public/template-assets/us/` (ps-hero, sq-hero, oh-hero, ml-hero, warm-daytime-square,
@@ -116,6 +132,7 @@ record it in the story's Implementation Notes. GB → `eu`, AE → `us` until `g
 - Run the seed against staging/production, Railway changes, Razorpay, or promotion (`release/production`) — owner.
 - Generate new photos — owner (prompts may be added as docs).
 - Anything in EPIC-KIT-01, EPIC-MKT-01 (US-MKT-003..006), EPIC-PAY-06/07.
+- Deciding which markets *require* a licence or what a valid number looks like — defaults are IN and AE required, no format patterns; the owner confirms.
 
 ## 8. When the epic is done
 

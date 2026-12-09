@@ -109,7 +109,7 @@ npm run dev starts:
 | API (B2B) | API | REST API, key management, webhooks, portal | 01 | 01 | 001 |
 | Testing | TEST | Test infrastructure, coverage, QA automation | 01 | 01 | 001 |
 | Mobile | MOBILE | React Native / PWA mobile app | 01 | 01 | 001 |
-| Templates | TPL | Curated template library, sample photos, market-aware templates (locales, default market, wording) | 02 | 05 | 007 |
+| Templates | TPL | Curated template library, sample photos, market-aware templates (locales, markets, wording, cross-market compliance) | 02 | 06 | 011 |
 | Listing Kits | KIT | Multi-format kits, lifecycle, recurring content, compliance | 02 | 05 | 007 |
 | Generation Quality | GEN | Image-generation pipeline quality, prompt engineering, cost control | 02 | 03 | 003 |
 | Launch Readiness | LAUNCH | Go-live ops: live payments, transactional email, legal pages, beta gating, metering policy, env/secrets management, signup onboarding | 02 | 09 | 018 |
