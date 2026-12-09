@@ -238,6 +238,9 @@ export interface Payment {
   paymentProvider: string;
   externalPaymentId: string;
   amount: number;
+  /** US-PAY-130: before-tax amount and 18% GST in paise (amount = base + GST); null when unknown. */
+  baseAmount?: number | null;
+  gstAmount?: number | null;
   currency: string;
   status: string;
   method?: string;
@@ -279,7 +282,8 @@ export const paymentsApi = {
   },
 
   getPlans: () =>
-    apiRequest<{ plans: any[] }>(getApiUrl('/payments/plans')),
+    // US-PAY-130: annualEnabled says whether annual plans are on sale (ANNUAL_PLANS_ENABLED).
+    apiRequest<{ plans: any[]; annualEnabled?: boolean }>(getApiUrl('/payments/plans')),
 
   createSubscription: (data: CreateSubscriptionInput) =>
     apiRequest<{ success: boolean; subscription: Subscription; provider: string; providerSubscription?: { id: string }; shortUrl?: string; checkoutUrl?: string }>(
@@ -306,7 +310,7 @@ export const paymentsApi = {
     ),
 
   getPaymentHistory: () =>
-    apiRequest<{ payments: Payment[] }>(getApiUrl('/payments/history')),
+    apiRequest<{ payments: Payment[]; gstin?: string | null }>(getApiUrl('/payments/history')),
 
   verifyPayment: (data: { razorpayPaymentId: string; razorpaySubscriptionId: string; razorpaySignature: string }) =>
     apiRequest<{ success: boolean; verified: boolean }>(
