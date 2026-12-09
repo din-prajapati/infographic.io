@@ -8,7 +8,7 @@ updated: 2026-12-08
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🟡 In Progress — M-PAY-06: M-PAY-06 7/7 stories done; milestone PR open
+> **Status:** 🟡 In Progress — M-PAY-06 7/7 stories done, milestone PR #116 in review; M-PAY-07 not created yet
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
