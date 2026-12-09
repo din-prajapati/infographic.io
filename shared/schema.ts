@@ -19,7 +19,7 @@ export const subscriptionStatusEnum = pgEnum('subscription_status', [
   'EXPIRED',
 ]);
 export const paymentStatusEnum = pgEnum('payment_status', ['PENDING', 'AUTHORIZED', 'CAPTURED', 'REFUNDED', 'FAILED']);
-export const planTierEnum = pgEnum('plan_tier', ['FREE', 'SOLO', 'PRO', 'TEAM', 'AGENCY', 'BROKERAGE', 'API_STARTER', 'API_GROWTH', 'API_ENTERPRISE']); // US-PAY-102
+export const planTierEnum = pgEnum('plan_tier', ['FREE', 'STARTER', 'SOLO', 'PRO', 'TEAM', 'AGENCY', 'BROKERAGE', 'API_STARTER', 'API_GROWTH', 'API_ENTERPRISE']); // US-PAY-102; STARTER US-PAY-125
 
 // Users table with provider customer IDs
 export const users = pgTable('users', {
@@ -145,7 +145,7 @@ export type SubscriptionStatus =
   | 'PAUSED'
   | 'EXPIRED';
 export type PaymentStatus = 'PENDING' | 'AUTHORIZED' | 'CAPTURED' | 'REFUNDED' | 'FAILED';
-export type PlanTier = 'FREE' | 'SOLO' | 'PRO' | 'TEAM' | 'AGENCY' | 'BROKERAGE' | 'API_STARTER' | 'API_GROWTH' | 'API_ENTERPRISE';
+export type PlanTier = 'FREE' | 'STARTER' | 'SOLO' | 'PRO' | 'TEAM' | 'AGENCY' | 'BROKERAGE' | 'API_STARTER' | 'API_GROWTH' | 'API_ENTERPRISE';
 
 // Plan Configuration (used by both frontend and backend)
 export const PLAN_CONFIG: Record<PlanTier, {
@@ -167,10 +167,20 @@ export const PLAN_CONFIG: Record<PlanTier, {
    */
   annualPrice: number;
   currency: string;
+  /**
+   * US-PAY-125 (EPIC-PAY-06) — credits granted each billing month (annual plans too); no rollover. Team and Agency
+   * share one pool across their seats. -1 = unlimited (API Enterprise only). The one number billing reads.
+   */
+  monthlyCredits: number;
+  /**
+   * @deprecated US-PAY-125 — designs per month, kept derived from credits (credits ÷ 10) only so today's quota keeps
+   * working until US-PAY-126 replaces it with the credit balance. Do not read it in new code.
+   */
   limit: number;
   userLimit: number; // -1 = unlimited
   features: string[];
   popular?: boolean;
+  /** @deprecated US-PAY-125 — editable is paid in credits (make editable 2, extra version 6); removed with US-PAY-127. */
   editableLimit?: number; // per-cycle credit-charged editable-compose cap; -1 = unlimited
   /**
    * Promotional prices, AUTHORED per campaign code — never computed from a percentage.
@@ -189,81 +199,96 @@ export const PLAN_CONFIG: Record<PlanTier, {
    */
   promoPrices?: Record<string, { monthly?: number; annual?: number }>;
 }> = {
+  // US-PAY-125 — the agreed plans (EPIC-PAY-06, decided 2026-12-08/09). Prices in integer rupees BEFORE 18% GST.
+  // Annual ≈ 20% off, authored. "≈ N designs" = credits ÷ 10 (one Standard AI design).
   FREE: {
     name: 'Free',
     price: 0,
     annualPrice: 0,
     currency: 'INR',
+    monthlyCredits: 30,
     limit: 3,
     userLimit: 1,
-    // US-LAUNCH-015 AC7: "1 trial" — the lifetime editable-compose trial (AC1/AC2).
-    features: ['3 AI Marketing Designs/month', 'Basic templates', 'Email support', 'Editable designs (1 trial)'],
+    features: ['30 credits a month (≈ 3 designs)', '5 free AI edits a day', 'Standard quality, plus 1 HD trial', 'Editable designs', 'Exports carry a small watermark'],
+    editableLimit: 3,
+  },
+  STARTER: {
+    name: 'Starter',
+    price: 1499,
+    annualPrice: 14399,
+    currency: 'INR',
+    monthlyCredits: 100,
+    limit: 10,
+    userLimit: 1,
+    features: ['100 credits a month (≈ 10 designs)', '20 free AI edits a day', 'Standard and HD quality', 'Photo actions', 'No watermark'],
+    editableLimit: 10,
   },
   SOLO: {
     name: 'Solo',
-    // US-PAY-102 (re-opened 2026-08-23): repriced from the beta price (2999) to the relaunch's
-    // feasibility-checked regular price per the PRD's finalized pricing table — this was a real
-    // gap, no story had ever actually repriced the existing tiers, only added PRO/AGENCY. Existing
-    // live Razorpay Plan objects for SOLO are price-immutable at the old rate; new Plan objects at
-    // this price are a human dashboard task (tracked in HUMAN_TASKS.md), same category as
-    // US-PAY-109's PRO/AGENCY plans.
-    price: 5499,
-    annualPrice: 52999,
+    price: 2999,
+    annualPrice: 28799,
     currency: 'INR',
-    limit: 50,
+    monthlyCredits: 250,
+    limit: 25,
     userLimit: 1,
-    // US-LAUNCH-015 AC7: editable is included — first distinct compose per
-    // generation is free; additional distinct composes on the same
-    // generation consume a credit (AC3). No headline price change.
-    features: ['50 AI Marketing Designs/month', 'All templates', 'Priority support', 'Custom branding', 'Editable designs'],
+    features: ['250 credits a month (≈ 25 designs)', '20 free AI edits a day', 'Standard and HD quality', 'Photo actions and staging', 'Listing kits and brand kit', 'No watermark'],
     popular: true,
-    editableLimit: 10,
+    editableLimit: 25,
   },
   PRO: {
     name: 'Pro',
-    price: 10999, // rupees, matching every other tier's convention (SOLO 5499, TEAM 21999) — NOT paise
-    annualPrice: 105999,
+    price: 5999,
+    annualPrice: 57599,
     currency: 'INR',
-    limit: 100,
+    monthlyCredits: 550,
+    limit: 55,
     userLimit: 1,
-    features: ['100 AI Marketing Designs/month', 'All templates', 'Priority support', 'Custom branding', 'Editable designs'],
-    editableLimit: 25,
+    features: ['550 credits a month (≈ 55 designs)', '20 free AI edits a day', 'All quality tiers', 'Photo actions, staging, listing kits', 'Priority generation', 'No watermark'],
+    editableLimit: 55,
   },
   TEAM: {
     name: 'Team',
-    price: 21999, // US-PAY-102 (re-opened 2026-08-23) — see SOLO's note above, same gap/fix
-    annualPrice: 210999,
+    price: 11999,
+    annualPrice: 115199,
     currency: 'INR',
-    limit: 200,
+    monthlyCredits: 950,
+    limit: 95,
     userLimit: 5,
-    features: ['200 AI Marketing Designs/month', 'Team collaboration', '5 users', 'Advanced analytics', 'Editable designs'],
-    editableLimit: 60,
+    features: ['950 shared credits a month (≈ 95 designs)', '5 seats, 20 free AI edits a day each', 'All quality tiers', 'Shared brand kit', 'No watermark'],
+    editableLimit: 95,
   },
   AGENCY: {
     name: 'Agency',
-    price: 43999, // rupees, matching every other tier's convention (BROKERAGE 24999) — NOT paise
-    annualPrice: 421999,
-    currency: 'INR',
-    limit: 400,
-    userLimit: -1, // unlimited
-    features: ['400 AI Marketing Designs/month', 'Unlimited users', 'Team collaboration', 'Advanced analytics', 'Editable designs'],
-    editableLimit: 150,
-  },
-  BROKERAGE: {
-    name: 'Brokerage',
     price: 24999,
     annualPrice: 239999,
     currency: 'INR',
-    limit: 1000,
-    userLimit: -1, // unlimited
-    features: ['1000 AI Marketing Designs/month', 'Unlimited users', 'White-label', 'Dedicated support', 'Editable designs'],
-    editableLimit: 100, // US-PAY-103: migrated from the retired EDITABLE_LIMITS_BY_TIER table
+    monthlyCredits: 2000,
+    limit: 200,
+    userLimit: 10,
+    features: ['2,000 shared credits a month (≈ 200 designs)', '10 seats, 20 free AI edits a day each', 'All quality tiers', 'Shared brand kit', 'No watermark'],
+    editableLimit: 200,
+  },
+  /**
+   * US-PAY-125 — RETIRED (EPIC-PAY-06, 2026-12-08). Kept so stored rows still parse; not sellable (`isSellableTier`),
+   * and an organization still on it is treated as AGENCY (`effectivePlanTier`).
+   */
+  BROKERAGE: {
+    name: 'Brokerage (retired)',
+    price: 24999,
+    annualPrice: 239999,
+    currency: 'INR',
+    monthlyCredits: 2000,
+    limit: 200,
+    userLimit: 10,
+    features: ['Retired — treated as Agency'],
+    editableLimit: 200,
   },
   API_STARTER: {
     name: 'API Starter',
     price: 82999,
     annualPrice: 796999,
     currency: 'INR',
+    monthlyCredits: 50000,
     limit: 5000,
     userLimit: 1,
     features: ['5000 API calls/month', 'REST API access', 'Webhook support', 'Technical support'],
@@ -274,6 +299,7 @@ export const PLAN_CONFIG: Record<PlanTier, {
     price: 249999,
     annualPrice: 2399999,
     currency: 'INR',
+    monthlyCredits: 200000,
     limit: 20000,
     userLimit: 3,
     features: ['20000 API calls/month', 'Priority API access', 'SLA guarantee', 'Dedicated account manager'],
@@ -284,6 +310,7 @@ export const PLAN_CONFIG: Record<PlanTier, {
     price: 0,
     annualPrice: 0,
     currency: 'INR',
+    monthlyCredits: -1,
     limit: -1, // unlimited
     userLimit: -1, // unlimited
     features: ['Unlimited API calls', 'Custom SLA', 'On-premise option', '24/7 support', 'Custom integrations'],
@@ -303,6 +330,17 @@ export const PLAN_CONFIG: Record<PlanTier, {
 /** The authored annual price for a tier, integer rupees. */
 export function getAnnualPrice(tier: PlanTier): number {
   return PLAN_CONFIG[tier].annualPrice;
+}
+
+/** US-PAY-125 — tiers a customer can buy on the pricing page today. Brokerage is retired; API tiers are on request. */
+export const SELLABLE_TIERS: readonly PlanTier[] = ['STARTER', 'SOLO', 'PRO', 'TEAM', 'AGENCY'];
+export function isSellableTier(tier: string): tier is PlanTier {
+  return (SELLABLE_TIERS as readonly string[]).includes(tier);
+}
+
+/** US-PAY-125 — the tier whose limits and credits apply: a retired BROKERAGE organization is treated as AGENCY. */
+export function effectivePlanTier(tier: PlanTier): PlanTier {
+  return tier === 'BROKERAGE' ? 'AGENCY' : tier;
 }
 
 /** The authored list price for a tier at one interval, integer rupees. */
@@ -362,7 +400,7 @@ export function getAnnualSavings(
 
 // Zod Schemas for API Validation
 export const createSubscriptionSchema = z.object({
-  planTier: z.enum(['FREE', 'SOLO', 'PRO', 'TEAM', 'AGENCY', 'BROKERAGE', 'API_STARTER', 'API_GROWTH', 'API_ENTERPRISE']),
+  planTier: z.enum(['FREE', 'STARTER', 'SOLO', 'PRO', 'TEAM', 'AGENCY', 'BROKERAGE', 'API_STARTER', 'API_GROWTH', 'API_ENTERPRISE']),
   currency: z.string().default('INR'),
   region: z.string().optional(),
 });
