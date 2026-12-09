@@ -76,6 +76,7 @@ model Organization {
   properties           Property[]
   assistantRuns        AssistantRun[]
   usageLedger          UsageLedger[]
+  creditEntries        CreditEntry[]
 
   @@index([planTier])
   @@index([activeSubscriptionId])
@@ -462,6 +463,28 @@ model PricingCampaign {
 
 /// M-EDIT-10 — one row per Assistant run (POST /api/v1/assistant/runs). Ids, outcome, latency and
 /// credits only: never request text, listing facts or element text (same rule as the run log).
+/// US-PAY-126 (ADR-006) — the customer's credits: one pool per organization, append-only. A balance is the sum of a
+/// cycle's entries: grant (+), charge (−), refund (+), trial (0, counts HD / Ultra trials). The usage ledger stays the
+/// record of provider cost; this table is the customer's money. Never updated or deleted by application code.
+model CreditEntry {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String?
+  kind           String // grant | charge | refund | trial
+  credits        Int // signed: grant +, charge −, refund +, trial 0
+  actionId       String?
+  tier           String?
+  usageLedgerId  String?
+  /// Start of the billing cycle this entry belongs to (the subscription's billing month; IST calendar month on Free).
+  cycleStart     DateTime
+  idempotencyKey String
+
+  @@unique([organizationId, kind, idempotencyKey])
+  @@index([organizationId, cycleStart])
+}
+
 /// US-PAY-117 (ADR-006) — append-only usage ledger: one row per AI call (Assistant, local preset, generation, make
 /// editable). Ids, amounts, costs and outcomes only — never prompt text, listing facts or element text. Provider and
 /// model names are internal and never sent to the customer.

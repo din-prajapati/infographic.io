@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, BadRequestException, HttpException, forwardRef } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException, HttpException, forwardRef, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../common/services/prisma.service';
 import { PromptExtractorService } from './prompt-extractor.service';
 import { InfographicsService } from './infographics.service';
@@ -12,6 +12,8 @@ import { GenerationProgressGateway } from '../gateways/generation-progress.gatew
 import { GenerateFromChatDto } from '../dto/generate-from-chat.dto';
 import { availableQualityTiers, DEFAULT_QUALITY_TIER, type QualityTier } from '@shared/quality';
 import { modelForTier } from '../../../config/quality-tiers.config';
+import { CreditsService } from '../../usage/credits.service';
+import { CREDIT_COSTS } from '@shared/credits';
 import { ComposedDesign } from '../../ai-generation/types/composed-design.types';
 
 export interface GenerationStatus {
@@ -40,6 +42,9 @@ export class GenerationsService {
     @Inject(UsageLimitService) private usageLimitService: UsageLimitService,
     @Inject(forwardRef(() => GenerationProgressGateway)) private progressGateway: GenerationProgressGateway,
     @Inject(PrismaService) private prisma: PrismaService,
+    // US-PAY-126: optional so the specs that build this service positionally keep working; the app injects the
+    // global UsageModule instance (one in-flight reservation map for the whole API).
+    @Optional() @Inject(CreditsService) private credits: CreditsService = new CreditsService(),
   ) {}
 
   async generateFromChat(
@@ -57,7 +62,10 @@ export class GenerationsService {
     }
     const tierModel = modelForTier(qualityTier);
 
-    const resolvedOrgId = await this.usageLimitService.assertCanGenerateForUser(userId, 1);
+    // US-PAY-126: credits replace the monthly design count. Refused with 402 out_of_credits before any provider call;
+    // the reservation is released when the background generation ends (US-PAY-127 charges it on success).
+    const resolvedOrgId = await this.usageLimitService.resolveOrganizationIdForUser(userId);
+    const release = await this.credits.assertCanSpend(resolvedOrgId, CREDIT_COSTS['ai-design']);
 
     try {
       let extractedData;
@@ -239,6 +247,7 @@ export class GenerationsService {
           await this.usageAlertService.checkAndAlert(resolvedOrgId);
         } catch (error: any) {
           console.error(`❌ [GenerationsService] Background generation failed:`, error);
+          release();
           let errorMessage = error?.message || 'Generation failed';
 
           // Handle specific API errors
@@ -268,6 +277,8 @@ export class GenerationsService {
             status: 'failed',
             errorMessage,
           });
+        } finally {
+          release();
         }
       });
 
@@ -277,6 +288,7 @@ export class GenerationsService {
         conversationId: dto.conversationId,
       };
     } catch (error: any) {
+      release();
       // Re-throw BadRequestException and NotFoundException as-is
       if (error instanceof BadRequestException || error instanceof NotFoundException) {
         throw error;
@@ -449,9 +461,10 @@ export class GenerationsService {
       throw new NotFoundException(`Generation ${generationId} not found`);
     }
 
-    if (original.organizationId) {
-      await this.usageLimitService.assertCanGenerate(original.organizationId, 1);
-    }
+    // US-PAY-126: a regenerate is priced like a new design and checked against credits.
+    const release = original.organizationId
+      ? await this.credits.assertCanSpend(original.organizationId, CREDIT_COSTS['regenerate-design'])
+      : () => undefined;
 
     // Create new generation with modifications
     // This is a simplified version - full implementation would apply modifications to property data
@@ -463,17 +476,23 @@ export class GenerationsService {
       // For now, just create a new generation
     }
 
-    const newGeneration = await this.prisma.infographic.create({
-      data: {
-        userId: original.userId,
-        organizationId: original.organizationId,
-        templateId: original.templateId,
-        propertyData: propertyData,
-        imageUrl: '',
-        aiModel: original.aiModel,
-        status: 'processing',
-      },
-    });
+    let newGeneration;
+    try {
+      newGeneration = await this.prisma.infographic.create({
+        data: {
+          userId: original.userId,
+          organizationId: original.organizationId,
+          templateId: original.templateId,
+          propertyData: propertyData,
+          imageUrl: '',
+          aiModel: original.aiModel,
+          status: 'processing',
+        },
+      });
+    } catch (err) {
+      release();
+      throw err;
+    }
 
     this.progressGateway.emitProgress(newGeneration.id, {
       status: 'processing',
@@ -511,6 +530,8 @@ export class GenerationsService {
           status: 'failed',
           errorMessage: error?.message || 'Regeneration failed',
         });
+      } finally {
+        release();
       }
     });
 
