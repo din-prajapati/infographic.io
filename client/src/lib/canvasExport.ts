@@ -67,7 +67,9 @@ export async function exportCanvasToImage(
   format: 'png' | 'jpg' = 'png',
   quality: number = 1.0,
   scale: number = 0,
-  planTier?: string | null
+  planTier?: string | null,
+  /** `thumbnail`: an internal render (My Designs preview), not a file the user gets — never watermarked. */
+  options: { thumbnail?: boolean } = {}
 ): Promise<string | null> {
   try {
     // Wait for web fonts so ctx.font picks up loaded typefaces before text
@@ -152,7 +154,7 @@ export async function exportCanvasToImage(
     }
     
     // Draw watermark for FREE / unknown plans (US-PAY-132 AC1–AC3)
-    if (shouldWatermark(planTier)) {
+    if (!options.thumbnail && shouldWatermark(planTier)) {
       drawWatermark(ctx, state.canvasWidth, state.canvasHeight);
     }
 

@@ -42,6 +42,8 @@ updated: 2026-12-09
 | `client/src/components/editor/v3/V3Editor.tsx` | T2 | AC3 | plan source |
 | `client/src/lib/__tests__/canvasExport.watermark.spec.ts` | T3 | AC1–AC3 | new |
 | `client/src/lib/__tests__/canvasExport.spec.ts` | T1 | AC1–AC2 | existing tests opt-in to 'SOLO' planTier to isolate from watermark side-effects |
+| `client/src/lib/canvasState.ts` | T4 | AC1 | review fix: design thumbnails render with `{ thumbnail: true }`, never watermarked |
+| `client/src/components/editor/legacy/EditorLayout.tsx` | T4 | AC3 | review fix: the legacy editor's export passes the server plan |
 
 > Task details are filled in during implementation, after runtime inspection. One commit per task.
 

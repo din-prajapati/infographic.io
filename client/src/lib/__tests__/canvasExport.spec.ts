@@ -340,6 +340,16 @@ describe('US-EDIT-034 committed artwork export',()=>{
     expect(await exportCanvasToImage('png', 1.0, 0, 'SOLO')).toBe('data:image/png;base64,test');
     expect(ctx.drawImage.mock.calls[0].slice(1)).toEqual(expected);
   });
+  // US-PAY-132 review: the watermark is drawn on Free and unknown-plan exports, never on a paid export or a thumbnail.
+  it.each([
+    ['FREE',undefined,true],[undefined,undefined,true],['SOLO',undefined,false],['FREE',{thumbnail:true},false],[undefined,{thumbnail:true},false],
+  ] as const)('plan %s, options %o → watermark %s',async(plan,options,expected)=>{
+    const ctx=Object.assign(context(),{fillText:vi.fn()});
+    vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    useCanvasStore.setState({elements:[]});
+    await exportCanvasToImage('png', 1.0, 0, plan, options as any);
+    expect(ctx.fillText.mock.calls.some((c:any[])=>c[0]==='Made with Buildographic')).toBe(expected);
+  });
   it('retains crop source coordinates even with explicit AI fit',async()=>{
     const ctx=context();
     useCanvasStore.setState({elements:[{...createImageElement('/test.png',10,20,300,200),isAiImport:true,objectFit:'cover',crop:{x:25,y:35,width:400,height:200}}]});
