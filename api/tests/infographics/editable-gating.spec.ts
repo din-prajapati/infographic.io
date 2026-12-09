@@ -12,14 +12,16 @@
  * AiOrchestrator construction.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ForbiddenException } from '@nestjs/common';
 import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
 import { EditableRequiresUpgradeException } from '../../src/modules/infographics/services/usage-limit.service';
+import { OutOfCreditsError } from '../../src/modules/usage/credits.service';
+import { CREDIT_COSTS } from '@shared/credits';
 
 function buildService(overrides: {
   prisma?: any;
   aiOrchestrator?: any;
   usageLimitService?: any;
+  credits?: any;
 }) {
   const prisma = overrides.prisma ?? {};
   const aiOrchestrator = overrides.aiOrchestrator ?? {
@@ -35,6 +37,11 @@ function buildService(overrides: {
     assertCanGenerate: vi.fn().mockResolvedValue(undefined),
   };
 
+  // Contract change (US-PAY-127): every new editable version is checked against the credit balance (make-editable for
+  // the first, extra-editable for each further one) instead of the monthly design count; the release runs afterwards.
+  const release = vi.fn();
+  const credits = overrides.credits ?? { assertCanSpend: vi.fn().mockResolvedValue(release) };
+
   // Unused collaborators — never called by getComposedDesign(), stubbed only
   // to satisfy the constructor signature.
   const noop = {} as any;
@@ -48,9 +55,10 @@ function buildService(overrides: {
     usageLimitService,
     noop, // progressGateway
     prisma,
+    credits,
   );
 
-  return { service, prisma, aiOrchestrator, usageLimitService };
+  return { service, prisma, aiOrchestrator, usageLimitService, credits, release };
 }
 
 const IMAGE_URL = 'https://cdn.ideogram.ai/compositions/abc/output.jpg';
@@ -148,7 +156,8 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
   // TC-LAUNCH-015-02/03 (AC3/AC4): paid-tier extra-compose credit
   // ===========================================================================
   describe('Paid tiers — extra-compose credit (AC3, AC4)', () => {
-    it('TC-02a: first distinct compose on a generation is free — chargeCredit: false, no limit check', async () => {
+    // Contract change (US-PAY-127 AC3): the first editable version is no longer free — it costs make-editable credits.
+    it('TC-02a: first distinct compose on a generation — chargeCredit: false, checked for make-editable credits', async () => {
       const prisma = {
         infographic: {
           findUnique: vi.fn().mockResolvedValue({
@@ -165,11 +174,13 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
         hasUsedEditableTrial: vi.fn(),
         assertCanGenerate: vi.fn(),
       };
-      const { service, aiOrchestrator } = buildService({ prisma, usageLimitService });
+      const { service, aiOrchestrator, credits, release } = buildService({ prisma, usageLimitService });
 
       await service.getComposedDesign('inf-1', IMAGE_URL);
 
       expect(usageLimitService.assertCanGenerate).not.toHaveBeenCalled();
+      expect(credits.assertCanSpend).toHaveBeenCalledWith('org-1', CREDIT_COSTS['make-editable']);
+      expect(release).toHaveBeenCalledTimes(1);
       expect(aiOrchestrator.composeDesignForEdit).toHaveBeenCalledWith(
         IMAGE_URL,
         {},
@@ -178,7 +189,8 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       );
     });
 
-    it('TC-02b: second distinct compose on the SAME generation is an extra — chargeCredit: true, limit checked first', async () => {
+    // Contract change (US-PAY-127 AC3): the extra version is checked against extra-editable credits, not the design count.
+    it('TC-02b: second distinct compose on the SAME generation is an extra — chargeCredit: true, credits checked first', async () => {
       const prisma = {
         infographic: {
           findUnique: vi.fn().mockResolvedValue({
@@ -197,11 +209,12 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
         hasUsedEditableTrial: vi.fn(),
         assertCanGenerate: vi.fn().mockResolvedValue(undefined),
       };
-      const { service, aiOrchestrator } = buildService({ prisma, usageLimitService });
+      const { service, aiOrchestrator, credits } = buildService({ prisma, usageLimitService });
 
       await service.getComposedDesign('inf-1', IMAGE_URL);
 
-      expect(usageLimitService.assertCanGenerate).toHaveBeenCalledWith('org-1', 1);
+      expect(usageLimitService.assertCanGenerate).not.toHaveBeenCalled();
+      expect(credits.assertCanSpend).toHaveBeenCalledWith('org-1', CREDIT_COSTS['extra-editable']);
       expect(aiOrchestrator.composeDesignForEdit).toHaveBeenCalledWith(
         IMAGE_URL,
         {},
@@ -230,11 +243,12 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
         hasUsedEditableTrial: vi.fn(),
         assertCanGenerate: vi.fn(),
       };
-      const { service, aiOrchestrator } = buildService({ prisma, usageLimitService });
+      const { service, aiOrchestrator, credits } = buildService({ prisma, usageLimitService });
 
       await service.getComposedDesign('inf-1', IMAGE_URL);
 
       expect(usageLimitService.assertCanGenerate).not.toHaveBeenCalled();
+      expect(credits.assertCanSpend).not.toHaveBeenCalled();
       expect(usageLimitService.getEffectiveTier).not.toHaveBeenCalled();
       // Cache-hit path: aiOrchestrator is still called (it owns the actual
       // cache-read short-circuit) but never asked to charge a credit.
@@ -246,7 +260,8 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       );
     });
 
-    it('TC-03: an extra compose that would exceed the monthly limit is rejected with the same error shape the generate path uses (AC4)', async () => {
+    // Contract change (US-PAY-127): a short balance is refused with the same 402 out_of_credits the generate path uses.
+    it('TC-03: an extra compose the balance cannot cover is rejected with the generate path\'s out_of_credits error (AC4)', async () => {
       const prisma = {
         infographic: {
           findUnique: vi.fn().mockResolvedValue({
@@ -263,13 +278,12 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       const usageLimitService = {
         getEffectiveTier: vi.fn().mockResolvedValue({ planTier: 'team', monthlyLimit: 200 }),
         hasUsedEditableTrial: vi.fn(),
-        assertCanGenerate: vi.fn().mockRejectedValue(
-          new ForbiddenException('Monthly limit of 200 infographics reached for your team plan (200/200 used).'),
-        ),
+        assertCanGenerate: vi.fn(),
       };
-      const { service, aiOrchestrator } = buildService({ prisma, usageLimitService });
+      const credits = { assertCanSpend: vi.fn().mockRejectedValue(new OutOfCreditsError({ remaining: 4, needed: 6, resetsAt: '2026-12-31T18:30:00.000Z' })) };
+      const { service, aiOrchestrator } = buildService({ prisma, usageLimitService, credits });
 
-      await expect(service.getComposedDesign('inf-1', IMAGE_URL)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.getComposedDesign('inf-1', IMAGE_URL)).rejects.toBeInstanceOf(OutOfCreditsError);
       expect(aiOrchestrator.composeDesignForEdit).not.toHaveBeenCalled();
     });
   });

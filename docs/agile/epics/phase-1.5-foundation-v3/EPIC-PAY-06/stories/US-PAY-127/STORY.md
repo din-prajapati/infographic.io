@@ -7,7 +7,7 @@ updated: 2026-12-09
 
 # Story Card — US-PAY-127
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-09)
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-07-credits-pricing-switch](../../milestones/M-PAY-07-credits-pricing-switch.md)
@@ -29,12 +29,12 @@ updated: 2026-12-09
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When an AI design, regenerate, make editable, extra editable version, background image or paid Assistant action succeeds, exactly one `charge` entry is written for its credits (tier-priced via `shared/credits.ts`), linked to its usage-ledger row, idempotent on the action's key.
-- [ ] **AC2 [rollback]:** An action that fails or is aborted after its reservation writes no charge (or, if a charge was written before the outcome was known, one `refund` entry of the same amount); the balance returns to what it was.
-- [ ] **AC3 [happy-path]:** Make editable is 2 credits per design (first and every later compose of the same variation is cached and not charged again); an extra editable version is 6 credits.
-- [ ] **AC4 [happy-path]:** Regenerate makes 3 images on the original design's tier model (it made 1 before — `generations.service.ts` passes the tier's variations), and is charged like a new design.
-- [ ] **AC5 [idempotency]:** A retried request or webhook with the same key never charges twice; a test drives the same action key three times.
-- [ ] **AC6 [error-path]:** If the charge write fails after a successful action, the action still returns its result and `credit_charge_failed` is logged (ids only) for reconciliation; it is never silently dropped.
+- [x] **AC1 [happy-path]:** When an AI design, regenerate, make editable, extra editable version, background image or paid Assistant action succeeds, exactly one `charge` entry is written for its credits (tier-priced via `shared/credits.ts`), linked to its usage-ledger row, idempotent on the action's key.
+- [x] **AC2 [rollback]:** An action that fails or is aborted after its reservation writes no charge (or, if a charge was written before the outcome was known, one `refund` entry of the same amount); the balance returns to what it was.
+- [x] **AC3 [happy-path]:** Make editable is 2 credits per design (first and every later compose of the same variation is cached and not charged again); an extra editable version is 6 credits.
+- [x] **AC4 [happy-path]:** Regenerate makes 3 images on the original design's tier model (it made 1 before — `generations.service.ts` passes the tier's variations), and is charged like a new design.
+- [x] **AC5 [idempotency]:** A retried request or webhook with the same key never charges twice; a test drives the same action key three times.
+- [x] **AC6 [error-path]:** If the charge write fails after a successful action, the action still returns its result and `credit_charge_failed` is logged (ids only) for reconciliation; it is never silently dropped.
 
 ---
 
@@ -86,20 +86,20 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-127-01 | Unit | P0 | successful design → one charge of 10; failed design → no net charge | 🔲 | |
-| TC-PAY-127-02 | Unit | P0 | same key three times → one charge | 🔲 | |
-| TC-PAY-127-03 | Unit | P0 | regenerate passes 3 variations and charges 10 | 🔲 | |
-| TC-PAY-127-04 | Unit | P1 | charge write fails → result returned, credit_charge_failed logged | 🔲 | |
+| TC-PAY-127-01 | Unit | P0 | successful design → one charge of 10; failed design → no net charge | ✅ | pass |
+| TC-PAY-127-02 | Unit | P0 | same key three times → one charge | ✅ | pass |
+| TC-PAY-127-03 | Unit | P0 | regenerate passes 3 variations and charges 10 | ✅ | pass |
+| TC-PAY-127-04 | Unit | P1 | charge write fails → result returned, credit_charge_failed logged | ✅ | pass |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes
-- [ ] Gates 2/3/4 pass where they apply
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded
+- [x] Gate 1 passes
+- [x] Gates 2/3/4 pass where they apply (no UI change in this story)
+- [x] [TASKS.md](./TASKS.md) task list fully checked
 - [ ] STORY.md status updated to ✅ Done
 
 ---

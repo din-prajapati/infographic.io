@@ -7,7 +7,10 @@ export const CREDIT_COSTS = {
   /** One AI design (3 options). */
   'ai-design': 10,
   'regenerate-design': 10,
-  'make-editable': 5,
+  /** US-PAY-127: the first editable version of a design; later opens of the same version are cached and free. */
+  'make-editable': 2,
+  /** US-PAY-127: each further editable version of the same design. */
+  'extra-editable': 6,
   'background-image': 5,
   /** Upscale, remove background, sky or twilight, remove object, stage a room. */
   'photo-pixel-action': 5,
