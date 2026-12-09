@@ -67,7 +67,9 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
   // -------------------------------------------------------------------------
   // TC-LAUNCH-007-01: createSubscription for BROKERAGE with no env var → 400 PLAN_NOT_AVAILABLE (AC3)
   // -------------------------------------------------------------------------
-  it('TC-LAUNCH-007-01: BROKERAGE createSubscription without env var → 400 with PLAN_NOT_AVAILABLE code', async () => {
+  // Contract changed in US-PAY-125: Brokerage is retired, so the availability gate is exercised on a sellable tier that has
+  // no plan id yet (STARTER); Brokerage itself is refused earlier with `plan_retired` (test below).
+  it('TC-LAUNCH-007-01: an unconfigured sellable tier (STARTER) without env var → 400 with PLAN_NOT_AVAILABLE code', async () => {
     mockStorage.getUser.mockResolvedValue({
       id: 'user_001',
       email: 'broker@example.com',
@@ -78,15 +80,24 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
     });
 
     await expect(
-      service.createSubscription('user_001', PlanTier.BROKERAGE, 'INR'),
+      service.createSubscription('user_001', 'STARTER' as any, 'INR'),
     ).rejects.toThrow(BadRequestException);
 
     try {
-      await service.createSubscription('user_001', PlanTier.BROKERAGE, 'INR');
+      await service.createSubscription('user_001', 'STARTER' as any, 'INR');
     } catch (err: any) {
       // AC3: response body must include code = PLAN_NOT_AVAILABLE
       expect(err.response?.code).toBe('PLAN_NOT_AVAILABLE');
     }
+  });
+
+  it('US-PAY-125: BROKERAGE is retired — checkout refuses it with plan_retired, even with a plan id set', async () => {
+    process.env.RAZORPAY_PLAN_BROKERAGE_MONTHLY = 'plan_brok_monthly_test';
+    service = new PaymentsService(mockStorage as any);
+    const err = await service.createSubscription('user_001', PlanTier.BROKERAGE, 'INR').catch((e: any) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(err.response?.code).toBe('plan_retired');
+    expect(mockStorage.getUser).not.toHaveBeenCalled();
   });
 
   // -------------------------------------------------------------------------
@@ -108,7 +119,9 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
   // -------------------------------------------------------------------------
   // TC-LAUNCH-007-03: getAvailablePlans returns configured=true for BROKERAGE when env var is set (AC4)
   // -------------------------------------------------------------------------
-  it('TC-LAUNCH-007-03: getAvailablePlans — BROKERAGE configured=true when RAZORPAY_PLAN_BROKERAGE_MONTHLY set', () => {
+  // Contract changed in US-PAY-125: a retired tier is never offered — Brokerage stays configured=false even when its env
+  // var is set (it used to flip to true here).
+  it('TC-LAUNCH-007-03: getAvailablePlans — BROKERAGE stays configured=false and not sellable even when RAZORPAY_PLAN_BROKERAGE_MONTHLY is set', () => {
     process.env.RAZORPAY_PLAN_BROKERAGE_MONTHLY = 'plan_brok_monthly_test';
 
     // Re-create service so PLAN_IDS re-reads env at construction time
@@ -116,7 +129,8 @@ describe('PaymentsService — plan availability gate (US-LAUNCH-007)', () => {
     const plans = service.getAvailablePlans();
     const brokerage = plans.find((p) => p.tier === 'BROKERAGE');
 
-    expect(brokerage!.configured).toBe(true);
+    expect(brokerage!.configured).toBe(false);
+    expect(brokerage!.sellable).toBe(false);
   });
 
   // -------------------------------------------------------------------------

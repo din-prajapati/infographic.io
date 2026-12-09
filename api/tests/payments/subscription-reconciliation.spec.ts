@@ -110,7 +110,8 @@ describe('SubscriptionReconciliationService', () => {
       await run(row({ status: SubscriptionStatus.PENDING }), remote('active', 1));
       expect(mockPrisma.organization.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ planTier: 'SOLO', monthlyLimit: 50, activeSubscriptionId: 'sub-local-1' }),
+          // Contract changed in US-PAY-125: Solo's legacy monthly design number is credits ÷ 10 = 25 (was 50).
+          data: expect.objectContaining({ planTier: 'SOLO', monthlyLimit: 25, activeSubscriptionId: 'sub-local-1' }),
         }),
       );
     });

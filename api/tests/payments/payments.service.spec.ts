@@ -693,7 +693,8 @@ describe('PaymentsService', () => {
       const warnSpy = vi.spyOn((service as any).logger, 'warn');
 
       const event = razorpayChargedEvent();
-      event.payload.payment.entity.amount = 4399900; // PLAN_CONFIG.AGENCY.price (43999) * 100
+      // Contract changed in US-PAY-125: Agency is ₹24,999 (was ₹43,999). GST-inclusive amounts arrive with US-PAY-130.
+      event.payload.payment.entity.amount = 2499900; // PLAN_CONFIG.AGENCY.price (24999) * 100
 
       await service.handleSubscriptionCharged(event, 'RAZORPAY');
 
