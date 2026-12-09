@@ -39,13 +39,19 @@ describe('UsageLimitService', () => {
     ).toBe(Infinity);
   });
 
+  // Contract changed in US-PAY-125: the tier fallback is derived from PLAN_CONFIG (credits ÷ 10) — Pro 550 credits → 55,
+  // Agency 2,000 → 200 — until US-PAY-126 replaces this quota with the credit balance.
   describe('resolveMonthlyLimit — PRO/AGENCY fallback (US-PAY-102 AC2, TC-PAY-102-02)', () => {
-    it('falls through to the PRO tier fallback (100) when org.monthlyLimit is unset', () => {
-      expect(service.resolveMonthlyLimit({ planTier: 'pro', monthlyLimit: 0 })).toBe(100);
+    it('falls through to the PRO tier fallback (55) when org.monthlyLimit is unset', () => {
+      expect(service.resolveMonthlyLimit({ planTier: 'pro', monthlyLimit: 0 })).toBe(55);
     });
 
-    it('falls through to the AGENCY tier fallback (400) when org.monthlyLimit is unset', () => {
-      expect(service.resolveMonthlyLimit({ planTier: 'agency', monthlyLimit: 0 })).toBe(400);
+    it('falls through to the AGENCY tier fallback (200) when org.monthlyLimit is unset', () => {
+      expect(service.resolveMonthlyLimit({ planTier: 'agency', monthlyLimit: 0 })).toBe(200);
+    });
+
+    it('a retired BROKERAGE organization gets AGENCY\'s fallback', () => {
+      expect(service.resolveMonthlyLimit({ planTier: 'brokerage', monthlyLimit: 0 })).toBe(200);
     });
   });
 
@@ -309,7 +315,9 @@ describe('UsageLimitService', () => {
   // ===========================================================================
 
   describe('getEditableUsageQuota — display-only remaining count (US-PAY-103)', () => {
-    it('AC1 / TC-PAY-103-01: SOLO org with 3 credit-charged composes this cycle returns 7 remaining', async () => {
+    // Contract changed in US-PAY-125: the deprecated editableLimit is derived from credits (Solo 25, Agency 200) until
+    // US-PAY-127 charges editable in credits; the counting logic under test is unchanged.
+    it('AC1 / TC-PAY-103-01: SOLO org with 3 credit-charged composes this cycle returns 22 remaining', async () => {
       mockPrisma.organization.findUnique.mockResolvedValue({
         id: 'org-1',
         planTier: 'solo',
@@ -326,9 +334,9 @@ describe('UsageLimitService', () => {
 
       const quota = await service.getEditableUsageQuota('org-1');
 
-      expect(quota.editableLimit).toBe(10); // SOLO's EDITABLE_LIMITS_BY_TIER value
+      expect(quota.editableLimit).toBe(25); // SOLO's editableLimit (US-PAY-125)
       expect(quota.editableUsed).toBe(3);
-      expect(quota.editableRemaining).toBe(7);
+      expect(quota.editableRemaining).toBe(22);
     });
 
     it('AC2 / TC-PAY-103-02: FREE org that already used its lifetime trial returns 0 remaining', async () => {
@@ -362,7 +370,7 @@ describe('UsageLimitService', () => {
       const quota = await service.getEditableUsageQuota('org-1');
 
       expect(quota.editableUsed).toBe(0);
-      expect(quota.editableRemaining).toBe(10);
+      expect(quota.editableRemaining).toBe(25);
     });
 
     it('AC4: uses getEffectiveTier() (no caching) — a mid-cycle plan change reflects immediately', async () => {
@@ -376,7 +384,7 @@ describe('UsageLimitService', () => {
 
       const quota = await service.getEditableUsageQuota('org-1');
 
-      expect(quota.editableLimit).toBe(150); // AGENCY's editableLimit, not a stale prior tier's
+      expect(quota.editableLimit).toBe(200); // AGENCY's editableLimit, not a stale prior tier's
     });
 
     it('AC3 (security): computed from real UsageRecord data, never trusts client-supplied state', async () => {
@@ -410,7 +418,7 @@ describe('UsageLimitService', () => {
       const quota = await service.getEditableUsageQuotaForUser('user-1');
 
       expect(quota.organizationId).toBe('org-1');
-      expect(quota.editableLimit).toBe(10);
+      expect(quota.editableLimit).toBe(25);
     });
   });
 });
