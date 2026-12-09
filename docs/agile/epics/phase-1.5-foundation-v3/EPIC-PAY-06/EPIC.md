@@ -222,7 +222,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | ✅ Done (milestone branch) | — |
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
 | 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | ✅ | — |
 | 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | 🔲 | — |
 | 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
 | 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | 🔲 | — |
@@ -323,6 +323,16 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-09 — US-PAY-126 done (squash-merged from `feat/pay/us-pay-126-credit-balance`)
+- **Story:** `CreditEntry` table (one pool per organization, append-only, signed credits); `CreditsService` with
+  the billing-month cycle (annual plans refill monthly; Free on the IST month), a lazy idempotent grant, an upgrade
+  top-up with no claw-back, and grants after payment webhooks. Generate and regenerate refuse a short balance with
+  402 `out_of_credits` before any provider call and hold an in-flight reservation. `GET /usage/credits`; the old
+  quota endpoint now reads credits (designs = credits ÷ 10).
+- **Not yet:** nothing is charged until US-PAY-127, so balances stay full; the reservation is in memory (single API
+  process, same as fair use).
+- **Gates:** typecheck; 1,515 backend + 1,511 client unit tests.
 
 ### 2026-12-09 — M-PAY-07 cards written; US-PAY-125 done (milestone branch)
 - **Cards:** US-PAY-125 to 132 (credit pool per organization in a `CreditEntry` table; Standard + HD launch, Ultra

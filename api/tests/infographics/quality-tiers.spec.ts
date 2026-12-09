@@ -26,13 +26,19 @@ function build() {
   const aiOrchestrator = { generateInfographic: vi.fn().mockResolvedValue(undefined) };
   const templatesService = { selectBestTemplate: vi.fn().mockResolvedValue('tpl-1') };
   const usageAlertService = { checkAndAlert: vi.fn().mockResolvedValue(undefined) };
-  const usageLimitService = { assertCanGenerateForUser: vi.fn().mockResolvedValue('org-1') };
+  // Contract change (US-PAY-126): credits replace the monthly design count, so generation resolves the org and asks
+  // CreditsService instead of assertCanGenerateForUser. The old mock stays so the "never checked" assertions still bite.
+  const usageLimitService = {
+    assertCanGenerateForUser: vi.fn().mockResolvedValue('org-1'),
+    resolveOrganizationIdForUser: vi.fn().mockResolvedValue('org-1'),
+  };
+  const credits = { assertCanSpend: vi.fn().mockResolvedValue(() => undefined) };
   const progressGateway = { emitProgress: vi.fn() };
   const service = new GenerationsService(
     extractorService as any, {} as any, aiOrchestrator as any, templatesService as any,
-    usageAlertService as any, usageLimitService as any, progressGateway as any, prisma as any,
+    usageAlertService as any, usageLimitService as any, progressGateway as any, prisma as any, credits as any,
   );
-  return { service, prisma, extractorService, aiOrchestrator, usageLimitService };
+  return { service, prisma, extractorService, aiOrchestrator, usageLimitService, credits };
 }
 
 const dto = (extra: Record<string, unknown> = {}) =>
@@ -85,6 +91,7 @@ describe('US-PAY-119 quality tiers', () => {
     expect(err).toBeInstanceOf(BadRequestException);
     expect(err.getResponse()).toMatchObject({ code: 'quality_unavailable' });
     expect(ctx.usageLimitService.assertCanGenerateForUser).not.toHaveBeenCalled();
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
     expect(ctx.extractorService.extractPropertyData).not.toHaveBeenCalled();
     expect(ctx.aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
   });

@@ -1,0 +1,157 @@
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { PLAN_CONFIG, effectivePlanTier, type PlanTier } from '@shared/schema';
+import { prisma } from '../../database/prisma.client';
+import { UsageLimitService } from '../infographics/services/usage-limit.service';
+
+/** India has no daylight saving: IST = UTC+5:30 all year. */
+const IST_OFFSET_MS = 330 * 60_000;
+const ENTITLING = ['ACTIVE', 'PAST_DUE'];
+
+export interface CreditCycle { start: Date; end: Date }
+export interface CreditBalance {
+  organizationId: string;
+  planTier: string;
+  granted: number;
+  used: number;
+  remaining: number;
+  cycleStart: string;
+  cycleEnd: string;
+}
+
+export class OutOfCreditsError extends HttpException {
+  constructor(body: { remaining: number; needed: number; resetsAt: string }) {
+    super({ code: 'out_of_credits', message: 'Not enough credits for this action.', ...body }, HttpStatus.PAYMENT_REQUIRED);
+  }
+}
+
+/** Adds whole months in UTC, clamping the day (31 Jan + 1 month = 28/29 Feb). */
+export function addMonthsUTC(date: Date, months: number): Date {
+  const y = date.getUTCFullYear();
+  const m = date.getUTCMonth() + months;
+  const target = new Date(Date.UTC(y, m, 1, date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(), date.getUTCMilliseconds()));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  return target;
+}
+
+/** The IST calendar month containing `now`, as UTC instants. */
+export function istMonth(now: Date): CreditCycle {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  const start = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - IST_OFFSET_MS;
+  const end = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() + 1, 1) - IST_OFFSET_MS;
+  return { start: new Date(start), end: new Date(end) };
+}
+
+/**
+ * The monthly credit cycle for a subscription anchored at `anchor`: monthly plans use the billing month itself; annual
+ * plans are cut into months from the same anchor, so credits refill monthly (EPIC-PAY-06: no rollover).
+ */
+export function monthlyCycle(anchor: Date, now: Date): CreditCycle {
+  let start = anchor;
+  if (now < anchor) return { start: anchor, end: addMonthsUTC(anchor, 1) };
+  let months = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + (now.getUTCMonth() - anchor.getUTCMonth());
+  start = addMonthsUTC(anchor, months);
+  if (start > now) { months -= 1; start = addMonthsUTC(anchor, months); }
+  return { start, end: addMonthsUTC(anchor, months + 1) };
+}
+
+/**
+ * US-PAY-126 (ADR-006) — the organization's credit balance.
+ *
+ * - One pool per organization; the cycle's grant is written lazily on the first read of a cycle (and from payment
+ *   webhooks), idempotent on (org, grant, cycle, tier). An upgrade mid-cycle tops up the difference once; a downgrade
+ *   never claws back (the lower grant applies next cycle).
+ * - `assertCanSpend` refuses a short balance with 402 `out_of_credits` before any provider call, and holds an in-flight
+ *   reservation so two actions can't both spend the last credits (released when the action is charged or fails).
+ * - The organization always comes from the session; nothing here takes an organization id from a request body.
+ */
+@Injectable()
+export class CreditsService {
+  private readonly logger = new Logger(CreditsService.name);
+  private readonly reserved = new Map<string, number>();
+  private readonly limits = new UsageLimitService();
+
+  /** The current time; tests control it with fake timers. */
+  protected clock(): Date { return new Date(); }
+
+  /** The plan this organization may use now (entitlement checked the same way as the generate path) and its cycle. */
+  async planAndCycle(organizationId: string): Promise<{ tier: PlanTier; cycle: CreditCycle }> {
+    const effective = await this.limits.getEffectiveTier(organizationId);
+    const tier = effectivePlanTier(((effective.planTier || 'FREE').toUpperCase() as PlanTier)) ;
+    const now = this.clock();
+    if (tier === 'FREE' || !(tier in PLAN_CONFIG)) return { tier: tier in PLAN_CONFIG ? tier : 'FREE', cycle: istMonth(now) };
+    const sub = await prisma.subscription.findFirst({
+      where: { organizationId, status: { in: ENTITLING as any } },
+      orderBy: { createdAt: 'desc' },
+      select: { currentPeriodStart: true },
+    });
+    // A manually provisioned paid organization (no subscription row) refills on the IST calendar month.
+    return { tier, cycle: sub?.currentPeriodStart ? monthlyCycle(sub.currentPeriodStart, now) : istMonth(now) };
+  }
+
+  /** Writes this cycle's grant (or the upgrade top-up) once. Safe to call on every read and from webhooks. */
+  async ensureGrant(organizationId: string): Promise<{ tier: PlanTier; cycle: CreditCycle }> {
+    const { tier, cycle } = await this.planAndCycle(organizationId);
+    const due = PLAN_CONFIG[tier].monthlyCredits;
+    if (due < 0) return { tier, cycle }; // unlimited (API Enterprise): nothing to grant
+    const granted = await prisma.creditEntry.aggregate({
+      where: { organizationId, kind: 'grant', cycleStart: cycle.start },
+      _sum: { credits: true },
+    });
+    const missing = due - (granted._sum.credits ?? 0);
+    if (missing > 0) {
+      await prisma.creditEntry.createMany({
+        data: [{ organizationId, kind: 'grant', credits: missing, tier, cycleStart: cycle.start, idempotencyKey: `grant:${cycle.start.toISOString()}:${tier}` }],
+        skipDuplicates: true,
+      });
+    }
+    return { tier, cycle };
+  }
+
+  async balance(organizationId: string): Promise<CreditBalance> {
+    const { tier, cycle } = await this.ensureGrant(organizationId);
+    const entries = await prisma.creditEntry.groupBy({
+      by: ['kind'],
+      where: { organizationId, cycleStart: cycle.start },
+      _sum: { credits: true },
+    });
+    const sum = (kind: string) => entries.find(e => e.kind === kind)?._sum.credits ?? 0;
+    const unlimited = PLAN_CONFIG[tier].monthlyCredits < 0;
+    const granted = unlimited ? -1 : sum('grant');
+    const used = -(sum('charge') + sum('refund'));
+    const remaining = unlimited ? -1 : Math.max(0, granted - used);
+    return { organizationId, planTier: tier, granted, used: Math.max(0, used), remaining, cycleStart: cycle.start.toISOString(), cycleEnd: cycle.end.toISOString() };
+  }
+
+  /**
+   * Refuses a short balance (402 `out_of_credits`, with `resetsAt` = the next refill) before any provider call. Returns
+   * a release function for the in-flight reservation; call it once the action is charged or has failed.
+   */
+  async assertCanSpend(organizationId: string, credits: number): Promise<() => void> {
+    const balance = await this.balance(organizationId);
+    if (balance.remaining === -1 || credits <= 0) return () => undefined;
+    const held = this.reserved.get(organizationId) ?? 0;
+    const available = balance.remaining - held;
+    if (available < credits) {
+      throw new OutOfCreditsError({ remaining: Math.max(0, available), needed: credits, resetsAt: balance.cycleEnd });
+    }
+    this.reserved.set(organizationId, held + credits);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (this.reserved.get(organizationId) ?? credits) - credits;
+      if (left > 0) this.reserved.set(organizationId, left); else this.reserved.delete(organizationId);
+    };
+  }
+
+  /** Grants for an organization after a payment webhook; logs and swallows errors (the next read grants lazily). */
+  async grantAfterPayment(organizationId: string | null | undefined): Promise<void> {
+    if (!organizationId) return;
+    try {
+      await this.ensureGrant(organizationId);
+    } catch (err) {
+      this.logger.warn(JSON.stringify({ msg: 'credit_grant_failed', organizationId, error: (err as Error)?.name ?? 'Error' }));
+    }
+  }
+}
