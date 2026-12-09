@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SubscriptionStatus, PaymentStatus } from '@prisma/client';
 import { PaymentsService } from '../../src/modules/payments/services/payments.service';
-import { PLAN_CONFIG } from '@shared/schema';
+import { PLAN_CONFIG, withGst } from '@shared/schema';
 
 // ---------------------------------------------------------------------------
 // vi.hoisted ensures these exist before vi.mock hoists the factory to the top
@@ -142,10 +142,19 @@ describe('PaymentsService', () => {
       Promise.resolve({ ...TEST_SUBSCRIPTION, ...data, id }),
     );
 
-    // Set required env vars for plan resolution
-    process.env.RAZORPAY_PLAN_SOLO_MONTHLY = 'plan_solo_monthly';
-    process.env.RAZORPAY_PLAN_TEAM_MONTHLY = 'plan_team_monthly';
+    // Set required env vars for plan resolution.
+    // Contract change (US-PAY-130 AC1): sellable tiers read only the V2 plan ids (new, GST-inclusive Razorpay plans);
+    // the older RAZORPAY_PLAN_<TIER>_MONTHLY ids are old-price plans and are never used for a checkout.
+    process.env.RAZORPAY_PLAN_V2_SOLO_MONTHLY = 'plan_solo_monthly';
+    process.env.RAZORPAY_PLAN_V2_TEAM_MONTHLY = 'plan_team_monthly';
+    process.env.RAZORPAY_PLAN_V2_SOLO_ANNUAL = 'plan_solo_annual';
+    // Contract change (US-PAY-130 AC4): annual checkout sells only with ANNUAL_PLANS_ENABLED; these tests cover the
+    // annual path itself, so it is on here (the flag's own tests are in checkout-v2.spec.ts).
+    process.env.ANNUAL_PLANS_ENABLED = 'true';
     process.env.RAZORPAY_KEY_SECRET = 'test_secret';
+  });
+  afterEach(() => {
+    for (const key of ['RAZORPAY_PLAN_V2_SOLO_MONTHLY', 'RAZORPAY_PLAN_V2_TEAM_MONTHLY', 'RAZORPAY_PLAN_V2_SOLO_ANNUAL', 'ANNUAL_PLANS_ENABLED']) delete process.env[key];
   });
 
   // -------------------------------------------------------------------------
@@ -192,7 +201,9 @@ describe('PaymentsService', () => {
 
       expect(resolver.getEffectivePrice).toHaveBeenCalledWith('SOLO', 'monthly');
       const written = mockStorage.createSubscription.mock.calls.at(-1)![0];
-      expect(written.amount).toBe(PLAN_CONFIG.SOLO.price * 100);
+      // Contract change (US-PAY-130 AC2): the recorded amount is the price + 18% GST, with base and GST kept apart.
+      expect(written.amount).toBe(withGst(PLAN_CONFIG.SOLO.price).totalPaise);
+      expect(written.baseAmount).toBe(PLAN_CONFIG.SOLO.price * 100);
     });
 
     it('asks the resolver for the annual interval when billing annually', async () => {
@@ -208,7 +219,7 @@ describe('PaymentsService', () => {
 
       expect(resolver.getEffectivePrice).toHaveBeenCalledWith('SOLO', 'annual');
       const written = mockStorage.createSubscription.mock.calls.at(-1)![0];
-      expect(written.amount).toBe(PLAN_CONFIG.SOLO.annualPrice * 100);
+      expect(written.amount).toBe(withGst(PLAN_CONFIG.SOLO.annualPrice).totalPaise); // US-PAY-130: GST-inclusive
     });
 
     it('refuses rather than charging list price when a promo has no Plan object behind it', async () => {
@@ -251,7 +262,7 @@ describe('PaymentsService', () => {
 
         const written = mockStorage.createSubscription.mock.calls.at(-1)![0];
         expect(written.externalPlanId).toBe('plan_promo_solo_monthly');
-        expect(written.amount).toBe(3999 * 100);
+        expect(written.amount).toBe(withGst(3999).totalPaise); // US-PAY-130: a promo price also gets GST
         // The cap's write side — without this a "Founding 100" never stops at 100.
         expect(campaigns.tryConsumeRedemption).toHaveBeenCalledWith('FOUNDING100');
       } finally {
@@ -315,7 +326,7 @@ describe('PaymentsService', () => {
 
       const written = mockStorage.createSubscription.mock.calls.at(-1)![0];
       expect(written.currency).toBe('INR');
-      expect(written.amount).toBe(PLAN_CONFIG.SOLO.price * 100);
+      expect(written.amount).toBe(withGst(PLAN_CONFIG.SOLO.price).totalPaise); // US-PAY-130: GST-inclusive
     });
 
     it('accepts an explicit INR currency — unchanged behaviour for Indian customers', async () => {
@@ -323,7 +334,7 @@ describe('PaymentsService', () => {
 
       const written = mockStorage.createSubscription.mock.calls.at(-1)![0];
       expect(written.currency).toBe('INR');
-      expect(written.amount).toBe(PLAN_CONFIG.SOLO.price * 100);
+      expect(written.amount).toBe(withGst(PLAN_CONFIG.SOLO.price).totalPaise); // US-PAY-130: GST-inclusive
     });
 
     it('accepts lowercase inr without mis-labelling the stored currency', async () => {
@@ -658,7 +669,7 @@ describe('PaymentsService', () => {
       });
 
       const event = razorpayChargedEvent();
-      event.payload.payment.entity.amount = 1099900; // PLAN_CONFIG.PRO.price (10999) * 100
+      event.payload.payment.entity.amount = withGst(PLAN_CONFIG.PRO.price).totalPaise; // US-PAY-130: GST-inclusive
 
       await service.handleSubscriptionCharged(event, 'RAZORPAY');
 
@@ -693,8 +704,9 @@ describe('PaymentsService', () => {
       const warnSpy = vi.spyOn((service as any).logger, 'warn');
 
       const event = razorpayChargedEvent();
-      // Contract changed in US-PAY-125: Agency is ₹24,999 (was ₹43,999). GST-inclusive amounts arrive with US-PAY-130.
-      event.payload.payment.entity.amount = 2499900; // PLAN_CONFIG.AGENCY.price (24999) * 100
+      // Contract changed in US-PAY-125: Agency is ₹24,999 (was ₹43,999).
+      // Contract changed in US-PAY-130 AC2: the expected charge is GST-inclusive (₹24,999 + 18%).
+      event.payload.payment.entity.amount = withGst(PLAN_CONFIG.AGENCY.price).totalPaise;
 
       await service.handleSubscriptionCharged(event, 'RAZORPAY');
 
