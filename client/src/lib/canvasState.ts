@@ -102,7 +102,8 @@ export async function generateThumbnail(canvasElement?: HTMLElement): Promise<st
     //
     // scale 1: the output is downscaled to a 320px long edge regardless, so
     // retina capture would only cost memory on large print artboards.
-    const fullDataUrl = await exportCanvasToImage('png', 1.0, 1);
+    // US-PAY-132: a thumbnail is not an export, so it never carries the Free-plan watermark.
+    const fullDataUrl = await exportCanvasToImage('png', 1.0, 1, undefined, { thumbnail: true });
     if (!fullDataUrl) return generatePlaceholderThumbnail();
 
     const source = new Image();

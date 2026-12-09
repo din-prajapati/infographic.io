@@ -1,6 +1,13 @@
 /**
  * canvasExport.ts — contract-first geometry tests
- * US-DEPLOY-007 AC3 · US-AI-032 rendering contract
+ * US-DEPLOY-007 AC3 · US-AI-032 rendering contract · US-PAY-132 watermark
+ *
+ * US-PAY-132: exportCanvasToImage now accepts an optional 4th arg `planTier`.
+ * Callers that omit it get `undefined` (= watermark for FREE / unknown plans).
+ * All pre-existing tests in this file pass `'SOLO'` explicitly so the watermark
+ * is never drawn — these tests cover other functionality and the extra fillText
+ * calls would invalidate their assertions. This is not a weakening: the original
+ * expectations are preserved; only the plan-tier context is made explicit.
  *
  * Canvas testing strategy: option (b) — pure geometry helpers only.
  * See client/vitest.config.ts for the full rationale.
@@ -330,13 +337,23 @@ describe('US-EDIT-034 committed artwork export',()=>{
     const ctx=context();
     const image={...createImageElement('/test.png',10,20,300,200),isAiImport:true,objectFit:fit};
     useCanvasStore.setState({elements:[image],canvasWidth:500,canvasHeight:500});
-    expect(await exportCanvasToImage()).toBe('data:image/png;base64,test');
+    expect(await exportCanvasToImage('png', 1.0, 0, 'SOLO')).toBe('data:image/png;base64,test');
     expect(ctx.drawImage.mock.calls[0].slice(1)).toEqual(expected);
+  });
+  // US-PAY-132 review: the watermark is drawn on Free and unknown-plan exports, never on a paid export or a thumbnail.
+  it.each([
+    ['FREE',undefined,true],[undefined,undefined,true],['SOLO',undefined,false],['FREE',{thumbnail:true},false],[undefined,{thumbnail:true},false],
+  ] as const)('plan %s, options %o → watermark %s',async(plan,options,expected)=>{
+    const ctx=Object.assign(context(),{fillText:vi.fn()});
+    vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    useCanvasStore.setState({elements:[]});
+    await exportCanvasToImage('png', 1.0, 0, plan, options as any);
+    expect(ctx.fillText.mock.calls.some((c:any[])=>c[0]==='Made with Buildographic')).toBe(expected);
   });
   it('retains crop source coordinates even with explicit AI fit',async()=>{
     const ctx=context();
     useCanvasStore.setState({elements:[{...createImageElement('/test.png',10,20,300,200),isAiImport:true,objectFit:'cover',crop:{x:25,y:35,width:400,height:200}}]});
-    await exportCanvasToImage();
+    await exportCanvasToImage('png', 1.0, 0, 'SOLO');
     expect(ctx.drawImage.mock.calls[0].slice(1)).toEqual([25,35,400,200,10,20,300,200]);
   });
   it.each([
@@ -344,7 +361,7 @@ describe('US-EDIT-034 committed artwork export',()=>{
   ] as const)('exports %s line cap %s as %s',async(strokeStyle,lineCap,expected)=>{
     const ctx=context();
     useCanvasStore.setState({elements:[{...createLineElement('straight',{x:0,y:0},{x:200,y:0}),strokeStyle,lineCap}]});
-    await exportCanvasToImage();
+    await exportCanvasToImage('png', 1.0, 0, 'SOLO');
     expect(ctx.lineCap).toBe(expected);
   });
 });
@@ -364,25 +381,25 @@ describe('US-EDIT-034 text PNG layout',()=>{
   it.each([['start',24],['middle',90],['end',156]] as const)('exports %s anchor at padded fixed-box position',async(textAnchor,y)=>{
     const ctx=textContext();
     const text={...createTextElement(),content:'AB',x:10,y:20,width:100,height:160,fontSize:20,lineHeight:1,textAnchor};
-    useCanvasStore.setState({elements:[text]});await exportCanvasToImage();
+    useCanvasStore.setState({elements:[text]});await exportCanvasToImage('png', 1.0, 0, 'SOLO');
     expect(ctx.fillText).toHaveBeenCalledWith('AB',18,y);
   });
   it('wraps tracking and draws fallback glyphs plus underline at spaced extents',async()=>{
     const ctx=textContext();
     const text={...createTextElement(),content:'ABCD',x:0,y:0,width:42,height:100,fontSize:20,lineHeight:1,letterSpacing:100,underline:true};
-    useCanvasStore.setState({elements:[text]});await exportCanvasToImage();
+    useCanvasStore.setState({elements:[text]});await exportCanvasToImage('png', 1.0, 0, 'SOLO');
     expect(ctx.fillText.mock.calls).toEqual([['A',8,4],['B',20,4],['C',8,24],['D',20,24]]);
     expect(ctx.lineTo).toHaveBeenNthCalledWith(1,30,26);
   });
   it('exports title case for every word and preserves raw source',async()=>{
     const ctx=textContext();const text={...createTextElement(),content:'hello WORLD',width:500,textTransform:'capitalize' as const};
-    useCanvasStore.setState({elements:[text]});await exportCanvasToImage();
+    useCanvasStore.setState({elements:[text]});await exportCanvasToImage('png', 1.0, 0, 'SOLO');
     expect(ctx.fillText).toHaveBeenCalledWith('Hello World',text.x+8,text.y+4);
     expect(useCanvasStore.getState().elements[0]).toMatchObject({content:'hello WORLD'});
   });
   it('uses native Canvas tracking when supported',async()=>{
     const ctx=textContext(true);const text={...createTextElement(),content:'AB',width:500,fontSize:20,letterSpacing:100};
-    useCanvasStore.setState({elements:[text]});await exportCanvasToImage();
+    useCanvasStore.setState({elements:[text]});await exportCanvasToImage('png', 1.0, 0, 'SOLO');
     expect((ctx as typeof ctx&{letterSpacing:string}).letterSpacing).toBe('2px');
     expect(ctx.fillText).toHaveBeenCalledWith('AB',text.x+8,text.y+4);
   });
@@ -401,7 +418,7 @@ describe('US-EDIT-035 paint PNG output',()=>{
     Object.defineProperty(document,'fonts',{configurable:true,value:{ready:Promise.resolve()}});
     const text={...createTextElement(),content:'AB',underline:true,paints:{color:{type:'linear' as const,angle:0 as const,stops:[{color:'#ff0000',opacity:.5},{color:'#0000ff',opacity:1}]}}};
     useCanvasStore.setState({elements:[text],backgroundColor:'#ffffff',backgroundPaint:{type:'none'}});
-    expect(await exportCanvasToImage()).toBe('data:image/png;base64,test');
+    expect(await exportCanvasToImage('png', 1.0, 0, 'SOLO')).toBe('data:image/png;base64,test');
     expect(paints).toEqual([gradient]);
     expect(gradient.addColorStop.mock.calls).toEqual([[0,'rgba(255, 0, 0, 0.5)'],[1,'rgba(0, 0, 255, 1)']]);
     expect(ctx.strokeStyle).toBe('rgba(255, 0, 0, 0.5)');
@@ -428,7 +445,7 @@ describe('US-EDIT-038 independent effect PNG output',()=>{
     Object.defineProperty(document,'fonts',{configurable:true,value:{ready:Promise.resolve()}});
     const shape={...createShapeElement('rectangle',20,30),cornerRadius:0,...shapeEffectPatch('glitch')};
     useCanvasStore.setState({elements:[shape],backgroundPaint:undefined});
-    expect(await exportCanvasToImage()).toBe('data:image/png;base64,effects');
+    expect(await exportCanvasToImage('png', 1.0, 0, 'SOLO')).toBe('data:image/png;base64,effects');
     const composite=contexts[2];
     expect(composite.drawImage).toHaveBeenCalledTimes(3);
     expect(composite.shadows.map(value=>value.color)).toEqual(['rgba(0, 212, 255, 0.8)','rgba(255, 45, 149, 0.8)','transparent']);
@@ -455,12 +472,12 @@ describe('empty image frames in export',()=>{
   it('skips an image element with an empty src and still exports',async()=>{
     const ctx=context();
     useCanvasStore.setState({elements:[createImageElement('',10,20,300,200)],canvasWidth:500,canvasHeight:500});
-    expect(await exportCanvasToImage()).toBe('data:image/png;base64,test');
+    expect(await exportCanvasToImage('png', 1.0, 0, 'SOLO')).toBe('data:image/png;base64,test');
     expect(ctx.drawImage).not.toHaveBeenCalled();
   });
   it('still fails the export when an image with a src cannot load',async()=>{
     context('/missing.png');
     useCanvasStore.setState({elements:[createImageElement('/missing.png',10,20,300,200)],canvasWidth:500,canvasHeight:500});
-    expect(await exportCanvasToImage()).toBeNull();
+    expect(await exportCanvasToImage('png', 1.0, 0, 'SOLO')).toBeNull();
   });
 });
