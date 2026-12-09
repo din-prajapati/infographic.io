@@ -16,10 +16,10 @@ updated: 2026-12-09
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -41,6 +41,9 @@ updated: 2026-12-09
 | `client/src/components/editor/v3/V3ExportReview.tsx` | T2 | AC4 |  |
 | `client/src/components/editor/v3/V3Editor.tsx` | T2 | AC3 | plan source |
 | `client/src/lib/__tests__/canvasExport.watermark.spec.ts` | T3 | AC1–AC3 | new |
+| `client/src/lib/__tests__/canvasExport.spec.ts` | T1 | AC1–AC2 | existing tests opt-in to 'SOLO' planTier to isolate from watermark side-effects |
+| `client/src/lib/canvasState.ts` | T4 | AC1 | review fix: design thumbnails render with `{ thumbnail: true }`, never watermarked |
+| `client/src/components/editor/legacy/EditorLayout.tsx` | T4 | AC3 | review fix: the legacy editor's export passes the server plan |
 
 > Task details are filled in during implementation, after runtime inspection. One commit per task.
 
@@ -58,12 +61,12 @@ cd api && npx vitest run --config vitest.config.ts
 
 ## Task Checklist
 
-- [ ] T1
-- [ ] T2
-- [ ] T3
-- [ ] Gate 1 passes ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] T1
+- [x] T2
+- [x] T3
+- [x] Gate 1 passes ✅
+- [x] STORY.md ACs ticked off ✅
+- [ ] EPIC.md "Implementation Update" log appended ✅ (see instructions — EPIC.md not touched per setup rules)
 
 ---
 

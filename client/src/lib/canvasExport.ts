@@ -18,6 +18,47 @@ import {
   getArrowRightPath,
 } from './shapeRenderers';
 
+// ---------------------------------------------------------------------------
+// Watermark helpers (US-PAY-132)
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns true when the export should carry the "Made with Buildographic" watermark.
+ * FREE plan → watermark. Unknown / missing plan → watermark (fail-secure per AC3).
+ * Every paid plan (STARTER and above) → no watermark.
+ */
+export function shouldWatermark(planTier?: string | null): boolean {
+  if (!planTier) return true; // unknown → watermark (AC3: fail-secure)
+  return planTier.toUpperCase() === 'FREE';
+}
+
+/**
+ * Draws the "Made with Buildographic" watermark at 40% opacity in the bottom-right
+ * corner of the canvas. `width` / `height` are logical (pre-effectiveScale) pixels —
+ * the ctx scale transform is already applied by the caller.
+ */
+export function drawWatermark(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  const text = 'Made with Buildographic';
+  const fontSize = Math.max(12, Math.round(width * 0.025));
+  const padding = Math.max(8, Math.round(width * 0.012));
+  ctx.save();
+  ctx.globalAlpha = 0.4;
+  ctx.font = `bold ${fontSize}px sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, width - padding, height - padding);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// Export functions
+// ---------------------------------------------------------------------------
+
 /**
  * Export canvas by rendering elements to a native canvas
  * This avoids html2canvas's oklch parsing issues
@@ -25,7 +66,10 @@ import {
 export async function exportCanvasToImage(
   format: 'png' | 'jpg' = 'png',
   quality: number = 1.0,
-  scale: number = 0
+  scale: number = 0,
+  planTier?: string | null,
+  /** `thumbnail`: an internal render (My Designs preview), not a file the user gets — never watermarked. */
+  options: { thumbnail?: boolean } = {}
 ): Promise<string | null> {
   try {
     // Wait for web fonts so ctx.font picks up loaded typefaces before text
@@ -109,6 +153,11 @@ export async function exportCanvasToImage(
       ctx.restore();
     }
     
+    // Draw watermark for FREE / unknown plans (US-PAY-132 AC1–AC3)
+    if (!options.thumbnail && shouldWatermark(planTier)) {
+      drawWatermark(ctx, state.canvasWidth, state.canvasHeight);
+    }
+
     // Convert to data URL
     const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
     return canvas.toDataURL(mimeType, quality);
@@ -819,10 +868,11 @@ async function renderImageElement(ctx: CanvasRenderingContext2D, element: ImageE
  */
 export async function downloadCanvas(
   filename: string = 'design',
-  format: 'png' | 'jpg' = 'png'
+  format: 'png' | 'jpg' = 'png',
+  planTier?: string | null
 ): Promise<boolean> {
   try {
-    const dataUrl = await exportCanvasToImage(format);
+    const dataUrl = await exportCanvasToImage(format, 1.0, 0, planTier);
     
     if (!dataUrl) {
       return false;
