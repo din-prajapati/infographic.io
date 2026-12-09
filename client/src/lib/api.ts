@@ -384,6 +384,9 @@ export const usageAnalyticsApi = {
 export const COMPOSE_REQUEST_TIMEOUT_MS = 120_000;
 
 export const generationsApi = {
+  /** US-PAY-128: each quality tier on sale for the signed-in organization — in the plan, or trials left. */
+  getQualityAccess: () =>
+    apiRequest<{ tiers: import('@shared/quality').QualityTierAccess[] }>(getApiUrl('/usage/quality')),
   getUsageQuota: () =>
     apiRequest<{
       organizationId: string | null;

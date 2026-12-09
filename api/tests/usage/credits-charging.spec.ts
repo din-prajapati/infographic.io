@@ -205,7 +205,9 @@ describe('US-PAY-127 AI design and regenerate', () => {
         },
       };
       const service = new GenerationsService({} as any, {} as any, aiOrchestrator as any, {} as any, {} as any, {} as any,
-        { emitProgress: vi.fn() } as any, prisma as any, { assertCanSpend: vi.fn().mockResolvedValue(() => undefined) } as any);
+        { emitProgress: vi.fn() } as any, prisma as any,
+        // Contract change (US-PAY-128): regenerate checks the plan for the original tier first.
+        { assertCanSpend: vi.fn().mockResolvedValue(() => undefined), assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }) } as any);
       await service.regenerate('inf-0', []);
       await new Promise(r => setImmediate(r));
       const [, data, options] = aiOrchestrator.generateInfographic.mock.calls[0];

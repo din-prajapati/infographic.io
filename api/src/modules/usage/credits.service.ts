@@ -1,5 +1,9 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { PLAN_CONFIG, effectivePlanTier, type PlanTier } from '@shared/schema';
+import {
+  QUALITY_TIERS, QUALITY_TIER_ENABLED, QUALITY_TIER_FROM_PLAN, QUALITY_TIER_TRIALS, tierInPlan,
+  type QualityTier, type QualityTierAccess,
+} from '@shared/quality';
 import { prisma } from '../../database/prisma.client';
 import { UsageLimitService } from '../infographics/services/usage-limit.service';
 
@@ -33,6 +37,13 @@ export interface CreditCharge {
 export class OutOfCreditsError extends HttpException {
   constructor(body: { remaining: number; needed: number; resetsAt: string }) {
     super({ code: 'out_of_credits', message: 'Not enough credits for this action.', ...body }, HttpStatus.PAYMENT_REQUIRED);
+  }
+}
+
+/** US-PAY-128 AC3: the plan does not include this tier and no trial is left. */
+export class TierNotInPlanError extends HttpException {
+  constructor(tier: QualityTier) {
+    super({ code: 'tier_not_in_plan', tier, message: 'This quality is not included in your plan.' }, HttpStatus.FORBIDDEN);
   }
 }
 
@@ -81,6 +92,8 @@ export function monthlyCycle(anchor: Date, now: Date): CreditCycle {
 export class CreditsService {
   private readonly logger = new Logger(CreditsService.name);
   private readonly reserved = new Map<string, number>();
+  /** US-PAY-128: trials held by requests still running, per `${org}:${tier}`, so two can't both take the last trial. */
+  private readonly trialsHeld = new Map<string, number>();
   private readonly limits = new UsageLimitService();
 
   /** The current time; tests control it with fake timers. */
@@ -218,6 +231,65 @@ export class CreditsService {
     } catch (err) {
       this.logger.error(JSON.stringify({ msg: 'credit_refund_failed', organizationId, idempotencyKey, error: (err as Error)?.name ?? 'Error' }));
       return false;
+    }
+  }
+
+  /**
+   * US-PAY-128 — what each tier means for this organization now: on sale, included in the plan, or trials left.
+   * Trials are counted from `trial` credit entries: per account (ever) or per credit month.
+   */
+  async tierAccess(organizationId: string): Promise<QualityTierAccess[]> {
+    const { tier: plan, cycle } = await this.planAndCycle(organizationId);
+    return Promise.all(QUALITY_TIERS.filter(t => QUALITY_TIER_ENABLED[t]).map(async t => {
+      const allowed = tierInPlan(t, plan);
+      return { tier: t, allowed, trialsLeft: allowed ? 0 : await this.trialsLeft(organizationId, t, plan, cycle.start), fromPlan: QUALITY_TIER_FROM_PLAN[t] };
+    }));
+  }
+
+  private async trialsLeft(organizationId: string, tier: QualityTier, plan: string, cycleStart: Date): Promise<number> {
+    const trial = QUALITY_TIER_TRIALS[tier][plan];
+    if (!trial) return 0;
+    const used = await prisma.creditEntry.count({
+      where: { organizationId, kind: 'trial', tier, ...(trial.per === 'month' ? { cycleStart } : {}) },
+    });
+    return Math.max(0, trial.count - used - (this.trialsHeld.get(`${organizationId}:${tier}`) ?? 0));
+  }
+
+  /**
+   * US-PAY-128 AC3 — refuses a tier that is off, or not in the plan with no trial left (403 `tier_not_in_plan`), before
+   * any provider call. A trial use is held in memory until the request ends; `trial` tells the caller to record it
+   * (with `recordTrial`) once the design exists, so a failed generation does not use up the trial.
+   */
+  async assertTierAccess(organizationId: string, tier: QualityTier): Promise<{ trial: boolean; release: () => void }> {
+    if (!QUALITY_TIER_ENABLED[tier]) throw new TierNotInPlanError(tier);
+    const { tier: plan, cycle } = await this.planAndCycle(organizationId);
+    if (tierInPlan(tier, plan)) return { trial: false, release: () => undefined };
+    if ((await this.trialsLeft(organizationId, tier, plan, cycle.start)) <= 0) throw new TierNotInPlanError(tier);
+    const key = `${organizationId}:${tier}`;
+    this.trialsHeld.set(key, (this.trialsHeld.get(key) ?? 0) + 1);
+    let released = false;
+    return {
+      trial: true,
+      release: () => {
+        if (released) return;
+        released = true;
+        const left = (this.trialsHeld.get(key) ?? 1) - 1;
+        if (left > 0) this.trialsHeld.set(key, left); else this.trialsHeld.delete(key);
+      },
+    };
+  }
+
+  /** US-PAY-128 AC4 — one `trial` entry (0 credits) per design made on a trial; idempotent on the design id. */
+  async recordTrial(organizationId: string | null | undefined, userId: string | null | undefined, tier: string, idempotencyKey: string): Promise<void> {
+    if (!organizationId) return;
+    try {
+      const { cycle } = await this.planAndCycle(organizationId);
+      await prisma.creditEntry.createMany({
+        data: [{ organizationId, userId: userId ?? null, kind: 'trial', credits: 0, tier, cycleStart: cycle.start, idempotencyKey }],
+        skipDuplicates: true,
+      });
+    } catch (err) {
+      this.logger.error(JSON.stringify({ msg: 'credit_trial_failed', organizationId, tier, idempotencyKey, error: (err as Error)?.name ?? 'Error' }));
     }
   }
 

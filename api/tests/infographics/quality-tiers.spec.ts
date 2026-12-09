@@ -10,7 +10,7 @@ import { validateSync } from 'class-validator';
 import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
 import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
 import { QUALITY_TIER_MODELS } from '../../src/config/quality-tiers.config';
-import { QUALITY_TIERS_ENABLED, availableQualityTiers, QUALITY_TIER_COPY } from '@shared/quality';
+import { ULTRA_ENABLED, availableQualityTiers, QUALITY_TIER_COPY } from '@shared/quality';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -32,7 +32,8 @@ function build() {
     assertCanGenerateForUser: vi.fn().mockResolvedValue('org-1'),
     resolveOrganizationIdForUser: vi.fn().mockResolvedValue('org-1'),
   };
-  const credits = { assertCanSpend: vi.fn().mockResolvedValue(() => undefined) };
+  // Contract change (US-PAY-128): the plan is checked for the tier before credits.
+  const credits = { assertCanSpend: vi.fn().mockResolvedValue(() => undefined), assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }) };
   const progressGateway = { emitProgress: vi.fn() };
   const service = new GenerationsService(
     extractorService as any, {} as any, aiOrchestrator as any, templatesService as any,
@@ -52,10 +53,11 @@ beforeEach(() => {
 });
 
 describe('US-PAY-119 quality tiers', () => {
-  it('ships with HD and Ultra off', () => {
-    expect(QUALITY_TIERS_ENABLED).toBe(false);
-    expect(availableQualityTiers()).toEqual(['standard']);
-    expect(availableQualityTiers(true)).toEqual(['standard', 'hd', 'ultra']);
+  // Contract change (US-PAY-128 AC2): Standard and HD are on sale; Ultra stays off until spike US-PAY-124.
+  it('ships with Standard and HD on, Ultra off', () => {
+    expect(ULTRA_ENABLED).toBe(false);
+    expect(availableQualityTiers()).toEqual(['standard', 'hd']);
+    expect(availableQualityTiers({ standard: true, hd: true, ultra: true })).toEqual(['standard', 'hd', 'ultra']);
   });
 
   // Contract changed 2026-12-08: Standard is V4 DEFAULT (`ideogram-4`), not V4 Turbo, so launch text quality matches
@@ -86,7 +88,8 @@ describe('US-PAY-119 quality tiers', () => {
     expect(ctx.prisma.infographic.create.mock.calls[1][0].data.aiModel).toBe('ideogram-4');
   });
 
-  it.each(['hd', 'ultra'])('TC-PAY-119-03 %s is refused with quality_unavailable before any provider call', async tier => {
+  // Contract change (US-PAY-128 AC2): HD is on sale, so only Ultra is still refused as unavailable.
+  it.each(['ultra'])('TC-PAY-119-03 %s is refused with quality_unavailable before any provider call', async tier => {
     const err = await ctx.service.generateFromChat(dto({ quality: tier }), 'user-1', 'org-1').catch(e => e);
     expect(err).toBeInstanceOf(BadRequestException);
     expect(err.getResponse()).toMatchObject({ code: 'quality_unavailable' });
