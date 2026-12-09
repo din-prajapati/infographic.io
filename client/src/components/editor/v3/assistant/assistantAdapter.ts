@@ -23,6 +23,8 @@ export const ASSISTANT_MESSAGES = {
   burstLimit: 'Too many requests — try again in a moment',
   /** AC1 (US-PAY-122): daily limit — exact approved copy. */
   dailyLimit: 'Daily limit reached · resets at midnight IST',
+  outOfCredits: 'Out of credits',
+
   network: "Connection lost. Your message is back in the box — send it when you're online.",
   unreadable: 'The Assistant sent a reply this editor could not read.',
   endedEarly: 'The reply stopped before it finished. Try again.',
@@ -112,7 +114,16 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
     return;
   }
   if (!response.ok || !response.body) {
-    if (response.status === 429) {
+    if (response.status === 402) {
+      // US-PAY-129 AC3: a paid run the balance can't cover; every paid surface shows "Out of credits · refills on …".
+      let parsed: { code?: string; resetsAt?: string } | null = null;
+      try { parsed = typeof response.json === 'function' ? await response.json() : null; } catch { /* ignore */ }
+      if (parsed?.code === 'out_of_credits' && typeof parsed.resetsAt === 'string') {
+        parts.error('out_of_credits', ASSISTANT_MESSAGES.outOfCredits, { resetsAt: parsed.resetsAt });
+      } else {
+        parts.error('out_of_credits', ASSISTANT_MESSAGES.outOfCredits);
+      }
+    } else if (response.status === 429) {
       // Try to read a typed body; mocked responses in tests may have no .json() — guard accordingly.
       let parsed: { code?: string; resetsAt?: string; retryAfterSeconds?: number } | null = null;
       try { parsed = typeof response.json === 'function' ? await response.json() : null; } catch { /* ignore */ }

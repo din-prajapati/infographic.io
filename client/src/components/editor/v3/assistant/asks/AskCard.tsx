@@ -6,7 +6,7 @@ import { creditsLabel, designsWorth } from '@shared/credits';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { clearElementPreview, previewElementPatch } from '../../../../../hooks/useV3ElementPreview';
 import { commitElementPatch } from '../../../../../lib/v3ElementEditing';
-import { useAssistantQuota } from '../../../../../hooks/useAssistantQuota';
+import { usePaidGate } from '../../../../../hooks/useAssistantQuota';
 import { useFairUseState } from '../useFairUse';
 import { ASSISTANT_MESSAGES } from '../assistantAdapter';
 import { PreviewBar } from '../quick-edit/PreviewBar';
@@ -229,13 +229,12 @@ function AskThreadItem({ ask, message, name, current, holding, onFlip, onOnly, o
   return <li className="v3-ask-row"><span className="v3-ask-who"><span aria-hidden="true">✦</span> Buildographic</span><p>{textOf(message)}</p></li>;
 }
 
-/** US-EDIT-058's confirm for a paid request: cost only, Run or Cancel; See plans when the allowance is used up. */
+/** US-EDIT-058's confirm for a paid request — US-PAY-129: "Uses N · M left", or Out of credits with See plans. */
 function AskConfirm({ ask }: { ask: Ask }) {
-  const quota = useAssistantQuota();
   const pending = ask.pending!;
-  const blocked = !!quota && !quota.unlimited && !quota.stale && quota.remaining === 0;
+  const gate = usePaidGate(pending.credits);
   return <PreviewBar title={pending.label} style={{ position: 'static' }}
-    state={{ kind: 'confirm', cost: creditsLabel(pending.credits), worth: designsWorth(pending.credits), runLabel: 'Run', blocked,
+    state={{ kind: 'confirm', cost: creditsLabel(pending.credits), credits: pending.credits, worth: designsWorth(pending.credits), runLabel: 'Run', ...gate,
       onRun: () => void runAsk(ask.id, pending.request, { confirmed: true }) }}
     onPrevious={() => {}} onNext={() => {}} onKeep={() => {}} onDiscard={() => updateAsk(ask.id, { pending: null })} />;
 }

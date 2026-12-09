@@ -2,8 +2,9 @@
 // tests make `rewrite-text` a stub paid action by changing its entry in ASSISTANT_CREDITS for the test only.
 //  * Choosing it opens the floating bar as a quote: "Uses N credits", Run (focused) and Cancel. Nothing is sent.
 //  * Run sends exactly one request and the result previews with Keep / Discard; Cancel and Esc send nothing.
-//  * A cost above two designs adds "about N designs' worth". The bar never shows a balance.
-//  * With 0 left (fresh count), "Your plan's AI allowance is used up · See plans" replaces Run; free options still run.
+//  * A cost above two designs adds "about N designs' worth".
+//  * Contract change (US-PAY-129): with a known balance the quote reads "Uses N · M left"; when the balance can't cover
+//    it, or after a 402, "Out of credits · refills on <date> · See plans" replaces Run; free options still run.
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -13,7 +14,7 @@ import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3ElementPreview } from '../../../../../hooks/useV3ElementPreview';
 import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { resetAssistantSession } from '../../../../../hooks/useV3Assistant';
-import { ASSISTANT_QUOTA_KEY } from '../../../../../hooks/useAssistantQuota';
+import { CREDITS_KEY, resetOutOfCredits } from '../../../../../hooks/useAssistantQuota';
 import { createTextElement } from '../../../../../lib/canvasUtils';
 import { ASSISTANT_CREDITS } from '@shared/assistant';
 import { resetToolbarMode } from '../quick-edit/toolbarMode';
@@ -44,7 +45,8 @@ const fromMenu = async (label: string) => {
 };
 const openAi = async () => { await click(node.querySelector('[role="radiogroup"][aria-label="Toolbar mode"] [role="radio"]:last-child')!); };
 const escape = (target: Element) => act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
-const setQuota = (remaining: number, limit = 50) => client.setQueryData(ASSISTANT_QUOTA_KEY, { remaining, limit });
+// Contract change (US-PAY-129): the quote reads the credit balance (GET /usage/credits), not the designs quota.
+const setQuota = (remaining: number, limit = 50) => client.setQueryData(CREDITS_KEY, { remaining, granted: limit, used: limit - remaining, cycleEnd: '2026-12-20T06:00:00.000Z' });
 const mount = () => act(() => root.render(<QueryClientProvider client={client}><V3ElementToolbar element={element} onEditImage={() => {}} /></QueryClientProvider>));
 
 const table = ASSISTANT_CREDITS as unknown as Record<string, number>;
@@ -53,6 +55,7 @@ const paid = (credits: number) => { table['rewrite-text'] = credits; };
 
 beforeEach(() => {
   resetAssistantSession();
+  resetOutOfCredits();
   resetToolbarMode();
   useV3ListingStore.setState(s => ({ snapshot: { ...s.snapshot, bindings: {} } }));
   fetchMock = vi.fn(async () => sse([result(), { type: 'done' }]));
@@ -75,10 +78,11 @@ describe('US-EDIT-058 paid confirm (stub paid option)', () => {
     await click(chip('Shorter')!); await flush();
     expect(bar()!.classList.contains('v3-preview-bar--confirm')).toBe(true);
     expect(bar()!.textContent).toContain('Shorter');
-    expect(bar()!.querySelector('.v3-preview-cost')!.textContent).toBe('Uses 5 credits');
+    // Contract change (US-PAY-129 AC2): with a known balance the quote shows the cost and the balance after it.
+    expect(bar()!.querySelector('.v3-preview-cost')!.textContent).toBe('Uses 5 · 7 left');
     expect(document.activeElement).toBe(button('Shorter'));
     expect(button('Cancel')).toBeTruthy();
-    // Cost only: no balance and no designs' worth for a small cost.
+    // No designs' worth for a small cost.
     expect(bar()!.textContent).not.toMatch(/12|→|designs' worth/);
     expect(posts()).toHaveLength(0);
   });
@@ -116,10 +120,28 @@ describe('US-EDIT-058 paid confirm (stub paid option)', () => {
     paid(5); setQuota(0); mount(); await openAi();
     await click(chip('Shorter')!); await flush();
     const link = bar()!.querySelector<HTMLAnchorElement>('a.v3-preview-plans')!;
-    expect(link.textContent).toBe("Your plan's AI allowance is used up · See plans");
+    // Contract change (US-PAY-129 AC3): the blocked quote says when credits refill.
+    expect(link.textContent).toBe('Out of credits · refills on 20 Dec · See plans');
     expect(link.getAttribute('href')).toBe('/pricing');
     expect(button('Shorter')).toBeUndefined();
     expect(posts()).toHaveLength(0);
+  });
+
+  it('US-PAY-129 TC-PAY-129-02: a 402 out_of_credits brings the quote back blocked; free options still run', async () => {
+    paid(5); setQuota(12); mount(); await openAi();
+    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({ code: 'out_of_credits', remaining: 4, needed: 5, resetsAt: '2026-12-20T06:00:00.000Z' }), { status: 402, headers: { 'Content-Type': 'application/json' } }));
+    await click(chip('Shorter')!); await flush();
+    await click(button('Shorter')!); await flush();
+    const link = bar()!.querySelector<HTMLAnchorElement>('a.v3-preview-plans')!;
+    expect(link.textContent).toBe('Out of credits · refills on 20 Dec · See plans');
+    expect(link.getAttribute('href')).toBe('/pricing');
+    expect(button('Shorter')).toBeUndefined();
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: ORIGINAL });
+    // A free option is not blocked by being out of credits.
+    paid(0);
+    await click(button('Cancel')!);
+    await click(chip('Shorter')!); await flush();
+    expect(button('Keep')).toBeTruthy();
   });
 
   it('AC4: an unknown allowance blocks nothing', async () => {

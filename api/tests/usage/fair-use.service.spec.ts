@@ -132,7 +132,9 @@ describe('US-PAY-121 in the Assistant run', () => {
     db.assistantRun.create.mockResolvedValue({ id: 'run-1' });
     db.assistantRun.update.mockResolvedValue({});
     const fairUse = new FairUseService();
-    const service = new AssistantService(llm() as any, undefined, fairUse);
+    // Contract change (US-PAY-129): a paid action also checks credits (402 when short); this test is about fair use, so
+    // the balance always covers it.
+    const service = new AssistantService(llm() as any, undefined, fairUse, { assertCanSpend: vi.fn().mockResolvedValue(() => undefined) } as any);
     const events = await collect(await service.run({ user: free as any, body: message, signal: new AbortController().signal }));
     expect(events.map(e => e.type)).toContain('question');
     // The hold is released after the run: the ledger (count 4, mocked) is again the only source of the count.

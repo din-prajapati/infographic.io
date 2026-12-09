@@ -155,6 +155,8 @@ export async function mockWorkspace(page: Page, options: { properties?: SavedPro
     if (pathname === '/auth/forgot-password' && method === 'POST') return json({ message: 'If an account exists, a reset link has been sent.' });
     const plan = options.plan;
     if (pathname === '/infographics/generations/usage/quota') return json(plan ? { organizationId: 'org-ws', planTier: plan.tier, current: plan.design.current, limit: plan.design.limit, remaining: plan.design.limit - plan.design.current } : {});
+    // US-PAY-129: the credit balance (10 credits per design in the plan fixture), refilling at the renewal date.
+    if (pathname === '/usage/credits') return json(plan ? { organizationId: 'org-ws', planTier: plan.tier, granted: plan.design.limit * 10, used: plan.design.current * 10, remaining: (plan.design.limit - plan.design.current) * 10, cycleStart: '2026-11-17T00:00:00.000Z', cycleEnd: '2026-12-17T00:00:00.000Z' } : {});
     if (pathname === '/infographics/generations/usage/quota/editable') return json(plan ? { organizationId: 'org-ws', planTier: plan.tier, editableUsed: plan.editable.used, editableLimit: plan.editable.limit, editableRemaining: plan.editable.limit - plan.editable.used } : {});
     if (pathname === '/payments/subscription') return json(plan ? { subscription: { id: 'sub-ws', planTier: plan.tier, status: 'ACTIVE', currentPeriodEnd: '2026-12-17T00:00:00.000Z', cancelAtPeriodEnd: false }, usage: { current: plan.design.current, limit: plan.design.limit } } : { subscription: null });
     if (pathname === '/payments/history') return json({ payments: options.payments ?? [] });
