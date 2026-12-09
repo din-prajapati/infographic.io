@@ -13,6 +13,7 @@ import { paymentReceiptTemplate } from '../../email/templates/payment-receipt.te
 import { paymentFailedTemplate } from '../../email/templates/payment-failed.template';
 import { prisma } from '../../../database/prisma.client';
 import { PLAN_CONFIG, isSellableTier } from '@shared/schema';
+import { CreditsService } from '../../usage/credits.service';
 
 // Import payment provider factory from server directory
 import { paymentProviderFactory } from '../../../../../server/payments/providers/payment-provider.factory';
@@ -118,6 +119,8 @@ const STRIPE_PLAN_KEYS: PlanKeysByTier = {
 
 @Injectable()
 export class PaymentsService {
+  /** US-PAY-126: grants only (no reservations), so a private instance is fine; stateless apart from the database. */
+  private readonly credits = new CreditsService();
   private readonly logger = new Logger(PaymentsService.name);
 
   /** Fallback plan IDs from env (used when provider plan keys have no value) */
@@ -1004,6 +1007,9 @@ export class PaymentsService {
       monthlyLimit: planConfig.limit,
       activeSubscriptionId: subscription.id,
     });
+    // US-PAY-126 AC3: the cycle's credits (or an upgrade's top-up) are granted as soon as the payment lands; the first
+    // balance read would grant them anyway, so a failure here is logged, never thrown.
+    await this.credits.grantAfterPayment(subscription.organizationId);
   }
 
   /**
