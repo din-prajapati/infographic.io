@@ -10,7 +10,7 @@ import { normalizeImageModel } from '../../../config/image-generation.config';
 import { buildImagePrompt } from './infographic-prompt.builder';
 import { UsageLedgerService } from '../../usage/usage-ledger.service';
 import { CreditsService } from '../../usage/credits.service';
-import { CREDIT_COSTS } from '@shared/credits';
+import { creditsFor } from '@shared/credits';
 
 const usageLedger = new UsageLedgerService();
 const credits = new CreditsService();
@@ -146,7 +146,7 @@ export class InfographicProcessor {
         model: aiModel,
         outcome: 'ok',
         providerCalled: !isDemoMode,
-        credits: CREDIT_COSTS['ai-design'],
+        credits: creditsFor('ai-design', tier),
         providerCostUsd: costUsd,
         latencyMs: Date.now() - startTime,
         infographicId,
@@ -154,10 +154,11 @@ export class InfographicProcessor {
       });
       // US-PAY-127: charged once the design exists; idempotent on the generation id, so a retried job charges once.
       await credits.charge({
-        organizationId: infographic.organizationId, userId: infographic.userId, credits: CREDIT_COSTS['ai-design'],
+        organizationId: infographic.organizationId, userId: infographic.userId, credits: creditsFor('ai-design', tier),
         actionId: 'ai-design', tier: tier ?? null, idempotencyKey: infographicId,
         ledger: { userId: infographic.userId, source: 'generation', idempotencyKey: infographicId },
       });
+      if ((propertyData as any).creditTrial) await credits.recordTrial(infographic.organizationId, infographic.userId, tier, infographicId);
 
       const elapsed = Date.now() - startTime;
       console.log(`✅ [Processor] COMPLETE in ${elapsed}ms - ${infographicId}`);

@@ -23,7 +23,7 @@ import { resolveAiComposition } from '../types/ai-composition.types';
 import { mapBlocksToFields } from './text-block.mapper';
 import { UsageLedgerService } from '../../usage/usage-ledger.service';
 import { CreditsService } from '../../usage/credits.service';
-import { CREDIT_COSTS } from '@shared/credits';
+import { CREDIT_COSTS, creditsFor } from '@shared/credits';
 
 /** US-PAY-118: which paid action a generation is, for the usage ledger. */
 export type GenerationUsageAction = 'ai-design' | 'regenerate-design';
@@ -581,6 +581,8 @@ export class AiOrchestrator {
       const owner = await this.prisma.infographic.findUnique({ where: { id: infographicId }, select: { userId: true, organizationId: true } });
       if (!owner?.userId) return;
       const tier = propertyData?.qualityTier;
+      // US-PAY-128: AI design and regenerate are priced by tier (Standard 10 · HD 20 · Ultra 40).
+      const credits = creditsFor(action, tier);
       await this.ledger.record({
         userId: owner.userId,
         organizationId: owner.organizationId ?? null,
@@ -591,7 +593,7 @@ export class AiOrchestrator {
         model: run.imageModel,
         outcome: run.outcome,
         providerCalled: run.providerCalled,
-        credits: CREDIT_COSTS[action],
+        credits,
         providerCostUsd: run.costUsd,
         latencyMs: run.latencyMs,
         infographicId,
@@ -600,10 +602,12 @@ export class AiOrchestrator {
       // US-PAY-127: credits are charged only for a design the user actually got; a failed run is never charged.
       if (run.outcome === 'ok') {
         await this.credits.charge({
-          organizationId: owner.organizationId, userId: owner.userId, credits: CREDIT_COSTS[action], actionId: action,
+          organizationId: owner.organizationId, userId: owner.userId, credits, actionId: action,
           tier: tier ?? null, idempotencyKey: infographicId,
           ledger: { userId: owner.userId, source: 'generation', idempotencyKey: infographicId },
         });
+        // US-PAY-128 AC4: a design made on a trial uses the trial only once it exists.
+        if (propertyData?.creditTrial) await this.credits.recordTrial(owner.organizationId, owner.userId, tier, infographicId);
       }
     } catch (err: any) {
       logGen({ generationId: infographicId, event: 'gen:ledger:error', error: err?.message }, 'warn');

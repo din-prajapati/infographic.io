@@ -13,7 +13,7 @@ import { GenerateFromChatDto } from '../dto/generate-from-chat.dto';
 import { availableQualityTiers, DEFAULT_QUALITY_TIER, isQualityTier, type QualityTier } from '@shared/quality';
 import { modelForTier } from '../../../config/quality-tiers.config';
 import { CreditsService } from '../../usage/credits.service';
-import { CREDIT_COSTS } from '@shared/credits';
+import { CREDIT_COSTS, creditsFor } from '@shared/credits';
 import { ComposedDesign } from '../../ai-generation/types/composed-design.types';
 
 export interface GenerationStatus {
@@ -65,7 +65,16 @@ export class GenerationsService {
     // US-PAY-126: credits replace the monthly design count. Refused with 402 out_of_credits before any provider call;
     // the reservation is released when the background generation ends (US-PAY-127 charges it on success).
     const resolvedOrgId = await this.usageLimitService.resolveOrganizationIdForUser(userId);
-    const release = await this.credits.assertCanSpend(resolvedOrgId, CREDIT_COSTS['ai-design']);
+    // US-PAY-128: the plan decides the tier (403 tier_not_in_plan, or a trial), and the tier decides the price.
+    const access = await this.credits.assertTierAccess(resolvedOrgId, qualityTier);
+    let spend: () => void;
+    try {
+      spend = await this.credits.assertCanSpend(resolvedOrgId, creditsFor('ai-design', qualityTier));
+    } catch (err) {
+      access.release();
+      throw err;
+    }
+    const release = () => { spend(); access.release(); };
 
     try {
       let extractedData;
@@ -176,6 +185,8 @@ export class GenerationsService {
       agent: agentData,
       aiModel: tierModel.model,
       qualityTier,
+      // US-PAY-128 AC4: the orchestrator records the trial once the design exists, so a failed run keeps the trial.
+      ...(access.trial ? { creditTrial: true } : {}),
       orientation: dto.orientation || 'landscape',
       // undefined = no user headline → orchestrator will call LLM to generate one
       headline: dto.headline?.trim() || undefined,
@@ -467,16 +478,29 @@ export class GenerationsService {
     }
 
     // US-PAY-126: a regenerate is priced like a new design and checked against credits.
-    const release = original.organizationId
-      ? await this.credits.assertCanSpend(original.organizationId, CREDIT_COSTS['regenerate-design'])
-      : () => undefined;
+    // US-PAY-128: a regenerate is checked against the plan for the original design's tier and priced by that tier.
+    const originalTier = isQualityTier((original.propertyData as any)?.qualityTier) ? (original.propertyData as any).qualityTier as QualityTier : DEFAULT_QUALITY_TIER;
+    let release: () => void = () => undefined;
+    let regenTrial = false;
+    if (original.organizationId) {
+      const access = await this.credits.assertTierAccess(original.organizationId, originalTier);
+      regenTrial = access.trial;
+      try {
+        const spend = await this.credits.assertCanSpend(original.organizationId, creditsFor('regenerate-design', originalTier));
+        release = () => { spend(); access.release(); };
+      } catch (err) {
+        access.release();
+        throw err;
+      }
+    }
 
     // US-PAY-127 AC4: a regenerate runs on the original design's tier — its model and its number of options (3), like
     // a new design. It made 1 image before. A design from before quality tiers is Standard.
     const originalData = (original.propertyData as any) ?? {};
     const regenTier: QualityTier = isQualityTier(originalData.qualityTier) ? originalData.qualityTier : DEFAULT_QUALITY_TIER;
     const regenModel = modelForTier(regenTier);
-    const propertyData = { ...originalData, qualityTier: regenTier, aiModel: regenModel.model };
+    const { creditTrial: _previousTrial, ...carried } = originalData;
+    const propertyData = { ...carried, qualityTier: regenTier, aiModel: regenModel.model, ...(regenTrial ? { creditTrial: true } : {}) };
     
     // Apply modifications (simplified - would need more sophisticated logic)
     if (modifications) {

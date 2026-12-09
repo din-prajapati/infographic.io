@@ -7,7 +7,7 @@ updated: 2026-12-09
 
 # Story Card — US-PAY-128
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-09)
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-07-credits-pricing-switch](../../milestones/M-PAY-07-credits-pricing-switch.md)
@@ -29,11 +29,11 @@ updated: 2026-12-09
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** `shared/credits.ts` holds the tier table: AI design / regenerate Standard 10 · HD 20 · Ultra 40; make editable 2; extra editable 6; background / photo action 5; HD photo 10; listing kit 20; `premium-design` removed and every reader updated.
-- [ ] **AC2 [happy-path]:** `QUALITY_TIERS_ENABLED` is replaced by per-tier availability: Standard and HD launch; Ultra stays off (`ULTRA_ENABLED = false`) until spike US-PAY-124 picks its model.
-- [ ] **AC3 [security]:** The server decides access: HD is allowed on Starter, Solo, Pro, Team, Agency; Free gets 1 HD trial per account; Ultra (when enabled) is allowed on Pro+ with 1 trial a month on Starter and 3 on Solo. A request for a tier the plan does not allow and no trial left → 403 `{ code: 'tier_not_in_plan', tier }` before any provider call.
-- [ ] **AC4 [happy-path]:** A trial use writes a `trial` credit entry (0 credits) so trials are counted per account / month from the credit table.
-- [ ] **AC5 [happy-path]:** The quality picker (`AIChatIconBar.tsx`) shows Standard and HD with their credit cost and approved descriptions; a locked tier shows its plan ("Pro plan") or trials left; no model or provider name anywhere.
+- [x] **AC1 [happy-path]:** `shared/credits.ts` holds the tier table: AI design / regenerate Standard 10 · HD 20 · Ultra 40; make editable 2; extra editable 6; background / photo action 5; HD photo 10; listing kit 20; `premium-design` removed and every reader updated.
+- [x] **AC2 [happy-path]:** `QUALITY_TIERS_ENABLED` is replaced by per-tier availability: Standard and HD launch; Ultra stays off (`ULTRA_ENABLED = false`) until spike US-PAY-124 picks its model.
+- [x] **AC3 [security]:** The server decides access: HD is allowed on Starter, Solo, Pro, Team, Agency; Free gets 1 HD trial per account; Ultra (when enabled) is allowed on Pro+ with 1 trial a month on Starter and 3 on Solo. A request for a tier the plan does not allow and no trial left → 403 `{ code: 'tier_not_in_plan', tier }` before any provider call.
+- [x] **AC4 [happy-path]:** A trial use writes a `trial` credit entry (0 credits) so trials are counted per account / month from the credit table.
+- [x] **AC5 [happy-path]:** The quality picker (`AIChatIconBar.tsx`) shows Standard and HD with their credit cost and approved descriptions; a locked tier shows its plan ("Pro plan") or trials left; no model or provider name anywhere.
 
 ---
 
@@ -89,21 +89,21 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-128-01 | Unit | P0 | Free requests HD with its trial unused → allowed and trial recorded; second HD → 403 tier_not_in_plan | 🔲 | |
-| TC-PAY-128-02 | Unit | P0 | Ultra request while ULTRA_ENABLED is false → refused | 🔲 | |
-| TC-PAY-128-03 | Unit | P0 | HD design charged 20 credits | 🔲 | |
-| TC-PAY-128-04 | Unit (client) | P1 | picker shows Standard 10 / HD 20, no provider name | 🔲 | |
+| TC-PAY-128-01 | Unit | P0 | Free requests HD with its trial unused → allowed and trial recorded; second HD → 403 tier_not_in_plan | ✅ | pass |
+| TC-PAY-128-02 | Unit | P0 | Ultra request while ULTRA_ENABLED is false → refused | ✅ | pass |
+| TC-PAY-128-03 | Unit | P0 | HD design charged 20 credits | ✅ | pass |
+| TC-PAY-128-04 | Unit (client) | P1 | picker shows Standard 10 / HD 20, no provider name | ✅ | pass |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes
-- [ ] Gates 2/3/4 pass where they apply
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded
+- [x] Gate 1 passes
+- [x] Gates 2/3/4 pass where they apply (mocked e2e 353/355; the 2 failures are outside this story and pass alone)
+- [x] [TASKS.md](./TASKS.md) task list fully checked
+- [x] STORY.md status updated to ✅ Done
 
 ---
 
