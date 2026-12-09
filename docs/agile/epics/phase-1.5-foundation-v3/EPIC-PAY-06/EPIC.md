@@ -221,7 +221,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | ✅ Done (milestone branch) | — |
 | 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | ✅ Done (milestone branch) | — |
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
-| 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | 🔲 | — |
+| 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | ✅ Done (milestone branch) | — |
 | 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
 | 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | 🔲 | — |
 | 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | 🔲 | — |
@@ -323,6 +323,12 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-09 — M-PAY-07 cards written; US-PAY-125 done (milestone branch)
+- **Cards:** US-PAY-125 to 132 (credit pool per organization in a `CreditEntry` table; Standard + HD launch, Ultra
+  after spike US-PAY-124; GST charged with `BUSINESS_GSTIN`).
+- **US-PAY-125:** the v2 plans in `PLAN_CONFIG` (credits, prices, seats, Starter), Brokerage retired; Prisma
+  `PlanTier` gains STARTER (additive).
 
 ### 2026-12-08 — US-PAY-122 done; M-PAY-06 complete on the branch, milestone PR opened
 - **Story:** the daily-limit message in the Quick edit preview bar, Ask card (incl. Run N asks footer) and Assistant
