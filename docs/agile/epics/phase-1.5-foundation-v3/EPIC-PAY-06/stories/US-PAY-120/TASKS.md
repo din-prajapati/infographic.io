@@ -77,14 +77,17 @@ feat(pay): T{n} <summary> — M-PAY-06
 
 ---
 
-## File-to-Task Mapping
+## File → Task Map
 
-| File | Task(s) | AC(s) |
-|------|---------|-------|
-| `api/src/config/ai-models.config.ts` | T1 | AC2 |
-| `api/src/modules/assistant/assistant-llm.service.ts` | T2 | AC1, AC3, AC4, AC6 |
-| `api/src/modules/assistant/assistant.service.ts` | T3 | AC3, AC4 |
-| `api/tests/assistant/*.spec.ts` | T4 | AC1–AC6 |
+| File | Task(s) | AC(s) | Notes |
+|------|---------|-------|-------|
+| `api/src/config/ai-models.config.ts` | T1 | AC2 |  |
+| `api/src/modules/assistant/assistant-llm.service.ts` | T2 | AC1, AC3, AC4, AC6 |  |
+| `api/src/modules/assistant/actions/photo-adjust.action.ts` | T2 | AC3 | vision through the metered handle |
+| `api/src/modules/assistant/assistant.service.ts` | T3 | AC3, AC4 |  |
+| `api/tests/assistant/assistant-llm.service.spec.ts` | T4 | AC1 | contract change |
+| `api/tests/assistant/photo-adjust.action.spec.ts` | T4 | AC1 | contract change |
+| `api/tests/assistant/assistant-llm-usage.spec.ts` | T5 | AC1–AC6 | new |
 
 ---
 

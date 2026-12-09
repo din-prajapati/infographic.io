@@ -97,16 +97,21 @@ feat(pay): T{n} <summary> — M-PAY-06
 
 ---
 
-## File-to-Task Mapping
+## File → Task Map
 
-| File | Task(s) | AC(s) |
-|------|---------|-------|
-| `api/src/modules/usage/usage-costs.service.ts` | T1 | AC1, AC3, AC6, AC7 |
-| `api/src/modules/usage/usage-costs.controller.ts` | T2 | AC1, AC2 |
-| `api/src/modules/usage/cost-alerts.service.ts` | T3 | AC4, AC5 |
-| `api/src/modules/usage/usage.module.ts` | T4 | AC1, AC4 |
-| `docs/agile/epics/phase-1.5-foundation-v3/EPIC-PAY-06/ENV.yaml, .env.example` | T5 | AC3 |
-| `api/tests/usage/*.spec.ts` | T6 | AC1–AC7 |
+| File | Task(s) | AC(s) | Notes |
+|------|---------|-------|-------|
+| `api/src/modules/usage/usage-costs.service.ts` | T1 | AC1, AC3, AC6, AC7 | new |
+| `api/src/modules/usage/usage-costs.controller.ts` | T2 | AC1, AC2 | new |
+| `api/src/modules/usage/cost-alerts.service.ts` | T3 | AC4, AC5 | new |
+| `api/src/modules/usage/usage.module.ts` | T4 | AC1, AC4 |  |
+| `api/src/config/env.validation.ts` | T5 | AC3 | both vars optional |
+| `.env.example` | T5 | AC3 |  |
+| `docs/agile/epics/phase-1.5-foundation-v3/EPIC-PAY-06/ENV.yaml` | T5 | AC3 |  |
+| `api/tests/usage/usage-costs.service.spec.ts` | T6 | AC1, AC6 | new |
+| `api/tests/usage/usage-costs.controller.spec.ts` | T6 | AC2 | new |
+| `api/tests/usage/cost-alerts.service.spec.ts` | T6 | AC4–AC6 | new |
+| `PROJECT_CONTEXT.yaml` | — | — | PAY story counter (milestone card commits) |
 
 ---
 

@@ -97,16 +97,26 @@ feat(pay): T{n} <summary> — M-PAY-06
 
 ---
 
-## File-to-Task Mapping
+## File → Task Map
 
-| File | Task(s) | AC(s) |
-|------|---------|-------|
-| `client/src/components/editor/v3/assistant/assistantAdapter.ts` | T1 | AC1, AC6 |
-| `client/src/components/editor/v3/assistant/useFairUse.ts` | T2 | AC4, AC7 |
-| `client/src/components/editor/v3/assistant/quick-edit/PreviewBar.tsx, QuickEdit.tsx` | T3 | AC1, AC5, AC6 |
-| `client/src/components/editor/v3/assistant/asks/AskCard.tsx, askRunner.ts` | T4 | AC2 |
-| `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T5 | AC3, AC5 |
-| `client/src/components/editor/v3/assistant/__tests__/*.spec.tsx, e2e/editor/v3-assistant-fair-use.spec.ts` | T6 | AC1–AC7 |
+| File | Task(s) | AC(s) | Notes |
+|------|---------|-------|-------|
+| `client/src/components/editor/v3/assistant/assistantAdapter.ts` | T1 | AC1, AC6 |  |
+| `client/src/components/editor/v3/assistant/useFairUse.ts` | T2 | AC4, AC6, AC7 | new |
+| `client/src/components/editor/v3/assistant/quick-edit/PreviewBar.tsx` | T3 | AC1, AC6 |  |
+| `client/src/components/editor/v3/assistant/quick-edit/QuickEdit.tsx` | T3 | AC1, AC5 |  |
+| `client/src/components/editor/v3/assistant/quick-edit/v3-quick-edit.css` | T3 | AC1 |  |
+| `client/src/components/editor/v3/assistant/asks/AskCard.tsx` | T4 | AC2, AC8 |  |
+| `client/src/components/editor/v3/assistant/asks/askRunner.ts` | T4 | AC2 |  |
+| `client/src/components/editor/v3/assistant/asks/askBatch.ts` | T4 | AC2, AC8 | Run N footer |
+| `client/src/components/editor/v3/assistant/asks/askStore.ts` | T4 | AC2 | `limited` batch row |
+| `client/src/components/editor/v3/assistant/asks/AskStatus.tsx` | T4 | AC8 |  |
+| `client/src/components/editor/v3/assistant/asks/v3-ask.css` | T4 | AC8 |  |
+| `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T5 | AC3, AC5 |  |
+| `client/src/components/editor/v3/assistant/__tests__/assistantAdapter.spec.ts` | T6 | AC1, AC6 |  |
+| `client/src/components/editor/v3/assistant/__tests__/fairUse.spec.ts` | T6 | AC2–AC5, AC7 | new |
+| `client/src/components/editor/v3/assistant/__tests__/askBatchLimit.spec.ts` | T6 | AC2, AC8 | new |
+| `e2e/editor/v3-assistant-fair-use.spec.ts` | T6 | AC1, AC4, AC5 | new |
 
 ---
 
