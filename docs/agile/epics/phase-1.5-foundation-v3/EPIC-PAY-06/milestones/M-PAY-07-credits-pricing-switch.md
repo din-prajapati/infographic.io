@@ -8,7 +8,7 @@ updated: 2026-12-09
 # M-PAY-07-credits-pricing-switch — Credits pricing switch
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🔲 Not Started — milestone created 2026-12-09; story split to be confirmed, then cards
+> **Status:** 🔲 Not Started — story cards written 2026-12-09 (US-PAY-125 to 132)
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-07-credits-pricing-switch` (stacked on `feat/pay/m-06-usage-ledger-fair-use`, PR #116)
 
@@ -47,7 +47,19 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| — | — | *to be written* | — | — | — | — |
+| 1 | [US-PAY-125](../stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | M | — | 🔲 | — |
+| 2 | [US-PAY-126](../stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | M | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-132](../stories/US-PAY-132/STORY.md) | Watermark on Free exports | S | US-PAY-125 | 🔲 | — |
+| 2 | [US-PAY-130](../stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | M | US-PAY-125 | 🔲 | — |
+| 3 | [US-PAY-127](../stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | M | US-PAY-126 | 🔲 | — |
+| 3 | [US-PAY-128](../stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | M | US-PAY-126 | 🔲 | — |
+| 4 | [US-PAY-129](../stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | S | US-PAY-126 | 🔲 | — |
+| 4 | [US-PAY-131](../stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | S | US-PAY-125, US-PAY-130 | 🔲 | — |
+
+> **Decided with the split (2026-12-09):** one credit pool per organization (Team / Agency seats share it) in a new
+> append-only `CreditEntry` table — the usage ledger stays the record of provider cost; Standard and HD launch, Ultra
+> stays off until spike US-PAY-124 picks its model (HD and Ultra both render on V4 Quality today); the business is
+> GST-registered, so checkout charges price + 18% with the GSTIN (env `BUSINESS_GSTIN`) on receipts.
 
 ---
 
