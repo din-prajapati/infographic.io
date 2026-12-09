@@ -7,10 +7,10 @@ updated: 2026-12-09
 
 # Story Card — US-TPL-010 — Assistant card for cross-market licences
 
-> **Status:** 🔲 Not Started
+> **Status:** ⏸ On hold (owner, 2026-12-09) — multi-market needs a brainstorm first; see [M-TPL-03](../../milestones/M-TPL-03-multi-market-on-hold.md). **Not for Codex.** Re-harden every AC before un-parking.
 > **Feature:** F-TPL-05 — Cross-market compliance
 > **Epic:** [EPIC-TPL-01](../../EPIC.md)
-> **Milestone:** [M-TPL-03-cross-market-compliance](../../milestones/M-TPL-03-cross-market-compliance.md)
+> **Milestone:** [M-TPL-03-multi-market-on-hold](../../milestones/M-TPL-03-multi-market-on-hold.md)
 > **Linear:** LIN-XXX
 > **Size:** M
 > **Created:** 2026-12-09 | **Closed:** —

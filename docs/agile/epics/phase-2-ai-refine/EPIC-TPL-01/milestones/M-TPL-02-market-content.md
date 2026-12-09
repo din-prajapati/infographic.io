@@ -2,7 +2,7 @@
 title: M-TPL-02-market-content — Market wording, compliance and WhatsApp templates
 type: milestone
 tags: [orion, milestone, tpl]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # M-TPL-02-market-content — Market wording, compliance and WhatsApp templates
@@ -24,7 +24,7 @@ A template opened for a market reads as locally written — price, area, rooms, 
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-TPL-005](../stories/US-TPL-005/STORY.md) | Market wording and compliance defaults on templates | M | US-TPL-003, US-TPL-004 | 🔲 | — |
+| 1 | [US-TPL-005](../stories/US-TPL-005/STORY.md) | Market wording, registration label and missing-number warning | M | US-TPL-004 | 🔲 | — |
 | 1 | [US-TPL-006](../stories/US-TPL-006/STORY.md) | WhatsApp Post and Status templates for every market | M | US-TPL-004 | 🔲 | — |
 
 ---

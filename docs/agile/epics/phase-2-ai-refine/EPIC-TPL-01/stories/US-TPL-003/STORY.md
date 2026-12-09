@@ -7,10 +7,10 @@ updated: 2026-12-08
 
 # Story Card — US-TPL-003 — Primary market and extra markets per organization
 
-> **Status:** 🔲 Not Started
+> **Status:** ⏸ On hold (owner, 2026-12-09) — multi-market needs a brainstorm first; see [M-TPL-03](../../milestones/M-TPL-03-multi-market-on-hold.md). **Not for Codex.** Re-harden every AC before un-parking.
 > **Feature:** F-TPL-02 — Market data layer + saved default market
 > **Epic:** [EPIC-TPL-01](../../EPIC.md)
-> **Milestone:** [M-TPL-01-market-foundation](../../milestones/M-TPL-01-market-foundation.md)
+> **Milestone:** [M-TPL-03-multi-market-on-hold](../../milestones/M-TPL-03-multi-market-on-hold.md)
 > **Linear:** LIN-XXX
 > **Size:** M
 > **Created:** 2026-12-08 | **Closed:** —

@@ -10,7 +10,7 @@
 
 | Epic | Focus | Status | Stories |
 |------|-------|--------|---------|
-| [EPIC-TPL-01](EPIC-TPL-01/EPIC.md) | **Runs first.** Market-ready templates — real sample photos, market photo sets, IN/US/GB/AE/EU locales, primary + extra markets, Property market, market wording + registration label, WhatsApp templates, licence per market with Export and Assistant checks | 🔲 Not Started | US-TPL-001 to US-TPL-010 |
+| [EPIC-TPL-01](EPIC-TPL-01/EPIC.md) | **Runs first.** Market-ready templates — real sample photos, market photo sets, IN/US/GB/CA/AE/EU locales, listing property country sets the market, country tags on templates and designs, market wording + registration label, WhatsApp templates. Multi-market (saved markets, licence per market, cross-market checks) ⏸ on hold | 🔲 Not Started | US-TPL-001, 002, 004–007 (003, 008–010 ⏸) |
 | [EPIC-KIT-01](EPIC-KIT-01/EPIC.md) | Listing Marketing Kits — ⚠️ re-scope first: a kit = proven templates applied to a Property + Brand profile, AI producing the visuals | 🔲 Not Started | US-KIT-001 to US-KIT-006 |
 | [EPIC-AI-03](EPIC-AI-03/EPIC.md) | Asset quality — element edit, semantic layer remainder, background removal, print upscale | 🔲 Not Started | US-AI-017, 019, 021, 022 (015 → Phase 1.5; 016/018/020 superseded) |
 | EPIC-USAGE-01 / EPIC-PAY-02 / EPIC-PAY-03 (to create) | Usage charts and alerts, payment-method UI, Stripe | 🔲 Plan | — |
