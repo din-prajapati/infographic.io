@@ -343,6 +343,30 @@ export function effectivePlanTier(tier: PlanTier): PlanTier {
   return tier === 'BROKERAGE' ? 'AGENCY' : tier;
 }
 
+/**
+ * US-PAY-130 — GST. Plan prices are before tax; checkout charges price + 18% GST. Everything is integer paise:
+ * GST = round(base × 18 / 100), so ₹1,499 → 149,900 + 26,982 = 176,882 paise. Never floats for money.
+ */
+export const GST_PERCENT = 18;
+export interface GstBreakdown { basePaise: number; gstPaise: number; totalPaise: number }
+
+export function withGst(priceRupees: number): GstBreakdown {
+  const basePaise = Math.round(priceRupees) * 100;
+  const gstPaise = Math.round((basePaise * GST_PERCENT) / 100);
+  return { basePaise, gstPaise, totalPaise: basePaise + gstPaise };
+}
+
+/** Splits a GST-inclusive total (paise) back into base and GST, for a charge whose split was not recorded. */
+export function splitGst(totalPaise: number): GstBreakdown {
+  const basePaise = Math.round((totalPaise * 100) / (100 + GST_PERCENT));
+  return { basePaise, gstPaise: totalPaise - basePaise, totalPaise };
+}
+
+/** "₹1,768.82" from paise. */
+export function formatRupees(paise: number): string {
+  return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 /** The authored list price for a tier at one interval, integer rupees. */
 export function getListPrice(tier: PlanTier, interval: 'monthly' | 'annual'): number {
   return interval === 'annual' ? PLAN_CONFIG[tier].annualPrice : PLAN_CONFIG[tier].price;

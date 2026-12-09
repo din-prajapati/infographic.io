@@ -53,6 +53,20 @@ const envSchema = z.object({
   RAZORPAY_PLAN_BROKERAGE_ANNUAL: z.string().optional(),
   RAZORPAY_PLAN_API_STARTER: z.string().optional(),
   RAZORPAY_PLAN_API_GROWTH: z.string().optional(),
+  // US-PAY-130: the v2 plans (new prices, GST-inclusive amounts). The older ids above hold old-price plans and are
+  // never used for a sellable tier.
+  RAZORPAY_PLAN_V2_STARTER_MONTHLY: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_STARTER_ANNUAL: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_SOLO_MONTHLY: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_SOLO_ANNUAL: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_PRO_MONTHLY: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_PRO_ANNUAL: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_TEAM_MONTHLY: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_TEAM_ANNUAL: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_AGENCY_MONTHLY: z.string().optional(), // US-PAY-130
+  RAZORPAY_PLAN_V2_AGENCY_ANNUAL: z.string().optional(), // US-PAY-130
+  ANNUAL_PLANS_ENABLED: z.enum(['true', 'false']).optional(), // US-PAY-130: default off
+  BUSINESS_GSTIN: z.string().optional(), // US-PAY-130: shown on receipts and payment history
 
   // Cloudflare R2 (US-INFRA-001) — all optional. R2 is unprovisioned in most environments and a
   // required entry here would crash-loop them on merge. R2_BUCKET_NAME drives the AC6 guard below.

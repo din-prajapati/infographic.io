@@ -124,7 +124,15 @@ export default function BillingPane() {
                   {payments.map(payment => (
                     <tr key={payment.id} data-testid={`row-payment-${payment.id}`}>
                       <td>{new Date(payment.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                      <td className="st-strong" data-testid={`text-payment-amount-${payment.id}`}>{formatPaymentAmount(payment.amount, payment.currency)}</td>
+                      <td>
+                        <span className="st-strong" data-testid={`text-payment-amount-${payment.id}`}>{formatPaymentAmount(payment.amount, payment.currency)}</span>
+                        {/* US-PAY-130 AC3: the price before tax and GST 18% that make up the total. */}
+                        {payment.baseAmount != null && payment.gstAmount != null && (
+                          <span className="st-muted" style={{ display: 'block', fontSize: '0.85em' }} data-testid={`text-payment-gst-${payment.id}`}>
+                            {formatPaymentAmount(payment.baseAmount, payment.currency)} + GST 18% {formatPaymentAmount(payment.gstAmount, payment.currency)}
+                          </span>
+                        )}
+                      </td>
                       <td>{formatPaymentMethod(payment.method)}</td>
                       <td><span className={PILL[paymentStatusTone(payment.status)]} data-testid={`badge-payment-status-${payment.id}`}>{statusLabel(payment.status)}</span></td>
                       <td className="st-num st-mono">{shortTransactionId(payment)}</td>
@@ -132,6 +140,7 @@ export default function BillingPane() {
                   ))}
                 </tbody>
               </table>
+              {history.data?.gstin && <p className="st-muted st-row-pad" data-testid="text-business-gstin">GSTIN {history.data.gstin}</p>}
             </div>
           )}
         </div>
