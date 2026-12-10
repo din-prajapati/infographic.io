@@ -1,9 +1,9 @@
 /**
  * seed-premium-templates.ts — one-time migration script (US-AI-037)
  *
- * Migrates the 5 hardcoded premium canvas templates from
- * client/src/lib/premiumTemplates.ts into the database as Infographic rows
- * with visibility: 'admin_curated' and aiModel: 'canvas-template'.
+ * Seeds the 5 bundled premium canvas templates with real photo assets in one
+ * step, as Infographic rows with visibility: 'admin_curated' and
+ * aiModel: 'canvas-template'. No follow-up image script is needed.
  *
  * OWNING ACCOUNT DECISION (documented per STORY.md requirement):
  *   Templates are owned by a dedicated internal system account, NOT the QA
@@ -64,6 +64,7 @@ if (fs.existsSync(rootEnv)) {
 
 import { PrismaClient } from '@prisma/client';
 import { PREMIUM_CANVAS_TEMPLATES } from './data/premium-templates.data';
+import { templateImageFields, validateTemplateImages } from './lib/template-images';
 
 // ---------------------------------------------------------------------------
 // System account constants (owning account for admin_curated rows)
@@ -268,6 +269,17 @@ async function getDefaultTemplateId() {
 // ---------------------------------------------------------------------------
 
 async function main() {
+  const imageProblems = validateTemplateImages(
+    PREMIUM_CANVAS_TEMPLATES,
+    path.resolve(__dirname, '../../client/public/template-assets'),
+  );
+  if (imageProblems.length > 0) {
+    for (const problem of imageProblems) {
+      console.error(`"${problem.template}" ${problem.elementId}: ${problem.reason} (${problem.src})`);
+    }
+    process.exit(1);
+  }
+
   console.log('\n🌱 seed-premium-templates — migrating premium gallery to DB...\n');
   if (DRY_RUN) {
     console.log('   🔍 DRY RUN — reads only. Nothing below is written.\n');
@@ -325,6 +337,7 @@ async function main() {
   let refreshed = 0;
 
   for (const tpl of premiumTemplates) {
+    const { imageUrl, thumbnail } = templateImageFields(tpl);
     if (existingNames.has(tpl.name)) {
       if (!REFRESH) {
         console.log(`  ⏭  Already migrated: "${tpl.name}"`);
@@ -355,6 +368,7 @@ async function main() {
       await prisma.infographic.update({
         where: { id: row.id },
         data: {
+          imageUrl,
           propertyData: {
             ...existingPd,
             canvasDesign: {
@@ -362,7 +376,7 @@ async function main() {
               name: tpl.name,
               type: 'template',
               category: tpl.category,
-              thumbnail: tpl.image,
+              thumbnail,
               canvasData: tpl.canvasData,
               tags: buildTags(tpl.badge, tpl.category),
               visibility: 'admin_curated',
@@ -394,13 +408,13 @@ async function main() {
         templateId: defaultTemplateId,
         aiModel: 'canvas-template',
         status: 'completed',
-        imageUrl: tpl.image, // SVG thumbnail data-URL used as imageUrl placeholder
+        imageUrl,
         propertyData: {
           canvasDesign: {
             name: tpl.name,
             type: 'template',
             category: tpl.category,
-            thumbnail: tpl.image,
+            thumbnail,
             canvasData: tpl.canvasData,
             // US-AI-040 AC4: real tags from badge (style) + category (content)
             tags: buildTags(tpl.badge, tpl.category),
@@ -505,7 +519,7 @@ async function main() {
   }
 
   console.log(
-    `\n✅ Done. Next: npx tsx api/scripts/update-template-images.ts (swaps SVG stubs for real photos).\n` +
+    `\n✅ Done. Curated templates include real photos.\n` +
       `   Verify via: GET /api/v1/canvas-templates?visibility=admin_curated\n`,
   );
 }
