@@ -102,6 +102,14 @@ export function marketForCountry(country: string | null | undefined): MarketId |
   }
 }
 
+/** Resolve a design from its property country, then an explicit caller fallback. */
+export function designMarket(
+  listing: { property: { country?: string | null } } | null | undefined,
+  fallback?: MarketId | null,
+): MarketId | null {
+  return marketForCountry(listing?.property.country) ?? fallback ?? null;
+}
+
 export interface Abbreviation {
   /** Apply when the value is >= this. */
   threshold: number;

@@ -56,7 +56,7 @@ Do not add/commit, push, create/switch branches, tick STORY.md ACs, or change st
   - Test (cwd `api`): `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose`
 - [x] **T11 — AC5 × `shared/listingWorkflow.ts`: compact new-currency display (15 min).** For AED/EUR only, call imported `formatPriceForLocale(Number(amount), 'en-AE' | 'en-EU')`, then append the existing rent suffix once. Keep INR/USD/GBP/CAD output byte-for-byte, including grouping, precision and zero handling. Shared dependency direction remains listingWorkflow→locale; locale imports nothing. Record compact AED/EUR versus full-grouped GBP/USD/CAD as an inconsistency for US-TPL-005 in T16.
   - Test (cwd `api`): `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose`
-- [ ] **T12 — AC2 × `shared/locale.ts`: pure designMarket (10 min).** Add exactly `designMarket(listing: { property: { country?: string | null } } | null | undefined, fallback?: MarketId | null): MarketId | null`. Use mapped property country, else fallback, else null; this also fulfils T4/AC4 and T5/AC6. Read only country/fallback; no imports, Intl, globals or I/O. No unrelated locale edits.
+- [x] **T12 — AC2 × `shared/locale.ts`: pure designMarket (10 min).** Add exactly `designMarket(listing: { property: { country?: string | null } } | null | undefined, fallback?: MarketId | null): MarketId | null`. Use mapped property country, else fallback, else null; this also fulfils T4/AC4 and T5/AC6. Read only country/fallback; no imports, Intl, globals or I/O. No unrelated locale edits.
   - Test (cwd `api`): `npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
 - [ ] **T13 — AC2 × `client/src/lib/v3ListingWorkflow.ts`: one client market entry point (15 min).** Add `listingDesignMarket(record: ListingRecord, timezone?: string): MarketId | null`, routing through `designMarket(record, marketForLocale(resolveLocale({ timezone }).id))`. Read `Intl.DateTimeFormat().resolvedOptions().timeZone` only for undefined argument; catch failure and use no fallback. No orgDefault or rawPriceText is supplied. Implements AC4 fallback tests too. Preserve every existing binder output; audit below permits no binder rewiring. No change to listingBindings.ts.
   - Test (cwd `client`): `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts --reporter=verbose`
@@ -94,7 +94,7 @@ Fast backend loop (cwd `api`): `npx vitest run tests/listing/listing-workflow.sp
 
 Fast client loop (cwd `client`): `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose`
 
-T0: documentation only; tests not run. T12–T16 results will be recorded on their respective runs. Remaining implementation checkboxes intentionally remain unchecked.
+T0: documentation only; tests not run. T13–T16 results will be recorded on their respective runs. Remaining implementation checkboxes intentionally remain unchecked.
 
 T1: added AC1 contract tests to the existing listing-workflow spec; existing assertions and source files unchanged. `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose` (cwd `api`) → exit 1; **41 failed | 34 passed (75)**. All failures are in the new US-TPL-007 AC1 describe block and are expected before T10: missing country/currency expansion and default-map export, AED/EUR parsing/patching/validation/extraction. The namespace assertion checks the not-yet-exported default map without preventing the existing suite from executing. No tests skipped or weakened. `git diff --check` passed.
 
@@ -117,3 +117,25 @@ T9: added 22 mock-Prisma service contracts: en-AE/AED and independent locale/cur
 T10: expanded the ordered country/currency arrays, exported the shared LISTING_DEFAULT_CURRENCY map and made parseListingPrice use it. Added AED/د.إ/€/EUR to parsing, pricingPatch token detection, free-text extraction and the Indian-scale negative lookbehind; bare-dollar rules and formatting are unchanged. Runtime trace confirmed the shared module is imported by the V3 panel, V3 slot binder, properties service and existing spec; validation uses the exported arrays. `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose` (cwd `api`) → exit 1; **3 failed | 80 passed (83)**. All 57 T1 input contracts and all pre-story cases pass; only the three T2 compact-display cases remain red as planned until T11. No tests changed. `git diff --check` passed.
 
 T11: formatListingPrice now delegates only AED/EUR to formatPriceForLocale(Number(amount), en-AE/en-EU) and appends the existing rent suffix once. The prior INR/USD/GBP/CAD path is unchanged. Import direction is listingWorkflow→locale; locale remains import-free. `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose` (cwd `api`) → exit 0; **83 passed (83)**, including all T1/T2 contracts and existing cases. Known inconsistency to carry into T16 Implementation Notes: AED/EUR are compact while GBP/USD/CAD remain full-grouped; US-TPL-005 will revisit it. No tests changed. `git diff --check` passed.
+
+T12: added the exact D4 designMarket signature and pure country→explicit fallback→null resolution using marketForCountry. No imports, Intl, globals, organization settings or I/O were introduced. `npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose` (cwd `api`) → exit 0; **174 passed (174)**, including all T3/T4 contracts and extended T5 billing guards. Separate in-memory TypeScript compiler check of the exact locale spec and its imports (strict, noEmit) → exit 0, **0 diagnostics**; this verifies the expectTypeOf signature that plain Vitest does not check. No temporary files or test edits. `git diff --check` passed.
+
+Reproduce the T12 spec type check from the repo root in PowerShell (Node stdin; no emitted files):
+
+```powershell
+@'
+const ts = require('typescript');
+const path = require('path');
+const root = process.cwd();
+const program = ts.createProgram([path.resolve(root, 'api/tests/ai-generation/locale.spec.ts')], {
+  noEmit: true, strict: true, skipLibCheck: true, esModuleInterop: true,
+  target: ts.ScriptTarget.ES2021, module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  baseUrl: root, paths: { '@shared/*': ['shared/*'] },
+});
+const diagnostics = ts.getPreEmitDiagnostics(program);
+console.log(diagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')).join('\n'));
+console.log(`Locale spec TypeScript check: ${diagnostics.length} diagnostics`);
+process.exitCode = diagnostics.length ? 1 : 0;
+'@ | node
+```
