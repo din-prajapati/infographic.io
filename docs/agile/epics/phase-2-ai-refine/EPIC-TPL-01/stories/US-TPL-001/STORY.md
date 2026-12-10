@@ -7,13 +7,13 @@ updated: 2026-12-08
 
 # Story Card — US-TPL-001 — Seed curated templates with real photos in one step
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-10) — Gate 1 green; Gate 2 visual and TC-TPL-001-04 run at the M-TPL-01 milestone review
 > **Feature:** F-TPL-01 — Real sample images, one-step seed
 > **Epic:** [EPIC-TPL-01](../../EPIC.md)
 > **Milestone:** [M-TPL-01-market-foundation](../../milestones/M-TPL-01-market-foundation.md)
 > **Linear:** LIN-XXX
 > **Size:** S
-> **Created:** 2026-12-08 | **Closed:** —
+> **Created:** 2026-12-08 | **Closed:** 2026-12-10
 
 > **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screen 3 (before / after). Match its layout and copy; colours come from the existing theme tokens, not the mockup's literals.
 ---
@@ -28,11 +28,11 @@ updated: 2026-12-08
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** The template data inside `api/scripts/seed-premium-templates.ts` uses the real asset paths now held in `api/scripts/update-template-images.ts` (`ELEMENT_SRC`, `THUMBNAIL_BY_NAME`) for every image element `src`, `canvasDesign.thumbnail` and row `imageUrl`, so a fresh seed (create) and `--refresh` both produce real photos with no second script.
-- [ ] **AC2 [happy-path]:** "Market Report — Email Header" gets a real thumbnail (an existing `template-assets` photo, e.g. `us/professional-market-square.jpg`), so all 5 curated rows have a non-SVG thumbnail.
-- [ ] **AC3 [error-path]:** Before writing, the seed validates every template: if any image `src` or thumbnail is a `data:image/svg` URL (except the agreed brand-logo placeholder `/template-assets/logo-placeholder.svg`) or points at a file missing under `client/public/template-assets/`, the script exits non-zero, lists the template name + element id, and writes nothing (`--dry-run` reports the same).
-- [ ] **AC4 [idempotency]:** Running `--refresh` twice leaves identical image data; `version` still increments per US-PROP-005 rules; user designs keep their `sourceTemplateVersion`.
-- [ ] **AC5 [regression]:** `api/scripts/update-template-images.ts` is deleted (or reduced to a no-op that prints "merged into seed-premium-templates.ts") and `docs/agile/runbooks/production-promotion.md` step 6 no longer lists it.
+- [x] **AC1 [happy-path]:** The template data inside `api/scripts/seed-premium-templates.ts` uses the real asset paths now held in `api/scripts/update-template-images.ts` (`ELEMENT_SRC`, `THUMBNAIL_BY_NAME`) for every image element `src`, `canvasDesign.thumbnail` and row `imageUrl`, so a fresh seed (create) and `--refresh` both produce real photos with no second script.
+- [x] **AC2 [happy-path]:** "Market Report — Email Header" gets a real thumbnail (an existing `template-assets` photo, e.g. `us/professional-market-square.jpg`), so all 5 curated rows have a non-SVG thumbnail.
+- [x] **AC3 [error-path]:** Before writing, the seed validates every template: if any image `src` or thumbnail is a `data:image/svg` URL (except the agreed brand-logo placeholder `/template-assets/logo-placeholder.svg`) or points at a file missing under `client/public/template-assets/`, the script exits non-zero, lists the template name + element id, and writes nothing (`--dry-run` reports the same).
+- [x] **AC4 [idempotency]:** Running `--refresh` twice leaves identical image data; `version` still increments per US-PROP-005 rules; user designs keep their `sourceTemplateVersion`.
+- [x] **AC5 [regression]:** `api/scripts/update-template-images.ts` is deleted (or reduced to a no-op that prints "merged into seed-premium-templates.ts") and `docs/agile/runbooks/production-promotion.md` step 6 no longer lists it.
 
 ---
 
@@ -73,10 +73,23 @@ and unit-test it. Touch ONLY the files listed in Primary files touched. Run npm 
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-TPL-001-01 | Unit | P0 | Given template data with one SVG hero src, When validateTemplateImages runs, Then it returns that template name + element id | 🔲 | |
-| TC-TPL-001-02 | Unit | P0 | Given a src pointing at a missing file, Then it is reported | 🔲 | |
-| TC-TPL-001-03 | Unit | P1 | Given the shipped template data, Then validation passes (logo placeholder allowed) | 🔲 | |
-| TC-TPL-001-04 | Manual | P0 | Given an empty dev DB, When only the seed runs, Then the gallery shows 5 real photo thumbnails | 🔲 | |
+| TC-TPL-001-01 | Unit | P0 | Given template data with one SVG hero src, When validateTemplateImages runs, Then it returns that template name + element id | ✅ | `seed-template-images.spec.ts:63` — exact `{ template, elementId: 'x-hero', src, reason: 'svg-data-url' }` |
+| TC-TPL-001-02 | Unit | P0 | Given a src pointing at a missing file, Then it is reported | ✅ | `seed-template-images.spec.ts:72` (missing file) and `:81` (a directory path also reports `missing-file`) |
+| TC-TPL-001-03 | Unit | P1 | Given the shipped template data, Then validation passes (logo placeholder allowed) | ✅ | `seed-template-images.spec.ts:167` — `toEqual([])` against the real `client/public/template-assets` |
+| TC-TPL-001-04 | Manual | P0 | Given an empty dev DB, When only the seed runs, Then the gallery shows 5 real photo thumbnails | ⏸ Owner | Not run by the agent: the local dev DB is the staging Neon instance, and seeding staging is the owner's step. Carried to the M-TPL-01 milestone checklist (seed `--refresh --dry-run`, then `--refresh`, then gallery check). |
+
+**AC coverage (reviewer, 2026-12-10, epic branch @ `847296d`):**
+
+| AC | Code | Test |
+|---|---|---|
+| AC1 | `api/scripts/data/premium-templates.data.ts:251` (13 element srcs + thumbnails); `api/scripts/seed-premium-templates.ts:340` (create and refresh both write `imageUrl` + `thumbnail` via `templateImageFields`, `api/scripts/lib/template-images.ts:49`) | `seed-template-images.spec.ts:179` (5 exact thumbnails), `:185` (13 exact element srcs); `template-version-proven.spec.ts:223` (real `--refresh` writes exact `imageUrl` and `thumbnail`) |
+| AC2 | `premium-templates.data.ts:390` (`/template-assets/us/professional-market-square.jpg`) | `seed-template-images.spec.ts:179`; `premium-templates-seed-data.spec.ts:65` |
+| AC3 | `api/scripts/lib/template-images.ts:15`; `seed-premium-templates.ts:272` (runs first in `main()`, before `DATABASE_URL` and any Prisma call, under `--dry-run` too; exits 1 listing template + element id) | `seed-template-images.spec.ts:63`, `:72`, `:81` and the ordering / outside-path / logo cases |
+| AC4 | `templateImageFields` shared by both paths; version/proven logic unchanged | `seed-template-images.spec.ts:192`; `template-version-proven.spec.ts` (version 1→2 / 4→5 on refresh, unchanged assertions) |
+| AC5 | `api/scripts/update-template-images.ts` deleted; `docs/agile/runbooks/production-promotion.md:31` | Nothing runnable references the deleted script (checked package.json, CI, scripts) |
+| Owner add-on | `client/src/lib/templateSampleImage.ts`; `client/src/lib/canvasState.ts:497`; `client/src/components/editor/TemplateSlotSection.tsx:99` | `templateSampleImage.spec.ts`; `canvasState.aiBackground.spec.ts:343`; `TemplateSlotSection.spec.ts:50` |
+
+**Reviewer Gate 1 (2026-12-10, combined epic branch @ `847296d`, with US-TPL-002):** backend `Test Files 93 passed (93)`, `Tests 1554 passed (1554)`; client `Test Files 113 passed (113)`, `Tests 1514 passed | 1 skipped (1515)` (pre-existing skip); `npm run check` exit 0.
 
 ---
 
@@ -96,10 +109,10 @@ and unit-test it. Touch ONLY the files listed in Primary files touched. Run npm 
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes · Gate 2 (gallery visual) passes
-- [ ] Manual flow verified on dev DB
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded (TC-04 is owner-run; see table)
+- [x] Gate 1 passes · [ ] Gate 2 (gallery visual) — at the M-TPL-01 milestone review
+- [ ] Manual flow verified on dev DB — owner (dev DB = staging)
 - [ ] PR merged
-- [ ] [TASKS.md](./TASKS.md) fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] [TASKS.md](./TASKS.md) fully checked
+- [x] STORY.md status updated to ✅ Done
