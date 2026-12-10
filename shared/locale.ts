@@ -18,7 +18,7 @@
  * Nothing here may import a payment field (STORY.md D2, enforced by a guard test).
  */
 
-export type LocaleId = 'en-US' | 'en-IN';
+export type LocaleId = 'en-US' | 'en-IN' | 'en-GB' | 'en-CA' | 'en-AE' | 'en-EU';
 
 export interface Abbreviation {
   /** Apply when the value is >= this. */
@@ -29,6 +29,8 @@ export interface Abbreviation {
 export interface LocaleConventions {
   currencySymbol: string;
   symbolPosition: 'before' | 'after';
+  /** Whether to separate the currency symbol from the amount with a space. */
+  symbolSpace: boolean;
   /** Largest threshold first — the first match wins. */
   abbreviations: Abbreviation[];
   digitGrouping: 'western' | 'indian';
@@ -59,6 +61,7 @@ export const LOCALES: Record<LocaleId, LocaleConventions> = {
   'en-US': {
     currencySymbol: '$',
     symbolPosition: 'before',
+    symbolSpace: false,
     abbreviations: [
       { threshold: 1_000_000, suffix: 'M' },
       { threshold: 1_000, suffix: 'K' },
@@ -70,6 +73,7 @@ export const LOCALES: Record<LocaleId, LocaleConventions> = {
   'en-IN': {
     currencySymbol: '₹',
     symbolPosition: 'before',
+    symbolSpace: false,
     // 1 crore = 10^7, 1 lakh = 10^5 — not a scaled variant of K/M.
     abbreviations: [
       { threshold: 10_000_000, suffix: 'Cr' },
@@ -78,6 +82,54 @@ export const LOCALES: Record<LocaleId, LocaleConventions> = {
     digitGrouping: 'indian',
     areaUnit: 'SQ FT',
     formatRooms: indianRooms,
+  },
+  'en-GB': {
+    currencySymbol: '£',
+    symbolPosition: 'before',
+    symbolSpace: false,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'western',
+    areaUnit: 'SQ FT',
+    formatRooms: westernRooms,
+  },
+  'en-CA': {
+    currencySymbol: 'C$',
+    symbolPosition: 'before',
+    symbolSpace: false,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'western',
+    areaUnit: 'SQ FT',
+    formatRooms: westernRooms,
+  },
+  'en-AE': {
+    currencySymbol: 'AED',
+    symbolPosition: 'before',
+    symbolSpace: true,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'western',
+    areaUnit: 'SQ FT',
+    formatRooms: westernRooms,
+  },
+  'en-EU': {
+    currencySymbol: '€',
+    symbolPosition: 'before',
+    symbolSpace: false,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'western',
+    areaUnit: 'm²',
+    formatRooms: westernRooms,
   },
 };
 
