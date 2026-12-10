@@ -71,7 +71,8 @@ describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
   });
 
   it('exports the exact market, photo set, profile and nullable helper types', () => {
-    // These compile-time contracts are checked by TypeScript in the final gate.
+    // Checked by npx tsc --noEmit --project "$env:TEMP/us-tpl-002-locale-types.json".
+    // TASKS.md Verification defines the temporary config targeting this spec.
     expectTypeOf<MarketId>().toEqualTypeOf<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>();
     expectTypeOf<PhotoSetId>().toEqualTypeOf<'us' | 'in' | 'eu'>();
     expectTypeOf<MarketProfile>().toEqualTypeOf<{

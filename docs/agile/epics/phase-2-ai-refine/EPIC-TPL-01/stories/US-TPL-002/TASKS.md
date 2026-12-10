@@ -119,6 +119,9 @@ T7 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --
 
 ### Final verification and notes
 
+T11 verification (2026-12-10): **Gate 1 passed**, in the required order. `npm run test:unit` → backend `Test Files 93 passed (93)`, `Tests 1554 passed (1554)`; client `Test Files 112 passed (112)`, `Tests 1498 passed | 1 skipped (1499)`; unit command exit 0. Then `npm run check` → root tsc and API tsc both passed, exit 0. No new failures, skips or consumer compilation edits. The locale suite has 137 passing runtime cases. Requested Vitest --typecheck failed to detect a deliberate type mismatch (exit 0); the verified tsc --noEmit fallback passed, rejected the temporary mismatch with TS2344/exit 2, and passed after restoration (exit 0). See reproducible configuration under Verification below. Implementation Notes record D1–D9, owner confirmation pending for IN/AE required defaults, authorised SAR replacements, both rounding/spacing observations, T12 boundary fix and gate decisions. Only the spec verification comment and these two documentation files changed in T11. STORY.md status/ACs/DoD remain untouched; no git add/commit was run.
+
+
 T12 verification: tests were added before the DTO/client change. Focused command `cd api && npx vitest run tests/ai-generation/ideogram.service.spec.ts tests/ai-generation/locale.spec.ts --reporter=verbose` initially produced **4 failed | 160 passed (164)**, with exactly en-GB/en-CA/en-AE/en-EU rejected on locale. After implementation: **164 passed (164)**. Additional required command `cd api && npx vitest run tests/ai-generation --reporter=verbose` → **16 files passed; 362 passed (362)**. All six locale validation cases pass and xx-XX still yields an isEnum error on locale. DTO validation/Swagger derive enums from Object.keys(LOCALES); DTO/client locale fields use LocaleId. No prohibited consumers changed. Full type/gate checks and Implementation Notes remain T11.
 
 T11 Implementation Notes reminder (reviewer observation): applySymbol now adds a space for position "after" only when symbolSpace is true; before T9 it always added that space. No current locale uses "after", so this causes no output changes for supported locales.
@@ -130,7 +133,7 @@ T11 Implementation Notes reminder: record as an observation only that formatPric
 
 T11 review follow-up (deferred; do not execute before T11): `npm run check` does not check this spec because api/tsconfig.json includes only src/**/*, and plain Vitest does not evaluate expectTypeOf. Run `cd api && npx vitest run tests/ai-generation/locale.spec.ts --typecheck`; temporarily break a type to prove it fails, then restore it. If effective, update the type-test comment to name that exact command and add it to Verification. If ineffective/unavailable, report that in NOTES and actually run `npx tsc --noEmit` on the spec with the necessary options, then make the comment accurately describe that check. Do not retain the current claim without evidence.
 
-- [ ] **T11 — AC6 × verification; `STORY.md` Implementation Notes only.** Estimate: 30 min, including the approximately 10-minute type check. Recheck unchanged consumers: `api/src/modules/ai-generation/services/infographic-prompt.builder.ts`, `client/src/components/ai-chat/AIChatBox.tsx`, `client/src/components/editor/PropertyDetailsForm.tsx`, `client/src/components/editor/legacy/RightSidebar.tsx`, and `client/src/lib/listingBindings.ts`. Inspect LocaleId-indexed records/switches and relevant call paths; stop with exact file/line/reason if an edit is required. Confirm old behaviour via existing assertions and all new exact contracts via the locale suite. Run Gate 1 in the order below and wait for completion; compare failures against baseline 1498 passed / 1 skipped, not totals. Add Implementation Notes covering D1–D9: six markets including CA; en-CA/extraction; D3 deferral; SQ FT/m²; generic symbol spacing; exact profile values/photo fallbacks and IN/AE required defaults awaiting owner confirmation before merge; pure nullable helper signatures; unchanged resolution/timezone and no designMarket; one import-free module. Record gate evidence and any owner resolution of the AED regression conflict. Do not tick STORY.md ACs, change status, or close/cascade the story.
+- [x] **T11 — AC6 × verification; `STORY.md` Implementation Notes and locale spec type-check comment.** Estimate: 30 min, including the approximately 10-minute type check. Recheck unchanged consumers: `api/src/modules/ai-generation/services/infographic-prompt.builder.ts`, `client/src/components/ai-chat/AIChatBox.tsx`, `client/src/components/editor/PropertyDetailsForm.tsx`, `client/src/components/editor/legacy/RightSidebar.tsx`, and `client/src/lib/listingBindings.ts`. Inspect LocaleId-indexed records/switches and relevant call paths; stop with exact file/line/reason if an edit is required. Confirm old behaviour via existing assertions and all new exact contracts via the locale suite. Run Gate 1 in the order below and wait for completion; compare failures against baseline 1498 passed / 1 skipped, not totals. Add Implementation Notes covering D1–D9: six markets including CA; en-CA/extraction; D3 deferral; SQ FT/m²; generic symbol spacing; exact profile values/photo fallbacks and IN/AE required defaults awaiting owner confirmation before merge; pure nullable helper signatures; unchanged resolution/timezone and no designMarket; one import-free module. Record gate evidence and any owner resolution of the AED regression conflict. Do not tick STORY.md ACs, change status, or close/cascade the story.
   - Focused test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
   - Gate 1, from repository root, sequentially: `npm run test:unit`, then `npm run check`.
 
@@ -143,4 +146,33 @@ npm run test:unit
 npm run check
 ```
 
-Run the focused command from the repository root for each task; return to the root before Gate 1 commands. Tests-first failures must be recorded, never skipped or disguised. Gate 1 is mandatory in T11. Gates 2–4 are not triggered by this pure shared-data/unit-test story: no UI, endpoint or deployment changes.
+Run the focused command from the repository root for each task; return to the root before Gate 1 commands. Tests-first failures must be recorded, never skipped or disguised. Gate 1 is mandatory in T11. Gates 2/3 are not triggered (no UI component/CSS/token changes). Gate 4 smoke/integration was not run: T12 widens DTO validation only, verified with class-validator and ai-generation tests; no module/controller/service/provider/schema/middleware changed.
+
+### Spec type verification (T11)
+
+The requested `cd api && npx vitest run tests/ai-generation/locale.spec.ts --typecheck` runs the 137 tests but does not check these expectTypeOf assertions: temporarily adding gb to the expected PhotoSetId union still exited 0. Restored immediately. Do not treat the reported no-type-errors line as proof.
+
+Verified fallback, run from the repository root in PowerShell (temporary config targets only this spec and its imports):
+
+```powershell
+$localeTypeRoot = (Get-Location).Path
+$localeTypeConfig = Join-Path $env:TEMP 'us-tpl-002-locale-types.json'
+$localeTypeOptions = @{
+  compilerOptions = @{
+    noEmit = $true
+    strict = $true
+    skipLibCheck = $true
+    esModuleInterop = $true
+    target = 'ES2021'
+    module = 'ESNext'
+    moduleResolution = 'bundler'
+    baseUrl = $localeTypeRoot
+    paths = @{ '@shared/*' = @('shared/*') }
+  }
+  files = @((Join-Path $localeTypeRoot 'api/tests/ai-generation/locale.spec.ts'))
+}
+[System.IO.File]::WriteAllText($localeTypeConfig, ($localeTypeOptions | ConvertTo-Json -Depth 8), [System.Text.UTF8Encoding]::new($false))
+npx tsc --noEmit --project "$env:TEMP/us-tpl-002-locale-types.json"
+```
+
+Proof: original types exit 0; temporarily adding gb to the expected PhotoSetId union fails TS2344 at the exact assertion (exit 2); restoring the original spec returns exit 0. No mutation remains. This checks both expectTypeOf cases, including all market/helper/profile/PhotoSetId contracts; npm run check alone does not include this spec.
