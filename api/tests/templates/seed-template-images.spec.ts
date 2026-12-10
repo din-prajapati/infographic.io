@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -71,6 +71,16 @@ describe('US-TPL-001 validator', () => {
 
   it('TC-TPL-001-02 reports the exact missing-file hero problem', () => {
     const src = '/template-assets/us/nope.jpg';
+    const tpl = templateWith([{ id: 'x-hero', type: 'image', src }]);
+
+    expect(validateTemplateImages([tpl], assetRoot)).toEqual([
+      { template: 'Validator fixture', elementId: 'x-hero', src, reason: 'missing-file' },
+    ]);
+  });
+
+  it('reports a directory src as missing-file', () => {
+    mkdirSync(path.join(assetRoot, 'us'));
+    const src = '/template-assets/us/';
     const tpl = templateWith([{ id: 'x-hero', type: 'image', src }]);
 
     expect(validateTemplateImages([tpl], assetRoot)).toEqual([

@@ -28,7 +28,7 @@ updated: 2026-12-08
 > One task = one file change = one commit: `{type}(tpl): T{n} {summary} — US-TPL-001`
 
 - [x] T1 — AC1–AC4 × `api/tests/templates/seed-template-images.spec.ts`: write exact validator, shipped-path and deterministic image-field contracts first (20m). Test: `cd api && npx vitest run tests/templates/seed-template-images.spec.ts --reporter=verbose` (expected red before T2/T3).
-- [ ] T2 — AC3/AC4 × `api/scripts/lib/template-images.ts`: implement validation and shared image-field projection without Prisma or import side effects (15m). Test: `cd api && npx vitest run tests/templates/seed-template-images.spec.ts --reporter=verbose -t "validator|AC4"`.
+- [x] T2 — AC3/AC4 × `api/scripts/lib/template-images.ts`: implement validation and shared image-field projection without Prisma or import side effects (15m). Test: `cd api && npx vitest run tests/templates/seed-template-images.spec.ts --reporter=verbose -t "validator|AC4"`.
 - [ ] T3 — AC1/AC2 × `api/scripts/data/premium-templates.data.ts`: apply the 13 exact US/shared paths and five photo thumbnails; remove dead SVG helpers/constants only (15m). Test: `cd api && npx vitest run tests/templates/seed-template-images.spec.ts --reporter=verbose`.
 - [ ] T4 — AC2 × `api/tests/canvas/premium-templates-seed-data.spec.ts`: replace only the old thumbnail assertion with the asset-path contract (5m). Test: `cd api && npx vitest run tests/templates tests/canvas --reporter=verbose`.
 - [ ] T5 — AC1/AC3/AC4 × `api/scripts/seed-premium-templates.ts`: validate before DATABASE_URL/Prisma calls; use shared fields on create/refresh; preserve scope/version/proven/user designs and update one-step instructions (20m). Test: `cd api && npx vitest run tests/templates tests/canvas --reporter=verbose`.
