@@ -1,12 +1,69 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createEmptyListing } from '@shared/listingWorkflow';
-import { applyListingSnapshot, createListingSnapshot, listingRefreshOnReopen, validateListingSnapshot } from '../v3ListingWorkflow';
+import { applyListingSnapshot, createListingSnapshot, listingDesignMarket, listingRefreshOnReopen, resolveSlot, validateListingSnapshot } from '../v3ListingWorkflow';
 import type { CanvasElement } from '../canvasTypes';
 
 const elements = (): CanvasElement[] => [
   { id: 'headline', type: 'text', slot: 'property.headline', content: 'Old', x: 3, fontSize: 22 },
   { id: 'photo', type: 'image', slot: 'property.heroImage', src: 'https://example.com/old.jpg', crop: { x: 2, y: 4 } },
 ] as CanvasElement[];
+describe('US-TPL-007 AC2 — V3 listing design market', () => {
+  it.each([
+    ['DE', 'Asia/Kolkata', 'EU'],
+    ['IN', 'America/New_York', 'IN'],
+    ['US', 'Asia/Kolkata', 'US'],
+    ['GB', 'Asia/Kolkata', 'GB'],
+    ['CA', 'Asia/Kolkata', 'CA'],
+  ])('resolves property country %s over timezone %s to %s', (country, timezone, expected) => {
+    const record = createEmptyListing();
+    record.property.country = country;
+    expect(listingDesignMarket(record, timezone)).toBe(expected);
+  });
+
+  it('uses the browser Kolkata timezone as IN fallback when the timezone argument is omitted', () => {
+    const record = createEmptyListing();
+    record.property.country = 'ZZ';
+    const browserOptions = new Intl.DateTimeFormat().resolvedOptions();
+    const resolvedOptions = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...browserOptions, timeZone: 'Asia/Kolkata' });
+    try {
+      expect(listingDesignMarket(record)).toBe('IN');
+      expect(resolvedOptions).toHaveBeenCalledTimes(1);
+    } finally {
+      resolvedOptions.mockRestore();
+    }
+  });
+});
+
+describe('US-TPL-007 AC2 — existing saved-design slot text', () => {
+  it.each([
+    ['IN', 'INR', '8500000', '₹85 Lakh'],
+    ['US', 'USD', '500000', 'US$500,000'],
+    ['GB', 'GBP', '750000', '£750,000'],
+    ['CA', 'CAD', '500000', 'CA$500,000'],
+  ])('retains exact price, specs, rooms, area, intent and licence text for %s', (country, currency, amount, price) => {
+    const record = createEmptyListing();
+    record.property = { ...record.property, country, currency, amount, beds: '3', baths: '2', area: '1500', areaUnit: 'sq ft' };
+    record.agent.license = 'LIC-123';
+    expect({
+      price: resolveSlot(record, 'property.price'),
+      specs: resolveSlot(record, 'property.specs'),
+      facts: resolveSlot(record, 'property.facts'),
+      beds: resolveSlot(record, 'property.beds'),
+      baths: resolveSlot(record, 'property.baths'),
+      area: resolveSlot(record, 'property.area'),
+      intent: resolveSlot(record, 'property.intent'),
+      licence: resolveSlot(record, 'agent.rera'),
+    }).toEqual({
+      price, specs: '3 BEDS · 2 BATHS · 1500 sq ft', facts: '3 BEDS · 2 BATHS · 1500 sq ft',
+      beds: '3', baths: '2', area: '1500 sq ft', intent: 'FOR SALE', licence: 'LIC-123',
+    });
+    record.property.transaction = 'rent';
+    expect(resolveSlot(record, 'property.intent')).toBe('FOR RENT');
+    expect(resolveSlot(record, 'property.price')).toBe(`${price} / month`);
+  });
+});
+
 describe('V3 listing apply contract', () => {
   it('keeps pending separate and applies linked text while preserving appearance and customized photos', () => {
     const artwork = elements();
