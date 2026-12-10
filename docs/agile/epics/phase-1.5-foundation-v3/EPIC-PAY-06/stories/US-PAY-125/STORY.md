@@ -115,8 +115,9 @@ Rules:
   type, the legacy pgEnum and the zod enum; `features` copy in credits and "≈ N designs"; `SELLABLE_TIERS`,
   `isSellableTier`, `effectivePlanTier` (BROKERAGE → AGENCY). Legacy `limit` / `editableLimit` kept, deprecated and
   derived from credits (AC6 revised so today's quota keeps working until US-PAY-126).
-- `api/prisma/schema.prisma`: `PlanTier` enum gains STARTER (Subscription.planTier is a Prisma enum; additive, applied
-  by `prisma db push` on deploy). `payments.service.ts`: Starter plan keys (Razorpay / Stripe) and `PLAN_IDS`; checkout
+- `api/prisma/schema.prisma`: `PlanTier` enum gains STARTER (Subscription.planTier is a Prisma enum; additive; applied by
+  migration `20261210000000_credits_and_usage_ledger` — correction 2026-12-10: deploy runs `prisma migrate deploy`,
+  not `db push`). `payments.service.ts`: Starter plan keys (Razorpay / Stripe) and `PLAN_IDS`; checkout
   refuses non-sellable tiers with 400 `plan_retired` before anything is created; `getAvailablePlans` marks Brokerage
   never configured and adds `sellable`. `usage-limit.service.ts`: tier limits derived from PLAN_CONFIG.
 - **Found by the tests:** `getAvailablePlans()` crashed on STARTER (no plan-key entry) — fixed.

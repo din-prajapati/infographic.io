@@ -145,8 +145,9 @@ Rules:
   `route` and every action handler. `assistant-llm.service.ts` gained `textModel()` (internal, for the ledger only).
 - Known gap, handed to US-PAY-120: photo-adjust's vision call is made with its own `AssistantLlmService`, outside the
   metered handle, so it is not counted yet.
-- Schema is applied by `prisma db push` on deploy (`npm run db:deploy` in `railway.json`); not pushed from this
-  container (no database here).
+- ~~Schema is applied by `prisma db push` on deploy~~ — **correction 2026-12-10:** `npm run db:deploy` (Railway
+  `preDeployCommand`) runs `prisma migrate deploy`, which applies migration files only. No migration was written for
+  `UsageLedger` (or M-PAY-07's schema) until `20261210000000_credits_and_usage_ledger`.
 - Gate 1 green (typecheck; 1,422 backend + 1,500 client unit tests). Mocked e2e: assistant panel, quick edit (text,
   photo, fit), Ask, cost, make-version, design ideas — 40/40 passed.
 
