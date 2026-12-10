@@ -26,6 +26,7 @@ import {
   MARKETS,
   marketForLocale,
   localeForMarket,
+  marketForCountry,
   type LocaleId,
   type MarketId,
   type MarketProfile,
@@ -113,6 +114,40 @@ describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
     'localeForMarket(%s) returns null', (id) => {
       expect(localeForMarket(id as MarketId | null | undefined)).toBeNull();
     });
+});
+
+describe('US-TPL-002 — AC7 country mapping', () => {
+  it.each([
+    ['IN', 'IN'],
+    ['US', 'US'],
+    ['GB', 'GB'],
+    ['CA', 'CA'],
+    ['AE', 'AE'],
+    ['DE', 'EU'],
+    ['FR', 'EU'],
+    ['ES', 'EU'],
+    ['IT', 'EU'],
+    ['NL', 'EU'],
+    ['IE', 'EU'],
+    ['PT', 'EU'],
+    ['BE', 'EU'],
+    ['AT', 'EU'],
+    ['de', 'EU'],
+    [' GB ', 'GB'],
+  ] as const)('maps country code %s to market %s', (country, expected) => {
+    expect(marketForCountry(country)).toBe(expected);
+  });
+
+  it.each(['CH', 'SA', 'EU', 'ZZ', '', '   ', null, undefined])(
+    'returns null for unsupported or empty country %s', (country) => {
+      expect(marketForCountry(country)).toBeNull();
+    });
+
+  it('accepts a nullable country string and returns a nullable MarketId', () => {
+    expectTypeOf<typeof marketForCountry>().toEqualTypeOf<
+      (country: string | null | undefined) => MarketId | null
+    >();
+  });
 });
 
 describe('US-TPL-002 — AC3 currency recognition (TC-TPL-002-01)', () => {
