@@ -8,7 +8,7 @@ updated: 2026-12-09
 # M-PAY-07-credits-pricing-switch — Credits pricing switch
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🟢 Complete on the branch — 8/8 stories done; milestone PR #117 open (stacked on #116)
+> **Status:** ✅ Done — merged to `main` in [#117](https://github.com/din-prajapati/infographic.io/pull/117) on 2026-12-10 (rebase-and-merge); owner setup in HUMAN_TASKS #10
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-07-credits-pricing-switch` (stacked on `feat/pay/m-06-usage-ledger-fair-use`, PR #116)
 
@@ -47,14 +47,14 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-PAY-125](../stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | M | — | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-126](../stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | M | US-PAY-125 | ✅ | — |
-| 2 | [US-PAY-132](../stories/US-PAY-132/STORY.md) | Watermark on Free exports | S | US-PAY-125 | ✅ | — |
-| 2 | [US-PAY-130](../stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | M | US-PAY-125 | ✅ | — |
-| 3 | [US-PAY-127](../stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | M | US-PAY-126 | ✅ | — |
-| 3 | [US-PAY-128](../stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | M | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-129](../stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | S | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-131](../stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | S | US-PAY-125, US-PAY-130 | ✅ | — |
+| 1 | [US-PAY-125](../stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | M | — | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 2 | [US-PAY-126](../stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | M | US-PAY-125 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 2 | [US-PAY-132](../stories/US-PAY-132/STORY.md) | Watermark on Free exports | S | US-PAY-125 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 2 | [US-PAY-130](../stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | M | US-PAY-125 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 3 | [US-PAY-127](../stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | M | US-PAY-126 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 3 | [US-PAY-128](../stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | M | US-PAY-126 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 4 | [US-PAY-129](../stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | S | US-PAY-126 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 4 | [US-PAY-131](../stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | S | US-PAY-125, US-PAY-130 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
 
 > **Decided with the split (2026-12-09):** one credit pool per organization (Team / Agency seats share it) in a new
 > append-only `CreditEntry` table — the usage ledger stays the record of provider cost; Standard and HD launch, Ultra

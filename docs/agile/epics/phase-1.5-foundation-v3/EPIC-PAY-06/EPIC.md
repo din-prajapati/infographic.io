@@ -8,7 +8,7 @@ updated: 2026-12-08
 # EPIC-PAY-06 — Credits & Usage Metering
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (billing foundation for paid AI actions)
-> **Status:** 🟡 In Progress — M-PAY-06 7/7 stories done, milestone PR #116 in review; M-PAY-07 not created yet
+> **Status:** 🟡 In Progress — M-PAY-06 ✅ ([#116](https://github.com/din-prajapati/infographic.io/pull/116)) and M-PAY-07 ✅ ([#117](https://github.com/din-prajapati/infographic.io/pull/117)) merged 2026-12-10; open: spike US-PAY-124 (Ultra model) and owner setup (HUMAN_TASKS #10)
 > **Linear Project:** —
 > **Target date:** — (set when the M-PAY-06 story cards are sized)
 > **Owner:** Dinesh
@@ -207,8 +207,8 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 
 | Milestone | Scope | Target | Status |
 |-----------|-------|--------|:------:|
-| [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger (tier, model, provider cost) for every AI call; fair-use caps; free actions on a small model; generation fixed at 3 images per design on V4 Default; cost and margin monitoring with alerts; ADR-006. Prices unchanged. | — | 🔲 |
-| [M-PAY-07-credits-pricing-switch](milestones/M-PAY-07-credits-pricing-switch.md) | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | 🔲 Cards written 2026-12-09 (US-PAY-125 to 132) |
+| [M-PAY-06-usage-ledger-fair-use](milestones/M-PAY-06-usage-ledger-fair-use.md) | Usage ledger (tier, model, provider cost) for every AI call; fair-use caps; free actions on a small model; generation fixed at 3 images per design on V4 Default; cost and margin monitoring with alerts; ADR-006. Prices unchanged. | — | ✅ Done ([#116](https://github.com/din-prajapati/infographic.io/pull/116)) |
+| [M-PAY-07-credits-pricing-switch](milestones/M-PAY-07-credits-pricing-switch.md) | Plans, credits and seats in `PLAN_CONFIG`; tier credits in `shared/credits.ts`; server-side tier and trial checks; annual plans behind a feature flag; Razorpay plans; charge on success, refund on failure; balance in the UI; watermark on Free exports; pricing page; GST; retire Brokerage | — | ✅ Done ([#117](https://github.com/din-prajapati/infographic.io/pull/117)) |
 
 ---
 
@@ -216,22 +216,22 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 
 | Order | Story ID | Title | Feature | Milestone | Size | Blocked By | Status | PR |
 |:-----:|----------|-------|---------|-----------|:----:|------------|:------:|:--:|
-| 1 | [US-PAY-117](stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
-| 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Default × 3 | — | M-PAY-06 | M | — | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | ✅ Done (milestone branch) | — |
-| 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | ✅ Done (milestone branch) | — |
-| 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | ✅ Done (milestone branch) | — |
+| 1 | [US-PAY-117](stories/US-PAY-117/STORY.md) | Usage ledger for Assistant runs + ADR-006 | — | M-PAY-06 | M | — | ✅ Done | [#116](https://github.com/din-prajapati/infographic.io/pull/116) |
+| 1 | [US-PAY-119](stories/US-PAY-119/STORY.md) | Quality picker (Standard / HD / Ultra) routed on the server; Standard = V4 Default × 3 | — | M-PAY-06 | M | — | ✅ Done | [#116](https://github.com/din-prajapati/infographic.io/pull/116) |
+| 2 | [US-PAY-118](stories/US-PAY-118/STORY.md) | Generations and make editable into the ledger | — | M-PAY-06 | S | US-PAY-117, US-PAY-119 | ✅ Done | [#116](https://github.com/din-prajapati/infographic.io/pull/116) |
+| 2 | [US-PAY-120](stories/US-PAY-120/STORY.md) | Free AI actions on a small model, with token cost | — | M-PAY-06 | S | US-PAY-117 | ✅ Done | [#116](https://github.com/din-prajapati/infographic.io/pull/116) |
+| 2 | [US-PAY-121](stories/US-PAY-121/STORY.md) | Fair-use caps on free AI actions (server) | — | M-PAY-06 | M | US-PAY-117 | ✅ Done | [#116](https://github.com/din-prajapati/infographic.io/pull/116) |
+| 3 | [US-PAY-122](stories/US-PAY-122/STORY.md) | "Daily limit reached" in the preview bar, Ask card and panel | — | M-PAY-06 | S | US-PAY-121 | ✅ Done | [#116](https://github.com/din-prajapati/infographic.io/pull/116) |
+| 3 | [US-PAY-123](stories/US-PAY-123/STORY.md) | Cost and margin monitoring with alerts | — | M-PAY-06 | M | US-PAY-117, 118, 120 | ✅ Done | [#116](https://github.com/din-prajapati/infographic.io/pull/116) |
 | — | [US-PAY-124](stories/US-PAY-124/STORY.md) | Spike — real-poster test of V4 Turbo and Nano Banana for Standard (Nano Banana Pro for Ultra) | — | M-PAY-07 (planned) | S | US-PAY-118 (for ledger costs; can start without) | 🔲 | — |
-| 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | ✅ Done (milestone branch) | — |
-| 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | ✅ | — |
-| 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | ✅ | — |
-| 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | ✅ | — |
-| 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
-| 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | ✅ | — |
+| 1 | [US-PAY-125](stories/US-PAY-125/STORY.md) | Plans v2 in PLAN_CONFIG — credits, prices, seats, Starter, Brokerage retired | — | M-PAY-07 | M | — | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 2 | [US-PAY-126](stories/US-PAY-126/STORY.md) | Credit balance — monthly grants per organization, short balance refused | — | M-PAY-07 | M | US-PAY-125 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 2 | [US-PAY-132](stories/US-PAY-132/STORY.md) | Watermark on Free exports | — | M-PAY-07 | S | US-PAY-125 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 2 | [US-PAY-130](stories/US-PAY-130/STORY.md) | Razorpay plans and checkout — GST, annual plans behind a flag | — | M-PAY-07 | M | US-PAY-125 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
+| 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | ✅ Done | [#117](https://github.com/din-prajapati/infographic.io/pull/117) |
 
 ## Story Dependency DAG
 
@@ -326,6 +326,13 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-10 — M-PAY-06 and M-PAY-07 merged to `main`
+- **M-PAY-06** (usage ledger, quality tiers, fair use, cost monitoring) merged in [#116](https://github.com/din-prajapati/infographic.io/pull/116); **M-PAY-07** (credits, plans
+  v2, charging, HD by plan, GST checkout, pricing page v2, watermark) merged in [#117](https://github.com/din-prajapati/infographic.io/pull/117), both by rebase-and-merge.
+- **Open:** spike US-PAY-124 (Ultra's model); owner setup before selling the new plans (HUMAN_TASKS #10 — ten
+  GST-inclusive Razorpay Plans, `RAZORPAY_PLAN_V2_…`, `BUSINESS_GSTIN`, `OPS_ADMIN_USER_IDS`); ADR-006 acceptance;
+  staging walkthrough. API and Brokerage plans are a future phase.
 
 ### 2026-12-10 — US-PAY-131 done (squash-merged from `feat/pay/us-pay-131-pricing-page`)
 - **Story:** the pricing page shows Free, Starter, Solo, Pro, Team, Agency (Brokerage gone) with price "+18% GST",
