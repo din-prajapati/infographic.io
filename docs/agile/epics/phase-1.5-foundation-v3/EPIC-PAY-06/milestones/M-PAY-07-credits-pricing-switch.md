@@ -8,7 +8,7 @@ updated: 2026-12-09
 # M-PAY-07-credits-pricing-switch — Credits pricing switch
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🟡 In Progress — 1/8 stories done (US-PAY-125)
+> **Status:** 🟢 Complete on the branch — 8/8 stories done; milestone PR not opened yet (stacked on #116)
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-07-credits-pricing-switch` (stacked on `feat/pay/m-06-usage-ledger-fair-use`, PR #116)
 
@@ -65,14 +65,16 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 
 ## Acceptance (Milestone Done When…)
 
-- [ ] `PLAN_CONFIG` holds the agreed plans (credits, prices, annual prices, seats); Starter exists; Brokerage is not sellable
-- [ ] Each organization's credit balance is granted per billing cycle and derived from append-only entries; no rollover
-- [ ] A paid action charges its credits once on success and nothing on failure; a short balance refuses it before any provider call
-- [ ] HD / Ultra are allowed only by plan (with trials) and priced from `shared/credits.ts`; the browser still never picks a model
-- [ ] The UI shows "N credits left · ≈ M designs" and the out-of-credits state; it matches the server balance
-- [ ] New Razorpay plans checkout with GST; annual plans hidden behind a feature flag
-- [ ] The pricing page shows the six plans as launch pricing; Free exports are watermarked, paid exports are not
-- [ ] All stories ✅ Done; Gate 1, payments unit tests and the assistant / pricing / export e2e pass
+- [x] `PLAN_CONFIG` holds the agreed plans (credits, prices, annual prices, seats); Starter exists; Brokerage is not sellable
+- [x] Each organization's credit balance is granted per billing cycle and derived from append-only entries; no rollover
+- [x] A paid action charges its credits once on success and nothing on failure; a short balance refuses it before any provider call
+- [x] HD / Ultra are allowed only by plan (with trials) and priced from `shared/credits.ts`; the browser still never picks a model
+- [x] The UI shows "N credits left · ≈ M designs" and the out-of-credits state; it matches the server balance
+- [x] New Razorpay plans checkout with GST; annual plans hidden behind a feature flag
+- [x] The pricing page shows the six plans as launch pricing; Free exports are watermarked, paid exports are not
+- [x] All stories ✅ Done; Gate 1, payments unit tests and the assistant / pricing / export e2e pass
+  (2026-12-10: Gate 1 1,562 + 1,550; full mocked e2e 364/365 on the combined branch — the one failure, settings-dialog
+  "Escape … close and reopen", also fails on the base branch and is not from this milestone)
 
 ---
 
