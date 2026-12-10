@@ -198,6 +198,14 @@ const SYMBOL_TO_LOCALE: Array<{ symbol: string; locale: LocaleId }> = [
   { symbol: 'INR', locale: 'en-IN' },
   { symbol: '$', locale: 'en-US' },
   { symbol: 'USD', locale: 'en-US' },
+  { symbol: '£', locale: 'en-GB' },
+  { symbol: 'GBP', locale: 'en-GB' },
+  { symbol: 'C$', locale: 'en-CA' },
+  { symbol: 'CAD', locale: 'en-CA' },
+  { symbol: 'AED', locale: 'en-AE' },
+  { symbol: 'د.إ', locale: 'en-AE' },
+  { symbol: '€', locale: 'en-EU' },
+  { symbol: 'EUR', locale: 'en-EU' },
 ];
 
 /**
@@ -211,8 +219,9 @@ export function extractCurrencyToken(raw?: string | null): string | null {
   const text = String(raw).trim();
   if (!text) return null;
 
-  const symbolMatch = text.match(/[₹$£€¥]/);
-  if (symbolMatch) return symbolMatch[0];
+  // Match Canadian dollar prefixes before the bare dollar alternative.
+  const symbolMatch = text.match(/\bCA?\$|د\.إ|[₹$£€¥]/i);
+  if (symbolMatch) return /^CA?\$$/i.test(symbolMatch[0]) ? 'C$' : symbolMatch[0];
 
   // Alphabetic codes/prefixes: "AED 1,200,000", "Rs. 85,00,000", "1200000 SAR"
   const codeMatch = text.match(/\b([A-Za-z]{2,4})\.?\b/);
@@ -311,9 +320,15 @@ function trimDecimal(n: number): string {
   return n % 1 === 0 ? String(n) : String(Number(n.toFixed(1)));
 }
 
-function applySymbol(amount: string, symbol: string, position: 'before' | 'after'): string {
+function applySymbol(
+  amount: string,
+  symbol: string,
+  position: 'before' | 'after',
+  symbolSpace: boolean,
+): string {
   if (!symbol) return amount;
-  return position === 'after' ? `${amount} ${symbol}` : `${symbol}${amount}`;
+  const separator = symbolSpace ? ' ' : '';
+  return position === 'after' ? `${amount}${separator}${symbol}` : `${symbol}${separator}${amount}`;
 }
 
 /**
@@ -353,7 +368,7 @@ export function formatPriceForLocale(
   }
 
   if (conventions) {
-    return applySymbol(amount, conventions.currencySymbol, conventions.symbolPosition);
+    return applySymbol(amount, conventions.currencySymbol, conventions.symbolPosition, conventions.symbolSpace);
   }
 
   // Passthrough: echo what they typed, or print no symbol at all. Never invent one.
