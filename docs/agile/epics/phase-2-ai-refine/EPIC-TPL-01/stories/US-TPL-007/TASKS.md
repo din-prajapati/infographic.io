@@ -2,7 +2,7 @@
 title: PR Task List — US-TPL-007
 type: tasks
 tags: [orion, tasks, tpl]
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # PR Task List — US-TPL-007 — The Property's country sets the design's market
@@ -10,14 +10,14 @@ updated: 2026-12-08
 > **Story:** [STORY.md](./STORY.md)
 > **Epic branch:** `feat/tpl/epic-tpl-01-market-templates`
 > **PR:** #_____ (milestone PR)
-> **Status:** 🔲 Stub — fill T1..Tn with `/new-story US-TPL-007` (harden) before `/implement-story`.
+> **Execution:** Task list prepared by hand under the owner's one-task-per-run brief. Implementation has not started.
 
 ---
 
 ## Four Pillars Pre-flight
 
 - [x] **Brain** — STORY.md filled: ACs, out-of-scope, AI Implementation Prompt
-- [ ] **Muscle** — T1..Tn below (one per AC × file) + exact test commands
+- [x] **Muscle** — T1..Tn below (one per AC × file) + exact test commands
 - [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd)
 - [x] **Env** — [ENV.yaml](../../ENV.yaml)
 
@@ -25,15 +25,73 @@ updated: 2026-12-08
 
 ## Task Breakdown
 
-> One task = one file change = one commit: `{type}(tpl): T{n} {summary} — US-TPL-007`
+One task per later run, in order; update this checklist and record the actual test result for that task. Each implementation task changes only its named source file; each test task changes only its named existing spec. TASKS.md is the progress record. Final task additionally writes STORY.md Implementation Notes only. Subject format: `{type}(tpl): T{n} {summary} — US-TPL-007`.
 
-- [ ] T1 — _to be written by harden_
+Do not add/commit, push, create/switch branches, tick STORY.md ACs, or change story status. Worktree verified clean on `feat/tpl/epic-tpl-01-market-templates`, HEAD `98ee459`, before T0. No replay files or other out-of-scope files are written. Tests precede source changes: new contract failures are expected during test-only tasks; record them explicitly, without weakening assertions. Stop if a named unchanged consumer spec breaks, or if a V3 binder is found reading locale/country for formatting.
+
+### Contract tests first
+
+- [ ] **T1 — AC1 × `api/tests/listing/listing-workflow.spec.ts`: country, currency, parsing and review contracts (25 min).** Pin the exact ordered 14-country and six-currency arrays from D1 and all country defaults in the single exported map. Assert AED/`د.إ`, €/EUR, case-insensitive codes, bare amounts for AE/IT, bare `$` rejection for AE/EU and retained US/CA meanings. Pin `AED 12,000 / month` to amount `12000`, AED, rent/month. Assert AE bare-price and DE euro `pricingPatch` results. Validate AE/AED and DE/EUR; reject ZZ/SAR with exact `property.country: choose ...` / `property.currency: choose ...` messages containing the new ordered lists. For `Price: AED 2,400,000`, assert amount values exactly `['2400000']` and currency values exactly `['AED']`. Also exercise unlabeled prose and scale-token exclusion for all new tokens so extraction does not double-count.
+  - Test (cwd `api`): `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose`
+- [ ] **T2 — AC5 × `api/tests/listing/listing-workflow.spec.ts`: exact display regression contracts (15 min).** Assert AE sale `2400000` AED → `AED 2.4M`, DE sale `450000` EUR → `€450K`, AE rent `120000` AED/year → `AED 120K / year`, and AED `950` → `AED 950`. Re-assert current IN `8500000` INR → `₹85 Lakh`, US `500000` USD → `US$500,000`, GB `750000` GBP → `£750,000`, CA `500000` CAD → `CA$500,000`; preserve every existing assertion.
+  - Test (cwd `api`): `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose`
+- [ ] **T3 — AC2 × `api/tests/ai-generation/locale.spec.ts`: country precedence contracts (10 min).** Add TC-TPL-007-01: `designMarket({property:{country:'AE'}}, 'IN')` → `AE`, `de` / ` FR ` → `EU`, GB → GB. Assert exact D4 signature/type and country wins over a differing fallback. Extend this spec, never a parallel spec.
+  - Test (cwd `api`): `npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+- [ ] **T4 — AC4 × `api/tests/ai-generation/locale.spec.ts`: null resolution contracts (10 min).** Add TC-TPL-007-02: ZZ with IN fallback → IN; ZZ without fallback → null; null/undefined listing, undefined/null/empty country → supplied fallback or null. Explicit null fallback remains null. No MARKETS lookup receives null; no new label/photo lookup or invalid-country formatting path is introduced (D9).
+  - Test (cwd `api`): `npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+- [ ] **T5 — AC6 × `api/tests/ai-generation/locale.spec.ts`: billing guard (15 min).** Extend the existing static guard and stubbed-billing-globals test to cover `designMarket`; retain all scanned files and assertions. Pin mapped AE → AE and unmapped ZZ → null (or explicit IN fallback → IN) under differing billing globals. Do not read organization, plan, subscription or payment/billing currency in resolution.
+  - Test (cwd `api`): `npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+- [ ] **T6 — AC2 × `client/src/lib/__tests__/v3ListingWorkflow.spec.ts`: timezone helper and saved-design contracts (15 min).** Pin `listingDesignMarket(DE, 'Asia/Kolkata')` → EU, country priority for IN/US/GB/CA, and unchanged `resolveSlot` price/specs/room/intent/licence outputs for those four countries. Test the omitted-timezone path using a stubbed `Intl.DateTimeFormat` result, restored after the test, so only the helper reads browser timezone.
+  - Test (cwd `client`): `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts --reporter=verbose`
+- [ ] **T7 — AC4 × `client/src/lib/__tests__/v3ListingWorkflow.spec.ts`: unresolved timezone contracts (10 min).** With an unmapped ZZ record via cast, Kolkata → IN; `Antarctica/Troll` → null (confirmed: current `localeFromTimezone` recognises only Kolkata/Calcutta and America/*). Explicit unsupported timezone must not read browser timezone. A throwing browser timezone read with omitted argument → no fallback/null; known country still wins. Assert no market is invented.
+  - Test (cwd `client`): `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts --reporter=verbose`
+- [ ] **T8 — AC3 × `client/src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx`: both Country controls (25 min).** In each relevant panel screen, assert the exact 14 option values/labels in D7 order and the exact helper text under that control. Find-listing select AE → pending country AE, currency AED, amount null; DE → EUR, amount null. Form select with amount null sets AE/AED and DE/EUR; with a non-null amount retains amount and currency. Preserve numeric hint and Listing source text assertions.
+  - Test (cwd `client`): `npx vitest run src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose`
+- [ ] **T9 — AC5 × `api/tests/properties/properties.service.spec.ts`: legacy and saved-record contracts (20 min).** Mock Prisma only. An en-AE/AED legacy row → country AE/currency AED; independently exercise locale en-AE and currency AED mapping. en-EU/EUR and currency-only EUR rows keep existing country fallback IN and currency EUR (no DE inference). Preserve exact existing IN/US/GB/CA mapping, including recognized-locale precedence. A valid DE/EUR ListingRecord goes through create then get, deep-equals the saved record and validates with `[]`.
+  - Test (cwd `api`): `npx vitest run tests/properties/properties.service.spec.ts --reporter=verbose`
+
+### Source changes after contracts
+
+- [ ] **T10 — AC1 × `shared/listingWorkflow.ts`: supported inputs (25 min).** D1 arrays: `['IN','US','GB','CA','AE','DE','FR','ES','IT','NL','IE','PT','BE','AT']` and `['INR','USD','GBP','CAD','AED','EUR']`. Export ONE `LISTING_DEFAULT_CURRENCY` map, old four unchanged, AE→AED, all nine EU countries→EUR. Use it in `parseListingPrice`. Add AED/د.إ/€/EUR to parsing, `pricingPatch` token detection, free-text review pattern and unlabeled Indian-scale negative lookbehind. Preserve bare-$ rules and all existing parsing. Validation derives from the extended arrays. Do not change display yet; T2 display failures remain expected until T11.
+  - Test (cwd `api`): `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose`
+- [ ] **T11 — AC5 × `shared/listingWorkflow.ts`: compact new-currency display (15 min).** For AED/EUR only, call imported `formatPriceForLocale(Number(amount), 'en-AE' | 'en-EU')`, then append the existing rent suffix once. Keep INR/USD/GBP/CAD output byte-for-byte, including grouping, precision and zero handling. Shared dependency direction remains listingWorkflow→locale; locale imports nothing. Record compact AED/EUR versus full-grouped GBP/USD/CAD as an inconsistency for US-TPL-005 in T16.
+  - Test (cwd `api`): `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose`
+- [ ] **T12 — AC2 × `shared/locale.ts`: pure designMarket (10 min).** Add exactly `designMarket(listing: { property: { country?: string | null } } | null | undefined, fallback?: MarketId | null): MarketId | null`. Use mapped property country, else fallback, else null; this also fulfils T4/AC4 and T5/AC6. Read only country/fallback; no imports, Intl, globals or I/O. No unrelated locale edits.
+  - Test (cwd `api`): `npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+- [ ] **T13 — AC2 × `client/src/lib/v3ListingWorkflow.ts`: one client market entry point (15 min).** Add `listingDesignMarket(record: ListingRecord, timezone?: string): MarketId | null`, routing through `designMarket(record, marketForLocale(resolveLocale({ timezone }).id))`. Read `Intl.DateTimeFormat().resolvedOptions().timeZone` only for undefined argument; catch failure and use no fallback. No orgDefault or rawPriceText is supplied. Implements AC4 fallback tests too. Preserve every existing binder output; audit below permits no binder rewiring. No change to listingBindings.ts.
+  - Test (cwd `client`): `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts --reporter=verbose`
+- [ ] **T14 — AC3 × `client/src/components/editor/v3/V3ListingPanel.tsx`: countries and defaults (25 min).** Extend the one `countries` label map in D7 order: India, United States, United Kingdom, Canada, United Arab Emirates, Germany, France, Spain, Italy, Netherlands, Ireland, Portugal, Belgium, Austria. Both selects use the 14-country list and show `Templates, price format and licence label follow this country.` below the select using existing `v3-lp-help`, no CSS. Replace find-listing's inline default map with imported `LISTING_DEFAULT_CURRENCY`; preserve its unconditional amount reset. Form `changeProperty` currently has no country/currency behavior: set default only when country changes and `amount === null`; otherwise retain currency/amount. Keep numeric hint en-IN/en-US and State RERA/MLS option wording unchanged.
+  - Test (cwd `client`): `npx vitest run src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose`
+- [ ] **T15 — AC5 × `api/src/modules/properties/properties.service.ts`: legacy row mapping (15 min).** Extend existing country precedence with en-AE or AED→AE; allow AED/EUR currency passthrough. Preserve recognized existing locale precedence and old rows exactly. en-EU/EUR does not identify a country: retain existing fallback, not DE or a synthetic EU country. No schema, auth, storage or other service changes.
+  - Test (cwd `api`): `npx vitest run tests/properties/properties.service.spec.ts --reporter=verbose`
+- [ ] **T16 — AC1–AC6 verification × `STORY.md` Implementation Notes only, plus TASKS.md evidence (45 min + check runtime).** Run targeted unchanged consumer specs below; if any fail, stop and report without editing them. Run Gate 1 in order: `npm run test:unit`, then `npm run check`; wait for check completion (about ten minutes). Record actual exit codes/counts, comparing supplied baseline backend 1554 passed and client 1514 passed + 1 existing skip. Add D1–D9 with all reviewer decisions and the D6 audit result to Implementation Notes; include the AED/EUR compact-display inconsistency reserved for US-TPL-005 and D9 null-market scope. Do not tick ACs or change story status. Document Gate 2 visual result if performed, or explicitly record that it remains unrun; unit DOM tests alone do not establish visual verification. No unrelated fixes, new skips, todos, only markers, branches, commits or pushes.
+  - Unchanged consumer test (cwd `api`): `npx vitest run tests/assistant/make-version.action.spec.ts --reporter=verbose`
+  - Unchanged consumer tests (cwd `client`): `npx vitest run src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx src/components/editor/v3/assistant/__tests__/designIdeas.spec.ts src/components/editor/v3/assistant/__tests__/makeVersion.spec.ts --reporter=verbose`
+  - Gate 1 tests (repo root): `npm run test:unit`
+  - Gate 1 types (repo root, after tests): `npm run check`
+
+## D6 binder audit (T0, HEAD 98ee459)
+
+Read both complete modules and searched `locale`, `country` and formatting call sites. No V3 binder directly reads locale/country for formatting. Therefore D6's stop condition is not triggered. Lines below refer to the pre-change files.
+
+| File / location | Read or formatting path | Disposition and reason |
+|---|---|---|
+| `v3ListingWorkflow.ts:24–35`, `resolveSlot` | No locale/country reads. Price delegates to `formatListingPrice(p)`; specs/facts to `formatSpecifications(p)`; area uses stored area/unit; beds/baths pass through. | Unchanged binder output. Existing shared price formatting has an IN grouping country check; D3 expressly preserves it. No new market-dependent wording is wired here. |
+| `v3ListingWorkflow.ts:27,31`, `resolveSlot` intent/licence | Fixed FOR RENT/FOR SALE; raw `a.license`; no locale/country read. | Unchanged under D6; market wording/licence label belongs to US-TPL-005. |
+| `v3ListingWorkflow.ts`, remaining snapshot/apply helpers | Validation, binding and stored snapshot operations; no locale/country formatting reads. | Unchanged. New `listingDesignMarket` in T13 routes through designMarket as the sole V3 market entry point for US-TPL-004/005. |
+| `listingBindings.ts:123–128`, `formatStatsLine` | `property.locale || null` feeds `formatRoomsForLocale` and `formatAreaForLocale`. Its type is `Pick<PropertyInfo, 'beds' \| 'baths' \| 'sqft' \| 'locale'>`, with no country. | **Not a listing record — unchanged:** legacy PropertyInfo contract, explicitly exempted by D6; do not infer a country or change legacy rendering. |
+| `listingBindings.ts`, remaining field/slot/store helpers | No other locale/country formatting reads; slotFormat processing substitutes strings. V3-active store writes are guarded. | **Not a listing record — unchanged:** legacy field/store bindings, not a ListingRecord market consumer. No edit to this file. |
+
+D7 audit: find-listing countrySelect already clears amount and resets currency using an inline map. Form `changeProperty` currently only patches country and does not set currency. T14 adds the amount-null default behavior there; numeric hint and Listing source wording stay unchanged.
 
 ---
 
 ## Verification
 
-```bash
-npm run check
-npm run test:unit
-```
+Client commands above run from `client`, matching package.json `test:unit:client` and its `client/vitest.config.ts` (`src/**/*.spec.ts[x]` includes). Backend commands run from `api` and use its existing default config. PowerShell: use the stated working directory; no bash `&&` is required.
+
+Fast backend loop (cwd `api`): `npx vitest run tests/listing/listing-workflow.spec.ts tests/ai-generation/locale.spec.ts tests/properties/properties.service.spec.ts --reporter=verbose`
+
+Fast client loop (cwd `client`): `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose`
+
+T0: documentation only; tests not run. T1–T16 results will be recorded on their respective runs. All implementation checkboxes intentionally remain unchecked.
