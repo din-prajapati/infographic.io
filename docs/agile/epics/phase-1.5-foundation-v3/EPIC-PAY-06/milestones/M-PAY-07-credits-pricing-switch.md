@@ -8,7 +8,7 @@ updated: 2026-12-09
 # M-PAY-07-credits-pricing-switch — Credits pricing switch
 
 > **Epic:** [EPIC-PAY-06](../EPIC.md)
-> **Status:** 🟢 Complete on the branch — 8/8 stories done; milestone PR not opened yet (stacked on #116)
+> **Status:** 🟢 Complete on the branch — 8/8 stories done; milestone PR #117 open (stacked on #116)
 > **Target date:** — (set when the stories are sized)
 > **Milestone branch:** `feat/pay/m-07-credits-pricing-switch` (stacked on `feat/pay/m-06-usage-ledger-fair-use`, PR #116)
 
