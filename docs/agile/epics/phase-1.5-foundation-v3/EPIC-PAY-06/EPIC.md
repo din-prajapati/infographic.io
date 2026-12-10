@@ -92,6 +92,9 @@ refunds on failure, the balance the UI shows matches the ledger, and actual marg
   is configuration (`BUSINESS_GSTIN`), shown on receipts.
 - **Watermark:** Free plan exports carry a watermark; every paid plan exports without one.
 - **Brokerage is retired.** API plans stay out of this epic (they need metered billing).
+- **API and Brokerage/Enterprise work is a future phase** (decided 2026-12-10): on hold until the six self-serve plans
+  bring in revenue. Questions parked until then, not open blockers: whether API plans include HD, and their credit and
+  quality rules.
 - No existing subscribers, so no migration or grandfathering work.
 - Pricing pages show "≈ N designs", with credits underneath.
 
