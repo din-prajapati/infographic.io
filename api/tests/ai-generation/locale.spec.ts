@@ -572,6 +572,11 @@ describe('locale/billing separation — AC8', () => {
     }
     expect(offenders, `billing leaked into output formatting: ${offenders.join(', ')}`)
       .toEqual([]);
+    // The whole locale module is already in FORMATTING_PATH. Require the new
+    // resolver to live in that scanned module so this guard covers its body too.
+    const localeSource = readFileSync(FORMATTING_PATH[0], 'utf-8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(localeSource).toMatch(/\bexport\s+function\s+designMarket\s*\(/);
   });
 
   it('formatting depends only on the locale argument, never on ambient state', () => {
@@ -596,6 +601,11 @@ describe('locale/billing separation — AC8', () => {
         ]) {
           for (const [key, value] of Object.entries(context)) vi.stubGlobal(key, value);
           expect(formatPriceForLocale(price, locale)).toBe(expected);
+          // TC-TPL-007 AC6: property country and explicit fallback alone decide
+          // the market, even when billing globals imply India or the US.
+          expect(designMarket({ property: { country: 'AE' } }, 'IN')).toBe('AE');
+          expect(designMarket({ property: { country: 'ZZ' } })).toBeNull();
+          expect(designMarket({ property: { country: 'ZZ' } }, 'IN')).toBe('IN');
         }
       } finally {
         vi.unstubAllGlobals();
