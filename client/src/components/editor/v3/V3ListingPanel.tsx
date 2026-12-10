@@ -7,6 +7,7 @@ import {
   isListingMedia,
   LISTING_COUNTRIES,
   LISTING_CURRENCIES,
+  LISTING_DEFAULT_CURRENCY,
   LISTING_AREA_UNITS,
   validateListingRecord,
   formatListingPrice,
@@ -39,6 +40,16 @@ const countries: Record<string, string> = {
   US: "United States",
   GB: "United Kingdom",
   CA: "Canada",
+  AE: "United Arab Emirates",
+  DE: "Germany",
+  FR: "France",
+  ES: "Spain",
+  IT: "Italy",
+  NL: "Netherlands",
+  IE: "Ireland",
+  PT: "Portugal",
+  BE: "Belgium",
+  AT: "Austria",
 };
 const scrollPositions = new Map<string, number>();
 // Recommended display lengths from the approved port-4180 Property/Contact reference. These are layout guidance only:
@@ -253,7 +264,12 @@ export function V3ListingPanel({
         };
     setDraft((current) => ({
       ...current,
-      property: { ...current.property, ...patch },
+      property: {
+        ...current.property, ...patch,
+        ...(key === "country" && current.property.amount === null
+          ? { currency: LISTING_DEFAULT_CURRENCY[value] }
+          : {}),
+      },
     }));
   };
   const openProperty = () => {
@@ -588,7 +604,7 @@ export function V3ListingPanel({
               ...pending.property,
               country: e.target.value,
               amount: null,
-              currency: ({ IN: "INR", US: "USD", GB: "GBP", CA: "CAD" } as Record<string, string>)[e.target.value],
+              currency: LISTING_DEFAULT_CURRENCY[e.target.value],
             },
           });
         }}
@@ -599,6 +615,7 @@ export function V3ListingPanel({
           </option>
         ))}
       </select>
+      <span className="v3-lp-help">Templates, price format and licence label follow this country.</span>
     </label>
   );
   const heading =
@@ -898,6 +915,7 @@ export function V3ListingPanel({
               <h3 className="v3-lp-form-section">Location</h3>
               <TextField id="property-address" label="Address" value={draft.property.address} recommended={RECOMMENDED_LENGTH.address} onChange={(value) => setPropertyText("address", value)} />
               {select("Country", draft.property.country, LISTING_COUNTRIES.map((code) => [code, countries[code]] as [string, string]), (value) => changeProperty("country", value))}
+              <p className="v3-lp-help">Templates, price format and licence label follow this country.</p>
               <h3 className="v3-lp-form-section">Specifications</h3>
               <div className="v3-lp-grid-3">
                 {field("Beds", "beds", "number")}
