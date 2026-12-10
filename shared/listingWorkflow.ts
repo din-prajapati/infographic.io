@@ -1,3 +1,5 @@
+import { formatPriceForLocale } from './locale';
+
 export interface ListingRecord {
   property: {
     name: string; headline: string; address: string; description: string; type: string;
@@ -130,6 +132,10 @@ export function pricingPatch(property: ListingRecord['property'], key: 'amount' 
 }
 export function formatListingPrice(property: ListingRecord['property']): string {
   if (property.amount === null || !decimal.test(property.amount)) return '';
+  if (property.currency === 'AED' || property.currency === 'EUR') {
+    const text = formatPriceForLocale(Number(property.amount), property.currency === 'AED' ? 'en-AE' : 'en-EU');
+    return `${text}${property.transaction === 'rent' ? ` / ${property.rentalPeriod}` : ''}`;
+  }
   const [integer, fraction = ''] = property.amount.split('.');
   let text: string;
   if (property.currency === 'INR' && BigInt(integer) >= 100000n) {
