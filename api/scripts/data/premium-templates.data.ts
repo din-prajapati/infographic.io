@@ -30,9 +30,7 @@
  * The seed script now imports this **statically**. If this file ever goes
  * missing the script fails to start, loudly, instead of seeding nothing.
  *
- * Thumbnails here are inline SVG data-URLs. `update-template-images.ts` swaps
- * them for real photography after seeding; that script is the second half of
- * the procedure, not an alternative to it.
+ * The data carries real `/template-assets/` paths, which the seed validates before writing.
  */
 
 export type StarterTemplateCategory =
