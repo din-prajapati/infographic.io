@@ -18,7 +18,7 @@ updated: 2026-12-10
 ## Four Pillars Pre-flight
 
 - [x] **Brain** — STORY.md filled: ACs, out-of-scope, AI Implementation Prompt
-- [x] **Muscle** — T1..T11 below, split by AC and file, with exact test commands
+- [x] **Muscle** — T1..T12 below, split by AC and file, with exact test commands; execute T12 after T10 and before T11
 - [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd)
 - [x] **Env** — [ENV.yaml](../../ENV.yaml)
 
@@ -31,9 +31,11 @@ updated: 2026-12-10
 ### Scope and constraints
 
 - Allowed files: this TASKS.md, STORY.md (Implementation Notes only, in T11), `shared/locale.ts`, and `api/tests/ai-generation/locale.spec.ts`.
+- Approved scope addition for T12 only: `api/src/modules/infographics/dto/generate-from-chat.dto.ts`, `client/src/lib/api.ts`, and existing DTO coverage in `api/tests/ai-generation/ideogram.service.spec.ts` (found during T8 planning). No new DTO spec is needed.
 - Everything lives in `shared/locale.ts`, which must have no imports. No parallel market module, I/O, ambient-state reads, `designMarket`, new timezone guesses, or resolution precedence/shape changes.
 - Leave `shared/listingWorkflow.ts`, `LISTING_COUNTRIES`, and `properties.service.ts` untouched. D3 moves AC6's properties mapping clause to US-TPL-007: AE is not yet a valid listing country, and EU cannot imply a single country.
 - Consumers remain unchanged. If an edit is needed to compile, stop and report the file, line and reason; do not edit it.
+- Exception: T12 widens only the client API locale type as explicitly approved. Do not edit AIChatBox.tsx, RightSidebar.tsx, PropertyDetailsForm.tsx or usePropertyStore.ts; the manual override cycle stays empty/en-IN/en-US by design. If a check requires such an edit, stop and report the line.
 - Keep every existing test assertion except the explicitly authorised exact LOCALES key assertion and the AED-to-SAR unknown-token examples authorised below for T3. No `.skip`, `.todo`, `.only`, or weakening of tests.
 - During tests-first tasks, run the full locale spec and record expected failures against unimplemented contracts. A test-writing task is complete when its exact assertions are written and its command has run; this does not mean the story is green. Implementation tasks may still have failures belonging to later tasks; record them explicitly. T11 requires green gates.
 
@@ -95,12 +97,14 @@ T1 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --
 
 ### Implementation
 
+T8 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose` → **46 failed | 91 passed (137)**. All 19 previously failing market/profile/helper cases now pass, including exact D6 values, all round-trips and null/unknown/inherited-key inputs. Remaining failures: **T9: 22** (seven typed resolutions, eight token mappings, three extractions, two AE price examples, one AE threshold case, one AE ambient-state case); **T10: 24** (country mapping cases). Static billing guard and all original tests pass; type checking remains T11. Helpers search only explicit profile values, avoiding inherited-key lookups. Added approved T12 planning only; no DTO/client/spec edits for T12 yet.
+
 T7 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose` → **65 failed | 72 passed (137)**. All 14 AC1 convention/area/room cases now pass, as do all 27 original tests (including the exact updated locale-key assertion) and the static billing guard. Twenty previously failing cases now pass. Remaining failures by owner: **T8: 19** (MARKETS object, six market/locale round-trips, twelve null/unknown helper cases); **T9: 22** (seven typed resolutions, eight currency-token mappings, three token extractions, two AE price examples, one AE threshold case, one AE ambient-state case); **T10: 24** (country mapping cases). AE currently renders AED2.4M/AED950 because wiring symbolSpace belongs to T9. Type assertions remain deferred to T11. Runtime trace confirmed the five named consumers directly import shared locale helpers/table; the shared module has no imports. No consumer, resolution, extraction, timezone or formatter code was edited.
 
 - [x] **T7 — AC1 × `shared/locale.ts`: add locale conventions.** Estimate: 20 min. After the regression conflict is resolved, extend LocaleId/LOCALES with en-GB, en-CA, en-AE, en-EU. Add an explicit `symbolSpace: boolean` field, false on existing locales and GB/CA/EU, true on AE; use western rooms/grouping and en-US thresholds. Keep existing IN/US outputs unchanged. EU uses exact `m²`; other area labels stay `SQ FT`. No formatting special case by locale id. T9 wires the spacing field into symbol rendering.
   - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
 
-- [ ] **T8 — AC2 × `shared/locale.ts`: export market data and locale helpers.** Estimate: 20 min. Export `MarketId = 'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'`, `PhotoSetId = 'us' | 'in' | 'eu'`, the exact MarketProfile shape and `MARKETS: Record<MarketId, MarketProfile>` from T2's table. Implement D7's marketForLocale/localeForMarket signatures with null/undefined/unknown→null. Comment that GB→eu and AE/CA→us are photo fallbacks until appropriate folders exist (gb/ae belong to US-TPL-004 AC10). No imports, I/O or ambient state.
+- [x] **T8 — AC2 × `shared/locale.ts`: export market data and locale helpers.** Estimate: 20 min. Export `MarketId = 'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'`, `PhotoSetId = 'us' | 'in' | 'eu'`, the exact MarketProfile shape and `MARKETS: Record<MarketId, MarketProfile>` from T2's table. Implement D7's marketForLocale/localeForMarket signatures with null/undefined/unknown→null. Comment that GB→eu and AE/CA→us are photo fallbacks until appropriate folders exist (gb/ae belong to US-TPL-004 AC10). No imports, I/O or ambient state.
   - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
 
 - [ ] **T9 — AC3 × `shared/locale.ts`: recognise currency tokens and apply symbol spacing.** Estimate: 25 min. Extend mappings for £/GBP, AED/د.إ, €/EUR, C$/CAD. Minimally extend extraction for C$/CA$→C$ and د.إ; preserve tested old extraction and bare $→en-US. Drive rendering from symbolSpace so AE yields exact `AED 2.4M` and `AED 950`. Preserve IN/US strings, null passthrough, resolveLocale precedence/ResolvedLocale shape and localeFromTimezone unchanged. No billing reads.
@@ -110,6 +114,9 @@ T7 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --
   - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
 
 ### Final verification and notes
+
+- [ ] **T12 — AC3/AC6 × `generate-from-chat.dto.ts` + `client/src/lib/api.ts` + existing DTO spec. Execute after T10, before T11.** Estimate: 25 min. Reviewer finding: AIChatBox.tsx:802 and legacy/RightSidebar.tsx:541 send resolveLocale's id to chat generation; after T9, known symbols yield new locales that the DTO's old en-US/en-IN enum rejects with HTTP 400, violating degrade-never-block. First extend `api/tests/ai-generation/ideogram.service.spec.ts` (existing GenerateFromChatDto validation tests found at baseline line 225) using class-validator `validate()`: each of six LocaleIds has no locale error; xx-XX still has a locale error. Then derive DTO validation and Swagger enum values from `Object.keys(LOCALES)` and type its field as LocaleId. In client/src/lib/api.ts, import LocaleId from @shared/locale and type locale?: LocaleId. Preserve unknown-string rejection and all other validation. No edits to the four prohibited consumers above. Record the finding in T11 Implementation Notes and that infographic-prompt.builder.ts already accepts any LOCALES key. Required subject: `fix(tpl): T12 chat generation accepts every market locale — US-TPL-002`.
+  - Test (from repository root, run before and after implementation): `cd api && npx vitest run tests/ai-generation/ideogram.service.spec.ts tests/ai-generation/locale.spec.ts --reporter=verbose`
 
 T11 Implementation Notes reminder: record as an observation only that formatPriceForLocale(999_999, en-US) renders "$1000K" today. This is pre-existing behaviour, unchanged in this story; do not add a regression assertion that locks it in for the new locales.
 

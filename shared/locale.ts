@@ -20,6 +20,63 @@
 
 export type LocaleId = 'en-US' | 'en-IN' | 'en-GB' | 'en-CA' | 'en-AE' | 'en-EU';
 
+export type MarketId = 'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU';
+export type PhotoSetId = 'us' | 'in' | 'eu';
+
+export interface MarketProfile {
+  id: MarketId;
+  locale: LocaleId;
+  label: string;
+  photoSet: PhotoSetId;
+  compliance: { idLabel: string; required: boolean };
+  listingWords: { sale: string; rent: string; rentPeriod: string };
+}
+
+// Photo fallbacks: GB uses eu; AE and CA use us. Only us/in/eu folders
+// exist today; gb/ae assets are tracked by US-TPL-004 AC10.
+export const MARKETS: Record<MarketId, MarketProfile> = {
+  IN: {
+    id: 'IN', locale: 'en-IN', label: 'India', photoSet: 'in',
+    compliance: { idLabel: 'RERA', required: true },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+  US: {
+    id: 'US', locale: 'en-US', label: 'United States', photoSet: 'us',
+    compliance: { idLabel: 'MLS#', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+  GB: {
+    id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'eu',
+    compliance: { idLabel: 'EPC', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'TO LET', rentPeriod: 'pcm' },
+  },
+  CA: {
+    id: 'CA', locale: 'en-CA', label: 'Canada', photoSet: 'us',
+    compliance: { idLabel: '', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+  AE: {
+    id: 'AE', locale: 'en-AE', label: 'UAE', photoSet: 'us',
+    compliance: { idLabel: 'DLD Permit', required: true },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ year' },
+  },
+  EU: {
+    id: 'EU', locale: 'en-EU', label: 'Europe', photoSet: 'eu',
+    compliance: { idLabel: '', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+};
+
+/** A missing or unknown locale never implies a market. */
+export function marketForLocale(id: LocaleId | null | undefined): MarketId | null {
+  return Object.values(MARKETS).find((market) => market.locale === id)?.id ?? null;
+}
+
+/** A missing or unknown market keeps locale resolution unresolved. */
+export function localeForMarket(id: MarketId | null | undefined): LocaleId | null {
+  return Object.values(MARKETS).find((market) => market.id === id)?.locale ?? null;
+}
+
 export interface Abbreviation {
   /** Apply when the value is >= this. */
   threshold: number;
