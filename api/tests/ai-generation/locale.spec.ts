@@ -115,6 +115,72 @@ describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
     });
 });
 
+describe('US-TPL-002 — AC3 currency recognition (TC-TPL-002-01)', () => {
+  it.each([
+    ['£750,000', 'en-GB', '£'],
+    ['AED 2,400,000', 'en-AE', 'AED'],
+    ['€450,000', 'en-EU', '€'],
+    ['C$ 899,000', 'en-CA', 'C$'],
+    ['CA$ 899,000', 'en-CA', 'C$'],
+    ['EUR 450000', 'en-EU', 'EUR'],
+    ['د.إ 2,400,000', 'en-AE', 'د.إ'],
+  ] as const)('resolves %s to %s with the exact currency token %s', (rawPriceText, id, currencyToken) => {
+    expect(resolveLocale({ rawPriceText })).toEqual({ id, currencyToken, source: 'typed-symbol' });
+  });
+
+  it.each([
+    ['£', 'en-GB'], ['GBP', 'en-GB'],
+    ['AED', 'en-AE'], ['د.إ', 'en-AE'],
+    ['€', 'en-EU'], ['EUR', 'en-EU'],
+    ['C$', 'en-CA'], ['CAD', 'en-CA'],
+    ['$', 'en-US'], ['USD', 'en-US'],
+  ] as const)('maps currency token %s to %s', (token, expected) => {
+    expect(localeFromCurrencyToken(token)).toBe(expected);
+  });
+
+  it.each([
+    ['C$ 899,000', 'C$'],
+    ['CA$ 899,000', 'C$'],
+    ['د.إ 2,400,000', 'د.إ'],
+  ])('extracts %s as %s', (raw, expected) => {
+    expect(extractCurrencyToken(raw)).toBe(expected);
+  });
+
+  it('keeps bare dollar resolution as en-US', () => {
+    expect(resolveLocale({ rawPriceText: '$899,000' })).toEqual({
+      id: 'en-US', currencyToken: '$', source: 'typed-symbol',
+    });
+  });
+});
+
+describe('US-TPL-002 — AC3 price formatting (TC-TPL-002-02)', () => {
+  it.each([
+    ['en-GB', 750_000, '£750K'],
+    ['en-AE', 2_400_000, 'AED 2.4M'],
+    ['en-EU', 450_000, '€450K'],
+    ['en-CA', 899_000, 'C$899K'],
+    ['en-GB', 950, '£950'],
+    ['en-AE', 950, 'AED 950'],
+    ['en-EU', 950, '€950'],
+    ['en-CA', 950, 'C$950'],
+  ] as const)('formats %s price %s as %s', (id, price, expected) => {
+    expect(formatPriceForLocale(price, id)).toBe(expected);
+  });
+
+  it.each([
+    ['en-GB', '£'],
+    ['en-AE', 'AED '],
+    ['en-EU', '€'],
+    ['en-CA', 'C$'],
+  ] as const)('%s uses en-US K/M threshold boundaries with prefix %s', (id, prefix) => {
+    expect(formatPriceForLocale(999, id)).toBe(`${prefix}999`);
+    expect(formatPriceForLocale(1_000, id)).toBe(`${prefix}1K`);
+    // Just below M, the K amount rounds to 1000K as it does for en-US.
+    expect(formatPriceForLocale(999_999, id)).toBe(`${prefix}1000K`);
+    expect(formatPriceForLocale(1_000_000, id)).toBe(`${prefix}1M`);
+  });
+});
+
 describe('US-TPL-002 — AC1 locale conventions', () => {
   // Contract: each exact LOCALES entry supplies its symbol, spacing, western
   // grouping, K/M thresholds and area unit; public formatters supply room text.
@@ -312,10 +378,10 @@ describe('resolveLocale — AC1', () => {
   });
 
   it('falls through to passthrough while preserving the typed token', () => {
-    const r = resolveLocale({ rawPriceText: 'AED 1,200,000', timezone: 'Asia/Dubai' });
+    const r = resolveLocale({ rawPriceText: 'SAR 1,200,000', timezone: 'Asia/Riyadh' });
     expect(r.id).toBeNull();
     expect(r.source).toBe('none');
-    expect(r.currencyToken).toBe('AED');
+    expect(r.currencyToken).toBe('SAR');
   });
 
   it('ignores an unknown override rather than trusting it', () => {
@@ -348,7 +414,7 @@ describe('extractCurrencyToken', () => {
 
   it('maps only tokens we have a table entry for', () => {
     expect(localeFromCurrencyToken('₹')).toBe('en-IN');
-    expect(localeFromCurrencyToken('AED')).toBeNull();
+    expect(localeFromCurrencyToken('SAR')).toBeNull();
     expect(localeFromTimezone('Europe/Paris')).toBeNull();
   });
 });
