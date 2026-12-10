@@ -124,6 +124,85 @@ async function change(label: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+describe("US-TPL-007 AC3 — Country controls and currency defaults", () => {
+  const expectedCountries = [
+    ["IN", "India"], ["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"],
+    ["AE", "United Arab Emirates"], ["DE", "Germany"], ["FR", "France"], ["ES", "Spain"],
+    ["IT", "Italy"], ["NL", "Netherlands"], ["IE", "Ireland"], ["PT", "Portugal"],
+    ["BE", "Belgium"], ["AT", "Austria"],
+  ];
+  const helpText = "Templates, price format and licence label follow this country.";
+  const countryControl = (label: string) => {
+    const control = host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`);
+    if (!control) throw Error(`Missing country select ${label}`);
+    return control;
+  };
+  const chooseCountry = async (label: string, country: string) => {
+    const control = countryControl(label);
+    // Select only real rendered options, so missing countries cannot silently
+    // dispatch an empty value or be hidden by a test-injected option.
+    expect([...control.options].map(option => option.value)).toContain(country);
+    await act(async () => {
+      control.value = country;
+      control.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+
+  describe.each([
+    ["Listing", "Listing country"], ["Property", "Country"],
+  ] as const)("%s screen", (section, label) => {
+    it("renders all 14 country codes and labels in the exact specified order", async () => {
+      await render(section);
+      expect([...countryControl(label).options].map(option => [option.value, option.textContent])).toEqual(expectedCountries);
+    });
+
+    it("shows the exact helper line below its Country select using existing help styling", async () => {
+      await render(section);
+      const control = countryControl(label);
+      const field = control.closest("label")!;
+      // Both an in-label help span and the form's immediately following help
+      // paragraph place the copy under this specific select.
+      const help = field.querySelector(".v3-lp-help")
+        ?? (field.nextElementSibling?.matches(".v3-lp-help") ? field.nextElementSibling : null);
+      expect(help?.textContent).toBe(helpText);
+      expect(control.compareDocumentPosition(help!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+  });
+
+  it.each([["AE", "AED"], ["DE", "EUR"]])("find-listing country %s stages currency %s and clears amount", async (country, currency) => {
+    const record = createEmptyListing();
+    fixtures.pending = record;
+    await render();
+    await chooseCountry("Listing country", country);
+    expect(fixtures.setPending).toHaveBeenLastCalledWith({
+      ...record, property: { ...record.property, country, currency, amount: null },
+    });
+  });
+
+  it.each([["AE", "AED"], ["DE", "EUR"]])("form country %s defaults an empty amount to currency %s", async (country, currency) => {
+    await render("Property");
+    await chooseCountry("Country", country);
+    expect(countryControl("Country").value).toBe(country);
+    expect(host.querySelector<HTMLSelectElement>('select[aria-label="Currency"]')?.value).toBe(currency);
+    expect(host.querySelector<HTMLInputElement>('input[aria-label="Asking price"]')?.value).toBe("");
+    expect(fixtures.setPending).not.toHaveBeenCalled();
+  });
+
+  describe.each(["AE", "DE"])("form country %s with a typed amount", country => {
+    it.each(["500000", "0"])("retains INR and amount %s when the country changes", async amount => {
+      const record = createEmptyListing();
+      record.property.amount = amount;
+      fixtures.pending = record;
+      await render("Property");
+      await chooseCountry("Country", country);
+      expect(countryControl("Country").value).toBe(country);
+      expect(host.querySelector<HTMLSelectElement>('select[aria-label="Currency"]')?.value).toBe("INR");
+      expect(host.querySelector<HTMLInputElement>('input[aria-label="Asking price"]')?.value).toBe(amount);
+      expect(fixtures.setPending).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe("Listing panel contracts", () => {
   // Contract: the initial Listing source screen presents all three real intake choices and explicitly unavailable provider lookup.
   it("offers reviewed paste, saved catalogue and manual entry", async () => {
