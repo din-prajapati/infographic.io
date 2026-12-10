@@ -55,6 +55,38 @@ describe('US-TPL-007 — AC2 design market country precedence (TC-TPL-007-01)', 
   });
 });
 
+describe('US-TPL-007 — AC4 unresolved design market (TC-TPL-007-02)', () => {
+  // D9: invalid countries cannot reach formatListingPrice through validation.
+  // Test the nullable market result here; do not index MARKETS with null or
+  // introduce registration-label/photo-set consumers in this story.
+  describe.each([
+    ['unknown country', { property: { country: 'ZZ' } }],
+    ['null listing', null],
+    ['undefined listing', undefined],
+    ['missing country', { property: {} }],
+    ['undefined country', { property: { country: undefined } }],
+    ['null country', { property: { country: null } }],
+    ['empty country', { property: { country: '' } }],
+    ['whitespace country', { property: { country: '   ' } }],
+  ] as const)('%s', (_label, listing) => {
+    it('returns the supplied IN fallback', () => {
+      expect(designMarket(listing, 'IN')).toBe('IN');
+    });
+
+    it('returns null when the fallback is omitted', () => {
+      expect(designMarket(listing)).toBeNull();
+    });
+
+    it('returns null when the fallback is explicitly undefined', () => {
+      expect(designMarket(listing, undefined)).toBeNull();
+    });
+
+    it('returns null when the fallback is explicitly null', () => {
+      expect(designMarket(listing, null)).toBeNull();
+    });
+  });
+});
+
 describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
   it('MARKETS equals all six specified profiles, including every compliance and listing word', () => {
     expect(MARKETS).toEqual({
