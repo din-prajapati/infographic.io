@@ -10,7 +10,7 @@
  *   cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 import {
@@ -23,8 +23,97 @@ import {
   formatAreaForLocale,
   formatRoomsForLocale,
   LOCALES,
+  MARKETS,
+  marketForLocale,
+  localeForMarket,
+  type LocaleId,
+  type MarketId,
+  type MarketProfile,
+  type PhotoSetId,
 } from '../../../shared/locale';
 import { buildImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
+
+describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
+  it('MARKETS equals all six specified profiles, including every compliance and listing word', () => {
+    expect(MARKETS).toEqual({
+      IN: {
+        id: 'IN', locale: 'en-IN', label: 'India', photoSet: 'in',
+        compliance: { idLabel: 'RERA', required: true },
+        listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+      },
+      US: {
+        id: 'US', locale: 'en-US', label: 'United States', photoSet: 'us',
+        compliance: { idLabel: 'MLS#', required: false },
+        listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+      },
+      GB: {
+        id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'eu',
+        compliance: { idLabel: 'EPC', required: false },
+        listingWords: { sale: 'FOR SALE', rent: 'TO LET', rentPeriod: 'pcm' },
+      },
+      CA: {
+        id: 'CA', locale: 'en-CA', label: 'Canada', photoSet: 'us',
+        compliance: { idLabel: '', required: false },
+        listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+      },
+      AE: {
+        id: 'AE', locale: 'en-AE', label: 'UAE', photoSet: 'us',
+        compliance: { idLabel: 'DLD Permit', required: true },
+        listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ year' },
+      },
+      EU: {
+        id: 'EU', locale: 'en-EU', label: 'Europe', photoSet: 'eu',
+        compliance: { idLabel: '', required: false },
+        listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+      },
+    });
+  });
+
+  it('exports the exact market, photo set, profile and nullable helper types', () => {
+    // These compile-time contracts are checked by TypeScript in the final gate.
+    expectTypeOf<MarketId>().toEqualTypeOf<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>();
+    expectTypeOf<PhotoSetId>().toEqualTypeOf<'us' | 'in' | 'eu'>();
+    expectTypeOf<MarketProfile>().toEqualTypeOf<{
+      id: MarketId;
+      locale: LocaleId;
+      label: string;
+      photoSet: PhotoSetId;
+      compliance: { idLabel: string; required: boolean };
+      listingWords: { sale: string; rent: string; rentPeriod: string };
+    }>();
+    expectTypeOf<typeof MARKETS>().toEqualTypeOf<Record<MarketId, MarketProfile>>();
+    expectTypeOf<typeof marketForLocale>().toEqualTypeOf<
+      (id: LocaleId | null | undefined) => MarketId | null
+    >();
+    expectTypeOf<typeof localeForMarket>().toEqualTypeOf<
+      (id: MarketId | null | undefined) => LocaleId | null
+    >();
+  });
+
+  it.each([
+    ['IN', 'en-IN'],
+    ['US', 'en-US'],
+    ['GB', 'en-GB'],
+    ['CA', 'en-CA'],
+    ['AE', 'en-AE'],
+    ['EU', 'en-EU'],
+  ] as const)('%s and %s map to each other and round-trip in both directions', (market, locale) => {
+    expect(marketForLocale(locale)).toBe(market);
+    expect(localeForMarket(market)).toBe(locale);
+    expect(localeForMarket(marketForLocale(locale))).toBe(locale);
+    expect(marketForLocale(localeForMarket(market))).toBe(market);
+  });
+
+  it.each([null, undefined, '', 'xx-XX', 'toString', '__proto__'])(
+    'marketForLocale(%s) returns null', (id) => {
+      expect(marketForLocale(id as LocaleId | null | undefined)).toBeNull();
+    });
+
+  it.each([null, undefined, '', 'XX', 'toString', '__proto__'])(
+    'localeForMarket(%s) returns null', (id) => {
+      expect(localeForMarket(id as MarketId | null | undefined)).toBeNull();
+    });
+});
 
 describe('US-TPL-002 — AC1 locale conventions', () => {
   // Contract: each exact LOCALES entry supplies its symbol, spacing, western

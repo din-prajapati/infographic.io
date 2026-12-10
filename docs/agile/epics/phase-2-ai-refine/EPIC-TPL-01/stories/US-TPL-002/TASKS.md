@@ -54,12 +54,14 @@ These are the only authorised existing assertion changes besides the LOCALES key
 
 ### Tests first
 
+T2 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose` → **26 failed | 35 passed (61)**. T2 adds 20 cases: 19 expected failures for absent MARKETS/helpers and one runtime-passing type-contract case (type assertions require TypeScript checking). The seven T1 failures remain expected; all 27 original tests remain unchanged and passing. Unknown runtime ids also cover `toString` and `__proto__` to ensure inherited object keys cannot invent a market.
+
 T1 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose` → **7 failed | 34 passed (41)**. All 27 existing tests pass unchanged. The seven expected new failures are four absent LOCALES entries, two absent existing-locale symbolSpace fields, and EU area returning `110 SQ FT` instead of `110 m²`; implementation belongs to T7. Four new room cases and three SQ FT cases already pass through current fallback behaviour.
 
 - [x] **T1 — AC1 × `api/tests/ai-generation/locale.spec.ts`: pin new locale conventions.** Estimate: 20 min. Assert GB/AE/EU and D2's CA symbols, symbol position/spacing, western grouping, descending en-US K/M thresholds, uppercase `SQ FT` for GB/AE/CA, and exact EU `m²`. Assert `formatAreaForLocale(110, 'en-EU') === '110 m²'`, `(1200, 'en-GB') === '1,200 SQ FT'`, and western rooms for all four, including `(3, 2, 'en-AE') === '3 BED | 2 BATH'`. Pin old locales' `symbolSpace: false`.
   - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
 
-- [ ] **T2 — AC2 × `api/tests/ai-generation/locale.spec.ts`: pin the full MarketProfile contract (TC-TPL-002-03).** Estimate: 20 min. Use one exact `toEqual` on all of MARKETS with every value in the table below; cover all six locale/market round-trips. Pin `marketForLocale(id: LocaleId | null | undefined): MarketId | null` and `localeForMarket(id: MarketId | null | undefined): LocaleId | null`, including null, undefined and runtime unknown inputs returning null (cast only for invalid runtime-input tests). Verify PhotoSetId permits only `us | in | eu` through the typed contract.
+- [x] **T2 — AC2 × `api/tests/ai-generation/locale.spec.ts`: pin the full MarketProfile contract (TC-TPL-002-03).** Estimate: 20 min. Use one exact `toEqual` on all of MARKETS with every value in the table below; cover all six locale/market round-trips. Pin `marketForLocale(id: LocaleId | null | undefined): MarketId | null` and `localeForMarket(id: MarketId | null | undefined): LocaleId | null`, including null, undefined and runtime unknown inputs returning null (cast only for invalid runtime-input tests). Verify PhotoSetId permits only `us | in | eu` through the typed contract.
   - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
 
 | id | locale | label | photoSet | compliance.idLabel | compliance.required | listingWords.sale | listingWords.rent | listingWords.rentPeriod |
