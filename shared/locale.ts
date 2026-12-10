@@ -77,6 +77,31 @@ export function localeForMarket(id: MarketId | null | undefined): LocaleId | nul
   return Object.values(MARKETS).find((market) => market.id === id)?.locale ?? null;
 }
 
+/** Map only supported property country codes; an unknown country stays unresolved. */
+export function marketForCountry(country: string | null | undefined): MarketId | null {
+  const code = country?.trim().toUpperCase();
+  switch (code) {
+    case 'IN':
+    case 'US':
+    case 'GB':
+    case 'CA':
+    case 'AE':
+      return code;
+    case 'DE':
+    case 'FR':
+    case 'ES':
+    case 'IT':
+    case 'NL':
+    case 'IE':
+    case 'PT':
+    case 'BE':
+    case 'AT':
+      return 'EU';
+    default:
+      return null;
+  }
+}
+
 export interface Abbreviation {
   /** Apply when the value is >= this. */
   threshold: number;
