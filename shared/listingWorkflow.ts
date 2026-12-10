@@ -11,8 +11,12 @@ export interface ListingRecord {
 }
 export interface SavedProperty { id: string; version: number; record: ListingRecord; createdAt: string; updatedAt: string; organizationId?: string }
 export interface ListingProfile { version: number; record: Pick<ListingRecord, 'agent' | 'brand'>; updatedAt?: string }
-export const LISTING_COUNTRIES = ['IN', 'US', 'GB', 'CA'] as const;
-export const LISTING_CURRENCIES = ['INR', 'USD', 'GBP', 'CAD'] as const;
+export const LISTING_COUNTRIES = ['IN', 'US', 'GB', 'CA', 'AE', 'DE', 'FR', 'ES', 'IT', 'NL', 'IE', 'PT', 'BE', 'AT'] as const;
+export const LISTING_CURRENCIES = ['INR', 'USD', 'GBP', 'CAD', 'AED', 'EUR'] as const;
+export const LISTING_DEFAULT_CURRENCY: Readonly<Record<string, string>> = {
+  IN: 'INR', US: 'USD', GB: 'GBP', CA: 'CAD', AE: 'AED',
+  DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', IE: 'EUR', PT: 'EUR', BE: 'EUR', AT: 'EUR',
+};
 export const LISTING_AREA_UNITS = ['sq ft', 'sq m', 'acres'] as const;
 export const LISTING_MAX_BYTES = 10 * 1024 * 1024;
 export const LISTING_MAX_MEDIA_BYTES = 2 * 1024 * 1024;
@@ -85,13 +89,12 @@ export function assertListingRecord(value: unknown): asserts value is ListingRec
 }
 export interface ParsedListingPrice { amount: string; currency: string; transaction?: 'rent'; rentalPeriod?: ListingRecord['property']['rentalPeriod'] }
 export function parseListingPrice(raw: string, country?: string): ParsedListingPrice | null {
-  const match = raw.trim().match(/^(₹|£|CA\$|C\$|US\$|INR|USD|GBP|CAD|Rs\.?|\$)?\s*(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|lakhs?|lacs?|million|m|k)?\s*(?:(?:\/|per\s+)\s*(months?|weeks?|years?|days?))?$/i);
+  const match = raw.trim().match(/^(₹|£|CA\$|C\$|US\$|INR|USD|GBP|CAD|AED|د\.إ|€|EUR|Rs\.?|\$)?\s*(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|lakhs?|lacs?|million|m|k)?\s*(?:(?:\/|per\s+)\s*(months?|weeks?|years?|days?))?$/i);
   if (!match) return null;
   const [, token, rawAmount, scale, period] = match;
   if (rawAmount.includes(',') && !/^(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?$/.test(rawAmount)) return null;
-  const defaultCurrency: Record<string, string> = { IN: 'INR', US: 'USD', GB: 'GBP', CA: 'CAD' };
-  const currencies: Record<string, string> = { '₹': 'INR', INR: 'INR', RS: 'INR', 'RS.': 'INR', '£': 'GBP', GBP: 'GBP', 'US$': 'USD', USD: 'USD', 'CA$': 'CAD', 'C$': 'CAD', CAD: 'CAD' };
-  const currency = token === '$' ? (country === 'US' ? 'USD' : country === 'CA' ? 'CAD' : undefined) : token ? currencies[token.toUpperCase()] : defaultCurrency[country ?? ''];
+  const currencies: Record<string, string> = { '₹': 'INR', INR: 'INR', RS: 'INR', 'RS.': 'INR', '£': 'GBP', GBP: 'GBP', 'US$': 'USD', USD: 'USD', 'CA$': 'CAD', 'C$': 'CAD', CAD: 'CAD', AED: 'AED', 'د.إ': 'AED', '€': 'EUR', EUR: 'EUR' };
+  const currency = token === '$' ? (country === 'US' ? 'USD' : country === 'CA' ? 'CAD' : undefined) : token ? currencies[token.toUpperCase()] : LISTING_DEFAULT_CURRENCY[country ?? ''];
   if (!currency) return null;
   const power = scale ? /^cr/i.test(scale) ? 7 : /^(lakh|lac)/i.test(scale) ? 5 : /^(m|million)$/i.test(scale) ? 6 : 3 : 0;
   const [integer, fraction = ''] = rawAmount.replace(/,/g, '').split('.');
@@ -109,7 +112,7 @@ export function pricingPatch(property: ListingRecord['property'], key: 'amount' 
   }
   if (key === 'price') {
     if (!value.trim()) return { amount: null };
-    const parsed = parseListingPrice(/^(?:₹|£|CA\$|C\$|US\$|INR|USD|GBP|CAD|Rs\.?|\$)/i.test(value.trim()) ? value : `${property.currency} ${value}`, property.country);
+    const parsed = parseListingPrice(/^(?:₹|£|CA\$|C\$|US\$|INR|USD|GBP|CAD|AED|د\.إ|€|EUR|Rs\.?|\$)/i.test(value.trim()) ? value : `${property.currency} ${value}`, property.country);
     if (!parsed) throw new Error('property.amount: enter a valid price with currency');
     return parsed;
   }
@@ -205,7 +208,7 @@ export function reviewListingText(source: string, baseline: ListingRecord): List
         add('property.area', amount, m[0]);
         add('property.areaUnit', /acre/i.test(m[2]) ? 'acres' : /sqm|m²|sq\.?\s*m/i.test(m[2]) ? 'sq m' : 'sq ft', m[0]);
       });
-      matches(/(?:₹|£|CA\$|C\$|US\$|INR\s*|USD\s*|GBP\s*|CAD\s*|Rs\.?\s*|\$)\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr|lakhs?|lacs?|million|m|k)?(?:\s*(?:\/|per\s+)\s*(?:months?|weeks?|years?|days?))?/gi, m => {
+      matches(/(?:₹|£|CA\$|C\$|US\$|INR\s*|USD\s*|GBP\s*|CAD\s*|AED\s*|د\.إ|€|EUR\s*|Rs\.?\s*|\$)\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr|lakhs?|lacs?|million|m|k)?(?:\s*(?:\/|per\s+)\s*(?:months?|weeks?|years?|days?))?/gi, m => {
         const parsed = parseListingPrice(m[0], baseline.property.country);
         if (!parsed) return;
         add('property.amount', parsed.amount, m[0]); add('property.currency', parsed.currency, m[0]);
@@ -214,7 +217,7 @@ export function reviewListingText(source: string, baseline: ListingRecord): List
       });
       // Unlabeled "80 Lakh" / "2 Cr" without a currency sign. Indian scale words always mean INR; amounts that carry
       // a sign are handled by the pattern above, so they are excluded here to avoid duplicate rows.
-      matches(/(?<!(?:₹|\$|£|Rs\.?|INR|USD|GBP|CAD)\s*)(?<![\d.,])\b\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr|lakhs?|lacs?)\b/gi, m => {
+      matches(/(?<!(?:₹|\$|£|Rs\.?|INR|USD|GBP|CAD|AED|د\.إ|€|EUR)\s*)(?<![\d.,])\b\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr|lakhs?|lacs?)\b/gi, m => {
         const parsed = parseListingPrice(`INR ${m[0]}`, baseline.property.country);
         if (!parsed) return;
         add('property.amount', parsed.amount, m[0]); add('property.currency', parsed.currency, m[0]);
