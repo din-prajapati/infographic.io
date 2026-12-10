@@ -327,6 +327,14 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 
 ## Implementation Update (log)
 
+### 2026-12-10 — hotfix: the missing database migration
+- M-PAY-06 and M-PAY-07 changed `schema.prisma` without a migration file, assuming deploy runs `prisma db push`.
+  It runs `prisma migrate deploy` (Railway `preDeployCommand: npm run db:deploy`), so staging got the code but not the
+  `UsageLedger` / `CreditEntry` tables, the STARTER value or the GST columns — the credit check before every AI
+  design would fail there. Migration `20261210000000_credits_and_usage_ledger` adds them (additive, re-runnable);
+  verified locally with `prisma migrate deploy` on Postgres 16 — every migration applies, no drift from the schema,
+  a second run changes nothing.
+
 ### 2026-12-10 — M-PAY-06 and M-PAY-07 merged to `main`
 - **M-PAY-06** (usage ledger, quality tiers, fair use, cost monitoring) merged in [#116](https://github.com/din-prajapati/infographic.io/pull/116); **M-PAY-07** (credits, plans
   v2, charging, HD by plan, GST checkout, pricing page v2, watermark) merged in [#117](https://github.com/din-prajapati/infographic.io/pull/117), both by rebase-and-merge.
