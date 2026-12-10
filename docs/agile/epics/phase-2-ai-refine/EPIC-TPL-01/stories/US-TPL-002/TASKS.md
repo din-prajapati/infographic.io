@@ -34,21 +34,29 @@ updated: 2026-12-10
 - Everything lives in `shared/locale.ts`, which must have no imports. No parallel market module, I/O, ambient-state reads, `designMarket`, new timezone guesses, or resolution precedence/shape changes.
 - Leave `shared/listingWorkflow.ts`, `LISTING_COUNTRIES`, and `properties.service.ts` untouched. D3 moves AC6's properties mapping clause to US-TPL-007: AE is not yet a valid listing country, and EU cannot imply a single country.
 - Consumers remain unchanged. If an edit is needed to compile, stop and report the file, line and reason; do not edit it.
-- Keep every existing test assertion except the explicitly authorised exact LOCALES key assertion. No `.skip`, `.todo`, `.only`, or weakening of tests.
+- Keep every existing test assertion except the explicitly authorised exact LOCALES key assertion and the AED-to-SAR unknown-token examples authorised below for T3. No `.skip`, `.todo`, `.only`, or weakening of tests.
 - During tests-first tasks, run the full locale spec and record expected failures against unimplemented contracts. A test-writing task is complete when its exact assertions are written and its command has run; this does not mean the story is green. Implementation tasks may still have failures belonging to later tasks; record them explicitly. T11 requires green gates.
 
-### Regression conflict found during T0
+### Regression conflict found during T0 — resolved
 
 The brief requires both AED recognition and unchanged existing assertions. In the existing locale spec:
 
 - Lines 182–185 resolve `AED 1,200,000` with `Asia/Dubai`, then require `id === null` and `source === 'none'`.
 - Line 218 requires `localeFromCurrencyToken('AED')` to be null.
 
-These contradict AC3's required `en-AE` / `typed-symbol` result. The permitted LOCALES key change alone cannot make the full suite green. Do not silently change these assertions or special-case their inputs. This conflict needs an owner decision before implementation; T0 only records it. Line numbers refer to the untouched baseline and will shift as tests are added.
+Resolved by reviewer decision supplied by the owner on 2026-12-10: AC3 makes AED known, so preserve both tests' unknown-token intent using SAR. In T3 only:
+
+- Keep `falls through to passthrough while preserving the typed token` and its three assertions; use `{ rawPriceText: 'SAR 1,200,000', timezone: 'Asia/Riyadh' }`, expecting null id, source `none`, and currencyToken `SAR`.
+- In `maps only tokens we have a table entry for`, replace only `localeFromCurrencyToken('AED')` with `localeFromCurrencyToken('SAR')`, still expecting null. Keep the other two lines unchanged.
+- Leave `extractCurrencyToken('AED 1,200,000')` → `AED` in `reads alphabetic codes and Rs.` unchanged.
+
+These are the only authorised existing assertion changes besides the LOCALES key assertion. List the SAR edits in T3's final NOTES and record this decision in STORY.md Implementation Notes in T11. No test edits for this resolution are made in T1. Baseline line numbers above will shift as tests are added.
 
 ### Tests first
 
-- [ ] **T1 — AC1 × `api/tests/ai-generation/locale.spec.ts`: pin new locale conventions.** Estimate: 20 min. Assert GB/AE/EU and D2's CA symbols, symbol position/spacing, western grouping, descending en-US K/M thresholds, uppercase `SQ FT` for GB/AE/CA, and exact EU `m²`. Assert `formatAreaForLocale(110, 'en-EU') === '110 m²'`, `(1200, 'en-GB') === '1,200 SQ FT'`, and western rooms for all four, including `(3, 2, 'en-AE') === '3 BED | 2 BATH'`. Pin old locales' `symbolSpace: false`.
+T1 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose` → **7 failed | 34 passed (41)**. All 27 existing tests pass unchanged. The seven expected new failures are four absent LOCALES entries, two absent existing-locale symbolSpace fields, and EU area returning `110 SQ FT` instead of `110 m²`; implementation belongs to T7. Four new room cases and three SQ FT cases already pass through current fallback behaviour.
+
+- [x] **T1 — AC1 × `api/tests/ai-generation/locale.spec.ts`: pin new locale conventions.** Estimate: 20 min. Assert GB/AE/EU and D2's CA symbols, symbol position/spacing, western grouping, descending en-US K/M thresholds, uppercase `SQ FT` for GB/AE/CA, and exact EU `m²`. Assert `formatAreaForLocale(110, 'en-EU') === '110 m²'`, `(1200, 'en-GB') === '1,200 SQ FT'`, and western rooms for all four, including `(3, 2, 'en-AE') === '3 BED | 2 BATH'`. Pin old locales' `symbolSpace: false`.
   - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
 
 - [ ] **T2 — AC2 × `api/tests/ai-generation/locale.spec.ts`: pin the full MarketProfile contract (TC-TPL-002-03).** Estimate: 20 min. Use one exact `toEqual` on all of MARKETS with every value in the table below; cover all six locale/market round-trips. Pin `marketForLocale(id: LocaleId | null | undefined): MarketId | null` and `localeForMarket(id: MarketId | null | undefined): LocaleId | null`, including null, undefined and runtime unknown inputs returning null (cast only for invalid runtime-input tests). Verify PhotoSetId permits only `us | in | eu` through the typed contract.

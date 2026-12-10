@@ -26,6 +26,50 @@ import {
 } from '../../../shared/locale';
 import { buildImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
 
+describe('US-TPL-002 — AC1 locale conventions', () => {
+  // Contract: each exact LOCALES entry supplies its symbol, spacing, western
+  // grouping, K/M thresholds and area unit; public formatters supply room text.
+  it.each([
+    ['en-GB', '£', false, 'SQ FT'],
+    ['en-CA', 'C$', false, 'SQ FT'],
+    ['en-AE', 'AED', true, 'SQ FT'],
+    ['en-EU', '€', false, 'm²'],
+  ] as const)('%s has the specified symbol, spacing, grouping, thresholds and area unit',
+    (id, currencySymbol, symbolSpace, areaUnit) => {
+      expect(LOCALES[id]).toEqual({
+        currencySymbol,
+        symbolPosition: 'before',
+        symbolSpace,
+        abbreviations: [
+          { threshold: 1_000_000, suffix: 'M' },
+          { threshold: 1_000, suffix: 'K' },
+        ],
+        digitGrouping: 'western',
+        areaUnit,
+        formatRooms: expect.any(Function),
+      });
+    });
+
+  it.each(['en-US', 'en-IN'] as const)('%s explicitly keeps symbolSpace false', (id) => {
+    expect(LOCALES[id].symbolSpace).toBe(false);
+  });
+
+  it.each([
+    ['en-GB', 1200, '1,200 SQ FT'],
+    ['en-CA', 1200, '1,200 SQ FT'],
+    ['en-AE', 1200, '1,200 SQ FT'],
+    ['en-EU', 110, '110 m²'],
+  ] as const)('%s formats area %s as %s', (id, area, expected) => {
+    expect(formatAreaForLocale(area, id)).toBe(expected);
+  });
+
+  it.each(['en-GB', 'en-CA', 'en-AE', 'en-EU'] as const)(
+    '%s formats western rooms as 3 BED and 3 BED | 2 BATH', (id) => {
+      expect(formatRoomsForLocale(3, undefined, id)).toBe('3 BED');
+      expect(formatRoomsForLocale(3, 2, id)).toBe('3 BED | 2 BATH');
+    });
+});
+
 // ---------------------------------------------------------------------------
 // AC2 — en-IN formatting (TC-GEN-003-01, -02)
 // ---------------------------------------------------------------------------
