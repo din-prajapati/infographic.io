@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEmptyListing } from '@shared/listingWorkflow';
+import { createEmptyListing, type ListingRecord } from '@shared/listingWorkflow';
 import { applyListingSnapshot, createListingSnapshot, listingDesignMarket, listingRefreshOnReopen, resolveSlot, validateListingSnapshot } from '../v3ListingWorkflow';
 import type { CanvasElement } from '../canvasTypes';
 
@@ -32,6 +32,60 @@ describe('US-TPL-007 AC2 — V3 listing design market', () => {
     } finally {
       resolvedOptions.mockRestore();
     }
+  });
+});
+
+describe('US-TPL-007 AC4 — unresolved V3 listing market', () => {
+  const baseline = createEmptyListing();
+  // Deliberately bypass validation for D9: ZZ is not a supported saved listing.
+  const unmapped = { ...baseline, property: { ...baseline.property, country: 'ZZ' } } as ListingRecord;
+
+  it.each([
+    ['Asia/Kolkata', 'IN'],
+    ['Antarctica/Troll', null],
+  ] as const)('resolves an unmapped country with explicit timezone %s to %s without reading the browser', (timezone, expected) => {
+    const dateTimeFormat = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
+      throw new Error('Browser timezone must not be read for an explicit argument');
+    });
+    try {
+      expect(listingDesignMarket(unmapped, timezone)).toBe(expected);
+      expect(dateTimeFormat).not.toHaveBeenCalled();
+    } finally {
+      dateTimeFormat.mockRestore();
+    }
+  });
+
+  it('returns null for an unmapped country when the omitted timezone resolves to Antarctica/Troll', () => {
+    const browserOptions = new Intl.DateTimeFormat().resolvedOptions();
+    const resolvedOptions = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...browserOptions, timeZone: 'Antarctica/Troll' });
+    try {
+      expect(listingDesignMarket(unmapped)).toBeNull();
+      expect(resolvedOptions).toHaveBeenCalledTimes(1);
+    } finally {
+      resolvedOptions.mockRestore();
+    }
+  });
+
+  describe.each(['constructor', 'resolvedOptions'] as const)('browser timezone %s throws', failure => {
+    it.each([
+      ['ZZ', null],
+      ['DE', 'EU'],
+    ] as const)('returns %s country market %s with no timezone fallback', (country, expected) => {
+      const record = { ...unmapped, property: { ...unmapped.property, country } };
+      const browserRead = failure === 'constructor'
+        ? vi.spyOn(Intl, 'DateTimeFormat')
+        : vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+      browserRead.mockImplementation(() => { throw new Error('Browser timezone unavailable'); });
+      try {
+        expect(listingDesignMarket(record)).toBe(expected);
+        // Unknown-country resolution must actually exercise the failed read;
+        // known countries may already resolve before consulting the timezone.
+        if (country === 'ZZ') expect(browserRead).toHaveBeenCalledTimes(1);
+      } finally {
+        browserRead.mockRestore();
+      }
+    });
   });
 });
 
