@@ -228,7 +228,7 @@ M-PAY-06 scope. Moving Standard to V4 Turbo (~₹16) would restore ~85% at full 
 | 3 | [US-PAY-127](stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | — | M-PAY-07 | M | US-PAY-126 | ✅ | — |
 | 4 | [US-PAY-129](stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | — | M-PAY-07 | S | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | 🔲 | — |
+| 4 | [US-PAY-131](stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | — | M-PAY-07 | S | US-PAY-125, 130 | ✅ | — |
 
 ## Story Dependency DAG
 
@@ -323,6 +323,14 @@ For environment variables see [ENV.yaml](./ENV.yaml).
 ---
 
 ## Implementation Update (log)
+
+### 2026-12-10 — US-PAY-131 done (squash-merged from `feat/pay/us-pay-131-pricing-page`)
+- **Story:** the pricing page shows Free, Starter, Solo, Pro, Team, Agency (Brokerage gone) with price "+18% GST",
+  credits and "≈ N designs", seats (Team / Agency "seats + shared pool"), free AI actions a day, quality tiers (Ultra
+  hidden while off), watermark-free export and the make-editable cost — all from one `planCardFacts()` that the
+  comparison table also reads. "Launch pricing" label and terms line; FAQ answers in credits; annual toggle only
+  when the server enables it.
+- **Gates:** typecheck; 1,562 backend + 1,550 client unit tests; pricing-v2 e2e 7/7 (375 / 1440 px, light and dark).
 
 ### 2026-12-09 — US-PAY-130 done (squash-merged from `feat/pay/us-pay-130-annual-gst`)
 - **Story:** checkout for Starter / Solo / Pro / Team / Agency reads only the v2 Razorpay plan ids

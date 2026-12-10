@@ -7,7 +7,7 @@ updated: 2026-12-09
 
 # Story Card — US-PAY-131
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-10)
 > **Feature:** — (feature level not used in this epic)
 > **Epic:** [EPIC-PAY-06](../../EPIC.md)
 > **Milestone:** [M-PAY-07-credits-pricing-switch](../../milestones/M-PAY-07-credits-pricing-switch.md)
@@ -29,11 +29,11 @@ updated: 2026-12-09
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** `client/src/pages/PricingPage.tsx` shows Free, Starter, Solo, Pro, Team, Agency with price, "+18% GST", credits and "≈ N designs", seats, free AI actions a day, quality tiers and watermark-free export; Brokerage is gone.
-- [ ] **AC2 [happy-path]:** A "Launch pricing" label and the terms line ("Models and credit costs may change with 30 days' notice; credits already granted for a month are kept; we use third-party AI models") are shown.
-- [ ] **AC3 [happy-path]:** The monthly / annual toggle is shown only when the server reports annual plans enabled; annual prices come from `PLAN_CONFIG`, never computed.
-- [ ] **AC4 [happy-path]:** Team and Agency are labelled "seats + shared pool"; Ultra is not shown while it is off.
-- [ ] **AC5 [null-input]:** The page renders at 375px and 1440px in light and dark without overflow (Gate 2).
+- [x] **AC1 [happy-path]:** `client/src/pages/PricingPage.tsx` shows Free, Starter, Solo, Pro, Team, Agency with price, "+18% GST", credits and "≈ N designs", seats, free AI actions a day, quality tiers and watermark-free export; Brokerage is gone.
+- [x] **AC2 [happy-path]:** A "Launch pricing" label and the terms line ("Models and credit costs may change with 30 days' notice; credits already granted for a month are kept; we use third-party AI models") are shown.
+- [x] **AC3 [happy-path]:** The monthly / annual toggle is shown only when the server reports annual plans enabled; annual prices come from `PLAN_CONFIG`, never computed.
+- [x] **AC4 [happy-path]:** Team and Agency are labelled "seats + shared pool"; Ultra is not shown while it is off.
+- [x] **AC5 [null-input]:** The page renders at 375px and 1440px in light and dark without overflow (Gate 2).
 
 ---
 
@@ -82,20 +82,20 @@ Rules:
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-PAY-131-01 | Unit (client) | P0 | six plans render with credits, ≈ designs and +18% GST; no Brokerage | 🔲 | |
-| TC-PAY-131-02 | Unit (client) | P1 | annual toggle hidden when disabled | 🔲 | |
-| TC-PAY-131-03 | Manual | P1 | 375 / 1440 px, light and dark | 🔲 | |
+| TC-PAY-131-01 | Unit (client) | P0 | six plans render with credits, ≈ designs and +18% GST; no Brokerage | ✅ | pass |
+| TC-PAY-131-02 | Unit (client) | P1 | annual toggle hidden when disabled | ✅ | pass |
+| TC-PAY-131-03 | Manual → E2E | P1 | 375 / 1440 px, light and dark | ✅ | automated in pricing-v2.spec.ts (no overflow; screenshots reviewed) |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅
-- [ ] All test cases run and recorded
-- [ ] Gate 1 passes
-- [ ] Gates 2/3/4 pass where they apply
-- [ ] [TASKS.md](./TASKS.md) task list fully checked
-- [ ] STORY.md status updated to ✅ Done
+- [x] All ACs checked ✅
+- [x] All test cases run and recorded
+- [x] Gate 1 passes
+- [x] Gates 2/3/4 pass where they apply (Gate 2: pricing-v2 e2e at 375 / 1440 px, light and dark)
+- [x] [TASKS.md](./TASKS.md) task list fully checked
+- [x] STORY.md status updated to ✅ Done
 
 ---
 

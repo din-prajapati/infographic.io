@@ -54,7 +54,7 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 | 3 | [US-PAY-127](../stories/US-PAY-127/STORY.md) | Charge on success, refund on failure for every paid action | M | US-PAY-126 | ✅ | — |
 | 3 | [US-PAY-128](../stories/US-PAY-128/STORY.md) | Tier credit costs and server-side plan checks with HD trials | M | US-PAY-126 | ✅ | — |
 | 4 | [US-PAY-129](../stories/US-PAY-129/STORY.md) | Credits in the UI — "N credits left · ≈ M designs", out of credits | S | US-PAY-126 | ✅ | — |
-| 4 | [US-PAY-131](../stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | S | US-PAY-125, US-PAY-130 | 🔲 | — |
+| 4 | [US-PAY-131](../stories/US-PAY-131/STORY.md) | Pricing page v2 — six plans, ≈ N designs, +18% GST, launch pricing | S | US-PAY-125, US-PAY-130 | ✅ | — |
 
 > **Decided with the split (2026-12-09):** one credit pool per organization (Team / Agency seats share it) in a new
 > append-only `CreditEntry` table — the usage ledger stays the record of provider cost; Standard and HD launch, Ultra
