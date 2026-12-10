@@ -222,6 +222,29 @@ describe('IdeogramService', () => {
 // A bare @IsString() allows '../../etc/passwd' to read arbitrary files.
 // This validates that the @Matches() guard blocks traversal at the boundary.
 // ────────────────────────────────────────────────────────────────────────────
+describe('GenerateFromChatDto — market locales (US-TPL-002 AC3/AC6)', () => {
+  it.each(['en-US', 'en-IN', 'en-GB', 'en-CA', 'en-AE', 'en-EU'])(
+    'accepts %s without a locale validation error', async (locale) => {
+      const dto = plainToInstance(GenerateFromChatDto, {
+        prompt: '3 bedroom home for sale',
+        locale,
+      });
+      const errors = await validate(dto);
+      expect(errors.filter(error => error.property === 'locale')).toEqual([]);
+    });
+
+  it('still rejects xx-XX with an isEnum error on locale', async () => {
+    const dto = plainToInstance(GenerateFromChatDto, {
+      prompt: '3 bedroom home for sale',
+      locale: 'xx-XX',
+    });
+    const errors = await validate(dto);
+    const localeErrors = errors.filter(error => error.property === 'locale');
+    expect(localeErrors).toHaveLength(1);
+    expect(localeErrors[0].constraints).toHaveProperty('isEnum');
+  });
+});
+
 describe('GenerateFromChatDto — photoReference path-traversal guard (AC5)', () => {
   it('TC-AI-031-04: rejects a path-traversal string (../../etc/passwd)', async () => {
     const dto = plainToInstance(GenerateFromChatDto, {
