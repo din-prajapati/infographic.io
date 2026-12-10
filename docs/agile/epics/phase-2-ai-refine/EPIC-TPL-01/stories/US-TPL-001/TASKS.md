@@ -34,7 +34,7 @@ updated: 2026-12-08
 - [x] T5 — AC1/AC3/AC4 × `api/scripts/seed-premium-templates.ts`: validate before DATABASE_URL/Prisma calls; use shared fields on create/refresh; preserve scope/version/proven/user designs and update one-step instructions (20m). Test: `cd api && npx vitest run tests/templates tests/canvas --reporter=verbose`.
 - [x] T6 — AC5 × `api/scripts/update-template-images.ts`: delete obsolete second script (5m). Test: `cd api && npx vitest run tests/templates tests/canvas --reporter=verbose` plus `git diff --check`.
 - [x] T7 — AC5 × `docs/agile/runbooks/production-promotion.md`: change step 6 only to seed refresh preview then refresh (5m). Test: `git diff --check`; inspect step 6 diff for the two commands.
-- [ ] T8 — AC1/AC2/AC3 × `STORY.md` Implementation Notes only: record approved data/validator module deviations, chosen Market Report thumbnail and verification evidence (15m plus Gate 1 runtime). Test: `npm run test:unit` then `npm run check`.
+- [x] T8 — AC1/AC2/AC3 × `STORY.md` Implementation Notes only: record approved data/validator module deviations, chosen Market Report thumbnail and verification evidence (15m plus Gate 1 runtime). Test: `npm run test:unit` then `npm run check`.
 
 Task status updates accompany each task commit. No database seed, .env creation, branch changes, push or story/AC status updates are authorized.
 
