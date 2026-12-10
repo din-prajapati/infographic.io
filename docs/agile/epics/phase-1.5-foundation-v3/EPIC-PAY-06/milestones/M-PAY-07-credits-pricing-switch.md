@@ -83,6 +83,8 @@ pricing", reviewed once at week 6 against M-PAY-06's ledger.
 - **Builds on M-PAY-06** (PR #116, in review): the ledger, quality tiers and fair use. This branch is stacked on it.
 - **Owner tasks:** create the new Razorpay Plan objects (Plan prices are immutable) and add their ids to env; confirm GST
   registration before GST is charged.
+- **API / Brokerage plans are a future phase** (2026-12-10): no HD or credit decisions for them here.
+- **Price review:** re-check launch prices around week 6 from the cost dashboard (`GET /usage/costs`).
 - **Spike US-PAY-124** decides Ultra's model (and whether Standard can move off V4 Default). Until then HD and Ultra
   both render on V4 Quality.
 - No existing subscribers, so no migration or grandfathering.
