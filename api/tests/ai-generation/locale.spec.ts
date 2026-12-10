@@ -27,12 +27,33 @@ import {
   marketForLocale,
   localeForMarket,
   marketForCountry,
+  designMarket,
   type LocaleId,
   type MarketId,
   type MarketProfile,
   type PhotoSetId,
 } from '../../../shared/locale';
 import { buildImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
+
+describe('US-TPL-007 — AC2 design market country precedence (TC-TPL-007-01)', () => {
+  it.each([
+    ['AE', 'AE'],
+    ['de', 'EU'],
+    [' FR ', 'EU'],
+    ['GB', 'GB'],
+  ] as const)('designMarket uses property country %s to return %s over the IN fallback', (country, expected) => {
+    expect(designMarket({ property: { country } }, 'IN')).toBe(expected);
+  });
+
+  it('exports designMarket with the exact nullable-listing and optional-fallback signature', () => {
+    expect(typeof designMarket).toBe('function');
+    // Like the existing expectTypeOf contracts below, this needs a separate
+    // TypeScript check; a plain Vitest run verifies the runtime assertions only.
+    expectTypeOf<typeof designMarket>().toEqualTypeOf<
+      (listing: { property: { country?: string | null } } | null | undefined, fallback?: MarketId | null) => MarketId | null
+    >();
+  });
+});
 
 describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
   it('MARKETS equals all six specified profiles, including every compliance and listing word', () => {
