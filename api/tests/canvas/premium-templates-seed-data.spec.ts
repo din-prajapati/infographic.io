@@ -62,7 +62,8 @@ describe('BL-25 — premium template seed data', () => {
     expect(tpl.category).toBeTruthy();
     expect(tpl.badge).toBeTruthy();
     expect(tpl.description).toBeTruthy();
-    expect(tpl.image).toMatch(/^data:image\/svg\+xml/);
+    expect(tpl.image).toMatch(/^\/template-assets\//);
+    expect(tpl.image).not.toMatch(/^data:/);
 
     expect(tpl.canvasData.canvasWidth).toBeGreaterThan(0);
     expect(tpl.canvasData.canvasHeight).toBeGreaterThan(0);
