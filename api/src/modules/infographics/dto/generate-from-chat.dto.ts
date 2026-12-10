@@ -1,6 +1,7 @@
 import { IsString, IsOptional, IsEnum, IsIn, IsNumber, Min, Max, IsArray, ValidateNested, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 import { QUALITY_TIERS, type QualityTier } from '@shared/quality';
+import { LOCALES, type LocaleId } from '@shared/locale';
 
 class AgentDto {
   @IsString()
@@ -143,11 +144,11 @@ export class GenerateFromChatDto {
       'Resolved client-side because the currency symbol the user typed does not survive extraction. ' +
       'Omit for passthrough. Unrelated to billing currency.',
     required: false,
-    enum: ['en-US', 'en-IN'],
+    enum: Object.keys(LOCALES),
   })
-  @IsEnum(['en-US', 'en-IN'])
+  @IsEnum(Object.keys(LOCALES))
   @IsOptional()
-  locale?: 'en-US' | 'en-IN';
+  locale?: LocaleId;
 
   @ApiProperty({
     example: 'AED',

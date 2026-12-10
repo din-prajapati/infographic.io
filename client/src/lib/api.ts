@@ -1,4 +1,5 @@
 import type { PrintedListing } from './listingBindings';
+import type { LocaleId } from '@shared/locale';
 import { apiRequest } from './queryClient';
 import type { RegisterInput, LoginInput, GenerateInfographicInput, AuthResponse, Template, Infographic, PlanTier } from '@shared/schema';
 import type { DesignMetadata } from './storage';
@@ -112,7 +113,7 @@ export interface GenerateFromChatInput {
    * server-side because the currency symbol the user typed is destroyed by extraction.
    * Omit for passthrough. Nothing to do with billing currency.
    */
-  locale?: 'en-US' | 'en-IN';
+  locale?: LocaleId;
   /** The currency token the user typed, echoed verbatim when `locale` is unresolved. */
   currencyToken?: string;
   // US-EDIT-009 removed `renderMode` from this request. Generation is always
