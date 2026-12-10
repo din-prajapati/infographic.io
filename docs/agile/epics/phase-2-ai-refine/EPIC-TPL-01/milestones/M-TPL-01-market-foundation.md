@@ -9,7 +9,7 @@ updated: 2026-12-09
 
 > **Epic:** [EPIC-TPL-01](../EPIC.md)
 > **Feature:** F-TPL-01, F-TPL-02, F-TPL-03
-> **Status:** 🔲 Not Started
+> **Status:** 🚧 In Progress — 2/4 stories done (2026-12-10)
 > **Target date:** TBD
 
 ---
@@ -24,8 +24,8 @@ One seed command produces curated templates with real photos; a design's photos 
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-TPL-001](../stories/US-TPL-001/STORY.md) | Seed curated templates with real photos in one step | S | — | 🔲 | — |
-| 1 | [US-TPL-002](../stories/US-TPL-002/STORY.md) | MarketProfile in `shared/locale.ts` — IN, US, GB, CA, AE, EU | M | — | 🔲 | — |
+| 1 | [US-TPL-001](../stories/US-TPL-001/STORY.md) | Seed curated templates with real photos in one step | S | — | ✅ | — |
+| 1 | [US-TPL-002](../stories/US-TPL-002/STORY.md) | MarketProfile in `shared/locale.ts` — IN, US, GB, CA, AE, EU | M | — | ✅ | — |
 | 2 | [US-TPL-007](../stories/US-TPL-007/STORY.md) | The listing's property country sets the design's market | S | US-TPL-002 | 🔲 | — |
 | 3 | [US-TPL-004](../stories/US-TPL-004/STORY.md) | Regional photo sets and country tags on templates and designs | M | US-TPL-001, US-TPL-007 | 🔲 | — |
 
@@ -38,6 +38,8 @@ One seed command produces curated templates with real photos; a design's photos 
 - [ ] Every template card (gallery + V3 panel) shows a country tag; the gallery country filter switches the photo set; every My Designs card with a linked Property shows that Property's country tag
 - [ ] All stories above have status ✅ Done
 - [ ] Gate 1 (`npm run check`, `npm run test:unit`) green; Gate 2 visual checklist for the gallery
+- [ ] Owner, on the dev/staging DB: `seed-premium-templates.ts --refresh --dry-run`, then `--refresh`; the gallery shows 5 real photo thumbnails (US-TPL-001 TC-04)
+- [ ] Owner confirms the IN/AE `compliance.required: true` defaults (US-TPL-002)
 
 ---
 

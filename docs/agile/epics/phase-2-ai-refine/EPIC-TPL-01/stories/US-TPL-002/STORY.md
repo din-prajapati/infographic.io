@@ -7,13 +7,13 @@ updated: 2026-12-08
 
 # Story Card — US-TPL-002 — MarketProfile in `shared/locale.ts` — IN, US, GB, AE, EU
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-10) — Gate 1 green; IN/AE `required: true` defaults await owner confirmation before the M-TPL-01 merge
 > **Feature:** F-TPL-02 — Market data layer + saved default market
 > **Epic:** [EPIC-TPL-01](../../EPIC.md)
 > **Milestone:** [M-TPL-01-market-foundation](../../milestones/M-TPL-01-market-foundation.md)
 > **Linear:** LIN-XXX
 > **Size:** M
-> **Created:** 2026-12-08 | **Closed:** —
+> **Created:** 2026-12-08 | **Closed:** 2026-12-10
 > **Supersedes:** US-MKT-001 (EPIC-MKT-01, moved 2026-12-08). Read EPIC-MKT-01's "Shape of `MarketProfile`" and "Design constraints" sections first.
 
 ---
@@ -28,13 +28,13 @@ updated: 2026-12-08
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** `shared/locale.ts` `LocaleId` adds `en-GB`, `en-AE` and `en-EU` (Euro formatting, western grouping, `m²`); each has a `LOCALES` entry: GB `£`/sq ft/"3 BED", AE `AED` (symbol before, space)/sq ft/"3 BED", EU `€`/m²/"3 BED".
-- [ ] **AC2 [happy-path]:** `shared/locale.ts` exports `MarketId = 'IN' | 'US' | 'GB' | 'AE' | 'EU'`, `MARKETS: Record<MarketId, MarketProfile>` and `marketForLocale(id)` / `localeForMarket(id)`. `MarketProfile` holds `{ id, locale, label, photoSet, compliance: { idLabel, required } , listingWords: { sale, rent, rentPeriod } }` with idLabel IN `RERA`, US `MLS#`, GB `EPC`, AE `DLD Permit`, EU and CA empty; `required` true for IN and AE only (owner to confirm before merge — recorded in Implementation Notes).
-- [ ] **AC3 [currency-edge]:** `localeFromCurrencyToken` maps `£`/`GBP` → en-GB, `AED`/`د.إ` → en-AE, `€`/`EUR` → en-EU; `formatPriceForLocale` renders 750000 GB → "£750K", 2400000 AE → "AED 2.4M", 450000 EU → "€450K" (abbreviation thresholds as en-US).
-- [ ] **AC4 [null-input]:** An unknown or empty token still resolves to `{ id: null, source: 'none' }` and price passthrough is unchanged (rule: never invent a market).
-- [ ] **AC5 [security]:** The existing "never read billing" guard test is extended to cover the new locales: no `shared/locale.ts` export reads plan, subscription or payment currency.
-- [ ] **AC7 [edge-case]:** `CA` (already in `LISTING_COUNTRIES`) is a `MarketId` too: `C$`/CAD, sq ft, "3 BED", no registration label (`required: false`), `us` photo set. `marketForCountry(country)` maps listing countries to markets: IN→IN, US→US, GB→GB, CA→CA, AE→AE, and EU member countries (`DE, FR, ES, IT, NL, IE, PT, BE, AT`)→EU; anything else → `null` (never guess).
-- [ ] **AC6 [regression]:** All existing `shared/locale` tests and every consumer (`listingBindings.ts`, `PropertyDetailsForm.tsx`, `AIChatBox.tsx`, `infographic-prompt.builder.ts`) compile and pass unchanged; `properties.service.ts` country mapping recognises `en-AE`/AED and `en-EU`/EUR.
+- [x] **AC1 [happy-path]:** `shared/locale.ts` `LocaleId` adds `en-GB`, `en-AE` and `en-EU` (Euro formatting, western grouping, `m²`); each has a `LOCALES` entry: GB `£`/sq ft/"3 BED", AE `AED` (symbol before, space)/sq ft/"3 BED", EU `€`/m²/"3 BED".
+- [x] **AC2 [happy-path]:** `shared/locale.ts` exports `MarketId = 'IN' | 'US' | 'GB' | 'AE' | 'EU'`, `MARKETS: Record<MarketId, MarketProfile>` and `marketForLocale(id)` / `localeForMarket(id)`. `MarketProfile` holds `{ id, locale, label, photoSet, compliance: { idLabel, required } , listingWords: { sale, rent, rentPeriod } }` with idLabel IN `RERA`, US `MLS#`, GB `EPC`, AE `DLD Permit`, EU and CA empty; `required` true for IN and AE only (owner to confirm before merge — recorded in Implementation Notes).
+- [x] **AC3 [currency-edge]:** `localeFromCurrencyToken` maps `£`/`GBP` → en-GB, `AED`/`د.إ` → en-AE, `€`/`EUR` → en-EU; `formatPriceForLocale` renders 750000 GB → "£750K", 2400000 AE → "AED 2.4M", 450000 EU → "€450K" (abbreviation thresholds as en-US).
+- [x] **AC4 [null-input]:** An unknown or empty token still resolves to `{ id: null, source: 'none' }` and price passthrough is unchanged (rule: never invent a market).
+- [x] **AC5 [security]:** The existing "never read billing" guard test is extended to cover the new locales: no `shared/locale.ts` export reads plan, subscription or payment currency.
+- [x] **AC7 [edge-case]:** `CA` (already in `LISTING_COUNTRIES`) is a `MarketId` too: `C$`/CAD, sq ft, "3 BED", no registration label (`required: false`), `us` photo set. `marketForCountry(country)` maps listing countries to markets: IN→IN, US→US, GB→GB, CA→CA, AE→AE, and EU member countries (`DE, FR, ES, IT, NL, IE, PT, BE, AT`)→EU; anything else → `null` (never guess).
+- [x] **AC6 [regression]:** All existing `shared/locale` tests and every consumer (`listingBindings.ts`, `PropertyDetailsForm.tsx`, `AIChatBox.tsx`, `infographic-prompt.builder.ts`) compile and pass unchanged; `properties.service.ts` country mapping recognises `en-AE`/AED and `en-EU`/EUR.
 
 ---
 
@@ -72,18 +72,31 @@ including the never-read-billing guard. Touch only the listed files. Gate 1: npm
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-TPL-002-01 | Unit | P0 | resolveLocale({rawPriceText:'£750,000'}) → en-GB, source typed-symbol | 🔲 | |
-| TC-TPL-002-02 | Unit | P0 | formatPriceForLocale(2400000,'en-AE') → "AED 2.4M" | 🔲 | |
-| TC-TPL-002-03 | Unit | P0 | MARKETS.IN.compliance.idLabel === 'RERA'; MARKETS.EU.compliance.required === false | 🔲 | |
-| TC-TPL-002-04 | Unit | P1 | Unknown token 'XYZ' → id null, passthrough unchanged | 🔲 | |
-| TC-TPL-002-05 | Unit | P0 | Billing guard covers new locales | 🔲 | |
+| TC-TPL-002-01 | Unit | P0 | resolveLocale({rawPriceText:'£750,000'}) → en-GB, source typed-symbol | ✅ | `locale.spec.ts:154` — exact objects for £, AED, €, C$, CA$, EUR, د.إ |
+| TC-TPL-002-02 | Unit | P0 | formatPriceForLocale(2400000,'en-AE') → "AED 2.4M" | ✅ | `locale.spec.ts:192` — £750K, AED 2.4M, €450K, C$899K + sub-threshold and K/M boundaries |
+| TC-TPL-002-03 | Unit | P0 | MARKETS.IN.compliance.idLabel === 'RERA'; MARKETS.EU.compliance.required === false | ✅ | `locale.spec.ts:37` — one `toEqual` over all six profiles |
+| TC-TPL-002-04 | Unit | P1 | Unknown token 'XYZ' → id null, passthrough unchanged | ✅ | `locale.spec.ts:218` — `{ id: null, currencyToken: 'XYZ', source: 'none' }`, 'XYZ 100K' |
+| TC-TPL-002-05 | Unit | P0 | Billing guard covers new locales | ✅ | `locale.spec.ts:520` (static scan, extended identifiers), `:536` (four new locales under stubbed billing globals) |
+**AC coverage (reviewer, 2026-12-10, epic branch @ `847296d`):**
+
+| AC | Code | Test |
+|---|---|---|
+| AC1 | `shared/locale.ts:21` (`LocaleId`), `:192` region (`LOCALES` en-GB/en-CA/en-AE/en-EU, `symbolSpace`) | `api/tests/ai-generation/locale.spec.ts:252` (exact `LOCALES` entries, area, rooms) |
+| AC2 | `shared/locale.ts:23` (`MarketId`, `PhotoSetId`), `:37` (`MARKETS`), `:71` (`marketForLocale` / `localeForMarket`) | `locale.spec.ts:37` (whole-object `toEqual`, round-trips, null cases); type contracts verified by spec-only `tsc` (see Implementation Notes) |
+| AC3 | `shared/locale.ts:193` (token table), `extractCurrencyToken` (C$/CA$/د.إ), `:348` (`applySymbol` + `symbolSpace`) | `locale.spec.ts:154`, `:192` |
+| AC4 | unchanged passthrough in `resolveLocale` / `formatPriceForLocale` | `locale.spec.ts:218`; SAR swap keeps the two original unknown-token tests |
+| AC5 | no imports or billing reads in `shared/locale.ts` | `locale.spec.ts:520`, `:536` |
+| AC6 | consumers compile unchanged except the approved T12 widening: `api/src/modules/infographics/dto/generate-from-chat.dto.ts:132`, `client/src/lib/api.ts` | `ideogram.service.spec.ts:225` (six locales accepted, `xx-XX` still rejected); Gate 1. **The `properties.service.ts` clause moved to US-TPL-007** (decision D3) |
+| AC7 | `shared/locale.ts:81` (`marketForCountry`); CA profile in `MARKETS` | `locale.spec.ts:120` region (24 country cases) and the CA rows of AC1–AC3 tests |
+
+**Reviewer Gate 1 (2026-12-10, combined epic branch @ `847296d`, with US-TPL-001):** backend `Test Files 93 passed (93)`, `Tests 1554 passed (1554)`; client `Test Files 113 passed (113)`, `Tests 1514 passed | 1 skipped (1515)` (pre-existing skip); `npm run check` exit 0.
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs checked ✅ · test cases recorded · Gate 1 passes
-- [ ] PR merged · [TASKS.md](./TASKS.md) checked · status ✅ Done
+- [x] All ACs checked ✅ · test cases recorded · Gate 1 passes
+- [ ] PR merged · [x] [TASKS.md](./TASKS.md) checked · [x] status ✅ Done
 - [ ] EPIC-MKT-01 row for US-MKT-001 points here (done at epic creation)
 
 ## Implementation Notes
