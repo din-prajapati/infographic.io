@@ -16,10 +16,10 @@ updated: 2026-12-09
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
-- [ ] **Muscle** — This TASKS.md has T1..Tn + exact test commands
-- [ ] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
-- [ ] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
+- [x] **Brain** — STORY.md is filled: ACs written, out-of-scope listed, AI Implementation Prompt ready
+- [x] **Muscle** — This TASKS.md has T1..Tn + exact test commands
+- [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd) exists for this epic
+- [x] **Env** — [ENV.yaml](../../ENV.yaml) loaded (paths not guessed)
 
 ---
 
@@ -37,9 +37,13 @@ updated: 2026-12-09
 
 | File | Task(s) | AC(s) | Notes |
 |------|---------|-------|-------|
-| `client/src/pages/PricingPage.tsx` | T1–T4 | AC1–AC5 |  |
-| `client/src/pages/__tests__/PricingPage.spec.tsx` | T5 | AC1–AC4 | contract change |
-| `e2e/platform/pricing-v2.spec.ts` | T5 | AC1, AC3, AC5 | new (TBC path) |
+| `client/src/pages/PricingPage.tsx` | T1–T4 | AC1–AC5 | six plans, `planCardFacts`, GST note, launch label + terms, comparison rows, FAQ |
+| `client/src/pages/__tests__/PricingPage.spec.tsx` | T5 | AC1–AC4 | new US-PAY-131 cases |
+| `e2e/platform/pricing-v2.spec.ts` | T5 | AC1–AC3, AC5 | new; 375 / 1440 px, light and dark |
+
+> Every number on the cards and in the comparison table comes from `planCardFacts()` (PLAN_CONFIG, CREDIT_COSTS,
+> FAIR_USE, @shared/quality). The old comparison rows filtered pre-credits feature strings and rendered nothing; they
+> were replaced with one row per plan fact. The page's colours are fixed light, so dark mode renders the same.
 
 > Task details are filled in during implementation, after runtime inspection. One commit per task.
 
@@ -57,12 +61,14 @@ cd api && npx vitest run --config vitest.config.ts
 
 ## Task Checklist
 
-- [ ] T1
-- [ ] T4
-- [ ] T5
-- [ ] Gate 1 passes ✅
-- [ ] STORY.md ACs ticked off ✅
-- [ ] EPIC.md "Implementation Update" log appended ✅
+- [x] T1 Six plans (Starter added, Brokerage gone) with price "+18% GST"
+- [x] T2 Card facts: credits, ≈ designs, seats / shared pool, free AI actions a day, quality (no Ultra), watermark, editable cost
+- [x] T3 "Launch pricing" label and terms line; FAQ answers in credits
+- [x] T4 Comparison table from the same facts; annual toggle only when enabled
+- [x] T5 Tests: unit cases and pricing-v2 e2e (375 / 1440 px, light and dark)
+- [x] Gate 1 passes ✅
+- [x] STORY.md ACs ticked off ✅
+- [x] EPIC.md "Implementation Update" log appended ✅
 
 ---
 
