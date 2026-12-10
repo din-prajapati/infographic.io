@@ -10,7 +10,7 @@
  *   cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose
  */
 
-import { describe, it, expect, expectTypeOf } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 import {
@@ -477,7 +477,7 @@ describe('locale/billing separation — AC8', () => {
       const src = readFileSync(file, 'utf-8');
       // Strip comments — D2 is *explained* in prose in both files.
       const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-      if (/\b(razorpay|stripe|planTier|subscriptionId|monthlyLimit)\b/i.test(code)) {
+      if (/\b(razorpay|stripe|planTier|subscriptionId|monthlyLimit|subscription|paymentCurrency|billingCurrency|plan)\b/i.test(code)) {
         offenders.push(path.basename(file));
       }
     }
@@ -489,6 +489,27 @@ describe('locale/billing separation — AC8', () => {
     // Same inputs, same output, regardless of any billing context that may exist.
     expect(formatPriceForLocale(8_500_000, 'en-IN')).toBe('₹85 Lakh');
     expect(formatPriceForLocale(8_500_000, 'en-US')).toBe('$8.5M');
-    expect(Object.keys(LOCALES).sort()).toEqual(['en-IN', 'en-US']);
+    expect(Object.keys(LOCALES).sort()).toEqual(['en-AE', 'en-CA', 'en-EU', 'en-GB', 'en-IN', 'en-US']);
   });
+
+  it.each([
+    ['en-GB', 750_000, '£750K'],
+    ['en-CA', 899_000, 'C$899K'],
+    ['en-AE', 2_400_000, 'AED 2.4M'],
+    ['en-EU', 450_000, '€450K'],
+  ] as const)('TC-TPL-002-05: %s formats identically across ambient billing contexts',
+    (locale, price, expected) => {
+      try {
+        expect(formatPriceForLocale(price, locale)).toBe(expected);
+        for (const context of [
+          { plan: 'FREE', subscription: null, paymentCurrency: 'INR', billingCurrency: 'INR' },
+          { plan: 'TEAM', subscription: { currency: 'USD' }, paymentCurrency: 'USD', billingCurrency: 'USD' },
+        ]) {
+          for (const [key, value] of Object.entries(context)) vi.stubGlobal(key, value);
+          expect(formatPriceForLocale(price, locale)).toBe(expected);
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
 });
