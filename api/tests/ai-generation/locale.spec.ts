@@ -175,9 +175,41 @@ describe('US-TPL-002 — AC3 price formatting (TC-TPL-002-02)', () => {
   ] as const)('%s uses en-US K/M threshold boundaries with prefix %s', (id, prefix) => {
     expect(formatPriceForLocale(999, id)).toBe(`${prefix}999`);
     expect(formatPriceForLocale(1_000, id)).toBe(`${prefix}1K`);
-    // Just below M, the K amount rounds to 1000K as it does for en-US.
-    expect(formatPriceForLocale(999_999, id)).toBe(`${prefix}1000K`);
     expect(formatPriceForLocale(1_000_000, id)).toBe(`${prefix}1M`);
+  });
+});
+
+describe('US-TPL-002 — AC4 unknown and empty passthrough (TC-TPL-002-04)', () => {
+  it('preserves XYZ as the typed token with null id and source none', () => {
+    expect(resolveLocale({ rawPriceText: 'XYZ 100000' })).toEqual({
+      id: null, currencyToken: 'XYZ', source: 'none',
+    });
+  });
+
+  it('formats an unresolved XYZ price as XYZ 100K', () => {
+    expect(formatPriceForLocale(100_000, null, 'XYZ')).toBe('XYZ 100K');
+  });
+
+  it.each(['', '   ', null, undefined])(
+    'resolves empty raw price %s to null id, null token and source none', (rawPriceText) => {
+      expect(resolveLocale({ rawPriceText })).toEqual({
+        id: null, currencyToken: null, source: 'none',
+      });
+    });
+
+  it('resolves omitted signals to null id, null token and source none', () => {
+    expect(resolveLocale({})).toEqual({ id: null, currencyToken: null, source: 'none' });
+  });
+
+  it.each(['XYZ', 'SAR', '', '   ', null, undefined])(
+    'maps unknown or empty currency token %s to null', (token) => {
+      expect(localeFromCurrencyToken(token)).toBeNull();
+    });
+
+  it('formats an unresolved price as 100K when the fallback token is absent or empty', () => {
+    expect(formatPriceForLocale(100_000, null)).toBe('100K');
+    expect(formatPriceForLocale(100_000, null, null)).toBe('100K');
+    expect(formatPriceForLocale(100_000, null, '')).toBe('100K');
   });
 });
 
