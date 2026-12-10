@@ -80,6 +80,18 @@ and unit-test it. Touch ONLY the files listed in Primary files touched. Run npm 
 
 ---
 
+## Implementation Notes
+
+- Approved AC1 deviation: the template data lives in the statically imported, import-free `api/scripts/data/premium-templates.data.ts`, so the 13 image sources and five thumbnails were updated there rather than embedded in the seed script. US and shared assets only; layout, copy, slots, version and proven values are unchanged.
+- Approved validator-module deviation: `api/scripts/lib/template-images.ts` exports validation and `templateImageFields` without Prisma or import side effects, because the seed constructs Prisma and calls `main()` at module load. The seed validates all templates at the start of `main()`, before the DATABASE_URL check and database operations, including under `--dry-run`.
+- Market Report thumbnail: `/template-assets/us/professional-market-square.jpg`.
+- Reviewer-approved directory-src fix: validation uses `statSync(..., { throwIfNoEntry: false })?.isFile()` so directories report `missing-file`; the temporary-root test asserts the exact problem for `/template-assets/us/`.
+- Approved test scope addition: `api/tests/canvas/template-version-proven.spec.ts` passes through real fs operations via `importOriginal`, while `existsSync` returns false for paths ending in `.env`. Vitest shares this mock with `node:fs`, so validation uses real `statSync` without reading a real `.env`. The existing non-dry-run refresh test additionally asserts row `imageUrl` and canvas `thumbnail` equal the matching template's exact image path; all other assertions remain unchanged.
+- Create and refresh use the same image-field projection; existing version increments, curated-row selection, proven logic and user-design provenance behavior are preserved. The obsolete image-update script is deleted and production-promotion step 6 now lists only refresh preview and refresh.
+- Verification (2026-12-10): the focused templates/canvas suite passed (9 files, 210 tests). Gate 1: `npm run test:unit` exited 0; backend `Test Files 93 passed (93)`, `Tests 1437 passed (1437)`; client `Test Files 112 passed (112)`, `Tests 1498 passed | 1 skipped (1499)` (the pre-existing skip in `client/src/lib/layout/__tests__/loadVariation.spec.ts`). Then `npm run check` (root TypeScript followed by API TypeScript) exited 0. No seed was run against a database; the manual gallery/database flow and visual Gate 2 remain unverified under the authorized scope. Gates 3/4 are not triggered by these script/data/documentation changes.
+
+---
+
 ## Definition of Done
 
 - [ ] All ACs checked ✅
