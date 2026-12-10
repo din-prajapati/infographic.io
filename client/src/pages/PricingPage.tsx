@@ -27,10 +27,12 @@ const PENDING_PLAN_KEY = "pending_subscription_plan";
 // Scope). Enterprise is not a PLAN_CONFIG tier — no static grid card for it; it's an inline link on
 // the Agency card plus the CTA banner near the bottom (design-preview-pricing.html's actual layout,
 // not the old 6-card grid).
-const PUBLIC_TIERS: PlanTier[] = ["FREE", "SOLO", "PRO", "TEAM", "AGENCY"];
+// US-PAY-131: the six v2 plans (credits pricing). Brokerage is retired and never shown.
+export const PUBLIC_TIERS: PlanTier[] = ["FREE", "STARTER", "SOLO", "PRO", "TEAM", "AGENCY"];
 
 const planDescriptions: Record<string, string> = {
   FREE: "Try Buildographic at zero cost",
+  STARTER: "For agents posting a few listings a month",
   SOLO: "For individual real-estate agents",
   PRO: "For power agents & active marketers",
   TEAM: "For real-estate teams & small brokerages",
@@ -62,7 +64,7 @@ interface FeatureBullet {
  * product state authoritative and rephrased that one bullet rather than copying the mockup's
  * unverified claim verbatim.
  */
-type PublicTier = "FREE" | "SOLO" | "PRO" | "TEAM" | "AGENCY";
+type PublicTier = "FREE" | "STARTER" | "SOLO" | "PRO" | "TEAM" | "AGENCY";
 
 const planFeatureBullets: Record<
   PublicTier,
@@ -84,6 +86,14 @@ const planFeatureBullets: Record<
       // (Custom Brand Setup, SOLO+), which is the upgrade story.
       // See docs/thoughts/2026-10-15-template-monetisation-strategy.md
       { title: "JPG / PNG high-res export", description: "High-resolution image files." },
+    ],
+  },
+  STARTER: {
+    firstLineDetail: "All real-estate templates & styles.",
+    editor: { title: "Multi-layer Canvas Editor Included", linkText: "Edit text, colors, shapes & photos →", linkHref: "#capabilities" },
+    bullets: [
+      { title: "Photo actions", description: "Upscale, remove background, sky and more." },
+      { title: "JPG & PNG Export", description: "High-resolution, social-ready downloads." },
     ],
   },
   SOLO: {
@@ -124,7 +134,71 @@ const planFeatureBullets: Record<
 import { toast } from "sonner";
 import { queryClient, redirectToLogin } from "@/lib/queryClient";
 import { paymentsApi, pricingApi, type ProviderInfo, type EffectivePriceResult } from "@/lib/api";
-import { PLAN_CONFIG, getAnnualSavings, type PlanTier } from "@shared/schema";
+import { PLAN_CONFIG, GST_PERCENT, getAnnualSavings, type PlanTier } from "@shared/schema";
+import { CREDIT_COSTS, FAIR_USE } from "@shared/credits";
+import { QUALITY_TIER_COPY, QUALITY_TIER_TRIALS, availableQualityTiers, tierInPlan } from "@shared/quality";
+
+/**
+ * US-PAY-131 — what a plan includes, in the words the cards and the comparison table both use. Every number comes from
+ * PLAN_CONFIG, CREDIT_COSTS, FAIR_USE or @shared/quality; nothing here is a hand-written claim. Quality tiers that are
+ * not on sale (Ultra until spike US-PAY-124) never appear.
+ */
+export interface PlanCardFacts {
+  credits: string;
+  designs: string;
+  seats: string;
+  freeAiActions: string;
+  quality: string;
+  watermark: string;
+  editable: string;
+  gstNote: string;
+}
+
+export function planCardFacts(tier: PlanTier): PlanCardFacts {
+  const config = PLAN_CONFIG[tier];
+  const credits = config.monthlyCredits;
+  const designs = Math.floor(credits / CREDIT_COSTS["ai-design"]);
+  const shared = config.userLimit !== 1;
+  const daily = tier === "FREE" ? FAIR_USE.freePlanDaily : FAIR_USE.paidPlanDaily;
+  const quality = availableQualityTiers()
+    .map((q) => {
+      if (tierInPlan(q, tier)) return QUALITY_TIER_COPY[q].label;
+      const trial = QUALITY_TIER_TRIALS[q][tier];
+      return trial ? `${QUALITY_TIER_COPY[q].label} (${trial.count} trial${trial.count === 1 ? "" : "s"}${trial.per === "month" ? " a month" : ""})` : null;
+    })
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    credits: `${credits.toLocaleString("en-IN")} ${shared ? "shared " : ""}credits / mo`,
+    designs: `≈ ${designs.toLocaleString("en-IN")} designs`,
+    seats: shared ? `${config.userLimit} seats + shared pool` : "1 seat",
+    freeAiActions: `${daily} free AI actions a day${shared ? " per seat" : ""}`,
+    quality,
+    watermark: tier === "FREE" ? "Exports carry a small Buildographic mark" : "Watermark-free export",
+    editable: `Make any design editable — ${CREDIT_COSTS["make-editable"]} credits (${CREDIT_COSTS["extra-editable"]} for each extra version)`,
+    gstNote: config.price > 0 ? `+${GST_PERCENT}% GST` : "",
+  };
+}
+
+/** US-PAY-130/131 AC3: the toggle shows only when the server says annual plans are on sale. */
+export function annualToggleVisible(plansData: { annualEnabled?: boolean } | undefined): boolean {
+  return plansData?.annualEnabled === true;
+}
+
+/** US-PAY-131: the comparison table's rows — label, the planCardFacts field, and an optional hint. */
+const COMPARISON_FACTS: Array<[string, keyof PlanCardFacts, string?]> = [
+  ["Credits", "credits", "One pool per organisation · no rollover"],
+  ["Designs", "designs", "An AI design (3 options) uses 10 credits"],
+  ["Seats", "seats"],
+  ["Free AI actions", "freeAiActions", "Quick edits, Ask and Assistant wording"],
+  ["Quality", "quality"],
+  ["Export", "watermark"],
+  ["Editable designs", "editable"],
+];
+
+/** US-PAY-131 AC2: shown under the plans. */
+export const LAUNCH_PRICING_TERMS =
+  "Models and credit costs may change with 30 days' notice; credits already granted for a month are kept; we use third-party AI models.";
 
 /**
  * Test-mode banner recurring-amount text, derived from PLAN_CONFIG at call time.
@@ -244,7 +318,7 @@ const faqs = [
   {
     question: "How does the free plan work?",
     answer:
-      "The Free plan gives you 3 AI marketing designs every month at zero cost. No credit card or payment details are needed. You can generate real-estate templates and download high-resolution PNG/JPG files.",
+      "The Free plan gives you 30 credits a month — about 3 AI designs — at zero cost, plus 5 free AI actions a day and one HD trial. No credit card is needed. Free exports carry a small Buildographic mark; paid plans export without it.",
   },
   {
     question: "How fast can I create a design?",
@@ -254,7 +328,7 @@ const faqs = [
   {
     question: "What is an Editable Design?",
     answer:
-      "An Editable Design unlocks our multi-layer Canvas editor. You can customize text, replace agent photos, adjust badges, and apply your own brand palette directly in your browser instead of accepting a static image.",
+      "An Editable Design unlocks our multi-layer Canvas editor. You can customize text, replace agent photos, adjust badges, and apply your own brand palette directly in your browser instead of accepting a static image. Making a design editable uses 2 credits (6 for each extra version of the same design).",
   },
   {
     question: "Can I change my plan later?",
@@ -262,9 +336,9 @@ const faqs = [
       "Yes, you can upgrade, switch billing cycles (monthly/yearly), or modify your subscription from your account dashboard at any time.",
   },
   {
-    question: "Do unused designs roll over?",
+    question: "Do unused credits roll over?",
     answer:
-      "Designs don't roll over between months. We recommend choosing a plan that matches your typical monthly listing volume — you can always upgrade later.",
+      "Credits refill each month and don't roll over. An AI design (three options) uses 10 credits; HD uses 20. We recommend choosing a plan that matches your typical monthly listing volume — you can always upgrade later.",
   },
   {
     question: "What formats can I download?",
@@ -399,7 +473,7 @@ export default function PricingPage() {
 
   // US-PAY-130 AC4: annual plans sell only when the server says so; while off (or unknown) the toggle is hidden and
   // every checkout is monthly.
-  const annualEnabled = plansData?.annualEnabled === true;
+  const annualEnabled = annualToggleVisible(plansData);
   useEffect(() => { if (!annualEnabled) setIsAnnualGlobal(false); }, [annualEnabled]);
 
   // Set of plan tiers that are paid but NOT yet configured with a payment-provider plan ID.
@@ -642,53 +716,6 @@ export default function PricingPage() {
   // can be turned off independently of the cards above, and rendered inside a local error
   // boundary so a failure here never takes the cards with it.
   const comparisonTableEnabled = import.meta.env.VITE_PRICING_COMPARISON_ENABLED !== "false";
-  // Skip each plan's first feature string (the "X AI Marketing Designs/month" count) — it's already shown,
-  // correctly, as the numeric "AI Marketing Designs / mo" row above. Left in, it produces a sparse,
-  // confusing row per tier (each tier's own count string only checks true for itself) that restates
-  // the same number rather than comparing anything.
-  const comparisonRows = buildComparisonRows(realPlans.map((p) => ({ features: p.features.slice(1) })));
-  // Re-groups buildComparisonRows()'s flat output into the mockup's 3-category layout — pure
-  // reorganization of the same real PLAN_CONFIG-backed rows, no new claims added. Explicit
-  // allow-lists (not a generic bucket-by-guess) so a feature never lands in the wrong category
-  // silently.
-  const templateAccessRows = comparisonRows.filter((r) => ["Basic templates", "All templates"].includes(r.feature));
-  const editableAccessRows = comparisonRows.filter((r) => ["Editable designs (1 trial)", "Editable designs"].includes(r.feature));
-  const brandingRows = comparisonRows.filter((r) => r.feature === "Custom branding");
-  const platformRows = comparisonRows.filter((r) =>
-    ["Priority support", "Team collaboration", "5 users", "Advanced analytics", "Unlimited users"].includes(r.feature),
-  );
-
-  // Check + label rendered together, colored per column (PRO gets the brand-orange accent, every
-  // other "true" cell gets the dark text color) — the "visually appealing" tick+text treatment
-  // from the mockup, applied only to rows this table already carries (real PLAN_CONFIG-backed
-  // capabilities), not new unbacked claims.
-  const renderComparisonRow = (row: ComparisonRow, trueLabel: string = "Included") => (
-    <tr key={row.feature}>
-      <td className="p-4 px-5 font-semibold text-[#1e1c1a]">{row.feature}</td>
-      {row.presence.map((has, i) => {
-        const isPro = realPlans[i].tier === "PRO";
-        return (
-          <td
-            key={realPlans[i].tier}
-            className={`p-4 text-center ${isPro ? "bg-[#fff5ee]/40 border-x border-[#eb5e28]/20" : ""}`}
-          >
-            {has ? (
-              <span
-                className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap ${
-                  isPro ? "text-[#eb5e28]" : "text-[#1e1c1a]"
-                }`}
-              >
-                <Check className="h-3.5 w-3.5 shrink-0" /> {trueLabel}
-              </span>
-            ) : (
-              <span className="text-[#8c8780]/50">–</span>
-            )}
-          </td>
-        );
-      })}
-    </tr>
-  );
-
   return (
     <div
       className="min-h-screen bg-white text-[#1e1c1a]"
@@ -763,9 +790,15 @@ export default function PricingPage() {
           }}
         >
           <div className="max-w-4xl mx-auto flex flex-col items-center gap-3 mb-8">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#1e1c1a]/60 bg-white/40 border border-black/10 px-3 py-1 rounded-full">
-              PRICING
-            </span>
+            <div className="flex items-center gap-2 flex-wrap justify-center">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#1e1c1a]/60 bg-white/40 border border-black/10 px-3 py-1 rounded-full">
+                PRICING
+              </span>
+              {/* US-PAY-131 AC2: provisional prices until the usage ledger has a few weeks of data. */}
+              <span data-testid="launch-pricing" className="text-xs font-bold uppercase tracking-wider text-[#eb5e28] bg-[#eb5e28]/10 border border-[#eb5e28]/20 px-3 py-1 rounded-full">
+                Launch pricing
+              </span>
+            </div>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#1e1c1a] mt-2 leading-[1.15]">
               AI Marketing for Real Estate. <br className="hidden sm:inline" />Priced by Output.
             </h1>
@@ -847,13 +880,14 @@ export default function PricingPage() {
       {/* ── PRICING CARDS ───────────────────────────────────────────── */}
       <section id="plans-grid" className="border-b border-[#e6e3dd] bg-white">
         <div className="max-w-[1320px] mx-auto border-x border-[#e6e3dd]">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 divide-y xl:divide-y-0 xl:divide-x divide-[#e6e3dd]">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 divide-y xl:divide-y-0 xl:divide-x divide-[#e6e3dd]">
             {realPlans.map((plan) => {
               const isCurrentPlan = currentPlan === plan.tier;
               const isPendingPlan = pendingPlanTier === plan.tier;
               const isPlanLoading = loadingPlan === plan.tier;
               const isMostPopular = plan.tier === "PRO";
               const bulletsData = planFeatureBullets[plan.tier as PublicTier];
+              const facts = planCardFacts(plan.tier);
 
               // US-PAY-112 AC1/AC3 — regularPrice/effectivePrice/campaignId/badge come only from
               // the pricing API (getEffectivePrice() server-side); never recomputed here.
@@ -890,7 +924,8 @@ export default function PricingPage() {
               return (
                 <div
                   key={plan.tier}
-                  className={`relative p-6 sm:p-8 flex flex-col justify-between transition-colors ${
+                  data-testid={`plan-card-${plan.tier}`}
+                  className={`relative p-6 sm:p-8 xl:p-5 flex flex-col justify-between transition-colors min-w-0 ${
                     isMostPopular
                       ? "bg-[#fff5ee]/40 border-y-2 xl:border-y-0 xl:border-x-2 border-[#eb5e28] shadow-[0_12px_30px_-6px_rgba(235,94,40,0.12),0_2px_8px_0_rgba(30,28,26,0.04)]"
                       : "hover:bg-[#faf9f6]/60"
@@ -917,7 +952,7 @@ export default function PricingPage() {
                     <div className="my-6">
                       {isPaidCurrentCard && subscriptionAmountInr != null && subscriptionAmountInr > 0 ? (
                         <>
-                          <div className="text-4xl sm:text-[42px] font-bold text-[#1e1c1a] tracking-tight">
+                          <div className="text-4xl sm:text-[42px] xl:text-[32px] font-bold text-[#1e1c1a] tracking-tight">
                             {currencySymbol}{fmt(subscriptionAmountInr)}
                           </div>
                           <div className="text-xs text-[#68645e] mt-2 font-normal">
@@ -937,12 +972,14 @@ export default function PricingPage() {
                                 {currencySymbol}{fmt(displayRegular)}
                               </span>
                             )}
-                            <span className="text-4xl sm:text-[42px] font-bold text-[#1e1c1a] tracking-tight">
+                            <span className="text-4xl sm:text-[42px] xl:text-[32px] font-bold text-[#1e1c1a] tracking-tight">
                               {currencySymbol}{fmt(displayEffective)}
                             </span>
                           </div>
                           <div className="text-xs text-[#68645e] mt-2 font-normal">
-                            {isAnnual ? "Per month, billed annually." : "Per month platform fee."}
+                            {isAnnual ? "Per month, billed annually" : "Per month"}
+                            {/* US-PAY-130/131: prices are before tax; checkout adds GST. */}
+                            {facts.gstNote && <span data-testid={`gst-note-${plan.tier}`}> {facts.gstNote}</span>}
                           </div>
                           {isAnnual && annualSavings > 0 && (
                             <div className="text-[11px] text-[#eb5e28] font-medium mt-0.5">
@@ -1015,20 +1052,25 @@ export default function PricingPage() {
                     </div>
                     <div className="space-y-4 text-xs text-[#1e1c1a]">
                       <div>
-                        <div className="font-bold">
-                          {plan.designLimit === -1 ? "Unlimited" : plan.designLimit} design credits / mo
+                        {/* US-PAY-131 AC1: credits and what they buy. One pool per organisation, so a multi-seat plan
+                            says "seats + shared pool" rather than leaving buyers to read the credits as per person. */}
+                        <div className="font-bold" data-testid={`plan-credits-${plan.tier}`}>{facts.credits}</div>
+                        <div className="text-[11px] text-[#68645e] mt-0.5" data-testid={`plan-designs-${plan.tier}`}>
+                          {facts.designs} · an AI design uses {CREDIT_COSTS["ai-design"]}
                         </div>
-                        <div className="text-[11px] text-[#68645e] mt-0.5">{bulletsData.firstLineDetail}</div>
-                        {/* The design allowance is ONE pool per organisation, counted against
-                            Organization.monthlyLimit — not per seat. On a multi-seat tier a buyer
-                            can reasonably read "5 users, 200 designs" as 200 EACH, so say which
-                            it is on the card rather than leaving it to be discovered at the cap. */}
-                        {plan.userLimit !== 1 && (
-                          <div className="text-[11px] text-[#68645e]">
-                            Shared across your whole team — one pool, not {plan.designLimit} per person.
-                          </div>
-                        )}
-                        <div className="text-[11px] text-[#68645e]">Generated designs remain in your library.</div>
+                        <div className="text-[11px] text-[#68645e]" data-testid={`plan-seats-${plan.tier}`}>{facts.seats}</div>
+                        <div className="text-[11px] text-[#68645e]">{bulletsData.firstLineDetail}</div>
+                      </div>
+                      <div>
+                        <div className="font-bold">{facts.freeAiActions}</div>
+                        <div className="text-[11px] text-[#68645e] mt-0.5">Quick edits, Ask and Assistant wording.</div>
+                      </div>
+                      <div>
+                        <div className="font-bold" data-testid={`plan-quality-${plan.tier}`}>{facts.quality}</div>
+                        <div className="text-[11px] text-[#68645e] mt-0.5">Quality tiers</div>
+                      </div>
+                      <div>
+                        <div className="font-bold" data-testid={`plan-watermark-${plan.tier}`}>{facts.watermark}</div>
                       </div>
 
                       {/* The editor and its allowance, as their OWN row — the second of the two
@@ -1037,19 +1079,8 @@ export default function PricingPage() {
                           list where it read as one capability among several. */}
                       <div className="rounded-lg border border-[#eb5e28]/25 bg-[#fff5ee]/50 p-3 -mx-1">
                         <div className="font-bold">{bulletsData.editor.title}</div>
-                        {plan.editableLimit != null && plan.editableLimit !== 0 ? (
-                          <div className="text-[11px] text-[#68645e] mt-0.5">
-                            {plan.editableLimit === -1 ? "Unlimited" : plan.editableLimit} editable
-                            credit{plan.editableLimit === 1 ? "" : "s"} / mo — a separate allowance,
-                            spent when you open a design in the editor.
-                          </div>
-                        ) : (
-                          /* FREE has no editableLimit in PLAN_CONFIG — its editable access is a
-                             one-off lifetime trial, not a monthly allowance, so do not print "0". */
-                          <div className="text-[11px] text-[#68645e] mt-0.5">
-                            One free trial edit — no monthly editable allowance.
-                          </div>
-                        )}
+                        {/* US-PAY-131: making a design editable is paid from the same credits (US-PAY-127). */}
+                        <div className="text-[11px] text-[#68645e] mt-0.5">{facts.editable}</div>
                         {bulletsData.editor.linkText && (
                           <a
                             href={bulletsData.editor.linkHref}
@@ -1093,6 +1124,10 @@ export default function PricingPage() {
               );
             })}
           </div>
+          {/* US-PAY-131 AC2: launch-pricing terms, under the plans they qualify. */}
+          <p data-testid="launch-pricing-terms" className="text-[11px] text-[#68645e] text-center px-4 py-5 border-t border-[#e6e3dd]">
+            <strong className="text-[#1e1c1a]">Launch pricing.</strong> Prices exclude {GST_PERCENT}% GST. {LAUNCH_PRICING_TERMS}
+          </p>
         </div>
       </section>
 
@@ -1163,58 +1198,31 @@ export default function PricingPage() {
                           Creation &amp; Output Allowances
                         </td>
                       </tr>
-                      <tr>
-                        <td className="p-4 px-5 font-semibold text-[#1e1c1a]">
-                          Design credits / mo
-                          {/* Two allowances are metered separately and are not interchangeable, so
-                              name each one on its own row rather than leaving "designs" and
-                              "editable designs" to read as one pool measured two ways. The
-                              shared-pool note is stated here, on the row the number lives on —
-                              the allowance is org-wide (Organization.monthlyLimit), never per seat. */}
-                          <div className="font-normal text-[11px] text-[#68645e] mt-0.5">
-                            One per AI design you generate · shared across everyone on the plan
-                          </div>
-                        </td>
-                        {realPlans.map((plan) => (
-                          <td
-                            key={plan.tier}
-                            className={`p-4 text-center font-bold ${
-                              plan.tier === "PRO" ? "text-[#eb5e28] bg-[#fff5ee]/40 border-x border-[#eb5e28]/20" : "text-[#1e1c1a]"
-                            }`}
-                          >
-                            {plan.designLimit === -1 ? "Unlimited" : plan.designLimit}
+                      {/* US-PAY-131: one row per plan fact, from the same planCardFacts() the cards use. */}
+                      {COMPARISON_FACTS.map(([label, key, hint]) => (
+                        <tr key={key} data-testid={`compare-${key}`}>
+                          <td className="p-4 px-5 font-semibold text-[#1e1c1a]">
+                            {label}
+                            {hint && <div className="font-normal text-[11px] text-[#68645e] mt-0.5">{hint}</div>}
                           </td>
-                        ))}
-                      </tr>
-                      <tr>
-                        <td className="p-4 px-5 font-semibold text-[#1e1c1a]">
-                          Editable credits / mo
-                          <div className="font-normal text-[11px] text-[#68645e] mt-0.5">
-                            One the first time you open a design in the editor · a separate
-                            allowance, not taken from your design credits
-                          </div>
-                        </td>
-                        {realPlans.map((plan) => (
-                          <td
-                            key={plan.tier}
-                            className={`p-4 text-center font-bold ${
-                              plan.tier === "PRO" ? "text-[#eb5e28] bg-[#fff5ee]/40 border-x border-[#eb5e28]/20" : "text-[#1e1c1a]"
-                            }`}
-                          >
-                            {plan.editableLimit === -1 ? "Unlimited" : plan.editableLimit}
-                          </td>
-                        ))}
-                      </tr>
-
-                      {templateAccessRows.map((row) => renderComparisonRow(row))}
-                      {editableAccessRows.map((row) => renderComparisonRow(row))}
+                          {realPlans.map((plan) => (
+                            <td
+                              key={plan.tier}
+                              className={`p-4 text-center ${
+                                plan.tier === "PRO" ? "text-[#eb5e28] bg-[#fff5ee]/40 border-x border-[#eb5e28]/20 font-semibold" : "text-[#1e1c1a]"
+                              }`}
+                            >
+                              {planCardFacts(plan.tier)[key]}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
 
                       <tr className="bg-[#faf9f6]">
                         <td colSpan={realPlans.length + 1} className="px-5 py-2.5 font-bold uppercase tracking-wider text-[11px] text-[#1e1c1a]">
-                          Branding &amp; Customization
+                          Your designs
                         </td>
                       </tr>
-                      {brandingRows.map((row) => renderComparisonRow(row))}
                       {/* Always true, every tier — real behavior (Infographic records persist in
                           the design library), already stated on every card above; not derived
                           from buildComparisonRows() since there's no per-tier variance to show. */}
@@ -1239,12 +1247,6 @@ export default function PricingPage() {
                         })}
                       </tr>
 
-                      <tr className="bg-[#faf9f6]">
-                        <td colSpan={realPlans.length + 1} className="px-5 py-2.5 font-bold uppercase tracking-wider text-[11px] text-[#1e1c1a]">
-                          Platform &amp; Support
-                        </td>
-                      </tr>
-                      {platformRows.map((row) => renderComparisonRow(row))}
                     </tbody>
                   </table>
                 </div>
