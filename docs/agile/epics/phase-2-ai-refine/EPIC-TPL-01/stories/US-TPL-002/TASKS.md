@@ -2,22 +2,23 @@
 title: PR Task List — US-TPL-002
 type: tasks
 tags: [orion, tasks, tpl]
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
-# PR Task List — US-TPL-002 — MarketProfile in `shared/locale.ts` — IN, US, GB, AE, EU
+# PR Task List — US-TPL-002 — MarketProfile in `shared/locale.ts` — IN, US, GB, CA, AE, EU
 
 > **Story:** [STORY.md](./STORY.md)
 > **Epic branch:** `feat/tpl/epic-tpl-01-market-templates`
 > **PR:** #_____ (milestone PR)
-> **Status:** 🔲 Stub — fill T1..Tn with `/new-story US-TPL-002` (harden) before `/implement-story`.
+> **Status:** Task list prepared; implementation not started.
+> **Run protocol:** T0 fills this file only. Each later "next task" run executes one task below, records its test result, and ticks only that task. No git add, commit, push, branch creation or branch switching; remain at the supplied detached HEAD.
 
 ---
 
 ## Four Pillars Pre-flight
 
 - [x] **Brain** — STORY.md filled: ACs, out-of-scope, AI Implementation Prompt
-- [ ] **Muscle** — T1..Tn below (one per AC × file) + exact test commands
+- [x] **Muscle** — T1..T11 below, split by AC and file, with exact test commands
 - [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd)
 - [x] **Env** — [ENV.yaml](../../ENV.yaml)
 
@@ -25,15 +26,82 @@ updated: 2026-12-08
 
 ## Task Breakdown
 
-> One task = one file change = one commit: `{type}(tpl): T{n} {summary} — US-TPL-002`
+> Tasks are ordered tests first, then implementation. TASKS.md bookkeeping accompanies each task; T11 also adds the required Implementation Notes. Commit subjects are hand-off text only: `{type}(tpl): T{n} {summary} — US-TPL-002`; this sandbox cannot commit.
 
-- [ ] T1 — _to be written by harden_
+### Scope and constraints
+
+- Allowed files: this TASKS.md, STORY.md (Implementation Notes only, in T11), `shared/locale.ts`, and `api/tests/ai-generation/locale.spec.ts`.
+- Everything lives in `shared/locale.ts`, which must have no imports. No parallel market module, I/O, ambient-state reads, `designMarket`, new timezone guesses, or resolution precedence/shape changes.
+- Leave `shared/listingWorkflow.ts`, `LISTING_COUNTRIES`, and `properties.service.ts` untouched. D3 moves AC6's properties mapping clause to US-TPL-007: AE is not yet a valid listing country, and EU cannot imply a single country.
+- Consumers remain unchanged. If an edit is needed to compile, stop and report the file, line and reason; do not edit it.
+- Keep every existing test assertion except the explicitly authorised exact LOCALES key assertion. No `.skip`, `.todo`, `.only`, or weakening of tests.
+- During tests-first tasks, run the full locale spec and record expected failures against unimplemented contracts. A test-writing task is complete when its exact assertions are written and its command has run; this does not mean the story is green. Implementation tasks may still have failures belonging to later tasks; record them explicitly. T11 requires green gates.
+
+### Regression conflict found during T0
+
+The brief requires both AED recognition and unchanged existing assertions. In the existing locale spec:
+
+- Lines 182–185 resolve `AED 1,200,000` with `Asia/Dubai`, then require `id === null` and `source === 'none'`.
+- Line 218 requires `localeFromCurrencyToken('AED')` to be null.
+
+These contradict AC3's required `en-AE` / `typed-symbol` result. The permitted LOCALES key change alone cannot make the full suite green. Do not silently change these assertions or special-case their inputs. This conflict needs an owner decision before implementation; T0 only records it. Line numbers refer to the untouched baseline and will shift as tests are added.
+
+### Tests first
+
+- [ ] **T1 — AC1 × `api/tests/ai-generation/locale.spec.ts`: pin new locale conventions.** Estimate: 20 min. Assert GB/AE/EU and D2's CA symbols, symbol position/spacing, western grouping, descending en-US K/M thresholds, uppercase `SQ FT` for GB/AE/CA, and exact EU `m²`. Assert `formatAreaForLocale(110, 'en-EU') === '110 m²'`, `(1200, 'en-GB') === '1,200 SQ FT'`, and western rooms for all four, including `(3, 2, 'en-AE') === '3 BED | 2 BATH'`. Pin old locales' `symbolSpace: false`.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+- [ ] **T2 — AC2 × `api/tests/ai-generation/locale.spec.ts`: pin the full MarketProfile contract (TC-TPL-002-03).** Estimate: 20 min. Use one exact `toEqual` on all of MARKETS with every value in the table below; cover all six locale/market round-trips. Pin `marketForLocale(id: LocaleId | null | undefined): MarketId | null` and `localeForMarket(id: MarketId | null | undefined): LocaleId | null`, including null, undefined and runtime unknown inputs returning null (cast only for invalid runtime-input tests). Verify PhotoSetId permits only `us | in | eu` through the typed contract.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+| id | locale | label | photoSet | compliance.idLabel | compliance.required | listingWords.sale | listingWords.rent | listingWords.rentPeriod |
+|---|---|---|---|---|---|---|---|---|
+| IN | en-IN | India | in | RERA | true | FOR SALE | FOR RENT | / month |
+| US | en-US | United States | us | MLS# | false | FOR SALE | FOR RENT | / month |
+| GB | en-GB | United Kingdom | eu | EPC | false | FOR SALE | TO LET | pcm |
+| CA | en-CA | Canada | us | empty string | false | FOR SALE | FOR RENT | / month |
+| AE | en-AE | UAE | us | DLD Permit | true | FOR SALE | FOR RENT | / year |
+| EU | en-EU | Europe | eu | empty string | false | FOR SALE | FOR RENT | / month |
+
+- [ ] **T3 — AC3 × `api/tests/ai-generation/locale.spec.ts`: pin currency recognition and prices (TC-TPL-002-01/02).** Estimate: 25 min. Assert full resolved objects for `£750,000`, `AED 2,400,000`, `€450,000`, `C$ 899,000`, `EUR 450000`, and `د.إ 2,400,000` (exact token, locale and typed-symbol source). Pin token mappings for £/GBP, AED/د.إ, €/EUR, C$/CAD; bare $ stays en-US. Test `CA$` extraction too, canonicalising it to `C$`. Pin exact prices £750K, AED 2.4M, €450K and C$899K; pin 950 as £950, AED 950, €950 and C$950. Test K/M threshold boundaries for every new locale. Preserve existing extraction outputs. Report the AED regression conflict above if still unresolved; do not rewrite existing assertions without owner direction.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+- [ ] **T4 — AC4 × `api/tests/ai-generation/locale.spec.ts`: pin unknown and empty passthrough (TC-TPL-002-04).** Estimate: 10 min. Exact `resolveLocale({ rawPriceText: 'XYZ 100000' })` result is `{ id: null, currencyToken: 'XYZ', source: 'none' }`; `formatPriceForLocale(100_000, null, 'XYZ') === 'XYZ 100K'`. Pin empty input's full result `{ id: null, currencyToken: null, source: 'none' }`, unknown/empty direct token mappings to null, and no-symbol passthrough `100K`. Preserve existing precedence and timezone assertions; AC4 requires no production change if these already pass.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+- [ ] **T5 — AC5 × `api/tests/ai-generation/locale.spec.ts`: extend billing separation (TC-TPL-002-05).** Estimate: 20 min. In `locale/billing separation — AC8`, change only the existing key assertion to exact sorted `['en-AE', 'en-CA', 'en-EU', 'en-GB', 'en-IN', 'en-US']`. Add explicit deterministic price assertions for every new locale regardless of ambient billing context, following the existing pattern. Keep the scan of `shared/locale.ts` and the prompt builder. Before extending the forbidden identifier regex with `subscription`, `paymentCurrency`, `billingCurrency` and whole-word `plan`, inspect comment-stripped scanned code for legitimate matches. Add terms only if clear; otherwise report matches without weakening the guard. Preserve existing forbidden identifiers.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+- [ ] **T6 — AC7 × `api/tests/ai-generation/locale.spec.ts`: pin country mapping.** Estimate: 15 min. Assert IN→IN, US→US, GB→GB, CA→CA, AE→AE; each of DE, FR, ES, IT, NL, IE, PT, BE, AT→EU. Assert `de`→EU and ` GB `→GB; CH, SA, EU (not a country code), unknown, empty, whitespace, null and undefined→null. CA's complete profile, locale and currency contract is already pinned by T1–T3; do not duplicate a spec file.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+### Implementation
+
+- [ ] **T7 — AC1 × `shared/locale.ts`: add locale conventions.** Estimate: 20 min. After the regression conflict is resolved, extend LocaleId/LOCALES with en-GB, en-CA, en-AE, en-EU. Add an explicit `symbolSpace: boolean` field, false on existing locales and GB/CA/EU, true on AE; use western rooms/grouping and en-US thresholds. Keep existing IN/US outputs unchanged. EU uses exact `m²`; other area labels stay `SQ FT`. No formatting special case by locale id. T9 wires the spacing field into symbol rendering.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+- [ ] **T8 — AC2 × `shared/locale.ts`: export market data and locale helpers.** Estimate: 20 min. Export `MarketId = 'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'`, `PhotoSetId = 'us' | 'in' | 'eu'`, the exact MarketProfile shape and `MARKETS: Record<MarketId, MarketProfile>` from T2's table. Implement D7's marketForLocale/localeForMarket signatures with null/undefined/unknown→null. Comment that GB→eu and AE/CA→us are photo fallbacks until appropriate folders exist (gb/ae belong to US-TPL-004 AC10). No imports, I/O or ambient state.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+- [ ] **T9 — AC3 × `shared/locale.ts`: recognise currency tokens and apply symbol spacing.** Estimate: 25 min. Extend mappings for £/GBP, AED/د.إ, €/EUR, C$/CAD. Minimally extend extraction for C$/CA$→C$ and د.إ; preserve tested old extraction and bare $→en-US. Drive rendering from symbolSpace so AE yields exact `AED 2.4M` and `AED 950`. Preserve IN/US strings, null passthrough, resolveLocale precedence/ResolvedLocale shape and localeFromTimezone unchanged. No billing reads.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+- [ ] **T10 — AC7 × `shared/locale.ts`: implement pure country mapping.** Estimate: 10 min. Export `marketForCountry(country: string | null | undefined): MarketId | null`, trim and normalise case, implement exactly T6's mappings and return null otherwise. Do not extend LISTING_COUNTRIES or edit properties.service.ts; no guess for EU's individual country.
+  - Test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+
+### Final verification and notes
+
+- [ ] **T11 — AC6 × verification; `STORY.md` Implementation Notes only.** Estimate: 30 min, including the approximately 10-minute type check. Recheck unchanged consumers: `api/src/modules/ai-generation/services/infographic-prompt.builder.ts`, `client/src/components/ai-chat/AIChatBox.tsx`, `client/src/components/editor/PropertyDetailsForm.tsx`, `client/src/components/editor/legacy/RightSidebar.tsx`, and `client/src/lib/listingBindings.ts`. Inspect LocaleId-indexed records/switches and relevant call paths; stop with exact file/line/reason if an edit is required. Confirm old behaviour via existing assertions and all new exact contracts via the locale suite. Run Gate 1 in the order below and wait for completion; compare failures against baseline 1498 passed / 1 skipped, not totals. Add Implementation Notes covering D1–D9: six markets including CA; en-CA/extraction; D3 deferral; SQ FT/m²; generic symbol spacing; exact profile values/photo fallbacks and IN/AE required defaults awaiting owner confirmation before merge; pure nullable helper signatures; unchanged resolution/timezone and no designMarket; one import-free module. Record gate evidence and any owner resolution of the AED regression conflict. Do not tick STORY.md ACs, change status, or close/cascade the story.
+  - Focused test (from repository root): `cd api && npx vitest run tests/ai-generation/locale.spec.ts --reporter=verbose`
+  - Gate 1, from repository root, sequentially: `npm run test:unit`, then `npm run check`.
 
 ---
 
 ## Verification
 
 ```bash
-npm run check
 npm run test:unit
+npm run check
 ```
+
+Run the focused command from the repository root for each task; return to the root before Gate 1 commands. Tests-first failures must be recorded, never skipped or disguised. Gate 1 is mandatory in T11. Gates 2–4 are not triggered by this pure shared-data/unit-test story: no UI, endpoint or deployment changes.
