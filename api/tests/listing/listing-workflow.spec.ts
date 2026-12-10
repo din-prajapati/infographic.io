@@ -114,6 +114,32 @@ describe('US-TPL-007 AC1 — listing countries, currencies and price input', () 
   });
 });
 
+describe('US-TPL-007 AC5 — exact listing price display', () => {
+  // Expected strings are literal contracts: new currencies are compact;
+  // existing currencies retain their saved-design display byte for byte.
+  it.each([
+    ['AE', 'AED', '2400000', 'AED 2.4M'],
+    ['DE', 'EUR', '450000', '€450K'],
+    ['AE', 'AED', '950', 'AED 950'],
+    ['IN', 'INR', '8500000', '₹85 Lakh'],
+    ['US', 'USD', '500000', 'US$500,000'],
+    ['GB', 'GBP', '750000', '£750,000'],
+    ['CA', 'CAD', '500000', 'CA$500,000'],
+  ])('formats a %s sale of %s %s as exactly %s', (country, currency, amount, expected) => {
+    const property = { ...createEmptyListing().property, country, currency, amount };
+    expect(formatListingPrice(property)).toBe(expected);
+  });
+
+  it('formats AE annual rent as exactly AED 120K / year', () => {
+    const property = {
+      ...createEmptyListing().property,
+      country: 'AE', currency: 'AED', amount: '120000',
+      transaction: 'rent' as const, rentalPeriod: 'year' as const,
+    };
+    expect(formatListingPrice(property)).toBe('AED 120K / year');
+  });
+});
+
 describe('structured listing contract', () => {
   it('retains zero and exact INR magnitudes, and distinguishes Canadian dollars', () => {
     const record = createEmptyListing();
