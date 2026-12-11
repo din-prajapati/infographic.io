@@ -5,10 +5,11 @@ import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { useV3ListingStore } from '../../../hooks/useV3ListingWorkflow';
 import { captureCanvasData } from '../../../lib/canvasState';
 import { exportCanvasToImage } from '../../../lib/canvasExport';
-import { exportRevision, overflowingV3TextIds, prepareReviewedPng, reviewV3Export } from '../../../lib/v3ExportReview';
+import { exportRevision, overflowingV3TextIds, prepareReviewedPng, reviewV3Advisories, reviewV3Export } from '../../../lib/v3ExportReview';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { ASSISTANT_QUOTA_KEY } from '../../../hooks/useAssistantQuota';
 import { generationsApi } from '../../../lib/api';
+import { designMarket } from '@shared/locale';
 import './v3-export-review.css';
 
 export function V3ExportReview({ title, onClose }: { title: string; onClose: () => void }) {
@@ -29,6 +30,7 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
   const doc = captureCanvasData();
   const revision = exportRevision(doc);
   const findings = reviewV3Export(doc, overflowingV3TextIds());
+  const advisories = listing ? reviewV3Advisories(listing.pending, designMarket(listing.pending)) : [];
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -77,6 +79,7 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
           {summary && <p className="v3-review-meta">{summary}</p>}
           <p className="v3-review-meta">PNG · {doc.canvasWidth} × {doc.canvasHeight} px · {title}</p>
           {findings.length ? <section aria-label="Export findings" className="v3-review-findings"><h4>Resolve {findings.length} {findings.length === 1 ? 'check' : 'checks'} before download</h4><ul>{findings.map((finding, index) => <li key={`${finding.code}:${finding.elementId ?? index}`}>{finding.message}</li>)}</ul></section> : <p role="status" className="v3-review-pass">Automated checks passed. Review the artwork on the canvas before continuing.</p>}
+          {advisories.length > 0 && <section aria-label="Export advisories" style={{ background: 'var(--v3-warn-bg)', color: 'var(--v3-warn-ink)' }}><ul>{advisories.map(advisory => <li key={advisory.code}>{advisory.message}</li>)}</ul></section>}
           <label className="v3-review-check"><input type="checkbox" checked={accepted} disabled={busy || !!findings.length} onChange={event => setAccepted(event.target.checked)} />I reviewed the facts, photos and any custom values.</label>
           <p className="v3-review-meta">{accepted ? 'Reviewed. Ready to download.' : 'Awaiting review.'}</p>
           {message && <p role={message === 'PNG downloaded.' ? 'status' : 'alert'} className={message === 'PNG downloaded.' ? 'v3-review-pass' : 'v3-review-error'}>{message}</p>}
