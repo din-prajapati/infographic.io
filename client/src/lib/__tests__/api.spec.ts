@@ -11,8 +11,20 @@
  * accidentally lowers COMPOSE_REQUEST_TIMEOUT_MS below 90s in a future
  * refactor, this test fails immediately.
  */
-import { describe, it, expect } from 'vitest';
-import { COMPOSE_REQUEST_TIMEOUT_MS } from '../api';
+import { afterAll, beforeEach, describe, it, expect, vi } from 'vitest';
+
+const { request } = vi.hoisted(() => {
+  // Pin URL configuration so developer-specific VITE settings cannot change
+  // these exact request contracts. The HTTP boundary is mocked, not the API.
+  vi.stubEnv('VITE_API_BASE', '/api/v1');
+  vi.stubEnv('VITE_API_URL', '');
+  return { request: vi.fn() };
+});
+vi.mock('../queryClient', () => ({ apiRequest: request }));
+
+import { canvasTemplatesApi, COMPOSE_REQUEST_TIMEOUT_MS } from '../api';
+
+afterAll(() => { vi.unstubAllEnvs(); });
 
 describe('COMPOSE_REQUEST_TIMEOUT_MS (AC4 — US-AI-050)', () => {
   /** Server's LAYERIZE_TIMEOUT_MS — the floor for the client timeout. */
@@ -37,5 +49,40 @@ describe('COMPOSE_REQUEST_TIMEOUT_MS (AC4 — US-AI-050)', () => {
     // A timeout over 5 minutes would leave the user without any error signal
     // for an indefinite period.
     expect(COMPOSE_REQUEST_TIMEOUT_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+  });
+});
+
+describe('US-TPL-004 canvasTemplatesApi.getAdminCurated URL contract', () => {
+  beforeEach(() => { request.mockReset(); });
+
+  it('D5 IN requests exactly visibility=admin_curated&market=IN and returns the response unchanged', async () => {
+    const response = [{
+      id: 'story-template', name: 'Premium Listing — Story', market: 'IN',
+      thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+    }];
+    request.mockResolvedValue(response);
+
+    await expect(canvasTemplatesApi.getAdminCurated('IN')).resolves.toEqual(response);
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('/api/v1/canvas-templates?visibility=admin_curated&market=IN');
+  });
+
+  it('AC3 no argument requests today\'s URL exactly, without a market parameter', async () => {
+    request.mockResolvedValue([]);
+
+    await expect(canvasTemplatesApi.getAdminCurated()).resolves.toEqual([]);
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('/api/v1/canvas-templates?visibility=admin_curated');
+  });
+
+  it.each([undefined, null])('D5 market %s requests today\'s URL exactly', async (market) => {
+    request.mockResolvedValue([]);
+
+    await expect(canvasTemplatesApi.getAdminCurated(market)).resolves.toEqual([]);
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('/api/v1/canvas-templates?visibility=admin_curated');
   });
 });
