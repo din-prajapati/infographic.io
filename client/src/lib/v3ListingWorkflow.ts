@@ -1,5 +1,5 @@
 import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
-import { designMarket, formatPriceForLocale, localeForMarket, localeFromCurrencyToken, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
+import { designMarket, formatAreaForLocale, formatPriceForLocale, formatRoomsForLocale, localeForMarket, localeFromCurrencyToken, LOCALES, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
 import { applySlotFormat } from './slotFormatting';
 
@@ -54,11 +54,25 @@ export function resolveSlot(record: ListingRecord, slot: string): string {
   const rentalPrice = matchingCurrency && market === 'GB' && p.transaction === 'rent' && p.rentalPeriod === 'month'
     ? price.replace(/ \/ month$/, ` ${MARKETS.GB.listingWords.rentPeriod}`)
     : price;
+  let area = p.area ? `${p.area} ${p.areaUnit}` : '';
+  let specs = formatSpecifications(p);
+  if (locale && market && market !== 'IN' && market !== 'US') {
+    const localizedArea = formatAreaForLocale(p.area === '' ? undefined : Number(p.area), locale);
+    // The locale supplies grouping, but the listing owns the unit; never convert.
+    const areaUnit = p.areaUnit === 'sq m' ? 'm²' : p.areaUnit;
+    area = localizedArea ? localizedArea.slice(0, -LOCALES[locale].areaUnit.length) + areaUnit : '';
+    const rooms = formatRoomsForLocale(
+      p.beds === '' ? undefined : Number(p.beds),
+      p.baths === '' ? undefined : Number(p.baths),
+      locale,
+    );
+    specs = [...rooms.split(' | '), area].filter(Boolean).join(' · ');
+  }
   const values: Record<string, string> = {
     'property.name': p.name, 'property.headline': p.headline, 'property.location': p.address, 'property.address': p.address,
     'property.price': rentalPrice, 'property.intent': p.transaction === 'rent' ? words?.rent ?? 'FOR RENT' : words?.sale ?? 'FOR SALE',
-    'property.status': p.status, 'property.specs': formatSpecifications(p), 'property.facts': formatSpecifications(p),
-    'property.beds': p.beds, 'property.baths': p.baths, 'property.area': p.area ? `${p.area} ${p.areaUnit}` : '',
+    'property.status': p.status, 'property.specs': specs, 'property.facts': specs,
+    'property.beds': p.beds, 'property.baths': p.baths, 'property.area': area,
     'property.description': p.description, 'property.features': p.features.join('\n'),
     'agent.name': a.name, 'agent.phone': a.phone, 'agent.email': a.email, 'agent.agency': a.agency, 'agent.rera': a.license,
     'brand.name': b.name, 'brand.tagline': b.tagline, 'agent.cta': b.tagline, 'agent.photo': a.photo, 'brand.logo': b.logo,
