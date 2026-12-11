@@ -2,7 +2,7 @@
 title: PR Task List — US-TPL-006
 type: tasks
 tags: [orion, tasks, tpl]
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # PR Task List — US-TPL-006 — WhatsApp Post and Status templates for every market
@@ -10,14 +10,15 @@ updated: 2026-12-08
 > **Story:** [STORY.md](./STORY.md)
 > **Epic branch:** `feat/tpl/epic-tpl-01-market-templates`
 > **PR:** #_____ (milestone PR)
-> **Status:** 🔲 Stub — fill T1..Tn with `/new-story US-TPL-006` (harden) before `/implement-story`.
+> **Status:** T0 complete — audited and planned; T1–T6 pending.
+> **Run protocol:** One task per run. Stay on detached HEAD; no branch changes, staging, commits, push or seed (including dry-run). The COMMIT line is a proposed message only. This brief overrides older broad-gate/seed instructions in the handoff and story.
 
 ---
 
 ## Four Pillars Pre-flight
 
 - [x] **Brain** — STORY.md filled: ACs, out-of-scope, AI Implementation Prompt
-- [ ] **Muscle** — T1..Tn below (one per AC × file) + exact test commands
+- [x] **Muscle** — T1..Tn below, tests first, with exact targeted commands
 - [x] **Map** — [ARCHITECTURE.mmd](../../ARCHITECTURE.mmd)
 - [x] **Env** — [ENV.yaml](../../ENV.yaml)
 
@@ -25,15 +26,30 @@ updated: 2026-12-08
 
 ## Task Breakdown
 
-> One task = one file change = one commit: `{type}(tpl): T{n} {summary} — US-TPL-006`
+> One task = one primary file change, plus this task's checkbox/evidence here. Proposed message: `{type}(tpl): T{n} {summary} — US-TPL-006`. Test-writing tasks may finish with documented expected RED; never weaken assertions or add skip/todo/only. Later implementation tasks must resolve those failures.
 
-- [ ] T1 — _to be written by harden_
+- [x] T0 — Fill this task list and record the source audit below. Documentation only; no tests run.
+- [ ] T1 — Exact image/market contracts (AC1, AC3, AC4; 25 min). Edit only `api/tests/templates/seed-template-images.spec.ts`: append both exact thumbnail rows and four image-source rows (wp/ws hero and logo) to the existing lists; retain all original rows. Add exact photoSets objects for both templates, with only thumbnail and their hero key in each of us/in/eu. The existing markets parameterization must cover both appended names with exact order `['IN', 'US', 'GB', 'CA', 'AE', 'EU']`. Keep the shipped validator expectation exactly `[]`, covering every set/file. Add an IN resolver case using the shipped Status data projected to `{ ...tpl, thumbnail: tpl.image }`; assert exact thumbnail and ws-hero src `/template-assets/in/luxury-portrait-alt.jpg` and preserved original US values. Command from `api/`: `npx vitest run tests/templates/seed-template-images.spec.ts --reporter=verbose`. Expected RED until T5.
+- [ ] T2 — Seed metadata, bindings, geometry and badge contracts (AC1, AC2, AC4, AC6; 30 min). Edit only `api/tests/canvas/premium-templates-seed-data.spec.ts`: extend EXPECTED_NAMES to the exact seven-name list and update the exact length from 5 to 7. Extend MAPPABLE with the two lowercase WhatsApp badges; retain original values/assertions. For the two named new entries assert exact names, ids `premium-whatsapp-listing-post` / `premium-whatsapp-listing-status`, dimensions 1080×1080 / 1080×1920, badges, category `project-launch`, premium/proven true and version 1. Assert their sorted slot multiset equals exactly the nine AC2 slots once each; all seven text elements are slotted. Pin RERA placeholder `RERA [Your RERA number]` and stored slotFormat `"{label} {}"`, independent of US-TPL-005. Assert every element id globally unique and new ids use wp-/ws-. Iterate every shipped new text: x >= 0 and x + width <= 1080; Post y >= 0 and y + height <= 1080; Status y >= 250 and y + height <= 1670. Assert hero objectFit `cover`, logo objectFit `contain` and shared SVG src. Statically read/parse the seed's BADGE_TO_FORMAT_TAG (never import the seed): exact lowercase entries map to `whatsapp-post` / `whatsapp-status`, with category plus mapped format tags and no ratio tags. Command from `api/`: `npx vitest run tests/canvas/premium-templates-seed-data.spec.ts --reporter=verbose`. Expected RED until T4/T5.
+- [ ] T3 — V3 curated-list filter contract (AC5; 20 min). Edit only existing `client/src/components/editor/v3/__tests__/V3Panels.spec.tsx`. Mock getAdminCurated at the existing API boundary with metadata projected from the shipped two templates (thumbnail from image, tags from category and badge mapping); personal list empty. Render the real Templates panel. Enter `whatsapp-post` and then `whatsapp-status` in its search input through native input/change events using the existing React harness. For each query assert the exact rendered template-card name list is respectively `['WhatsApp Listing Post']` / `['WhatsApp Listing Status']`, proving at least one per format and excluding the other. Derive tags from the seed map read statically, rather than an unrelated fabricated fixture. Command from `client/`: `npx vitest run src/components/editor/v3/__tests__/V3Panels.spec.tsx --reporter=verbose`. Expected RED until T4/T5. No new spec or UI edit required by the audit.
+- [ ] T4 — Map the two badges (AC1, AC4; 5 min). Edit only BADGE_TO_FORMAT_TAG in `api/scripts/seed-premium-templates.ts`: add `'whatsapp post': 'whatsapp-post'` and `'whatsapp status': 'whatsapp-status'` if still missing. No other seed edits. Command from `api/`: `npx vitest run tests/canvas/premium-templates-seed-data.spec.ts --reporter=verbose`. Badge mapping assertions must turn green; missing-template failures remain expected until T5.
+- [ ] T5 — Append two curated templates (AC1–AC6; 35 min). Edit only the end of PREMIUM_CANVAS_TEMPLATES in `api/scripts/data/premium-templates.data.ts`; preserve every byte of the original five definitions and helpers. Append the T2 ids/names, exact D2 photos below, all six markets, version 1, proven/premium true, category project-launch and required badges. Use wp-/ws- ids, img/text/box helpers, cover hero and contain shared logo. Include exactly the nine required slots (seven text, two images), no decorative text; frameOf rather than duplicate text slots on shapes. Use sensible slotFormat for labels, with RERA exactly `"{label} {}"`. Keep Status text in y=250..1670 and Post text within the square. Descriptions carry no raw geometry. Run each separately: from `api/`, `npx vitest run tests/templates/seed-template-images.spec.ts --reporter=verbose` and `npx vitest run tests/canvas/premium-templates-seed-data.spec.ts --reporter=verbose`; from `client/`, `npx vitest run src/components/editor/v3/__tests__/V3Panels.spec.tsx --reporter=verbose`. All three must pass. Do not edit existing agent.rera elements owned by US-TPL-005.
+- [ ] T6 — Final Implementation Notes, only when explicitly told (10 min). Edit only US-TPL-006/STORY.md Implementation Notes, plus this task's checkbox/evidence. Record reviewer decisions D1–D9 individually, source audit, actual targeted results and limitations. Preserve AC/status/DoD fields; do not mark story Done or run a closeout cascade. Re-run the same three T5 commands individually to record final focused evidence. Reviewer runs Gate 1; visual Gate 2 remains unverified unless actually performed under later authorization.
 
 ---
 
 ## Verification
 
-```bash
-npm run check
-npm run test:unit
-```
+All commands above are run from the stated directory; no full unit suite or type check is authorized in these task runs. No seed import/execution, database access or new dependencies. Reviewer owns Gate 1. Record actual exit status and relevant passing/failing cases per task here.
+
+## T0 source audit
+
+- Read CLAUDE.md, `.orion/rules/AGILE.md`, epic HANDOFF/EPIC constraints, US-TPL-006 story/stub, US-TPL-001 Implementation Notes and US-TPL-004 task evidence (004 has no Implementation Notes section in STORY.md at this checkout), the five shipped definitions, seed mapping/labels, and both photo prompt documents. EPIC-AI-09 requires the existing canvasDesign shape, reusable photos and non-geometric tags/copy. The current brief narrows execution to one task per run and excludes its older seed/gate instructions.
+- Helper signatures in `premium-templates.data.ts`: `box(id, name, x, y, width, height, fillOrOpts, opts = {})`; `text(id, name, content, x, y, width, height, fontSize, color, opts = {})`; `img(id, name, src, x, y, width, height, opts = {})`. There is no image-named or line helper here; shapes suffice. Text opts carry slot/slotFormat; box opts carry frameOf. `img` defaults objectFit to cover, cropping to its supplied frame; ps-hero uses it in the 1080×1920 Story canvas at (0,0,1080,1152). Reuse that cover behavior for ws-hero; no renderer edit needed.
+- Existing slots demonstrate property.facts, property.intent and separated agent.name/phone/rera. New templates use property.facts rather than the MLS template's property.specs. Existing RERA strings stay untouched; only the appended templates store the parallel story's token `"{label} {}"`.
+- Photo contract (D2 overrides AC3's unavailable US alternatives): Post image/wp-hero and each set's thumbnail/wp-hero are `/template-assets/{us,in,eu}/warm-daytime-square.jpg`. Status image/ws-hero defaults to `/template-assets/us/ps-hero.jpg`; us thumbnail/ws-hero match it; in and eu thumbnail/ws-hero use `/template-assets/{in,eu}/luxury-portrait-alt.jpg`. All six required files were found. Shared logo `/template-assets/logo-placeholder.svg` is excluded from photoSets. Both prompt documents explicitly name WhatsApp Business Post for warm-daytime-square.
+- Seed statically imports the import-free data module, projects image to thumbnail/imageUrl, and validates images before DB work. BADGE_TO_FORMAT_TAG lowercases/trims badges and currently lacks both WhatsApp entries. FORMAT_TAG_LABEL already includes both WhatsApp labels, so only the two map entries may change. buildTags combines category and mapped format, never raw badge geometry. Tests must inspect the seed statically because importing it constructs Prisma/calls main.
+- `resolveTemplateForMarket` lives in `api/src/modules/designs/services/template-market.ts`: it accepts API-shaped thumbnail/photoSets/canvasData, clones for a market, and resolves image elements by id using MARKETS[market].photoSet, falling back per key to us. Seed data uses image, so the test must project thumbnail explicitly. No resolver or locale changes needed.
+- FormatPickerDialog is format selection only: WhatsApp taxonomy already has Status (`whatsapp-status`, 1080×1920) and Business Post (`whatsapp-post`, 1080×1080). It does not query/filter templates. V3Panels Templates merges curated/personal rows and searches a lowercase concatenation of name/category/tags via substring includes; query by either format tag already works. Use its existing V3Panels.spec.tsx and real search input. Leave FormatPickerDialog, V3Panels production code and legacy TemplatesPanel untouched.
+- Exact-list extensions: seed-template-images.spec.ts EXPECTED_THUMBNAILS (5→7), EXPECTED_ELEMENT_SOURCES (13→17), exact photoSets cases (5→7), and markets parameterization driven by thumbnails; premium-templates-seed-data.spec.ts EXPECTED_NAMES (5→7), explicit length (5→7), and MAPPABLE badge list. Retain original expected values; no replacement with loose counts/toContain assertions. Additional tests pin both new templates independently.
+- Scope remains data append, two optional map entries, the three existing specs, this TASKS.md and final STORY.md Implementation Notes only. No org/billing reads, Prisma changes, generated assets or seed run. T0 changed this file only and ran no tests. Working tree was clean before T0 (git emitted only global-ignore permission warnings).
