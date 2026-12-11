@@ -19,6 +19,8 @@ import { cn } from "../ui/utils";
 import { useAuth } from "../../lib/auth";
 import { timezoneDesignMarket } from "../../lib/v3ListingWorkflow";
 import { MARKETS, type MarketId } from "@shared/locale";
+import { CountryTag } from "../templates/CountryTag";
+import type { DesignMetadata } from "../../lib/storage";
 
 interface TemplatesPageProps {
   onOpenEditor?: (templateId?: string) => void;
@@ -34,6 +36,7 @@ interface TemplateItem {
   image: string;
   isCustom?: boolean;
   isPremium?: boolean;
+  market?: MarketId;
   /** Real tags from DesignMetadata / seed data (US-AI-040). */
   tags?: string[];
   /**
@@ -124,7 +127,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
     throwOnError: false,
   });
 
-  const myTemplates: TemplateItem[] = myTemplatesRaw.map((t) => ({
+  const myTemplates: TemplateItem[] = myTemplatesRaw.map((t: DesignMetadata & { market?: MarketId }) => ({
     id: t.id,
     title: t.name,
     description: t.category || 'My template',
@@ -133,6 +136,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
     badgeStyle: { backgroundColor: 'var(--badge-custom-bg)', color: 'var(--badge-custom-text)' },
     image: t.thumbnail || '',
     isCustom: true,
+    market: t.market,
     tags: Array.isArray(t.tags) ? t.tags : [],
     canvasWidth: t.canvasData?.canvasWidth,
     canvasHeight: t.canvasData?.canvasHeight,
@@ -160,6 +164,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
     badgeStyle: { backgroundColor: "var(--badge-premium-bg, #0ca0eb)", color: "var(--badge-premium-text, #ffffff)" },
     image: t.thumbnail || '',
     isPremium: true,
+    market: t.market,
     tags: Array.isArray(t.tags) ? t.tags : [],
     canvasWidth: t.canvasData?.canvasWidth,
     canvasHeight: t.canvasData?.canvasHeight,
@@ -352,6 +357,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                       <div className="ws-gallery-badges">
                         <Badge style={{ backgroundColor: 'var(--badge-custom-bg)', color: 'var(--badge-custom-text)' }}>My Template</Badge>
                         <Badge style={template.badgeStyle}>{template.badge}</Badge>
+                        {template.market && <CountryTag code={template.market} label={MARKETS[template.market].label} />}
                       </div>
                       <div className="p-4 flex-1 flex flex-col">
                         <h3 className="mb-1 text-foreground ws-gallery-title">{template.title}</h3>
@@ -423,6 +429,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                 <div className="ws-gallery-badges">
                   {template.isPremium && <Badge style={{ backgroundColor: "var(--badge-premium-bg, #0ca0eb)", color: "var(--badge-premium-text, #ffffff)" }}>Premium</Badge>}
                   <Badge style={template.badgeStyle}>{template.badge}</Badge>
+                  {template.market && <CountryTag code={template.market} label={MARKETS[template.market].label} />}
                 </div>
 
                 {/* Template Info */}
@@ -554,6 +561,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                         {formatTagLabel(tag)}
                       </Badge>
                     ))}
+                    {previewTemplate.market && <CountryTag code={previewTemplate.market} label={MARKETS[previewTemplate.market].label} />}
                   </div>
 
                   {/* Primary action sits with the details, not below the fold. */}
@@ -599,6 +607,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                         <p className="px-2 py-1.5 text-xs text-foreground line-clamp-2 group-hover:text-primary">
                           {related.title}
                         </p>
+                        {related.market && <div className="px-2 pb-2"><CountryTag code={related.market} label={MARKETS[related.market].label} /></div>}
                       </button>
                     ))}
                   </div>
