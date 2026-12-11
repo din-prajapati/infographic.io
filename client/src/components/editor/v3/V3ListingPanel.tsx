@@ -20,6 +20,7 @@ import {
   type ListingTextReview,
   type ReviewedFact,
 } from "@shared/listingWorkflow";
+import { designMarket, MARKETS } from "@shared/locale";
 import { useV3ListingWorkflow } from "../../../hooks/useV3ListingWorkflow";
 import { propertiesApi, listingProfilesApi } from "../../../lib/listingApi";
 import { useCanvasStore } from "../../../hooks/useCanvasStore";
@@ -155,6 +156,11 @@ export function V3ListingPanel({
 }: V3ListingPanelProps) {
   const workflow = useV3ListingWorkflow();
   const { pending } = workflow;
+  const market = designMarket(pending);
+  const registrationMarket = market ? MARKETS[market] : undefined;
+  const registrationLabel = registrationMarket?.compliance.idLabel
+    ? `Registration / licence — ${registrationMarket.label} · ${registrationMarket.compliance.idLabel}`
+    : 'Registration / licence (optional)';
   const latestPending = useRef(pending); latestPending.current = pending;
   const [screen, setScreen] = useState<"welcome" | "overview" | "property" | "review">(
     () =>
@@ -747,7 +753,7 @@ export function V3ListingPanel({
                   <TextField id="agent-agency" label="Agency" value={draft.agent.agency} recommended={RECOMMENDED_LENGTH.agency} onChange={(value) => setAgent("agency", value)} />
                   <TextField id="agent-phone" label="Phone" type="tel" value={draft.agent.phone} recommended={RECOMMENDED_LENGTH.phone} onChange={(value) => setAgent("phone", value)} />
                   <TextField id="agent-email" label="Email" type="email" value={draft.agent.email} onChange={(value) => setAgent("email", value)} />
-                  <TextField id="agent-license" label="Registration / licence" optional value={draft.agent.license} recommended={RECOMMENDED_LENGTH.registration} help="Adding a number does not verify it." onChange={(value) => setAgent("license", value)} />
+                  <TextField id="agent-license" label={registrationLabel} optional={!!registrationMarket?.compliance.idLabel} value={draft.agent.license} recommended={RECOMMENDED_LENGTH.registration} help="Adding a number does not verify it." onChange={(value) => setAgent("license", value)} />
                   <p className="v3-lp-hint">Saves your agent profile and assigns it to the pending listing. It does not update the canvas yet.</p>
                   <div className="v3-lp-actions">
                     <button type="button" className="v3-lp-primary" disabled={saving} onClick={saveProfile}>
