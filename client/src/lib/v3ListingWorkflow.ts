@@ -1,5 +1,5 @@
 import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
-import { designMarket, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
+import { designMarket, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
 import { applySlotFormat } from './slotFormatting';
 
@@ -42,9 +42,15 @@ export function listingBindingDescriptor(slot: string, type: 'text' | 'image'): 
 }
 export function resolveSlot(record: ListingRecord, slot: string): string {
   const { property: p, agent: a, brand: b } = record;
+  const market = designMarket(record);
+  const words = market ? MARKETS[market].listingWords : undefined;
+  const price = formatListingPrice(p);
+  const rentalPrice = market === 'GB' && p.transaction === 'rent' && p.rentalPeriod === 'month'
+    ? price.replace(/ \/ month$/, ` ${MARKETS.GB.listingWords.rentPeriod}`)
+    : price;
   const values: Record<string, string> = {
     'property.name': p.name, 'property.headline': p.headline, 'property.location': p.address, 'property.address': p.address,
-    'property.price': formatListingPrice(p), 'property.intent': p.transaction === 'rent' ? 'FOR RENT' : 'FOR SALE',
+    'property.price': rentalPrice, 'property.intent': p.transaction === 'rent' ? words?.rent ?? 'FOR RENT' : words?.sale ?? 'FOR SALE',
     'property.status': p.status, 'property.specs': formatSpecifications(p), 'property.facts': formatSpecifications(p),
     'property.beds': p.beds, 'property.baths': p.baths, 'property.area': p.area ? `${p.area} ${p.areaUnit}` : '',
     'property.description': p.description, 'property.features': p.features.join('\n'),
