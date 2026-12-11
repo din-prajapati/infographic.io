@@ -22,9 +22,12 @@ type LegacyProperty = { id: string; record: unknown; version: number; createdAt:
   name?: string; address?: string; type?: string; headline?: string; price?: string; amount?: number | null;
   currency?: string | null; transaction?: string | null; rentalPeriod?: string | null; beds?: number;
   baths?: number; sqft?: string; description?: string; features?: string[]; locale?: string; photoRefs?: string[]; status?: string };
+export function legacyListingCountry(row: { locale?: string; currency?: string | null }): string {
+  return row.locale === 'en-US' ? 'US' : row.locale === 'en-GB' ? 'GB' : row.locale === 'en-CA' ? 'CA' : row.locale === 'en-AE' ? 'AE' : ({ USD: 'US', GBP: 'GB', CAD: 'CA', AED: 'AE' }[row.currency ?? ''] ?? 'IN');
+}
 function legacyListing(row: LegacyProperty): ListingRecord {
   const record = createEmptyListing();
-  const country = row.locale === 'en-US' ? 'US' : row.locale === 'en-GB' ? 'GB' : row.locale === 'en-CA' ? 'CA' : row.locale === 'en-AE' ? 'AE' : ({ USD: 'US', GBP: 'GB', CAD: 'CA', AED: 'AE' }[row.currency ?? ''] ?? 'IN');
+  const country = legacyListingCountry(row);
   const parsed = parseListingPrice(row.price ?? '', country);
   const scalarAmount = row.amount === null || row.amount === undefined ? '' : String(row.amount);
   record.property = { ...record.property, name: row.name || row.headline || row.address || '', address: row.address ?? '', type: row.type ?? '', headline: row.headline ?? '',
