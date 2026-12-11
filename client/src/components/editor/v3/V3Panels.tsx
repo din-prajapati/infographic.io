@@ -20,7 +20,8 @@ import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescripti
 import { useV3ListingStore } from '../../../hooks/useV3ListingWorkflow';
 import { timezoneDesignMarket } from '../../../lib/v3ListingWorkflow';
 import { createEmptyListing } from '@shared/listingWorkflow';
-import { designMarket, MARKETS } from '@shared/locale';
+import { designMarket, MARKETS, type MarketId } from '@shared/locale';
+import { CountryTag } from '../../templates/CountryTag';
 
 export type V3Panel = 'Templates' | 'Text' | 'Uploads' | 'Brand' | 'Details' | 'Property' | 'Listing' | 'Agent' | 'Elements' | 'Template Fields';
 
@@ -129,9 +130,10 @@ function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: 
     if (useCanvasStore.getState().elements.length) setReplacement(template);
     else void apply(template);
   };
-  const cards = (items: DesignMetadata[]) => <div className="v3-template-grid">{items.map(template => <button type="button" key={template.id} className="v3-template-card" disabled={applying} onClick={() => choose(template)}>
+  const cards = (items: (DesignMetadata & { market?: MarketId })[]) => <div className="v3-template-grid">{items.map(template => <button type="button" key={template.id} className="v3-template-card" disabled={applying} onClick={() => choose(template)}>
     {template.thumbnail ? <img src={template.thumbnail} alt="" loading="lazy" width={120} height={150} /> : <span className="v3-template-no-thumbnail">No preview available</span>}
     <span>{template.name}</span>
+    {template.market && <CountryTag code={template.market} label={MARKETS[template.market].label} />}
   </button>)}</div>;
   const loading = own.isLoading || curated.isLoading;
   return <div className="space-y-4">
