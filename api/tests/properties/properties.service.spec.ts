@@ -6,7 +6,7 @@ const { db } = vi.hoisted(() => ({ db: {
   $transaction: vi.fn(),
 } }));
 vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
-import { PropertiesService } from '../../src/modules/properties/properties.service';
+import { legacyListingCountry, PropertiesService } from '../../src/modules/properties/properties.service';
 describe('saved listing ownership and versions', () => {
   const service = new PropertiesService();
   beforeEach(() => { vi.resetAllMocks(); db.$transaction.mockImplementation(fn => fn(db)); });
@@ -196,5 +196,71 @@ describe('identity validation at the API business boundary', () => {
     await expect(service.saveProfile('user-a', { agent: record.agent, brand: record.brand }, 0)).rejects.toMatchObject({ status: 400 });
     await expect(service.create('org-a', record)).rejects.toMatchObject({ status: 400 });
     await expect(service.update('org-a', 'p1', record, 1)).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('US-TPL-004 legacyListingCountry extraction contract', () => {
+  beforeEach(() => { vi.resetAllMocks(); });
+
+  // The pure helper reads only locale/currency. Four recognized locales win;
+  // all other locales retain the historical currency-based fallback to IN.
+  it.each([
+    ['en-US', 'AED', 'US'],
+    ['en-GB', 'USD', 'GB'],
+    ['en-CA', 'GBP', 'CA'],
+    ['en-AE', 'USD', 'AE'],
+    [undefined, 'USD', 'US'],
+    [undefined, 'GBP', 'GB'],
+    [undefined, 'CAD', 'CA'],
+    [undefined, 'AED', 'AE'],
+    [undefined, undefined, 'IN'],
+    [undefined, null, 'IN'],
+    [undefined, '', 'IN'],
+    [undefined, 'XYZ', 'IN'],
+    ['unknown-locale', 'XYZ', 'IN'],
+    ['en-IN', 'INR', 'IN'],
+    ['en-IN', 'USD', 'US'],
+    ['en-EU', 'EUR', 'IN'],
+    ['unknown-locale', 'GBP', 'GB'],
+    [undefined, 'usd', 'IN'],
+    ['en-us', 'CAD', 'CA'],
+    ['', 'AED', 'AE'],
+  ] as const)('AC8 locale %s/currency %s returns exactly %s without a database call', (locale, currency, country) => {
+    const row = Object.freeze({ locale, currency });
+    const before = { locale, currency };
+
+    expect(legacyListingCountry(row)).toBe(country);
+    expect(row).toEqual(before);
+    expect(db.property.findFirst).not.toHaveBeenCalled();
+    expect(db.property.findMany).not.toHaveBeenCalled();
+    expect(db.property.create).not.toHaveBeenCalled();
+    expect(db.property.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['en-US', 'AED', 'US'],
+    ['en-GB', 'USD', 'GB'],
+    ['en-CA', 'GBP', 'CA'],
+    ['en-AE', 'USD', 'AE'],
+  ] as const)('D9 legacy get and helper both preserve locale %s over currency %s as %s', async (locale, currency, country) => {
+    const now = new Date('2026-12-10T00:00:00.000Z');
+    const row = Object.freeze({
+      id: 'legacy-helper-parity', record: null, version: 1,
+      createdAt: now, updatedAt: now, locale, currency,
+    });
+    const before = structuredClone(row);
+    db.property.findFirst.mockResolvedValue(row);
+
+    const result = await new PropertiesService().get('org-a', row.id);
+
+    expect(result.record.property.country).toBe(country);
+    expect(legacyListingCountry(row)).toBe(country);
+    expect(row).toEqual(before);
+    expect(db.property.findFirst).toHaveBeenCalledTimes(1);
+    expect(db.property.findFirst.mock.calls[0][0].where).toEqual({
+      id: 'legacy-helper-parity', organizationId: 'org-a',
+    });
+    expect(db.property.create).not.toHaveBeenCalled();
+    expect(db.property.updateMany).not.toHaveBeenCalled();
   });
 });
