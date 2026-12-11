@@ -2,17 +2,22 @@ import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpec
 import { designMarket, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
 
-/** The listing country wins; the browser timezone supplies only a fallback. */
-export function listingDesignMarket(record: ListingRecord, timezone?: string): MarketId | null {
+/** Infer only a timezone market, leaving unknown or unavailable zones unresolved. */
+export function timezoneDesignMarket(timezone?: string): MarketId | null {
   if (timezone === undefined) {
     try {
       timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     } catch {
       // An unavailable browser timezone leaves no fallback to infer.
-      return designMarket(record);
+      return null;
     }
   }
-  return designMarket(record, marketForLocale(resolveLocale({ timezone }).id));
+  return marketForLocale(resolveLocale({ timezone }).id);
+}
+
+/** The listing country wins; the browser timezone supplies only a fallback. */
+export function listingDesignMarket(record: ListingRecord, timezone?: string): MarketId | null {
+  return designMarket(record, timezoneDesignMarket(timezone));
 }
 
 export interface V3ListingBinding { slot: string }
