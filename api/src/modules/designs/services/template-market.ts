@@ -16,7 +16,12 @@ export function resolveTemplateForMarket<T extends TemplateMarketData>(
   const resolved = structuredClone(template);
   const sources = template.photoSets?.[MARKETS[market].photoSet];
   const us = template.photoSets?.us;
-  const replacement = (key: string): string | undefined => sources?.[key] ?? us?.[key];
+  const ownSource = (set: Record<string, string> | undefined, key: string): string | undefined => {
+    if (!set || !Object.prototype.hasOwnProperty.call(set, key)) return undefined;
+    const src = set[key];
+    return typeof src === 'string' ? src : undefined;
+  };
+  const replacement = (key: string): string | undefined => ownSource(sources, key) ?? ownSource(us, key);
 
   const thumbnail = replacement('thumbnail');
   if (thumbnail != null) resolved.thumbnail = thumbnail;

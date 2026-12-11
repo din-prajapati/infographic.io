@@ -168,6 +168,52 @@ describe('US-TPL-004 resolveTemplateForMarket', () => {
     expect(input).toEqual(before);
   });
 
+  it.each(['IN', 'US'] as const)('R1 %s preserves prototype-named image sources and their JSON', (market) => {
+    const input = deepFreeze({
+      photoSets: { in: {}, us: {} },
+      canvasData: { elements: ['constructor', 'toString', '__proto__'].map(id => ({
+        id, type: 'image', src: `/original/${id}.jpg`,
+      })) },
+    });
+
+    const result = resolveTemplateForMarket(input, market);
+
+    expect(result.canvasData.elements).toEqual([
+      { id: 'constructor', type: 'image', src: '/original/constructor.jpg' },
+      { id: 'toString', type: 'image', src: '/original/toString.jpg' },
+      { id: '__proto__', type: 'image', src: '/original/__proto__.jpg' },
+    ]);
+    expect(JSON.stringify(result)).toBe(JSON.stringify({ ...input, market }));
+  });
+
+  it.each(['in', 'us'] as const)('R1 ignores inherited string slots in the %s set', (set) => {
+    const input = {
+      photoSets: { in: {}, us: {} },
+      canvasData: { elements: [{ id: 'photo', type: 'image', src: '/original/photo.jpg' }] },
+    };
+    input.photoSets[set] = Object.create({ photo: '/inherited/photo.jpg' });
+
+    expect(resolveTemplateForMarket(input, 'IN').canvasData.elements[0].src).toBe('/original/photo.jpg');
+  });
+
+  it('R1 ignores non-string own slots and falls back only to an own string', () => {
+    const input = {
+      photoSets: {
+        in: { photo: 123, invalid: false },
+        us: { photo: '/us/photo.jpg', invalid: 456 },
+      } as unknown as Partial<Record<PhotoSetId, Record<string, string>>>,
+      canvasData: { elements: [
+        { id: 'photo', type: 'image', src: '/original/photo.jpg' },
+        { id: 'invalid', type: 'image', src: '/original/invalid.jpg' },
+      ] },
+    };
+
+    expect(resolveTemplateForMarket(input, 'IN').canvasData.elements).toEqual([
+      { id: 'photo', type: 'image', src: '/us/photo.jpg' },
+      { id: 'invalid', type: 'image', src: '/original/invalid.jpg' },
+    ]);
+  });
+
   it('D3 a legacy template without markets/photoSets keeps its photos and gains only the requested market', () => {
     const input = deepFreeze({
       id: 'legacy', thumbnail: '/legacy-thumbnail.jpg',
