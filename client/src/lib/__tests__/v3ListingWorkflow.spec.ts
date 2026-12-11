@@ -118,6 +118,95 @@ describe('US-TPL-007 AC2 — existing saved-design slot text', () => {
   });
 });
 
+describe('US-TPL-005 T3 — V3 registration label application', () => {
+  const registration = (slotFormat = '{label} {}'): CanvasElement[] => [
+    { id: 'registration', type: 'text', slot: 'agent.rera', slotFormat, content: 'RERA [Your RERA number]' },
+  ] as CanvasElement[];
+
+  it.each([
+    ['IN', '{label} {}', 'RERA 12345'],
+    ['US', '{label} {}', 'MLS# 12345'],
+    ['GB', '{label} {}', 'EPC 12345'],
+    ['AE', '{label} {}', 'DLD Permit 12345'],
+    ['IN', '{label}: {}', 'RERA: 12345'],
+    ['US', '{label}: {}', 'MLS#: 12345'],
+    ['GB', '{label}: {}', 'EPC: 12345'],
+    ['AE', '{label}: {}', 'DLD Permit: 12345'],
+  ] as const)(
+    'TC-TPL-005-T3-01 [P0] applying %s with %s writes %s into agent.rera',
+    (country, slotFormat, expected) => {
+      const record = createEmptyListing();
+      record.property.country = country;
+      record.agent.license = '12345';
+      const artwork = registration(slotFormat);
+      const snapshot = createListingSnapshot(record, artwork);
+
+      const result = applyListingSnapshot(snapshot, artwork);
+
+      expect(result.elements.find(element => element.id === 'registration')).toMatchObject({
+        type: 'text', slot: 'agent.rera', slotFormat, content: expected,
+      });
+      expect(result.snapshot.applied.agent.license).toBe('12345');
+      expect(artwork[0]).toMatchObject({ content: 'RERA [Your RERA number]' });
+    },
+  );
+
+  it('TC-TPL-005-T3-02 [P0] GB Apply preserves a literal saved RERA format and label', () => {
+    const record = createEmptyListing();
+    record.property.country = 'GB';
+    record.agent.license = '12345';
+    const artwork = registration('RERA {}');
+
+    const result = applyListingSnapshot(createListingSnapshot(record, artwork), artwork);
+
+    expect(result.elements.find(element => element.id === 'registration')).toMatchObject({
+      slotFormat: 'RERA {}', content: 'RERA 12345',
+    });
+  });
+
+  it('TC-TPL-005-T3-03 [P0] pending GB country and licence yield EPC 12345 despite applied AE and viewer India', () => {
+    const record = createEmptyListing();
+    record.property.country = 'AE';
+    record.agent.license = 'old-licence';
+    const artwork = registration();
+    const snapshot = createListingSnapshot(record, artwork);
+    snapshot.pending.property.country = 'GB';
+    snapshot.pending.agent.license = '12345';
+    const browserOptions = new Intl.DateTimeFormat().resolvedOptions();
+    const timezone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...browserOptions, timeZone: 'Asia/Kolkata' });
+    try {
+      const result = applyListingSnapshot(snapshot, artwork);
+
+      expect(result.elements.find(element => element.id === 'registration')).toMatchObject({ content: 'EPC 12345' });
+      expect(result.snapshot.applied.property.country).toBe('GB');
+      expect(snapshot.applied.property.country).toBe('AE');
+      expect(snapshot.applied.agent.license).toBe('old-licence');
+    } finally {
+      timezone.mockRestore();
+    }
+  });
+
+  it('TC-TPL-005-T3-04 [P0] default unlinked IN listing still applies RERA 12345 for a UK viewer', () => {
+    const record = createEmptyListing();
+    record.agent.license = '12345';
+    const artwork = registration();
+    const snapshot = createListingSnapshot(record, artwork);
+    expect(snapshot.pending.property.country).toBe('IN');
+    expect(snapshot.selectedListingId).toBeUndefined();
+    const browserOptions = new Intl.DateTimeFormat().resolvedOptions();
+    const timezone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...browserOptions, timeZone: 'Europe/London' });
+    try {
+      const result = applyListingSnapshot(snapshot, artwork);
+
+      expect(result.elements.find(element => element.id === 'registration')).toMatchObject({ content: 'RERA 12345' });
+    } finally {
+      timezone.mockRestore();
+    }
+  });
+});
+
 describe('V3 listing apply contract', () => {
   it('keeps pending separate and applies linked text while preserving appearance and customized photos', () => {
     const artwork = elements();
