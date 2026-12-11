@@ -124,6 +124,65 @@ async function change(label: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+describe.each([
+  ['AE', 'Registration / licence — UAE · DLD Permit', true],
+  ['IN', 'Registration / licence — India · RERA', true],
+  ['CA', 'Registration / licence (optional)', false],
+  ['DE', 'Registration / licence (optional)', false],
+] as const)('US-TPL-005 T11 — %s registration field', (country, expectedLabel, optionalBadge) => {
+  beforeEach(() => {
+    const pending = createEmptyListing();
+    pending.property.country = country;
+    pending.agent.name = 'Listing Agent';
+    pending.agent.license = 'LIC-12345';
+    fixtures.pending = pending;
+    const saved = createEmptyListing();
+    saved.agent.name = 'Saved Profile Agent';
+    saved.agent.license = 'RERA-PROFILE-999';
+    fixtures.getProfile.mockResolvedValue({
+      version: 4, record: { agent: saved.agent, brand: saved.brand },
+    });
+  });
+
+  async function registrationInput() {
+    await render('Agent');
+    await vi.waitFor(() => expect(host.querySelector('#agent-license')).toBeTruthy());
+    return host.querySelector<HTMLInputElement>('#agent-license')!;
+  }
+
+  it('TC-TPL-005-T11-01 [P0] visible label and accessible input name use the pending listing country', async () => {
+    const input = await registrationInput();
+
+    expect(host.querySelector('label[for="agent-license"]')?.textContent).toBe(expectedLabel);
+    expect(input.getAttribute('aria-label')).toBe(expectedLabel);
+    expect(input.value).toBe('LIC-12345');
+  });
+
+  it('TC-TPL-005-T11-02 [P1] the licence field has exactly one optional indicator', async () => {
+    const input = await registrationInput();
+    const field = input.closest('.v3-lp-field')!;
+    const label = field.querySelector('label')?.textContent ?? '';
+    const badges = field.querySelectorAll('.v3-lp-optional');
+
+    expect(badges).toHaveLength(optionalBadge ? 1 : 0);
+    expect([...badges].map(badge => badge.textContent)).toEqual(optionalBadge ? ['Optional'] : []);
+    expect((label.match(/\(optional\)/g)?.length ?? 0) + badges.length).toBe(1);
+  });
+
+  it('TC-TPL-005-T11-03 [P1] licence help and editable listing value survive a differing saved profile', async () => {
+    const input = await registrationInput();
+
+    expect(input.value).toBe('LIC-12345');
+    expect(host.querySelector('#agent-license-help')?.textContent).toBe('Adding a number does not verify it.');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual(['agent-license-help', 'agent-license-count']);
+    await change(input.getAttribute('aria-label')!, 'LIC-98765');
+    expect(input.value).toBe('LIC-98765');
+    expect(host.querySelector('#agent-license-help')?.textContent).toBe('Adding a number does not verify it.');
+    expect(fixtures.setPending).toHaveBeenCalledTimes(0);
+    expect(fixtures.saveProfile).toHaveBeenCalledTimes(0);
+  });
+});
+
 describe("US-TPL-007 AC3 — Country controls and currency defaults", () => {
   const expectedCountries = [
     ["IN", "India"], ["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"],
