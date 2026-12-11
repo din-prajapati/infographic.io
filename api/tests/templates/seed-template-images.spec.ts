@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import type { MarketId, PhotoSetId } from '../../../shared/locale';
+import { resolveTemplateForMarket } from '../../src/modules/designs/services/template-market';
 import {
   PREMIUM_CANVAS_TEMPLATES,
   type StarterCanvasTemplate,
@@ -19,6 +20,8 @@ const EXPECTED_THUMBNAILS = [
   ['Open House Flyer — Print Ready', '/template-assets/us/oh-hero.jpg'],
   ['Market Report — Email Header', '/template-assets/us/professional-market-square.jpg'],
   ['MLS Listing Sheet', '/template-assets/us/ml-hero.jpg'],
+  ['WhatsApp Listing Post', '/template-assets/us/warm-daytime-square.jpg'],
+  ['WhatsApp Listing Status', '/template-assets/us/ps-hero.jpg'],
 ] as const;
 
 const EXPECTED_ELEMENT_SOURCES = [
@@ -35,6 +38,10 @@ const EXPECTED_ELEMENT_SOURCES = [
   ['MLS Listing Sheet', 'ml-hero', '/template-assets/us/ml-hero.jpg'],
   ['MLS Listing Sheet', 'ml-gallery', '/template-assets/ml-gallery.jpg'],
   ['MLS Listing Sheet', 'ml-photo', '/template-assets/agent-2.jpg'],
+  ['WhatsApp Listing Post', 'wp-hero', '/template-assets/us/warm-daytime-square.jpg'],
+  ['WhatsApp Listing Post', 'wp-logo', '/template-assets/logo-placeholder.svg'],
+  ['WhatsApp Listing Status', 'ws-hero', '/template-assets/us/ps-hero.jpg'],
+  ['WhatsApp Listing Status', 'ws-logo', '/template-assets/logo-placeholder.svg'],
 ] as const;
 
 type TemplateWithPhotoSets = StarterCanvasTemplate & {
@@ -179,7 +186,7 @@ describe('US-TPL-001 shipped template images', () => {
     expect(validateTemplateImages(PREMIUM_CANVAS_TEMPLATES, assetRoot)).toEqual([]);
   });
 
-  it('AC1/AC2 ships exactly the five curated templates', () => {
+  it('AC1/AC2 ships exactly the seven curated templates', () => {
     expect(PREMIUM_CANVAS_TEMPLATES.map((tpl) => tpl.name)).toEqual(
       EXPECTED_THUMBNAILS.map(([name]) => name),
     );
@@ -303,6 +310,70 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
 
   it.each(EXPECTED_THUMBNAILS)('AC1 %s is available in all six markets in the specified order', (name) => {
     expect(templateNamed(name).markets).toEqual(['IN', 'US', 'GB', 'CA', 'AE', 'EU']);
+  });
+});
+
+describe('US-TPL-006 exact shipped WhatsApp photo sets', () => {
+  const templateNamed = (name: string): StarterCanvasTemplate => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find((candidate) => candidate.name === name);
+    expect(template, `shipped template ${name}`).toBeDefined();
+    return template!;
+  };
+
+  it('AC3 Post has exactly the three thumbnail/wp-hero sets', () => {
+    expect(templateNamed('WhatsApp Listing Post').photoSets).toEqual({
+      us: {
+        thumbnail: '/template-assets/us/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/us/warm-daytime-square.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/in/warm-daytime-square.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/eu/warm-daytime-square.jpg',
+      },
+    });
+  });
+
+  it('AC3 Status has exactly the three thumbnail/ws-hero sets', () => {
+    expect(templateNamed('WhatsApp Listing Status').photoSets).toEqual({
+      us: {
+        thumbnail: '/template-assets/us/ps-hero.jpg',
+        'ws-hero': '/template-assets/us/ps-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/in/luxury-portrait-alt.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
+      },
+    });
+  });
+
+  it('AC3 resolves the shipped Status thumbnail and ws-hero for IN without mutating US defaults', () => {
+    const template = templateNamed('WhatsApp Listing Status');
+    // The seed writes image as thumbnail; the resolver consumes that API shape.
+    const projected = { ...template, thumbnail: template.image };
+    const before = structuredClone(projected);
+
+    const resolved = resolveTemplateForMarket(projected, 'IN');
+
+    expect(resolved.thumbnail).toBe('/template-assets/in/luxury-portrait-alt.jpg');
+    expect(resolved.canvasData.elements.find((element) => element.id === 'ws-hero'))
+      .toEqual(expect.objectContaining({
+        id: 'ws-hero', type: 'image', src: '/template-assets/in/luxury-portrait-alt.jpg',
+      }));
+    expect(projected).toEqual(before);
+    expect(projected.thumbnail).toBe('/template-assets/us/ps-hero.jpg');
+    expect(template.image).toBe('/template-assets/us/ps-hero.jpg');
+    expect(template.canvasData.elements.find((element) => element.id === 'ws-hero'))
+      .toEqual(expect.objectContaining({
+        id: 'ws-hero', type: 'image', src: '/template-assets/us/ps-hero.jpg',
+      }));
   });
 });
 
