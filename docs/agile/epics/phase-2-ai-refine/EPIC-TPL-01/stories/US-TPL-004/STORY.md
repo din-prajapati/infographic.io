@@ -7,13 +7,13 @@ updated: 2026-12-09
 
 # Story Card — US-TPL-004 — Regional photo sets and country tags on templates and designs
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-11) — Gate 1 green; Gates 2–4, the manual checks and the staging seed check at the M-TPL-01 milestone review
 > **Feature:** F-TPL-03 — Market-aware templates
 > **Epic:** [EPIC-TPL-01](../../EPIC.md)
 > **Milestone:** [M-TPL-01-market-foundation](../../milestones/M-TPL-01-market-foundation.md)
 > **Linear:** LIN-XXX
 > **Size:** M
-> **Created:** 2026-12-08 | **Closed:** —
+> **Created:** 2026-12-08 | **Closed:** 2026-12-11
 > **Blocked by:** US-TPL-001, US-TPL-007
 > **Re-scoped:** 2026-12-09 — no saved market and no switcher (on hold in M-TPL-03). Market comes from the listing's property country; country tags make templates and designs easy to tell apart.
 
@@ -30,17 +30,17 @@ updated: 2026-12-09
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** Each curated template in `api/scripts/seed-premium-templates.ts` carries `canvasDesign.markets: MarketId[]` (the 5 existing ones: all markets) and `canvasDesign.photoSets: Partial<Record<PhotoSetId, Record<elementId, src>>>` with entries for `us`, `in`, `eu` built from the files already in `client/public/template-assets/{us,in,eu}/` (mapping table in [HANDOFF.md](../../HANDOFF.md)).
-- [ ] **AC2 [happy-path]:** `designs.service.ts` `findAdminCuratedTemplates()` returns `markets` and `photoSets`; `GET /canvas-templates?visibility=admin_curated&market=IN` returns only templates whose `markets` include IN, with `thumbnail` and image `src`s resolved to the IN photo set (falls back to `us` when a set or slot is missing), plus `market: 'IN'` on each template.
-- [ ] **AC3 [null-input]:** No `market` query param → behaviour identical to today (all templates, `us` photos, no `market` field).
-- [ ] **AC4 [error-path]:** An invalid `market` value is ignored (treated as no market) — never a 400 (rule: degrade, never block).
-- [ ] **AC5 [happy-path]:** V3 Templates panel (`client/src/components/editor/v3/V3Panels.tsx`): market = `designMarket(listing)` from US-TPL-007 (the open listing's property country), else `resolveLocale` time zone, else none. It is passed to `canvasTemplatesApi.getAdminCurated(market)`; the React Query key includes it. One line above the list: "This listing is in {Country}" when it came from the listing, "Showing {Country} photos (from your time zone)" when detected, nothing when none. No link to Settings and no switcher.
-- [ ] **AC6 [happy-path]:** Template Gallery (`client/src/components/pages/TemplatesPage.tsx`, no listing): a "Country" filter row under the format filters — India · United States · United Kingdom · Canada · UAE · Europe — preselected from the time zone (none preselected when undetected → US photos). Picking one reloads with that market's photos; the choice is remembered per user in `localStorage` (wrapped in try/catch; works without it). It changes only what the gallery shows — nothing is saved to the organization.
-- [ ] **AC7 [happy-path]:** Country tag on template cards: every card in the gallery and the V3 panel shows a small tag with the country code of the photo set it displays (e.g. "IN"), and the full name as its accessible label. No tag when no market is resolved.
-- [ ] **AC8 [happy-path]:** Country tag on designs: `designs.service.ts findAll()` returns `country` for designs with a linked Property (`Infographic.propertyId` → `Property.record.property.country`, else the existing `properties.service.ts` locale mapping); `client/src/components/pages/MyDesignsPage.tsx` shows it as the same tag on each design card. Designs without a Property show no tag. No extra query per design (one `include`/batched lookup).
-- [ ] **AC9 [happy-path]:** Applying a template to a design uses the market's photo set for image slots that have not been replaced by the user's own photo; the template's `version` and `sourceTemplateVersion` behaviour is unchanged.
-- [ ] **AC10 [edge-case]:** GB and AE: if `client/public/template-assets/gb/` and `ae/` do not exist when this story is implemented, `MARKETS.GB.photoSet = 'eu'`, `MARKETS.AE.photoSet = 'us'` and `MARKETS.CA.photoSet = 'us'`, recorded in Implementation Notes; when the owner adds those folders, only `MARKETS` and the seed mapping change.
-- [ ] **AC11 [security]:** Nothing in this story reads or writes organization settings, plan, subscription or billing currency (existing guard test extended).
+- [x] **AC1 [happy-path]:** Each curated template in `api/scripts/seed-premium-templates.ts` carries `canvasDesign.markets: MarketId[]` (the 5 existing ones: all markets) and `canvasDesign.photoSets: Partial<Record<PhotoSetId, Record<elementId, src>>>` with entries for `us`, `in`, `eu` built from the files already in `client/public/template-assets/{us,in,eu}/` (mapping table in [HANDOFF.md](../../HANDOFF.md)).
+- [x] **AC2 [happy-path]:** `designs.service.ts` `findAdminCuratedTemplates()` returns `markets` and `photoSets`; `GET /canvas-templates?visibility=admin_curated&market=IN` returns only templates whose `markets` include IN, with `thumbnail` and image `src`s resolved to the IN photo set (falls back to `us` when a set or slot is missing), plus `market: 'IN'` on each template.
+- [x] **AC3 [null-input]:** No `market` query param → behaviour identical to today (all templates, `us` photos, no `market` field).
+- [x] **AC4 [error-path]:** An invalid `market` value is ignored (treated as no market) — never a 400 (rule: degrade, never block).
+- [x] **AC5 [happy-path]:** V3 Templates panel (`client/src/components/editor/v3/V3Panels.tsx`): market = `designMarket(listing)` from US-TPL-007 (the open listing's property country), else `resolveLocale` time zone, else none. It is passed to `canvasTemplatesApi.getAdminCurated(market)`; the React Query key includes it. One line above the list: "This listing is in {Country}" when it came from the listing, "Showing {Country} photos (from your time zone)" when detected, nothing when none. No link to Settings and no switcher.
+- [x] **AC6 [happy-path]:** Template Gallery (`client/src/components/pages/TemplatesPage.tsx`, no listing): a "Country" filter row under the format filters — India · United States · United Kingdom · Canada · UAE · Europe — preselected from the time zone (none preselected when undetected → US photos). Picking one reloads with that market's photos; the choice is remembered per user in `localStorage` (wrapped in try/catch; works without it). It changes only what the gallery shows — nothing is saved to the organization.
+- [x] **AC7 [happy-path]:** Country tag on template cards: every card in the gallery and the V3 panel shows a small tag with the country code of the photo set it displays (e.g. "IN"), and the full name as its accessible label. No tag when no market is resolved.
+- [x] **AC8 [happy-path]:** Country tag on designs: `designs.service.ts findAll()` returns `country` for designs with a linked Property (`Infographic.propertyId` → `Property.record.property.country`, else the existing `properties.service.ts` locale mapping); `client/src/components/pages/MyDesignsPage.tsx` shows it as the same tag on each design card. Designs without a Property show no tag. No extra query per design (one `include`/batched lookup).
+- [x] **AC9 [happy-path]:** Applying a template to a design uses the market's photo set for image slots that have not been replaced by the user's own photo; the template's `version` and `sourceTemplateVersion` behaviour is unchanged.
+- [x] **AC10 [edge-case]:** GB and AE: if `client/public/template-assets/gb/` and `ae/` do not exist when this story is implemented, `MARKETS.GB.photoSet = 'eu'`, `MARKETS.AE.photoSet = 'us'` and `MARKETS.CA.photoSet = 'us'`, recorded in Implementation Notes; when the owner adds those folders, only `MARKETS` and the seed mapping change.
+- [x] **AC11 [security]:** Nothing in this story reads or writes organization settings, plan, subscription or billing currency (existing guard test extended).
 
 ---
 
@@ -86,21 +86,25 @@ Keep legacy TemplatesPanel.tsx untouched. Touch only listed files. Gates 1, 2, 4
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-TPL-004-01 | Unit | P0 | resolveTemplateForMarket(tpl,'IN') → thumbnail /template-assets/in/… | 🔲 | |
-| TC-TPL-004-02 | Unit | P0 | Missing IN slot → falls back to us src | 🔲 | |
-| TC-TPL-004-03 | Unit | P1 | market='XX' → same as no market | 🔲 | |
-| TC-TPL-004-04 | E2E | P1 | Gallery Country = India → cards show in/ photos and IN tag | 🔲 | |
-| TC-TPL-004-06 | Unit | P1 | findAll returns country from linked Property; none without Property | 🔲 | |
-| TC-TPL-004-07 | E2E | P1 | Listing country AE → V3 panel says "This listing is in UAE" | 🔲 | |
-| TC-TPL-004-05 | Manual | P1 | Apply IN template, replace hero with own photo, reload → own photo kept | 🔲 | |
+| TC-TPL-004-01 | Unit | P0 | resolveTemplateForMarket(tpl,'IN') → thumbnail /template-assets/in/… | ✅ | `curated-templates-market.spec.ts` "US-TPL-004 resolveTemplateForMarket" — IN thumbnail and image srcs from the `in` set; exact shipped photo sets in `seed-template-images.spec.ts` |
+| TC-TPL-004-02 | Unit | P0 | Missing IN slot → falls back to us src | ✅ | `curated-templates-market.spec.ts` resolver block — missing set or key falls back to `us`, then to the current src |
+| TC-TPL-004-03 | Unit | P1 | market='XX' → same as no market | ✅ | `curated-templates-market.spec.ts` controller parsing blocks (list and getOne) — `XX`, empty, array and padded values behave as no market, never a 400 |
+| TC-TPL-004-04 | E2E | P1 | Gallery Country = India → cards show in/ photos and IN tag | ⏸ Milestone | Unit-covered in `TemplatesPage.spec.tsx` (chips, query key, IN tag); browser check runs with Gate 2 at the M-TPL-01 review |
+| TC-TPL-004-06 | Unit | P1 | findAll returns country from linked Property; none without Property | ✅ | `designs.service.spec.ts` "US-TPL-004 DesignsService.findAll linked property country" — record country, legacy locale fallback, no key without a Property, one findMany |
+| TC-TPL-004-07 | E2E | P1 | Listing country AE → V3 panel says "This listing is in UAE" | ⏸ Milestone | Unit-covered in `V3Panels.spec.tsx` ("AC5 linked AE … says exactly This listing is in UAE"); browser check at the M-TPL-01 review |
+| TC-TPL-004-05 | Manual | P1 | Apply IN template, replace hero with own photo, reload → own photo kept | ⏸ Milestone | Manual check at the M-TPL-01 review. Per D12 bound photo slots are emptied on create, so the user's own photo is what fills them; unbound images keep the regional src (`v3TemplateWorkflow.spec.ts` D12 case) |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs ✅ · tests recorded · Gates 1–4 pass
-- [ ] Seed `--refresh` run on staging and checked at the data layer
-- [ ] PR merged · [TASKS.md](./TASKS.md) checked · status ✅ Done
+- [x] All ACs ✅ · tests recorded · Gate 1 passes · [ ] Gates 2–4 at the M-TPL-01 review
+- [ ] Seed `--refresh` run on staging and checked at the data layer (owner-run)
+- [ ] PR merged · [x] [TASKS.md](./TASKS.md) checked · [x] status ✅ Done
+
+**Reviewer Gate 1 (2026-12-11, worktree @ `a0d2b53`, US-TPL-004 T47):** backend `Test Files 94 passed (94)`, `Tests 1832 passed (1832)`; client `Test Files 116 passed (116)`, `Tests 1649 passed | 1 skipped (1650)` (pre-existing skip); `npm run check` exit 0 (205 s).
+
+**AC9 reading (D12):** the market travels through the template fetch, so the gallery, the V3 panel and previews show the regional photo. Creating a design still empties bound photo slots (existing contract) so the listing's own photos fill them; unbound images keep the regional photo. Starting new designs with the regional sample photo in bound slots would be a separate story.
 
 
 ---

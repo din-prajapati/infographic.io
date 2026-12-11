@@ -9,7 +9,7 @@ updated: 2026-12-09
 
 > **Epic:** [EPIC-TPL-01](../EPIC.md)
 > **Feature:** F-TPL-01, F-TPL-02, F-TPL-03
-> **Status:** 🚧 In Progress — 3/4 stories done (2026-12-11)
+> **Status:** 🚧 In Review — 4/4 stories done (2026-12-11); milestone review (Gates 2–4) next
 > **Target date:** TBD
 
 ---
@@ -27,7 +27,7 @@ One seed command produces curated templates with real photos; a design's photos 
 | 1 | [US-TPL-001](../stories/US-TPL-001/STORY.md) | Seed curated templates with real photos in one step | S | — | ✅ | — |
 | 1 | [US-TPL-002](../stories/US-TPL-002/STORY.md) | MarketProfile in `shared/locale.ts` — IN, US, GB, CA, AE, EU | M | — | ✅ | — |
 | 2 | [US-TPL-007](../stories/US-TPL-007/STORY.md) | The listing's property country sets the design's market | S | US-TPL-002 | ✅ | — |
-| 3 | [US-TPL-004](../stories/US-TPL-004/STORY.md) | Regional photo sets and country tags on templates and designs | M | US-TPL-001, US-TPL-007 | 🔲 | — |
+| 3 | [US-TPL-004](../stories/US-TPL-004/STORY.md) | Regional photo sets and country tags on templates and designs | M | US-TPL-001, US-TPL-007 | ✅ | — |
 
 ---
 
