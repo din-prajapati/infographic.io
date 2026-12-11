@@ -14,6 +14,22 @@ export interface ListingRecord {
 export interface SavedProperty { id: string; version: number; record: ListingRecord; createdAt: string; updatedAt: string; organizationId?: string }
 export interface ListingProfile { version: number; record: Pick<ListingRecord, 'agent' | 'brand'>; updatedAt?: string }
 export const LISTING_COUNTRIES = ['IN', 'US', 'GB', 'CA', 'AE', 'DE', 'FR', 'ES', 'IT', 'NL', 'IE', 'PT', 'BE', 'AT'] as const;
+export const LISTING_COUNTRY_LABELS: Record<string, string> = {
+  IN: "India",
+  US: "United States",
+  GB: "United Kingdom",
+  CA: "Canada",
+  AE: "United Arab Emirates",
+  DE: "Germany",
+  FR: "France",
+  ES: "Spain",
+  IT: "Italy",
+  NL: "Netherlands",
+  IE: "Ireland",
+  PT: "Portugal",
+  BE: "Belgium",
+  AT: "Austria",
+};
 export const LISTING_CURRENCIES = ['INR', 'USD', 'GBP', 'CAD', 'AED', 'EUR'] as const;
 export const LISTING_DEFAULT_CURRENCY: Readonly<Record<string, string>> = {
   IN: 'INR', US: 'USD', GB: 'GBP', CA: 'CAD', AE: 'AED',
