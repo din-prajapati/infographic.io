@@ -207,6 +207,80 @@ describe('US-TPL-005 T3 — V3 registration label application', () => {
   });
 });
 
+describe('US-TPL-005 T4 — V3 hidden registration line contracts', () => {
+  const registrationLines = (): CanvasElement[] => [
+    { id: 'registration', type: 'text', slot: 'agent.rera', slotFormat: '{label} {}', content: 'RERA 12345' },
+    { id: 'registration-colon', type: 'text', slot: 'agent.rera', slotFormat: '{label}: {}', content: 'RERA: 12345' },
+  ] as CanvasElement[];
+
+  it.each(['CA', 'DE'] as const)(
+    'TC-TPL-005-T4-01 [P0] applying %s with licence 12345 empties both tokenized registration lines',
+    (country) => {
+      const record = createEmptyListing();
+      record.property.country = country;
+      record.agent.license = '12345';
+      const artwork = registrationLines();
+
+      const result = applyListingSnapshot(createListingSnapshot(record, artwork), artwork);
+
+      expect(result.elements).toMatchObject([
+        { id: 'registration', slotFormat: '{label} {}', content: '' },
+        { id: 'registration-colon', slotFormat: '{label}: {}', content: '' },
+      ]);
+      expect(result.snapshot.applied.agent.license).toBe('12345');
+    },
+  );
+
+  it.each(['IN', 'US', 'GB', 'CA', 'AE', 'DE'] as const)(
+    'TC-TPL-005-T4-02 [P0] clearing pending licence in %s empties both lines despite a nonempty applied licence',
+    (country) => {
+      const record = createEmptyListing();
+      record.property.country = country;
+      record.agent.license = '12345';
+      const artwork = registrationLines();
+      const snapshot = createListingSnapshot(record, artwork);
+      snapshot.pending.agent.license = '';
+
+      const result = applyListingSnapshot(snapshot, artwork);
+
+      expect(result.elements).toMatchObject([
+        { id: 'registration', content: '' },
+        { id: 'registration-colon', content: '' },
+      ]);
+      expect(result.snapshot.applied.agent.license).toBe('');
+      expect(snapshot.applied.agent.license).toBe('12345');
+      expect(artwork).toMatchObject([
+        { id: 'registration', content: 'RERA 12345' },
+        { id: 'registration-colon', content: 'RERA: 12345' },
+      ]);
+    },
+  );
+
+  it.each([
+    ['IN', 'CA', '', ''],
+    ['CA', 'IN', 'RERA 12345', 'RERA: 12345'],
+  ] as const)(
+    'TC-TPL-005-T4-03 [P0] pending %s to %s country change controls whether registration lines are hidden',
+    (appliedCountry, pendingCountry, plain, colon) => {
+      const record = createEmptyListing();
+      record.property.country = appliedCountry;
+      record.agent.license = '12345';
+      const artwork = registrationLines();
+      const snapshot = createListingSnapshot(record, artwork);
+      snapshot.pending.property.country = pendingCountry;
+
+      const result = applyListingSnapshot(snapshot, artwork);
+
+      expect(result.elements).toMatchObject([
+        { id: 'registration', content: plain },
+        { id: 'registration-colon', content: colon },
+      ]);
+      expect(result.snapshot.applied.property.country).toBe(pendingCountry);
+      expect(snapshot.applied.property.country).toBe(appliedCountry);
+    },
+  );
+});
+
 describe('V3 listing apply contract', () => {
   it('keeps pending separate and applies linked text while preserving appearance and customized photos', () => {
     const artwork = elements();
