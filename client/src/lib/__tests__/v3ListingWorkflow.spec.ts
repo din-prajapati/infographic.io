@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEmptyListing, type ListingRecord } from '@shared/listingWorkflow';
+import { createEmptyListing, formatListingPrice, type ListingRecord } from '@shared/listingWorkflow';
 import { applyListingSnapshot, createListingSnapshot, listingDesignMarket, listingRefreshOnReopen, resolveSlot, validateListingSnapshot } from '../v3ListingWorkflow';
 import type { CanvasElement } from '../canvasTypes';
 
@@ -404,6 +404,25 @@ describe('US-TPL-005 T6 — exact market price, specifications and area', () => 
       expectBoundText(record, {
         'property.specs': specs, 'property.facts': specs, 'property.area': displayedArea,
       });
+    },
+  );
+});
+
+describe('US-TPL-005 T18b', () => {
+  it.each([
+    ['GB', 'USD', 'US$750,000'],
+    ['DE', 'GBP', '£750,000'],
+  ] as const)(
+    'TC-TPL-005-T18b-01 [P0] %s listing priced in %s retains exact shared sale price %s',
+    (country, currency, expected) => {
+      const record = createEmptyListing();
+      Object.assign(record.property, { country, currency, amount: '750000', transaction: 'sale' });
+      const artwork = [{ id: 'price', type: 'text', slot: 'property.price', content: 'Previous price' }] as CanvasElement[];
+
+      expect(formatListingPrice(record.property)).toBe(expected);
+      expect(resolveSlot(record, 'property.price')).toBe(expected);
+      const result = applyListingSnapshot(createListingSnapshot(record, artwork), artwork);
+      expect(result.elements).toMatchObject([{ id: 'price', content: expected }]);
     },
   );
 });
