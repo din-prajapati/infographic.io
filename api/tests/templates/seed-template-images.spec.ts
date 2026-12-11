@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import ts from 'typescript';
 import type { MarketId, PhotoSetId } from '../../../shared/locale';
 import {
   PREMIUM_CANVAS_TEMPLATES,
@@ -36,17 +37,24 @@ const EXPECTED_ELEMENT_SOURCES = [
   ['MLS Listing Sheet', 'ml-photo', '/template-assets/agent-2.jpg'],
 ] as const;
 
+type TemplateWithPhotoSets = StarterCanvasTemplate & {
+  photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
+};
+
 function templateWith(
   elements: Array<Record<string, unknown>>,
   image = '/template-assets/thumbnail.jpg',
   name = 'Validator fixture',
-): StarterCanvasTemplate {
-  return {
+): TemplateWithPhotoSets {
+  const tpl: TemplateWithPhotoSets = {
     ...PREMIUM_CANVAS_TEMPLATES[0],
     name,
     image,
     canvasData: { ...PREMIUM_CANVAS_TEMPLATES[0].canvasData, elements },
   };
+  // Temporary asset roots contain only each test's own files, not shipped sets.
+  delete tpl.photoSets;
+  return tpl;
 }
 
 describe('US-TPL-001 validator', () => {
@@ -295,5 +303,124 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
 
   it.each(EXPECTED_THUMBNAILS)('AC1 %s is available in all six markets in the specified order', (name) => {
     expect(templateNamed(name).markets).toEqual(['IN', 'US', 'GB', 'CA', 'AE', 'EU']);
+  });
+});
+
+describe.each(['us', 'in', 'eu'] as const)('US-TPL-004 validator photoSets.%s', (set) => {
+  let assetRoot: string;
+
+  beforeEach(() => {
+    assetRoot = mkdtempSync(path.join(tmpdir(), 'seed-photo-sets-'));
+    writeFileSync(path.join(assetRoot, 'thumbnail.jpg'), 'thumbnail fixture');
+  });
+
+  afterEach(() => {
+    rmSync(assetRoot, { recursive: true, force: true });
+  });
+
+  describe.each(['thumbnail', 'ps-hero'])('key %s', (key) => {
+    // A bad value at this exact set/key must produce the same reason as a
+    // canvas image, with the full metadata path as the reported element ID.
+    it.each([
+      ['svg-data-url', 'data:image/svg+xml;utf8,<svg/>'],
+      ['missing-file', `/template-assets/${set}/missing.jpg`],
+      ['outside-template-assets', 'https://example.com/photo.jpg'],
+      ['outside-template-assets', '/template-assets/../secret.jpg'],
+    ] as const)('reports %s for %s', (reason, src) => {
+      const tpl = templateWith([]);
+      tpl.photoSets = { [set]: { [key]: src } };
+
+      expect(validateTemplateImages([tpl], assetRoot)).toEqual([
+        { template: 'Validator fixture', elementId: `photoSets.${set}.${key}`, src, reason },
+      ]);
+    });
+  });
+});
+
+describe('US-TPL-004 validator checks every photo-set entry', () => {
+  it('reports a later IN hero and EU thumbnail even when earlier set/slot files exist', () => {
+    const assetRoot = path.resolve(__dirname, '../../../client/public/template-assets');
+    const tpl = templateWith([], '/template-assets/us/ps-hero.jpg');
+    tpl.photoSets = {
+      us: {
+        thumbnail: '/template-assets/us/ps-hero.jpg',
+        'ps-hero': '/template-assets/us/ps-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/in/missing.jpg',
+      },
+      eu: { thumbnail: '/template-assets/eu/missing.jpg' },
+    };
+
+    expect(validateTemplateImages([tpl], assetRoot)).toEqual([
+      {
+        template: 'Validator fixture', elementId: 'photoSets.in.ps-hero',
+        src: '/template-assets/in/missing.jpg', reason: 'missing-file',
+      },
+      {
+        template: 'Validator fixture', elementId: 'photoSets.eu.thumbnail',
+        src: '/template-assets/eu/missing.jpg', reason: 'missing-file',
+      },
+    ]);
+  });
+
+  it('validates shipped image slots, thumbnails and all shipped photo sets with no problems', () => {
+    const assetRoot = path.resolve(__dirname, '../../../client/public/template-assets');
+
+    expect(validateTemplateImages(PREMIUM_CANVAS_TEMPLATES, assetRoot)).toEqual([]);
+  });
+});
+
+describe('US-TPL-004 seed metadata wiring (static AST, seed never imported or executed)', () => {
+  const seedPath = path.resolve(__dirname, '../../scripts/seed-premium-templates.ts');
+  const source = ts.createSourceFile(seedPath, readFileSync(seedPath, 'utf8'), ts.ScriptTarget.Latest, true);
+  const objectProperty = (node: ts.Node | undefined, key: string): ts.Expression | undefined => {
+    if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
+    const property = node.properties.find((item) => ts.isPropertyAssignment(item)
+      && (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) && item.name.text === key);
+    return property && ts.isPropertyAssignment(property) ? property.initializer : undefined;
+  };
+
+  it.each(['create', 'update'])('persists tpl.markets and tpl.photoSets inside the %s canvasDesign payload', (method) => {
+    const designs: ts.Expression[] = [];
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && node.expression.getText(source) === `prisma.infographic.${method}`) {
+        const data = objectProperty(node.arguments[0], 'data');
+        const design = objectProperty(objectProperty(data, 'propertyData'), 'canvasDesign');
+        // The refresh writes canvasData; the later tag-backfill update does not.
+        if (design && objectProperty(design, 'canvasData')) designs.push(design);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+
+    expect(designs).toHaveLength(1);
+    expect(objectProperty(designs[0], 'markets')?.getText(source)).toBe('tpl.markets');
+    expect(objectProperty(designs[0], 'photoSets')?.getText(source)).toBe('tpl.photoSets');
+  });
+
+  it('validates shipped images first in main and exits 1 on problems before any database operation', () => {
+    const main = source.statements.find((node): node is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(node) && node.name?.text === 'main');
+    const first = main?.body?.statements[0];
+    const guard = main?.body?.statements[1];
+    const declaration = first && ts.isVariableStatement(first) ? first.declarationList.declarations[0] : undefined;
+    const validation = declaration?.initializer;
+
+    expect(declaration?.name.getText(source)).toBe('imageProblems');
+    expect(validation && ts.isCallExpression(validation) ? validation.expression.getText(source) : undefined)
+      .toBe('validateTemplateImages');
+    expect(validation && ts.isCallExpression(validation) ? validation.arguments.map(arg => arg.getText(source)) : [])
+      .toEqual(['PREMIUM_CANVAS_TEMPLATES', "path.resolve(__dirname, '../../client/public/template-assets')"]);
+    expect(guard && ts.isIfStatement(guard) ? guard.expression.getText(source) : undefined)
+      .toBe('imageProblems.length > 0');
+    const last = guard && ts.isIfStatement(guard) && ts.isBlock(guard.thenStatement)
+      ? guard.thenStatement.statements[guard.thenStatement.statements.length - 1] : undefined;
+    expect(last?.getText(source)).toBe('process.exit(1);');
+    // The guard contains only diagnostic logging and exit; no DB operation can
+    // precede it in main's first two statements. This is static evidence only.
+    expect(guard && ts.isIfStatement(guard) ? guard.thenStatement.getText(source) : '')
+      .toMatch(/^\{\s*for\s*\(const problem of imageProblems\)\s*\{\s*console\.error\([\s\S]*?\);\s*\}\s*process\.exit\(1\);\s*\}$/);
   });
 });
