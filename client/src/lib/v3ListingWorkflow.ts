@@ -1,5 +1,5 @@
 import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
-import { designMarket, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
+import { designMarket, formatPriceForLocale, localeForMarket, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
 import { applySlotFormat } from './slotFormatting';
 
@@ -44,7 +44,11 @@ export function resolveSlot(record: ListingRecord, slot: string): string {
   const { property: p, agent: a, brand: b } = record;
   const market = designMarket(record);
   const words = market ? MARKETS[market].listingWords : undefined;
-  const price = formatListingPrice(p);
+  let price = formatListingPrice(p);
+  if (price && market && market !== 'IN' && market !== 'US') {
+    const compactPrice = formatPriceForLocale(Number(p.amount), localeForMarket(market));
+    price = compactPrice && p.transaction === 'rent' ? `${compactPrice} / ${p.rentalPeriod}` : compactPrice;
+  }
   const rentalPrice = market === 'GB' && p.transaction === 'rent' && p.rentalPeriod === 'month'
     ? price.replace(/ \/ month$/, ` ${MARKETS.GB.listingWords.rentPeriod}`)
     : price;
