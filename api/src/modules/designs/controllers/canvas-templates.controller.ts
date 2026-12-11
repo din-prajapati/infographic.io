@@ -4,6 +4,13 @@ import { AuthGuard } from '@nestjs/passport';
 import { DesignsService } from '../services/designs.service';
 import { CreateDesignDto } from '../dto/create-design.dto';
 import { ValidatedBody } from '../../../common/validated-body.decorator';
+import { MARKETS, type MarketId } from '@shared/locale';
+
+function parseMarket(value: unknown): MarketId | undefined {
+  if (typeof value !== 'string') return undefined;
+  const market = value.trim().toUpperCase();
+  return Object.prototype.hasOwnProperty.call(MARKETS, market) ? market as MarketId : undefined;
+}
 
 @ApiTags('canvas-templates')
 @Controller('canvas-templates')
@@ -42,9 +49,9 @@ export class CanvasTemplatesController {
   @ApiOperation({
     summary: "Get canvas templates. Without ?visibility returns the current user's private templates; ?visibility=admin_curated returns the curated gallery.",
   })
-  async findAll(@Req() req: any, @Query('visibility') visibility?: string) {
+  async findAll(@Req() req: any, @Query('visibility') visibility?: string, @Query('market') market?: string) {
     if (visibility === 'admin_curated') {
-      return this.designsService.findAdminCuratedTemplates();
+      return this.designsService.findAdminCuratedTemplates(parseMarket(market));
     }
     const userId = req.user.id;
     const allDesigns = await this.designsService.findAll(userId);
