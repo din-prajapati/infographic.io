@@ -122,6 +122,8 @@ const BADGE_TO_FORMAT_TAG: Record<string, string> = {
   'a4 · 300dpi': 'print-flyer',
   'a4 300dpi': 'print-flyer',
   mls: 'print-feature-sheet',
+  'whatsapp post': 'whatsapp-post',
+  'whatsapp status': 'whatsapp-status',
 };
 
 function formatTagFromBadge(badge?: string | null): string | undefined {
