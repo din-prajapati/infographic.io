@@ -1,12 +1,15 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { V3Panels } from '../V3Panels';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { createTextElement } from '../../../../lib/canvasUtils';
 import { Simulate } from 'react-dom/test-utils';
 import { createEmptyListing } from '@shared/listingWorkflow';
+import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
+import { createListingSnapshot, type V3ListingSnapshot } from '../../../../lib/v3ListingWorkflow';
+import type { MarketId } from '@shared/locale';
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), getAdminCurated: vi.fn(), getOne: vi.fn() }));
 vi.mock('../../../../lib/api', async original => ({ ...await original<typeof import('../../../../lib/api')>(), canvasTemplatesApi: api }));
@@ -135,5 +138,128 @@ describe('Uploads panel stores R2 URLs', () => {
     expect(added).toMatchObject({ type: 'image', src: 'https://media.example.test/design-media/org/u.png', name: 'u.png' });
     expect(added.width / added.height).toBeCloseTo(4 / 3, 2);
     expect(added.width).toBeLessThanOrEqual(640 * 0.8);
+  });
+});
+
+describe('US-TPL-004 V3 Templates market from pending listing or time zone', () => {
+  let previousListing: ReturnType<typeof useV3ListingStore.getState>;
+  let timezone: MockInstance<() => Intl.ResolvedDateTimeFormatOptions>;
+
+  beforeEach(() => {
+    previousListing = useV3ListingStore.getState();
+    useV3ListingStore.setState({ active: true, snapshot: createListingSnapshot(), lastApply: null });
+    const options = new Intl.DateTimeFormat().resolvedOptions();
+    timezone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...options, timeZone: 'America/New_York' });
+  });
+
+  afterEach(() => {
+    timezone.mockRestore();
+    act(() => useV3ListingStore.setState(previousListing));
+  });
+
+  const stage = (country: string, links: Partial<Pick<V3ListingSnapshot, 'selectedListingId' | 'appliedListingId'>> = {}, appliedCountry = 'US') => {
+    const snapshot = createListingSnapshot();
+    snapshot.pending.property.country = country;
+    snapshot.applied.property.country = appliedCountry;
+    Object.assign(snapshot, links);
+    act(() => useV3ListingStore.setState({ snapshot }));
+  };
+  const marketLines = () => Array.from(host.querySelectorAll('p')).filter(node =>
+    /^(?:This listing is in |Showing .* photos \(from your time zone\))/.test(node.textContent ?? ''));
+  const expectMarket = (market: MarketId, message: string) => {
+    expect(api.getAdminCurated).toHaveBeenCalledTimes(1);
+    expect(api.getAdminCurated).toHaveBeenCalledWith(market);
+    expect(query.getQueryCache().findAll({ queryKey: ['v3-templates', 'agent-a', 'curated'] })
+      .map(entry => entry.queryKey)).toEqual([['v3-templates', 'agent-a', 'curated', market]]);
+    expect(marketLines().map(node => node.textContent)).toEqual([message]);
+    const list = host.querySelector('section[aria-label="Recently used"]');
+    expect(list).not.toBeNull();
+    expect(marketLines()[0].compareDocumentPosition(list!) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  };
+
+  it.each(['selectedListingId', 'appliedListingId'] as const)(
+    'AC5 linked AE via %s uses pending AE and says exactly This listing is in UAE', async (link) => {
+      stage('AE', { [link]: 'saved-listing' });
+
+      await render('Templates');
+
+      expectMarket('AE', 'This listing is in UAE');
+    },
+  );
+
+  it.each(['selectedListingId', 'appliedListingId'] as const)(
+    'D6 linked default IN via %s is a listing country rather than the US time-zone fallback', async (link) => {
+      stage('IN', { [link]: 'saved-listing' });
+
+      await render('Templates');
+
+      expectMarket('IN', 'This listing is in India');
+    },
+  );
+
+  it('D6 unlinked non-default pending DE uses Europe and listing copy', async () => {
+    stage('DE');
+
+    await render('Templates');
+
+    expectMarket('EU', 'This listing is in Europe');
+  });
+
+  it('D6 pending GB wins over applied AE when both listing links exist', async () => {
+    stage('GB', { selectedListingId: 'pending-gb', appliedListingId: 'applied-ae' }, 'AE');
+
+    await render('Templates');
+
+    expectMarket('GB', 'This listing is in United Kingdom');
+  });
+
+  it('D6 blank default-IN unlinked design uses New York and never claims the listing is in India', async () => {
+    stage('IN', {}, 'AE');
+
+    await render('Templates');
+
+    expectMarket('US', 'Showing United States photos (from your time zone)');
+  });
+
+  it('D6 blank unlinked design in Kolkata uses time-zone copy even though the default country is IN', async () => {
+    timezone.mockReturnValue({ ...new Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Asia/Kolkata' });
+    stage('IN');
+
+    await render('Templates');
+
+    expectMarket('IN', 'Showing India photos (from your time zone)');
+  });
+
+  it('D6 blank default-IN unlinked design with an unknown time zone has no market message or market argument value', async () => {
+    timezone.mockReturnValue({ ...new Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Etc/Unknown' });
+    stage('IN');
+
+    await render('Templates');
+
+    expect(api.getAdminCurated).toHaveBeenCalledTimes(1);
+    // undefined/null both mean no market parameter in the D5 API contract.
+    expect(api.getAdminCurated.mock.calls.map(args => args[0] ?? null)).toEqual([null]);
+    expect(query.getQueryCache().findAll({ queryKey: ['v3-templates', 'agent-a', 'curated'] })
+      .map(entry => entry.queryKey)).toEqual([['v3-templates', 'agent-a', 'curated', 'none']]);
+    expect(marketLines().map(node => node.textContent)).toEqual([]);
+  });
+
+  it('AC5 reacts to a pending-country change and requests a separate market cache entry', async () => {
+    stage('AE', { selectedListingId: 'saved-listing' });
+    await render('Templates');
+    expectMarket('AE', 'This listing is in UAE');
+
+    stage('DE', { selectedListingId: 'saved-listing' });
+
+    await vi.waitFor(() => expect(api.getAdminCurated).toHaveBeenLastCalledWith('EU'));
+    expect(api.getAdminCurated.mock.calls).toEqual([['AE'], ['EU']]);
+    expect(query.getQueryCache().findAll({ queryKey: ['v3-templates', 'agent-a', 'curated'] })
+      .map(entry => entry.queryKey)).toEqual([
+      ['v3-templates', 'agent-a', 'curated', 'AE'],
+      ['v3-templates', 'agent-a', 'curated', 'EU'],
+    ]);
+    expect(marketLines().map(node => node.textContent)).toEqual(['This listing is in Europe']);
   });
 });
