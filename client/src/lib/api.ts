@@ -722,9 +722,9 @@ export const canvasTemplatesApi = {
   },
 
   // Get a specific template by ID
-  getOne: async (id: string): Promise<DesignMetadata> => {
+  getOne: async (id: string, market?: MarketId | null): Promise<DesignMetadata> => {
     try {
-      return await apiRequest<DesignMetadata>(getApiUrl(`/canvas-templates/${id}`));
+      return await apiRequest<DesignMetadata>(getApiUrl(`/canvas-templates/${id}${market ? `?market=${market}` : ''}`));
     } catch (error) {
       throw error;
     }
