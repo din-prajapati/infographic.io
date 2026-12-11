@@ -270,9 +270,10 @@ describe('US-TPL-004 V3 Templates market from pending listing or time zone', () 
     return card!;
   };
   const expectCountryTag = (card: HTMLElement, code: string, label: string) => {
-    const tags = card.querySelectorAll<HTMLElement>(`[aria-label="${label}"]`);
+    const tags = card.querySelectorAll<HTMLElement>(`[title="${label}"]`);
     expect(tags).toHaveLength(1);
-    expect(tags[0].textContent).toBe(code);
+    expect(tags[0].querySelector('[aria-hidden="true"]')?.textContent).toBe(code);
+    expect(tags[0].querySelector('.sr-only')?.textContent).toBe(label);
     expect(tags[0].getAttribute('title')).toBe(label);
   };
 
@@ -314,7 +315,7 @@ describe('US-TPL-004 V3 Templates market from pending listing or time zone', () 
 
     const card = cardNamed('More templates', 'Authoritative country template');
     expectCountryTag(card, 'IN', 'India');
-    expect(card.querySelector('[aria-label="UAE"]')).toBeNull();
+    expect(card.querySelector('[title="UAE"]')).toBeNull();
   });
 
   it('AC7 unknown time zone and unlinked default listing leave no-market cards untagged in both lists', async () => {
@@ -333,8 +334,8 @@ describe('US-TPL-004 V3 Templates market from pending listing or time zone', () 
     const more = cardNamed('More templates', 'More default template');
     expect(recent.textContent).toBe('Recent default template');
     expect(more.textContent).toBe('More default template');
-    expect(recent.querySelectorAll('[aria-label], [title]')).toHaveLength(0);
-    expect(more.querySelectorAll('[aria-label], [title]')).toHaveLength(0);
+    expect(recent.querySelectorAll('[aria-label], [title], .sr-only')).toHaveLength(0);
+    expect(more.querySelectorAll('[aria-label], [title], .sr-only')).toHaveLength(0);
   });
 
   it('D8 personal cards without market stay untagged alongside an IN-tagged curated card', async () => {
@@ -351,7 +352,7 @@ describe('US-TPL-004 V3 Templates market from pending listing or time zone', () 
 
     const personal = cardNamed('Recently used', 'My own template');
     expect(personal.textContent).toBe('My own template');
-    expect(personal.querySelectorAll('[aria-label], [title]')).toHaveLength(0);
+    expect(personal.querySelectorAll('[aria-label], [title], .sr-only')).toHaveLength(0);
     expectCountryTag(cardNamed('More templates', 'India curated template'), 'IN', 'India');
   });
 

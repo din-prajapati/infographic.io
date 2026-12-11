@@ -239,7 +239,7 @@ export function MyDesignsPage({ onOpenEditor }: MyDesignsPageProps) {
                 </div>
                 <div className="ws-gallery-badges">
                   <Badge variant="secondary">Saved</Badge>
-                  {design.country && <CountryTag code={design.country} label={LISTING_COUNTRY_LABELS[design.country]} />}
+                  {design.country && <CountryTag code={design.country} label={LISTING_COUNTRY_LABELS[design.country] ?? design.country} />}
                 </div>
 
                 {/* Design Info */}
