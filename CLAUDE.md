@@ -34,6 +34,9 @@ npm run check
 npx prisma generate --schema=api/prisma/schema.prisma
 npx prisma db push --schema=api/prisma/schema.prisma
 npx prisma studio --schema=api/prisma/schema.prisma
+# Schema changes need a migration (deploy runs `prisma migrate deploy`, not db push).
+# CI checks it; locally, against an EMPTY throwaway Postgres:
+DATABASE_URL=postgresql://…/empty_db npm run check:migrations
 
 # Tests
 npm run test:unit                          # All unit tests (mock-based, no DB needed)

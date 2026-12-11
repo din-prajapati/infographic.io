@@ -16,6 +16,7 @@
     "db:push": "drizzle-kit push",
     "prisma:generate": "prisma generate --schema=api/prisma/schema.prisma",
     "db:deploy": "prisma migrate deploy --schema=api/prisma/schema.prisma",
+    "check:migrations": "bash scripts/check-prisma-migrations.sh",
     "db:baseline": "prisma migrate resolve --applied 0_init --schema=api/prisma/schema.prisma",
     "db:push:unsafe-local": "prisma db push --schema=api/prisma/schema.prisma --skip-generate",
     "db:seed": "npx tsx api/prisma/seed.ts",
