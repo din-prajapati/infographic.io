@@ -8,6 +8,7 @@ const { mockPrisma } = vi.hoisted(() => ({
 vi.mock('../../src/database/prisma.client', () => ({ prisma: mockPrisma }));
 
 import { DesignsService } from '../../src/modules/designs/services/designs.service';
+import { CanvasTemplatesController } from '../../src/modules/designs/controllers/canvas-templates.controller';
 import { resolveTemplateForMarket } from '../../src/modules/designs/services/template-market';
 
 function storyFixture() {
@@ -330,4 +331,70 @@ describe('US-TPL-004 DesignsService.findAdminCuratedTemplates', () => {
     expect(result.map(template => Object.prototype.hasOwnProperty.call(template, 'market')))
       .toEqual([false, false, false]);
   });
+});
+
+describe('US-TPL-004 CanvasTemplatesController.findAll market parsing', () => {
+  const request = { user: { id: 'requesting-user' } };
+  const curated = [{ id: 'curated-result', type: 'template', thumbnail: '/template-assets/us/ps-hero.jpg' }];
+  const service = { findAdminCuratedTemplates: vi.fn(), findAll: vi.fn() };
+  const controller = new CanvasTemplatesController(service as unknown as DesignsService);
+
+  beforeEach(() => {
+    service.findAdminCuratedTemplates.mockReset().mockResolvedValue(curated);
+    service.findAll.mockReset();
+  });
+
+  // Nest's string query annotation does not constrain runtime input: repeated
+  // params can be arrays and query parsers can supply other nonstring values.
+  it.each([
+    { label: 'unknown code', value: 'XX' },
+    { label: 'empty string', value: '' },
+    { label: 'whitespace', value: '  ' },
+    { label: 'absent parameter', value: undefined },
+    { label: 'repeated parameter array', value: ['IN', 'US'] },
+    { label: 'empty array', value: [] },
+    { label: 'prototype constructor key', value: 'constructor' },
+    { label: 'prototype key', value: '__proto__' },
+    { label: 'prototype method key', value: 'toString' },
+    { label: 'null', value: null },
+    { label: 'number', value: 42 },
+    { label: 'object', value: { market: 'IN' } },
+  ])('TC-TPL-004-03 $label is ignored without rejecting the curated request', async ({ value }) => {
+    const result = controller.findAll(request, 'admin_curated', value as string);
+
+    await expect(result).resolves.toEqual(curated);
+    expect(service.findAdminCuratedTemplates).toHaveBeenCalledTimes(1);
+    expect(service.findAdminCuratedTemplates).toHaveBeenCalledWith(undefined);
+    expect(service.findAll).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['in ', 'IN'],
+    [' us ', 'US'],
+    ['gb', 'GB'],
+    ['CA', 'CA'],
+    [' ae', 'AE'],
+    ['eu ', 'EU'],
+  ] as const)('AC4 normalizes %j and forwards exactly %s', async (query, market) => {
+    await expect(controller.findAll(request, 'admin_curated', query)).resolves.toEqual(curated);
+
+    expect(service.findAdminCuratedTemplates).toHaveBeenCalledTimes(1);
+    expect(service.findAdminCuratedTemplates).toHaveBeenCalledWith(market);
+    expect(service.findAll).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 'private', 'unknown-visibility'])(
+    'D4 visibility %s still returns only the requesting user\'s private templates and ignores market', async (visibility) => {
+      const personalTemplate = { id: 'personal-template', type: 'template', visibility: 'private' };
+      service.findAll.mockResolvedValue([
+        { id: 'personal-design', type: 'design' }, personalTemplate,
+      ]);
+
+      await expect(controller.findAll(request, visibility, 'IN')).resolves.toEqual([personalTemplate]);
+
+      expect(service.findAll).toHaveBeenCalledTimes(1);
+      expect(service.findAll).toHaveBeenCalledWith('requesting-user');
+      expect(service.findAdminCuratedTemplates).not.toHaveBeenCalled();
+    },
+  );
 });
