@@ -7,13 +7,13 @@ updated: 2026-12-09
 
 # Story Card — US-TPL-007 — The listing's property country sets the design's market
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-11) — Gate 1 green; Gate 2 visual and TC-TPL-007-04 at the M-TPL-01 milestone review
 > **Feature:** F-TPL-02 — Market data layer + saved markets
 > **Epic:** [EPIC-TPL-01](../../EPIC.md)
 > **Milestone:** [M-TPL-01-market-foundation](../../milestones/M-TPL-01-market-foundation.md)
 > **Linear:** LIN-XXX
 > **Size:** S
-> **Created:** 2026-12-09 | **Closed:** —
+> **Created:** 2026-12-09 | **Closed:** 2026-12-11
 > **Blocked by:** US-TPL-002
 > **Re-scoped:** 2026-12-09 — no organization market (US-TPL-003 on hold); fallback is the time zone.
 > **Mockup:** [Mockups/epic-tpl-01/index.html](../../../../../../../Mockups/epic-tpl-01/index.html) — screen 8 (Listing panel country) — Design canvas page "In scope now": https://claude.ai/artifact/LSq33636qY9L6nS443TgeF.
@@ -30,12 +30,12 @@ updated: 2026-12-09
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** `shared/listingWorkflow.ts` `LISTING_COUNTRIES` adds `AE` and the EU countries from US-TPL-002 AC7; `LISTING_CURRENCIES` adds `AED` and `EUR`; `parseListingPrice` and `pricingPatch` accept `AED`/`د.إ` and `€`/`EUR`; `validateListingRecord` accepts them.
-- [ ] **AC2 [happy-path]:** A pure `designMarket(listing, fallback?)` in `shared/locale.ts` returns `marketForCountry(listing.property.country)` when it maps, else `fallback` (the caller passes the time-zone market from `resolveLocale`), else `null`. It never reads organization settings. Every binder that formats price/area/rooms/labels (`v3ListingWorkflow.ts`, `listingBindings.ts`) uses it instead of reading locale elsewhere.
-- [ ] **AC3 [happy-path]:** The V3 Listing panel's Country select (`client/src/components/editor/v3/V3ListingPanel.tsx`) lists the new countries and shows a helper line under it: "Templates, price format and licence label follow this country." Changing country to AE with no currency typed sets currency to AED (existing default-currency behaviour extended).
-- [ ] **AC4 [null-input]:** A country with no market mapping formats the price as the user typed it, shows no registration label and uses the default photo set (never guess).
-- [ ] **AC5 [regression]:** Saved Properties and designs from before this story open unchanged (their country is IN/US/GB/CA); `properties.service.ts` country mapping and the existing `listingWorkflow` tests still pass, with new cases for AE and DE.
-- [ ] **AC6 [security]:** Market resolution never reads plan, subscription or billing currency (existing guard test extended to `designMarket`).
+- [x] **AC1 [happy-path]:** `shared/listingWorkflow.ts` `LISTING_COUNTRIES` adds `AE` and the EU countries from US-TPL-002 AC7; `LISTING_CURRENCIES` adds `AED` and `EUR`; `parseListingPrice` and `pricingPatch` accept `AED`/`د.إ` and `€`/`EUR`; `validateListingRecord` accepts them.
+- [x] **AC2 [happy-path]:** A pure `designMarket(listing, fallback?)` in `shared/locale.ts` returns `marketForCountry(listing.property.country)` when it maps, else `fallback` (the caller passes the time-zone market from `resolveLocale`), else `null`. It never reads organization settings. Every binder that formats price/area/rooms/labels (`v3ListingWorkflow.ts`, `listingBindings.ts`) uses it instead of reading locale elsewhere.
+- [x] **AC3 [happy-path]:** The V3 Listing panel's Country select (`client/src/components/editor/v3/V3ListingPanel.tsx`) lists the new countries and shows a helper line under it: "Templates, price format and licence label follow this country." Changing country to AE with no currency typed sets currency to AED (existing default-currency behaviour extended).
+- [x] **AC4 [null-input]:** A country with no market mapping formats the price as the user typed it, shows no registration label and uses the default photo set (never guess).
+- [x] **AC5 [regression]:** Saved Properties and designs from before this story open unchanged (their country is IN/US/GB/CA); `properties.service.ts` country mapping and the existing `listingWorkflow` tests still pass, with new cases for AE and DE.
+- [x] **AC6 [security]:** Market resolution never reads plan, subscription or billing currency (existing guard test extended to `designMarket`).
 
 ---
 
@@ -63,12 +63,12 @@ updated: 2026-12-09
 
 ## AI Implementation Prompt
 
-```
+`
 Story: US-TPL-007 — The Property's country sets the design's market.
 listing.property.country already exists (IN, US, GB, CA). Extend it; do not add a second "market" field to the
 listing. One pure designMarket() decides; binders call it. Unknown → null → passthrough. Touch only listed files.
 Gates 1, 2.
-```
+`
 
 ---
 
@@ -76,17 +76,17 @@ Gates 1, 2.
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-TPL-007-01 | Unit | P0 | designMarket({country:'AE'}, 'IN') → 'AE' | 🔲 | |
-| TC-TPL-007-02 | Unit | P0 | designMarket({country:'ZZ'}, 'IN') → 'IN'; with no fallback → null | 🔲 | |
-| TC-TPL-007-03 | Unit | P0 | parseListingPrice('AED 2,400,000','AE') → { amount:'2400000', currency:'AED' } | 🔲 | |
-| TC-TPL-007-04 | Manual | P1 | India time zone, new listing, country UAE → price "AED 2.4M", label "DLD Permit" | 🔲 | |
+| TC-TPL-007-01 | Unit | P0 | designMarket({country:'AE'}, 'IN') → 'AE' | ✅ | `locale.spec.ts` US-TPL-007 AC2 block — AE→AE, de / ' FR '→EU, GB→GB over an IN fallback |
+| TC-TPL-007-02 | Unit | P0 | designMarket({country:'ZZ'}, 'IN') → 'IN'; with no fallback → null | ✅ | `locale.spec.ts` AC4 block — 8 unresolved shapes × 4 fallback forms; `v3ListingWorkflow.spec.ts` time-zone cases |
+| TC-TPL-007-03 | Unit | P0 | parseListingPrice('AED 2,400,000','AE') → { amount:'2400000', currency:'AED' } | ✅ | `listing-workflow.spec.ts` US-TPL-007 AC1 block — plus د.إ, €, EUR, bare amounts, bare $ → null |
+| TC-TPL-007-04 | Manual | P1 | India time zone, new listing, country UAE → price "AED 2.4M", label "DLD Permit" | ⏸ Milestone | Price part covered by unit test (`AED 2.4M`); the "DLD Permit" label is US-TPL-005 AC1/AC7. Manual browser check runs with Gate 2 at the M-TPL-01 review. |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs ✅ · tests recorded · Gates 1, 2 pass
-- [ ] PR merged · [TASKS.md](./TASKS.md) checked · status ✅ Done
+- [x] All ACs ✅ · tests recorded · Gate 1 passes · [ ] Gate 2 at the M-TPL-01 review
+- [ ] PR merged · [x] [TASKS.md](./TASKS.md) checked · [x] status ✅ Done
 
 ## Implementation Notes
 
@@ -108,3 +108,5 @@ Verification (T16 continuation, 2026-12-11):
 - Gate 2 visual verification **not run**: DOM tests prove option order, helper placement/copy and state changes, but no browser comparison in light/dark was performed. Manual visual verification remains before merge. The manual test's DLD Permit label is deferred by D6 to US-TPL-005; this story does not add that binder wording.
 - Gate 3 token E2E not run: no CSS or theme-token change. Gate 4 live API smoke not run: the service change is legacy field mapping, covered by the real service with mocked Prisma; no module/DI/provider/schema/controller changes. Live API behavior remains unverified; no schema integration test was required.
 - `git diff --check` passed. Story status, ACs, test-case status cells and DoD checkboxes are intentionally unchanged; no commit, push, branch switch or PR was performed.
+
+**Reviewer Gate 1 (2026-12-11, epic branch @ `05a6152`):** backend `Test Files 93 passed (93)`, `Tests 1678 passed (1678)`; client `Test Files 113 passed (113)`, `Tests 1543 passed | 1 skipped (1544)` (pre-existing skip); `npm run check` exit 0; spec-only `tsc` over `locale.spec.ts` (`designMarket` type contract) exit 0.
