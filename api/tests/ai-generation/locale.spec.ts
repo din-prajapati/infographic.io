@@ -558,6 +558,7 @@ describe('locale/billing separation — AC8', () => {
       __dirname,
       '../../src/modules/ai-generation/services/infographic-prompt.builder.ts',
     ),
+    path.resolve(__dirname, '../../src/modules/designs/services/template-market.ts'),
   ];
 
   it('the formatting path reads no payment or plan field', () => {
@@ -577,6 +578,20 @@ describe('locale/billing separation — AC8', () => {
     const localeSource = readFileSync(FORMATTING_PATH[0], 'utf-8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     expect(localeSource).toMatch(/\bexport\s+function\s+designMarket\s*\(/);
+  });
+
+  it('US-TPL-004 AC11 the template-market resolver has no plan/subscription/billing or organization-settings identifiers', () => {
+    const file = path.resolve(__dirname, '../../src/modules/designs/services/template-market.ts');
+    const code = readFileSync(file, 'utf-8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+    // Require the actual named resolver in this scanned file so an empty or
+    // unrelated file cannot satisfy this guard. Existing formatting checks
+    // above still scan their original paths plus this resolver.
+    expect(code).toMatch(/\bexport\s+function\s+resolveTemplateForMarket\b/);
+    const forbidden = code.match(/\b(?:razorpay|stripe|plan(?:Tier|Id)?|subscription\w*|monthlyLimit|paymentCurrency|billing\w*|org(?:Settings|Default)?|organization\w*|organisation\w*|primaryMarket|enabledMarkets)\b/gi) ?? [];
+    expect(forbidden, 'template market resolution must use only template data and the requested market')
+      .toEqual([]);
   });
 
   it('formatting depends only on the locale argument, never on ambient state', () => {
