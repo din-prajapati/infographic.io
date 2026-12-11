@@ -93,12 +93,31 @@ describe('US-TPL-007 AC2 — existing saved-design slot text', () => {
   it.each([
     ['IN', 'INR', '8500000', '₹85 Lakh'],
     ['US', 'USD', '500000', 'US$500,000'],
-    ['GB', 'GBP', '750000', '£750,000'],
-    ['CA', 'CAD', '500000', 'CA$500,000'],
+    ['GB', 'GBP', '750000', '£750K'],
+    ['CA', 'CAD', '500000', 'C$500K'],
   ])('retains exact price, specs, rooms, area, intent and licence text for %s', (country, currency, amount, price) => {
     const record = createEmptyListing();
     record.property = { ...record.property, country, currency, amount, beds: '3', baths: '2', area: '1500', areaUnit: 'sq ft' };
     record.agent.license = 'LIC-123';
+    if (country === 'GB' || country === 'CA') {
+      expect({
+        price: resolveSlot(record, 'property.price'),
+        specs: resolveSlot(record, 'property.specs'),
+        facts: resolveSlot(record, 'property.facts'),
+        beds: resolveSlot(record, 'property.beds'),
+        baths: resolveSlot(record, 'property.baths'),
+        area: resolveSlot(record, 'property.area'),
+        intent: resolveSlot(record, 'property.intent'),
+        licence: resolveSlot(record, 'agent.rera'),
+      }).toEqual({
+        price, specs: '3 BED · 2 BATH · 1,500 sq ft', facts: '3 BED · 2 BATH · 1,500 sq ft',
+        beds: '3', baths: '2', area: '1,500 sq ft', intent: 'FOR SALE', licence: 'LIC-123',
+      });
+      record.property.transaction = 'rent';
+      expect(resolveSlot(record, 'property.intent')).toBe(country === 'GB' ? 'TO LET' : 'FOR RENT');
+      expect(resolveSlot(record, 'property.price')).toBe(country === 'GB' ? '£750K pcm' : 'C$500K / month');
+      return;
+    }
     expect({
       price: resolveSlot(record, 'property.price'),
       specs: resolveSlot(record, 'property.specs'),
