@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyListing } from '@shared/listingWorkflow';
 import { createTextElement, createImageElement } from '../canvasUtils';
+import { applyListingSnapshot, createListingSnapshot } from '../v3ListingWorkflow';
 import { exportRevision, reviewV3Export, prepareReviewedPng, reviewV3Advisories } from '../v3ExportReview';
 
 function specimen() {
@@ -86,6 +87,82 @@ describe('US-TPL-005 T8 — pure registration advisories', () => {
       expect(reviewV3Export(withLicence)).toEqual(reviewV3Export(withoutLicence));
     });
   });
+});
+
+describe('US-TPL-005 T10 — registration binding and export comparison agree', () => {
+  function registrationDocument(country: string, slotFormat: string, content: string) {
+    const record = specimen().v3Listing.applied;
+    record.property.country = country;
+    record.agent.license = '12345';
+    const artwork = [{
+      ...createTextElement(0, 0, content), id: 'registration', name: 'Registration',
+      slot: 'agent.rera', slotFormat, visible: true,
+    }];
+    return {
+      elements: artwork, canvasWidth: 800, canvasHeight: 600,
+      v3Listing: createListingSnapshot(record, artwork),
+    };
+  }
+
+  it.each([
+    ['IN', 'RERA 12345'],
+    ['DE', ''],
+  ] as const)(
+    'TC-TPL-005-T10-01 [P0] real %s Apply returns registration content %s and no export findings',
+    (country, expected) => {
+      const doc = registrationDocument(country, '{label} {}', 'Previous registration');
+
+      const applied = applyListingSnapshot(doc.v3Listing, doc.elements);
+
+      expect.soft(applied.elements).toMatchObject([
+        { id: 'registration', visible: true, slotFormat: '{label} {}', content: expected },
+      ]);
+      expect(reviewV3Export({ ...doc, elements: applied.elements, v3Listing: applied.snapshot })).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['IN', 'RERA 12345'],
+    ['DE', ''],
+  ] as const)(
+    'TC-TPL-005-T10-02 [P0] correctly bound %s tokenized text %s has no false stale finding',
+    (country, content) => {
+      // Explicit expected canvas text keeps the reviewer contract independent
+      // of a binder that could make the same formatting mistake as the reviewer.
+      const doc = registrationDocument(country, '{label} {}', content);
+
+      expect(reviewV3Export(doc)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['RERA 12345', []],
+    ['RERA 98765', [{
+      code: 'stale', message: 'Apply the current linked value to Registration.', elementId: 'registration',
+    }]],
+  ] as const)(
+    'TC-TPL-005-T10-03 [P0] literal saved RERA format in GB compares content %s exactly as before',
+    (content, expected) => {
+      const doc = registrationDocument('GB', 'RERA {}', content);
+
+      expect(reviewV3Export(doc)).toEqual(expected);
+    },
+  );
+
+  it.each([
+    ['GB', 'IN', 'EPC 12345'],
+    ['DE', 'IN', ''],
+  ] as const)(
+    'TC-TPL-005-T10-04 [P0] applied %s text stays current when pending country changes to %s',
+    (appliedCountry, pendingCountry, content) => {
+      const doc = registrationDocument(appliedCountry, '{label} {}', content);
+      doc.v3Listing.pending.property.country = pendingCountry;
+
+      expect(reviewV3Export(doc)).toEqual([
+        { code: 'pending', message: 'Apply pending listing updates before exporting.' },
+      ]);
+    },
+  );
 });
 
 describe('reviewed V3 PNG contracts', () => {
