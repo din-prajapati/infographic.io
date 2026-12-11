@@ -6,6 +6,7 @@ import {
   createEmptyListing,
   isListingMedia,
   LISTING_COUNTRIES,
+  LISTING_COUNTRY_LABELS as countries,
   LISTING_CURRENCIES,
   LISTING_DEFAULT_CURRENCY,
   LISTING_AREA_UNITS,
@@ -35,22 +36,6 @@ export interface V3ListingPanelProps {
   onClose: () => void;
   stayInDetails?: boolean;
 }
-const countries: Record<string, string> = {
-  IN: "India",
-  US: "United States",
-  GB: "United Kingdom",
-  CA: "Canada",
-  AE: "United Arab Emirates",
-  DE: "Germany",
-  FR: "France",
-  ES: "Spain",
-  IT: "Italy",
-  NL: "Netherlands",
-  IE: "Ireland",
-  PT: "Portugal",
-  BE: "Belgium",
-  AT: "Austria",
-};
 const scrollPositions = new Map<string, number>();
 // Recommended display lengths from the approved port-4180 Property/Contact reference. These are layout guidance only:
 // the authoritative storage limits stay in shared/listingWorkflow.ts (2,000 characters; description 20,000).
