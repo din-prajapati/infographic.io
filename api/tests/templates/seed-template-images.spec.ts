@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { MarketId, PhotoSetId } from '../../../shared/locale';
 import {
   PREMIUM_CANVAS_TEMPLATES,
   type StarterCanvasTemplate,
@@ -197,5 +198,102 @@ describe('US-TPL-001 shipped template images', () => {
     expect(first).toEqual({ imageUrl: tpl.image, thumbnail: tpl.image });
     expect(second).toEqual(first);
     expect(first.imageUrl).toBe(first.thumbnail);
+  });
+});
+
+describe('US-TPL-004 exact shipped regional photo sets', () => {
+  // Read metadata directly from the named seed entry. The optional intersection
+  // lets these contracts run RED before the data module adds its metadata types.
+  const templateNamed = (name: string) => PREMIUM_CANVAS_TEMPLATES.find(
+    (tpl) => tpl.name === name,
+  ) as StarterCanvasTemplate & {
+    markets?: MarketId[];
+    photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
+  };
+
+  // Exact objects pin every source and exclude shared agent/logo keys from each
+  // set. Existing US-TPL-001 assertions above also pin the current image slots
+  // and thumbnails independently of this new metadata.
+  it('AC1 Premium Listing — Story has exactly the three thumbnail/ps-hero sets', () => {
+    expect(templateNamed('Premium Listing — Story').photoSets).toEqual({
+      us: {
+        thumbnail: '/template-assets/us/ps-hero.jpg',
+        'ps-hero': '/template-assets/us/ps-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/in/luxury-portrait-alt.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
+      },
+    });
+  });
+
+  it('AC1 Luxury Home Showcase has exactly the three thumbnail/sq-hero sets', () => {
+    expect(templateNamed('Luxury Home Showcase').photoSets).toEqual({
+      us: {
+        thumbnail: '/template-assets/us/sq-hero.jpg',
+        'sq-hero': '/template-assets/us/sq-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/in/warm-daytime-square.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/eu/warm-daytime-square.jpg',
+      },
+    });
+  });
+
+  it('AC1 Open House Flyer — Print Ready has exactly the three thumbnail/oh-hero sets', () => {
+    expect(templateNamed('Open House Flyer — Print Ready').photoSets).toEqual({
+      us: {
+        thumbnail: '/template-assets/us/oh-hero.jpg',
+        'oh-hero': '/template-assets/us/oh-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/in/twilight-cover-landscape.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/eu/twilight-cover-landscape.jpg',
+      },
+    });
+  });
+
+  it('AC1 MLS Listing Sheet pins all three hero/gallery sets including the shared US gallery path', () => {
+    expect(templateNamed('MLS Listing Sheet').photoSets).toEqual({
+      us: {
+        thumbnail: '/template-assets/us/ml-hero.jpg',
+        'ml-hero': '/template-assets/us/ml-hero.jpg',
+        'ml-gallery': '/template-assets/ml-gallery.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/in/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/in/bright-living-room.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/eu/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/eu/bright-living-room.jpg',
+      },
+    });
+  });
+
+  it('AC1 Market Report — Email Header has only its own professional-market-square thumbnail in each set', () => {
+    expect(templateNamed('Market Report — Email Header').photoSets).toEqual({
+      us: { thumbnail: '/template-assets/us/professional-market-square.jpg' },
+      in: { thumbnail: '/template-assets/in/professional-market-square.jpg' },
+      eu: { thumbnail: '/template-assets/eu/professional-market-square.jpg' },
+    });
+  });
+
+  it.each(EXPECTED_THUMBNAILS)('AC1 %s is available in all six markets in the specified order', (name) => {
+    expect(templateNamed(name).markets).toEqual(['IN', 'US', 'GB', 'CA', 'AE', 'EU']);
   });
 });
