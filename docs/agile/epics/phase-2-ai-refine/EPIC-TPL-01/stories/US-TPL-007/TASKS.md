@@ -2,7 +2,7 @@
 title: PR Task List — US-TPL-007
 type: tasks
 tags: [orion, tasks, tpl]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # PR Task List — US-TPL-007 — The Property's country sets the design's market
@@ -10,7 +10,7 @@ updated: 2026-12-10
 > **Story:** [STORY.md](./STORY.md)
 > **Epic branch:** `feat/tpl/epic-tpl-01-market-templates`
 > **PR:** #_____ (milestone PR)
-> **Execution:** Task list prepared by hand under the owner's one-task-per-run brief. Implementation has not started.
+> **Execution:** T1–T16 executed under the owner's one-task-per-run brief. Gate 1: run by reviewer; story status and ACs remain unchanged. Gate 2 visual verification remains unrun.
 
 ---
 
@@ -64,11 +64,10 @@ Do not add/commit, push, create/switch branches, tick STORY.md ACs, or change st
   - Test (cwd `client`): `npx vitest run src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose`
 - [x] **T15 — AC5 × `api/src/modules/properties/properties.service.ts`: legacy row mapping (15 min).** Extend existing country precedence with en-AE or AED→AE; allow AED/EUR currency passthrough. Preserve recognized existing locale precedence and old rows exactly. en-EU/EUR does not identify a country: retain existing fallback, not DE or a synthetic EU country. No schema, auth, storage or other service changes.
   - Test (cwd `api`): `npx vitest run tests/properties/properties.service.spec.ts --reporter=verbose`
-- [ ] **T16 — AC1–AC6 verification × `STORY.md` Implementation Notes only, plus TASKS.md evidence (45 min + check runtime).** Run targeted unchanged consumer specs below; if any fail, stop and report without editing them. Run Gate 1 in order: `npm run test:unit`, then `npm run check`; wait for check completion (about ten minutes). Record actual exit codes/counts, comparing supplied baseline backend 1554 passed and client 1514 passed + 1 existing skip. Add D1–D9 with all reviewer decisions and the D6 audit result to Implementation Notes; include the AED/EUR compact-display inconsistency reserved for US-TPL-005 and D9 null-market scope. Under D7, also record the owner clarification from the T15 run: the property-form Country select sets the default currency whenever amount is empty (null), for the original four countries too (e.g. IN→US gives USD), as the AC3 extended behaviour. Do not tick ACs or change story status. Document Gate 2 visual result if performed, or explicitly record that it remains unrun; unit DOM tests alone do not establish visual verification. No unrelated fixes, new skips, todos, only markers, branches, commits or pushes.
+- [x] **T16 — AC1–AC6 verification × `STORY.md` Implementation Notes only, plus TASKS.md evidence (45 min + check runtime).** Run targeted unchanged consumer specs below; if any fail, stop and report without editing them. Gate 1: run by reviewer. Owner scope update (2026-12-11): do not run `npm run test:unit` or `npm run check` in this task because of machine memory; the reviewer runs Gate 1 afterward. Add D1–D9 with all reviewer decisions and the D6 audit result to Implementation Notes; include the AED/EUR compact-display inconsistency reserved for US-TPL-005 and D9 null-market scope. Under D7, also record the owner clarification from the T15 run: the property-form Country select sets the default currency whenever amount is empty (null), for the original four countries too (e.g. IN→US gives USD), as the AC3 extended behaviour. Do not tick ACs or change story status. Document Gate 2 visual result if performed, or explicitly record that it remains unrun; unit DOM tests alone do not establish visual verification. No unrelated fixes, new skips, todos, only markers, branches, commits or pushes.
   - Unchanged consumer test (cwd `api`): `npx vitest run tests/assistant/make-version.action.spec.ts --reporter=verbose`
   - Unchanged consumer tests (cwd `client`): `npx vitest run src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx src/components/editor/v3/assistant/__tests__/designIdeas.spec.ts src/components/editor/v3/assistant/__tests__/makeVersion.spec.ts --reporter=verbose`
-  - Gate 1 tests (repo root): `npm run test:unit`
-  - Gate 1 types (repo root, after tests): `npm run check`
+  - Gate 1: run by reviewer
 
 ## D6 binder audit (T0, HEAD 98ee459)
 
@@ -94,7 +93,7 @@ Fast backend loop (cwd `api`): `npx vitest run tests/listing/listing-workflow.sp
 
 Fast client loop (cwd `client`): `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose`
 
-T0: documentation only; tests not run. T16 results will be recorded on its run. Remaining implementation checkboxes intentionally remain unchecked.
+T0: documentation only; tests not run. T1–T16 results are recorded below. Story status and ACs remain unchanged; no commit or push was performed.
 
 T1: added AC1 contract tests to the existing listing-workflow spec; existing assertions and source files unchanged. `npx vitest run tests/listing/listing-workflow.spec.ts --reporter=verbose` (cwd `api`) → exit 1; **41 failed | 34 passed (75)**. All failures are in the new US-TPL-007 AC1 describe block and are expected before T10: missing country/currency expansion and default-map export, AED/EUR parsing/patching/validation/extraction. The namespace assertion checks the not-yet-exported default map without preventing the existing suite from executing. No tests skipped or weakened. `git diff --check` passed.
 
@@ -145,3 +144,5 @@ T13: added listingDesignMarket(record, timezone?) as the single V3 market entry 
 T14: extended the single countries label map to all 14 D7 labels; both existing selects use the shared country list and show the exact helper line below them with v3-lp-help. Find-listing now uses LISTING_DEFAULT_CURRENCY and retains its unconditional amount reset. Form country changes set the shared default only when the current draft amount is null; typed amounts, including zero, retain their currency. Numeric hint locale selection, Listing source wording and CSS are unchanged. `npx vitest run src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose` (cwd `client`) → exit 0; **41 passed (41)**, including all 12 T8 contracts and 29 existing tests. No tests changed. `git diff --check` passed.
 
 T15: legacy rows now map en-AE or AED to AE, preserving existing recognized-locale precedence. AED/EUR pass through as currencies; en-EU/EUR retains the existing country fallback rather than inventing a country. `npx vitest run tests/properties/properties.service.spec.ts --reporter=verbose` (cwd `api`) → exit 0; **36 passed (36)**, including DE/EUR create/get validation and all historical mappings. No tests changed. The owner clarification about empty-amount currency defaults for the original four countries is queued explicitly in T16 above; STORY.md Implementation Notes remain reserved for that task. `git diff --check` passed.
+
+T16 (continued 2026-12-11): checked the preserved D1–D9 Implementation Notes and D6 audit. The notes include the AED/EUR compact-display inconsistency and empty-amount property-form currency defaults for all countries, including IN→US giving USD. Gate 1: run by reviewer. Per the owner scope update, npm run test:unit and npm run check are not run in this continuation due to machine memory. Targeted consumers re-run sequentially: `npx vitest run tests/assistant/make-version.action.spec.ts --reporter=verbose` (cwd `api`) → exit 0, **1 file / 33 passed**; `npx vitest run src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx src/components/editor/v3/assistant/__tests__/designIdeas.spec.ts src/components/editor/v3/assistant/__tests__/makeVersion.spec.ts --reporter=verbose` (cwd `client`) → exit 0, **3 files / 128 passed**. All consumer specs remain unchanged. `git diff --check` passed. Gate 2 visual comparison remains unrun; Gate 3 not run (no CSS/token changes); Gate 4 live smoke not run (mapping-only service change with no DI/schema/module change). No source/test changes; story status, ACs, test-case statuses and DoD unchanged.
