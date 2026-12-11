@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MarketId, PhotoSetId } from '../../../shared/locale';
 
 const { mockPrisma } = vi.hoisted(() => ({
-  mockPrisma: { infographic: { findMany: vi.fn() } },
+  mockPrisma: { infographic: { findMany: vi.fn(), findFirst: vi.fn() } },
 }));
 
 vi.mock('../../src/database/prisma.client', () => ({ prisma: mockPrisma }));
@@ -397,4 +397,176 @@ describe('US-TPL-004 CanvasTemplatesController.findAll market parsing', () => {
       expect(service.findAdminCuratedTemplates).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('US-TPL-004 D12 DesignsService.findOne market transport', () => {
+  const service = new DesignsService();
+  const row = () => ({
+    id: 'story-template', userId: 'curated-owner', aiModel: 'canvas-template',
+    createdAt: new Date('2026-12-01T10:00:00.000Z'),
+    updatedAt: new Date('2026-12-02T11:00:00.000Z'),
+    propertyData: { canvasDesign: {
+      ...storyFixture(), category: 'listing', tags: ['listing', 'instagram-story'],
+      visibility: 'admin_curated', version: 7, proven: true,
+      sourceTemplateId: 'original-source', sourceTemplateVersion: 4,
+      description: 'A full-bleed listing story', badge: 'Instagram Story',
+    } },
+  });
+  // Pin the existing findOne projection independently of the resolver/list
+  // response, including its pre-existing provenance and version behavior.
+  const originalResponse = () => ({
+    id: 'story-template', name: 'Premium Listing — Story', type: 'template',
+    category: 'listing', thumbnail: '/template-assets/us/ps-hero.jpg',
+    canvasData: storyFixture().canvasData, tags: ['listing', 'instagram-story'],
+    visibility: 'admin_curated', version: 7, proven: true,
+    sourceTemplateId: 'original-source', sourceTemplateVersion: 4,
+    description: 'A full-bleed listing story', badge: 'Instagram Story',
+    createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-02T11:00:00.000Z',
+  });
+
+  beforeEach(() => { mockPrisma.infographic.findFirst.mockReset(); });
+
+  it('D12a/e curated IN fetch resolves exact ps-hero/thumbnail and preserves metadata/provenance with the same authorization query', async () => {
+    const input = deepFreeze(row());
+    const before = structuredClone(input);
+    mockPrisma.infographic.findFirst.mockResolvedValue(input);
+
+    const result = await service.findOne('story-template', 'requesting-user', 'IN');
+
+    expect(result).toStrictEqual({
+      ...originalResponse(), markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+      photoSets: storyFixture().photoSets, market: 'IN',
+      thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+      canvasData: {
+        ...storyFixture().canvasData,
+        elements: [
+          { id: 'ps-hero', type: 'image', src: '/template-assets/in/luxury-portrait-alt.jpg', slot: 'property.heroImage' },
+          ...storyFixture().canvasData.elements.slice(1),
+        ],
+      },
+    });
+    expect(mockPrisma.infographic.findFirst).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.infographic.findFirst).toHaveBeenCalledWith({ where: {
+      id: 'story-template',
+      OR: [{ userId: 'requesting-user', aiModel: 'canvas-editor' }, { aiModel: 'canvas-template' }],
+    } });
+    expect(input).toEqual(before);
+  });
+
+  it('D12a no-market curated response adds only stored markets/photoSets to the exact previous projection', async () => {
+    mockPrisma.infographic.findFirst.mockResolvedValue(row());
+
+    const result = await service.findOne('story-template', 'requesting-user');
+
+    expect(result).toStrictEqual({
+      ...originalResponse(), markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+      photoSets: storyFixture().photoSets,
+    });
+    expect(Object.prototype.hasOwnProperty.call(result, 'market')).toBe(false);
+  });
+
+  it('D12a a canvas-template row owned by the caller still uses curated market resolution', async () => {
+    mockPrisma.infographic.findFirst.mockResolvedValue({ ...row(), userId: 'requesting-user' });
+
+    const result = await service.findOne('story-template', 'requesting-user', 'IN');
+
+    expect(result).toMatchObject({
+      market: 'IN', thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+      version: 7, sourceTemplateVersion: 4,
+    });
+  });
+
+  it.each(['private', 'admin_curated'])('D12a own canvas-editor row with visibility %s ignores market and adds no template metadata', async (visibility) => {
+    const input = row();
+    input.aiModel = 'canvas-editor';
+    input.userId = 'requesting-user';
+    input.propertyData.canvasDesign.visibility = visibility;
+    mockPrisma.infographic.findFirst.mockResolvedValue(deepFreeze(input));
+
+    const noMarket = await service.findOne('story-template', 'requesting-user');
+    const withMarket = await service.findOne('story-template', 'requesting-user', 'IN');
+
+    expect(noMarket).toStrictEqual({ ...originalResponse(), visibility });
+    expect(withMarket).toStrictEqual(noMarket);
+    expect(Object.prototype.hasOwnProperty.call(withMarket, 'market')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(withMarket, 'markets')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(withMarket, 'photoSets')).toBe(false);
+  });
+
+  it('D12a missing IN set falls back to US sources on getOne', async () => {
+    const input = row();
+    delete input.propertyData.canvasDesign.photoSets.in;
+    mockPrisma.infographic.findFirst.mockResolvedValue(input);
+
+    const result = await service.findOne('story-template', 'requesting-user', 'IN');
+
+    expect(result).toMatchObject({
+      market: 'IN', thumbnail: '/template-assets/us/ps-hero.jpg',
+      canvasData: { elements: storyFixture().canvasData.elements },
+      version: 7, sourceTemplateVersion: 4,
+    });
+  });
+
+  it('D12a missing IN and US slots preserve exact current sources on getOne', async () => {
+    const input = row();
+    input.propertyData.canvasDesign.photoSets = { in: {}, us: {} };
+    input.propertyData.canvasDesign.thumbnail = '/current-thumbnail.jpg';
+    input.propertyData.canvasDesign.canvasData.elements[0].src = '/current-hero.jpg';
+    mockPrisma.infographic.findFirst.mockResolvedValue(input);
+
+    const result = await service.findOne('story-template', 'requesting-user', 'IN');
+
+    expect(result).toMatchObject({ market: 'IN', thumbnail: '/current-thumbnail.jpg' });
+    expect(result.canvasData.elements[0].src).toBe('/current-hero.jpg');
+  });
+
+  it('D12a legacy curated getOne keeps photos and does not invent version/proven defaults', async () => {
+    const input = row();
+    const { markets, photoSets, version, proven, ...legacy } = input.propertyData.canvasDesign;
+    mockPrisma.infographic.findFirst.mockResolvedValue({ ...input, propertyData: { canvasDesign: legacy } });
+
+    const result = await service.findOne('story-template', 'requesting-user', 'IN');
+
+    expect(result).toEqual({
+      ...originalResponse(), version: undefined, proven: undefined,
+      markets: undefined, photoSets: undefined, market: 'IN',
+    });
+  });
+
+  it.each([
+    { label: 'missing or inaccessible row', value: null, message: 'Design story-template not found' },
+    { label: 'row without canvasDesign', value: { propertyData: {} }, message: 'Design story-template has no canvas data' },
+  ])('D12a $label preserves the existing 404 refusal with a market', async ({ value, message }) => {
+    mockPrisma.infographic.findFirst.mockResolvedValue(value);
+
+    await expect(service.findOne('story-template', 'requesting-user', 'IN'))
+      .rejects.toMatchObject({ status: 404, message });
+    expect(mockPrisma.infographic.findFirst).toHaveBeenCalledWith({ where: {
+      id: 'story-template',
+      OR: [{ userId: 'requesting-user', aiModel: 'canvas-editor' }, { aiModel: 'canvas-template' }],
+    } });
+  });
+});
+
+describe('US-TPL-004 D12 CanvasTemplatesController.findOne market parsing', () => {
+  const service = { findOne: vi.fn() };
+  const controller = new CanvasTemplatesController(service as unknown as DesignsService);
+  const request = { user: { id: 'requesting-user' } };
+  const response = { id: 'story-template', version: 7, sourceTemplateVersion: 4 };
+
+  beforeEach(() => { service.findOne.mockReset().mockResolvedValue(response); });
+
+  it.each([
+    { label: 'unknown', value: 'XX', expected: undefined },
+    { label: 'empty', value: '', expected: undefined },
+    { label: 'absent', value: undefined, expected: undefined },
+    { label: 'repeated array', value: ['IN', 'US'], expected: undefined },
+    { label: 'prototype key', value: 'constructor', expected: undefined },
+    { label: 'trimmed lowercase IN', value: 'in ', expected: 'IN' },
+  ])('D12a $label delegates with the normalized market without a 400', async ({ value, expected }) => {
+    await expect(controller.findOne('story-template', request, value as string)).resolves.toEqual(response);
+
+    expect(service.findOne).toHaveBeenCalledTimes(1);
+    expect(service.findOne).toHaveBeenCalledWith('story-template', 'requesting-user', expected);
+  });
 });
