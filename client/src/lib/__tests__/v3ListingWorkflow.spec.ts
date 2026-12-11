@@ -281,6 +281,49 @@ describe('US-TPL-005 T4 — V3 hidden registration line contracts', () => {
   );
 });
 
+describe('US-TPL-005 T5 — market intent and rental-period wording', () => {
+  it.each([
+    ['GB', 'rent', 'TO LET'],
+    ['IN', 'sale', 'FOR SALE'],
+  ] as const)(
+    'TC-TPL-005-T5-01 [P0] %s %s resolves and applies intent %s',
+    (country, transaction, expected) => {
+      const record = createEmptyListing();
+      record.property.country = country;
+      record.property.transaction = transaction;
+      const artwork = [
+        { id: 'intent', type: 'text', slot: 'property.intent', content: 'Previous intent' },
+      ] as CanvasElement[];
+
+      expect(resolveSlot(record, 'property.intent')).toBe(expected);
+      const result = applyListingSnapshot(createListingSnapshot(record, artwork), artwork);
+      expect(result.elements).toMatchObject([{ id: 'intent', content: expected }]);
+    },
+  );
+
+  it.each([
+    ['GB', 'GBP', '2500', 'month', '£2.5K pcm'],
+    ['AE', 'AED', '120000', 'year', 'AED 120K / year'],
+    ['AE', 'AED', '120000', 'month', 'AED 120K / month'],
+    ['US', 'USD', '500000', 'week', 'US$500,000 / week'],
+  ] as const)(
+    'TC-TPL-005-T5-02 [P0] %s %s rent %s per %s resolves and applies price %s',
+    (country, currency, amount, rentalPeriod, expected) => {
+      const record = createEmptyListing();
+      Object.assign(record.property, { country, currency, amount, transaction: 'rent', rentalPeriod });
+      const artwork = [
+        { id: 'rent-price', type: 'text', slot: 'property.price', content: 'Previous price' },
+      ] as CanvasElement[];
+
+      expect(resolveSlot(record, 'property.price')).toBe(expected);
+      const result = applyListingSnapshot(createListingSnapshot(record, artwork), artwork);
+      expect(result.elements).toMatchObject([{ id: 'rent-price', content: expected }]);
+      expect(result.snapshot.applied.property.rentalPeriod).toBe(rentalPeriod);
+      expect(record.property.rentalPeriod).toBe(rentalPeriod);
+    },
+  );
+});
+
 describe('V3 listing apply contract', () => {
   it('keeps pending separate and applies linked text while preserving appearance and customized photos', () => {
     const artwork = elements();
