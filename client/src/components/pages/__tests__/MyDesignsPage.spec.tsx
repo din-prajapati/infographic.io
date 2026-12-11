@@ -60,11 +60,24 @@ describe('US-TPL-004 My Designs country tags', () => {
     await renderView(view);
 
     const card = cardNamed('Berlin home');
-    const tags = card.querySelectorAll<HTMLElement>('[aria-label="Germany"][title="Germany"]');
+    const tags = card.querySelectorAll<HTMLElement>('[title="Germany"]');
     expect(tags).toHaveLength(1);
-    expect(tags[0].textContent).toBe('DE');
+    expect(tags[0].querySelector('[aria-hidden="true"]')?.textContent).toBe('DE');
+    expect(tags[0].querySelector('.sr-only')?.textContent).toBe('Germany');
     expect(card.querySelector('h3')?.textContent).toBe('Berlin home');
     expect(card.querySelector('img')?.getAttribute('src')).toBe('/berlin-thumbnail.jpg');
+    expect(storage.loadDesigns).toHaveBeenCalledTimes(1);
+  });
+
+  it('R2 uses an unknown country code as its accessible full-name fallback', async () => {
+    const unknown = { ...designs[0], country: 'ZZ' };
+    storage.loadDesigns.mockResolvedValue([unknown, designs[1]]);
+    await renderView('grid');
+
+    const tags = cardNamed('Berlin home').querySelectorAll<HTMLElement>('[title="ZZ"]');
+    expect(tags).toHaveLength(1);
+    expect(tags[0].querySelector('[aria-hidden="true"]')?.textContent).toBe('ZZ');
+    expect(tags[0].querySelector('.sr-only')?.textContent).toBe('ZZ');
     expect(storage.loadDesigns).toHaveBeenCalledTimes(1);
   });
 
@@ -73,7 +86,7 @@ describe('US-TPL-004 My Designs country tags', () => {
 
     const card = cardNamed('Unlinked artwork');
     expect(card.querySelector('.ws-gallery-badges')?.textContent).toBe('Saved');
-    expect(card.querySelectorAll('[aria-label][title]')).toHaveLength(0);
+    expect(card.querySelectorAll('[title], .sr-only')).toHaveLength(0);
     expect(card.querySelector('h3')?.textContent).toBe('Unlinked artwork');
     expect(card.querySelector('img')?.getAttribute('src')).toBe('/unlinked-thumbnail.jpg');
     expect(storage.loadDesigns).toHaveBeenCalledTimes(1);

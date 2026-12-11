@@ -229,12 +229,13 @@ describe('US-TPL-004 Template Gallery country tags', () => {
     return card!;
   };
   const expectTag = (card: HTMLElement, code: string, label: string) => {
-    const tags = card.querySelectorAll<HTMLElement>(`[aria-label="${label}"][title="${label}"]`);
+    const tags = card.querySelectorAll<HTMLElement>(`[title="${label}"]`);
     expect(tags).toHaveLength(1);
-    expect(tags[0].textContent).toBe(code);
+    expect(tags[0].querySelector('[aria-hidden="true"]')?.textContent).toBe(code);
+    expect(tags[0].querySelector('.sr-only')?.textContent).toBe(label);
   };
   const expectUntagged = (card: HTMLElement) => {
-    expect(card.querySelectorAll('[aria-label][title]')).toHaveLength(0);
+    expect(card.querySelectorAll('[title], .sr-only')).toHaveLength(0);
   };
 
   it.each([
@@ -273,7 +274,7 @@ describe('US-TPL-004 Template Gallery country tags', () => {
 
     const card = cardNamed('India response template');
     expectTag(card, 'IN', 'India');
-    expect(card.querySelector('[aria-label="UAE"]')).toBeNull();
+    expect(card.querySelector('[title="UAE"]')).toBeNull();
   });
 
   it('AC7 unresolved market leaves curated, personal and starter cards without country tags', async () => {
