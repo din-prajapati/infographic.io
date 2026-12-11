@@ -13,7 +13,7 @@ const ASSET_PREFIX = '/template-assets/';
 
 /** Validate every image before the seed performs any database reads or writes. */
 export function validateTemplateImages(
-  templates: ReadonlyArray<Pick<StarterCanvasTemplate, 'name' | 'image' | 'canvasData'>>,
+  templates: ReadonlyArray<Pick<StarterCanvasTemplate, 'name' | 'image' | 'canvasData' | 'photoSets'>>,
   assetRoot: string,
 ): TemplateImageProblem[] {
   const problems: TemplateImageProblem[] = [];
@@ -38,6 +38,11 @@ export function validateTemplateImages(
     for (const element of tpl.canvasData.elements) {
       if (element.type === 'image') {
         check(String(element.id ?? ''), String(element.src ?? ''));
+      }
+    }
+    for (const [set, sources] of Object.entries(tpl.photoSets ?? {})) {
+      for (const [key, src] of Object.entries(sources ?? {})) {
+        check(`photoSets.${set}.${key}`, src);
       }
     }
   }
