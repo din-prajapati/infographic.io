@@ -23,7 +23,7 @@ import { CountryTag } from "../templates/CountryTag";
 import type { DesignMetadata } from "../../lib/storage";
 
 interface TemplatesPageProps {
-  onOpenEditor?: (templateId?: string) => void;
+  onOpenEditor?: (templateId?: string, market?: MarketId) => void;
 }
 
 interface TemplateItem {
@@ -368,7 +368,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                             variant="ghost"
                             size="sm"
                             className="text-primary hover:text-primary/80 h-8"
-                            onClick={() => onOpenEditor?.(String(template.id))}
+                            onClick={() => onOpenEditor?.(String(template.id), market ?? undefined)}
                           >
                             Use Template
                           </Button>
@@ -446,7 +446,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                       variant="ghost"
                       size="sm"
                       className="text-primary hover:text-primary/80 h-8"
-                      onClick={() => onOpenEditor?.(String(template.id))}
+                      onClick={() => onOpenEditor?.(String(template.id), market ?? undefined)}
                     >
                       Use Template
                     </Button>
@@ -573,7 +573,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                       onClick={() => {
                         const id = String(previewTemplate.id);
                         setPreviewTemplate(null);
-                        onOpenEditor?.(id);
+                        onOpenEditor?.(id, market ?? undefined);
                       }}
                     >
                       Customise this template
