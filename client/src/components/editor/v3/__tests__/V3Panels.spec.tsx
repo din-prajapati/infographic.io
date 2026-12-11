@@ -262,4 +262,96 @@ describe('US-TPL-004 V3 Templates market from pending listing or time zone', () 
     ]);
     expect(marketLines().map(node => node.textContent)).toEqual(['This listing is in Europe']);
   });
+
+  const cardNamed = (section: string, name: string) => {
+    const card = Array.from(host.querySelectorAll<HTMLButtonElement>(`section[aria-label="${section}"] button.v3-template-card`))
+      .find(button => Array.from(button.querySelectorAll('span')).some(span => span.textContent === name));
+    expect(card, `${section} card ${name}`).toBeDefined();
+    return card!;
+  };
+  const expectCountryTag = (card: HTMLElement, code: string, label: string) => {
+    const tags = card.querySelectorAll<HTMLElement>(`[aria-label="${label}"]`);
+    expect(tags).toHaveLength(1);
+    expect(tags[0].textContent).toBe(code);
+    expect(tags[0].getAttribute('title')).toBe(label);
+  };
+
+  it.each([
+    ['IN', 'India', 'IN', '/template-assets/in/luxury-portrait-alt.jpg'],
+    ['US', 'United States', 'US', '/template-assets/us/ps-hero.jpg'],
+    ['GB', 'United Kingdom', 'GB', '/template-assets/eu/luxury-portrait-alt.jpg'],
+    ['CA', 'Canada', 'CA', '/template-assets/us/ps-hero.jpg'],
+    ['AE', 'UAE', 'AE', '/template-assets/us/ps-hero.jpg'],
+    ['EU', 'Europe', 'DE', '/template-assets/eu/luxury-portrait-alt.jpg'],
+  ] as const)('AC7 market %s cards show code and full label %s in both template lists', async (market, label, country, thumbnail) => {
+    stage(country, { selectedListingId: 'saved-listing' });
+    localStorage.setItem('v3-recent-templates:agent-a', JSON.stringify(['recent-curated']));
+    api.getAdminCurated.mockResolvedValue([
+      { id: 'recent-curated', name: 'Recent country template', market, thumbnail },
+      { id: 'more-curated', name: 'More country template', market, thumbnail },
+    ]);
+
+    await render('Templates');
+    await vi.waitFor(() => expect(host.querySelectorAll('button.v3-template-card')).toHaveLength(2));
+
+    const recent = cardNamed('Recently used', 'Recent country template');
+    const more = cardNamed('More templates', 'More country template');
+    expectCountryTag(recent, market, label);
+    expectCountryTag(more, market, label);
+    expect(recent.querySelector('img')?.getAttribute('src')).toBe(thumbnail);
+    expect(more.querySelector('img')?.getAttribute('src')).toBe(thumbnail);
+  });
+
+  it('D8 card country comes from template.market, even when the current listing has another market', async () => {
+    stage('AE', { selectedListingId: 'saved-listing' });
+    api.getAdminCurated.mockResolvedValue([{
+      id: 'response-market', name: 'Authoritative country template', market: 'IN',
+      thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+    }]);
+
+    await render('Templates');
+    await vi.waitFor(() => expect(host.querySelectorAll('button.v3-template-card')).toHaveLength(1));
+
+    const card = cardNamed('More templates', 'Authoritative country template');
+    expectCountryTag(card, 'IN', 'India');
+    expect(card.querySelector('[aria-label="UAE"]')).toBeNull();
+  });
+
+  it('AC7 unknown time zone and unlinked default listing leave no-market cards untagged in both lists', async () => {
+    timezone.mockReturnValue({ ...new Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Etc/Unknown' });
+    stage('IN');
+    localStorage.setItem('v3-recent-templates:agent-a', JSON.stringify(['recent-default']));
+    api.getAdminCurated.mockResolvedValue([
+      { id: 'recent-default', name: 'Recent default template', thumbnail: '/template-assets/us/ps-hero.jpg' },
+      { id: 'more-default', name: 'More default template', thumbnail: '/template-assets/us/ps-hero.jpg' },
+    ]);
+
+    await render('Templates');
+    await vi.waitFor(() => expect(host.querySelectorAll('button.v3-template-card')).toHaveLength(2));
+
+    const recent = cardNamed('Recently used', 'Recent default template');
+    const more = cardNamed('More templates', 'More default template');
+    expect(recent.textContent).toBe('Recent default template');
+    expect(more.textContent).toBe('More default template');
+    expect(recent.querySelectorAll('[aria-label], [title]')).toHaveLength(0);
+    expect(more.querySelectorAll('[aria-label], [title]')).toHaveLength(0);
+  });
+
+  it('D8 personal cards without market stay untagged alongside an IN-tagged curated card', async () => {
+    stage('IN', { selectedListingId: 'saved-listing' });
+    localStorage.setItem('v3-recent-templates:agent-a', JSON.stringify(['personal']));
+    api.getAll.mockResolvedValue([{ id: 'personal', name: 'My own template', thumbnail: '/my-thumbnail.jpg' }]);
+    api.getAdminCurated.mockResolvedValue([{
+      id: 'curated-in', name: 'India curated template', market: 'IN',
+      thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+    }]);
+
+    await render('Templates');
+    await vi.waitFor(() => expect(host.querySelectorAll('button.v3-template-card')).toHaveLength(2));
+
+    const personal = cardNamed('Recently used', 'My own template');
+    expect(personal.textContent).toBe('My own template');
+    expect(personal.querySelectorAll('[aria-label], [title]')).toHaveLength(0);
+    expectCountryTag(cardNamed('More templates', 'India curated template'), 'IN', 'India');
+  });
 });
