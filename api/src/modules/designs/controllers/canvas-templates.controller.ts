@@ -63,9 +63,9 @@ export class CanvasTemplatesController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get a canvas template by ID' })
-  async findOne(@Param('id') id: string, @Req() req: any) {
+  async findOne(@Param('id') id: string, @Req() req: any, @Query('market') market?: string) {
     const userId = req.user.id;
-    return this.designsService.findOne(id, userId);
+    return this.designsService.findOne(id, userId, parseMarket(market));
   }
 
   @Delete(':id')
