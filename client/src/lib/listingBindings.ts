@@ -15,7 +15,7 @@
  * The map is partial by design. Fields with no slot (website, property type)
  * and slots with no field (images, open house, report, CTA) are simply absent.
  */
-import { formatAreaForLocale, formatRoomsForLocale } from '@shared/locale';
+import { formatAreaForLocale, formatRoomsForLocale, MARKETS, marketForLocale, type MarketId } from '@shared/locale';
 import { useCanvasStore } from '../hooks/useCanvasStore';
 import { usePropertyStore, type PropertyInfo } from '../hooks/usePropertyStore';
 import { useAgentStore, type AgentInfo } from '../hooks/useAgentStore';
@@ -87,14 +87,22 @@ export function isPlaceholder(value: string): boolean {
 const isBindableText = (el: CanvasElement): el is TextElement =>
   el.type === 'text' && typeof el.slot === 'string' && el.slot in SLOT_TO_FIELD && !el.frameOf;
 
+/** Resolve only the market label token; saved literal formats stay verbatim. */
+export function resolveSlotFormat(format: string | undefined, market?: MarketId | null): string | undefined {
+  if (!format?.includes('{label}')) return format;
+  const label = market ? MARKETS[market].compliance.idLabel : '';
+  return label ? format.split('{label}').join(label) : '';
+}
+
 /**
  * US-EDIT-019 AC2 — render a value through an element's `slotFormat`, per
  * line. No format: the value as is. An empty value writes empty, so a cleared
  * field never leaves a dangling label like `RERA `.
  */
-export function applySlotFormat(format: string | undefined, value: string): string {
-  if (!format || !format.includes('{}') || value === '') return value;
-  return value.split('\n').map((line) => format.replace('{}', line)).join('\n');
+export function applySlotFormat(format: string | undefined, value: string, market?: MarketId | null): string {
+  const resolvedFormat = resolveSlotFormat(format, market);
+  if (!resolvedFormat || !resolvedFormat.includes('{}') || value === '') return value;
+  return value.split('\n').map((line) => resolvedFormat.replace('{}', line)).join('\n');
 }
 
 /**
@@ -102,9 +110,10 @@ export function applySlotFormat(format: string | undefined, value: string): stri
  * A line that no longer matches the format (the user rewrote the label on the
  * canvas) is kept as typed.
  */
-export function stripSlotFormat(format: string | undefined, content: string): string {
-  if (!format || !format.includes('{}')) return content;
-  const [before, after] = format.split('{}');
+export function stripSlotFormat(format: string | undefined, content: string, market?: MarketId | null): string {
+  const resolvedFormat = resolveSlotFormat(format, market);
+  if (!resolvedFormat || !resolvedFormat.includes('{}')) return content;
+  const [before, after] = resolvedFormat.split('{}');
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`^${esc(before)}(.*)${esc(after)}$`);
   return content
@@ -114,8 +123,8 @@ export function stripSlotFormat(format: string | undefined, content: string): st
 }
 
 /** What an element holds for its field: format stripped, placeholders empty. */
-function fieldValueOf(content: string, format: string | undefined): string {
-  const value = stripSlotFormat(format, content);
+function fieldValueOf(content: string, format: string | undefined, market: MarketId | null): string {
+  const value = stripSlotFormat(format, content, market);
   return isPlaceholder(value) ? '' : value;
 }
 
@@ -152,8 +161,9 @@ export function writeFieldToCanvas(field: BoundField, value: string): boolean {
 
   const continuesRun = lastWrite?.field === field && lastWrite.elements === state.elements;
   if (!continuesRun) state.pushToHistory(state.elements);
+  const market = marketForLocale(usePropertyStore.getState().property.locale || null);
   const elements = state.elements.map((el) =>
-    targets.has(el.id) ? ({ ...el, content: applySlotFormat(el.slotFormat, value) } as TextElement) : el,
+    targets.has(el.id) ? ({ ...el, content: applySlotFormat(el.slotFormat, value, market) } as TextElement) : el,
   );
   useCanvasStore.setState({ elements });
   lastWrite = { field, elements };
@@ -193,7 +203,8 @@ export function writeCanvasToField(slot: string, value: string, slotFormat?: str
   if (useV3ListingStore.getState().active) return false;
   const field = SLOT_TO_FIELD[slot as SlotId];
   if (!field || STORE_TO_CANVAS_ONLY.has(field)) return false;
-  const result = patchFor(field, fieldValueOf(value, slotFormat));
+  const market = marketForLocale(usePropertyStore.getState().property.locale || null);
+  const result = patchFor(field, fieldValueOf(value, slotFormat, market));
   if (!result) return false;
   if (result.store === 'property') usePropertyStore.getState().setProperty(result.patch);
   else useAgentStore.getState().setAgent(result.patch);
@@ -216,12 +227,13 @@ export function hydrateStoresFromCanvas(legacyLoad = false): boolean {
 
   const property: Partial<PropertyInfo> = {};
   const agent: Partial<AgentInfo> = {};
+  const market = marketForLocale(usePropertyStore.getState().property.locale || null);
   const seen = new Set<BoundField>();
   for (const el of bindable) {
     const field = SLOT_TO_FIELD[el.slot as SlotId]!;
     if (seen.has(field) || STORE_TO_CANVAS_ONLY.has(field)) continue; // first element wins
     seen.add(field);
-    const result = patchFor(field, fieldValueOf(el.content ?? '', el.slotFormat));
+    const result = patchFor(field, fieldValueOf(el.content ?? '', el.slotFormat, market));
     if (!result) continue;
     Object.assign(result.store === 'property' ? property : agent, result.patch);
   }
