@@ -34,6 +34,7 @@ import { FormatPickerDialog } from "./components/pages/FormatPickerDialog";
 import { useCanvasStore } from "./hooks/useCanvasStore";
 import { initializeV3NavigationGuard } from './lib/v3NavigationGuard';
 import { buildV3EditorUrl, isLegacyEditorRequest, parseV3EditorParams } from './lib/v3EditorUrl';
+import type { MarketId } from '@shared/locale';
 
 initializeV3NavigationGuard();
 
@@ -90,9 +91,9 @@ function TemplatesPageWrapper() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const loadCanvas = useCanvasStore((state) => state.loadCanvas);
 
-  const handleOpenTemplate = (templateId?: string) => {
+  const handleOpenTemplate = (templateId?: string, market?: MarketId) => {
     if (templateId) {
-      navigate(buildV3EditorUrl({ templateId }));
+      navigate(buildV3EditorUrl({ templateId, market }));
     } else {
       // No template selected — open Format Picker so user picks a canvas size first (AC1).
       setPickerOpen(true);
