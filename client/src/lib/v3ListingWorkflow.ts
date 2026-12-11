@@ -1,7 +1,7 @@
 import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
 import { designMarket, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
-import { resolveSlotFormat } from './slotFormatting';
+import { applySlotFormat } from './slotFormatting';
 
 /** Infer only a timezone market, leaving unknown or unavailable zones unresolved. */
 export function timezoneDesignMarket(timezone?: string): MarketId | null {
@@ -77,8 +77,7 @@ export function validateListingSnapshot(value: unknown): string[] {
   return errors;
 }
 function formatValue(format: string | undefined, value: string, market: MarketId | null): string {
-  const resolvedFormat = resolveSlotFormat(format, market);
-  return resolvedFormat?.includes('{}') && value ? value.split('\n').map(line => resolvedFormat.replace('{}', line)).join('\n') : value;
+  return applySlotFormat(format, value, market);
 }
 export function applyListingSnapshot(snapshot: V3ListingSnapshot, elements: CanvasElement[]): { snapshot: V3ListingSnapshot; elements: CanvasElement[]; skipped: string[] } {
   const errors = validateListingSnapshot(snapshot);
