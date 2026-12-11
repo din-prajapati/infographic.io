@@ -2,7 +2,7 @@
  * US-EDIT-014 — one binding contract for listing facts (M-EDIT-05 Foundation).
  * Real stores, no mocks: the contract is "what the stores and the canvas hold".
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import {
@@ -16,10 +16,14 @@ import {
   writeFieldToCanvas,
   applySavedListing,
   fillStoresFromPrintedListing,
+  resolveSlotFormat,
+  applySlotFormat,
+  stripSlotFormat,
 } from '../listingBindings';
 import { useCanvasStore } from '../../hooks/useCanvasStore';
 import { usePropertyStore } from '../../hooks/usePropertyStore';
 import { useAgentStore } from '../../hooks/useAgentStore';
+import { useV3ListingStore } from '../../hooks/useV3ListingWorkflow';
 import type { CanvasElement } from '../canvasTypes';
 
 const text = (id: string, slot: string | undefined, content: string, extra: Record<string, unknown> = {}) =>
@@ -336,6 +340,75 @@ describe('slotFormat keeps a fixed label around the value', () => {
   it('a label with regex characters is matched literally', () => {
     expect(writeCanvasToField('property.price', 'Price (est.): ₹2 Cr', 'Price (est.): {}')).toBe(true);
     expect(usePropertyStore.getState().property.price).toBe('₹2 Cr');
+  });
+});
+
+describe('US-TPL-005 T1 — market registration format contracts', () => {
+  let previousWorkspace: ReturnType<typeof useV3ListingStore.getState>;
+
+  beforeEach(() => {
+    previousWorkspace = useV3ListingStore.getState();
+    useV3ListingStore.setState({ active: false });
+  });
+
+  afterEach(() => {
+    useV3ListingStore.setState(previousWorkspace);
+  });
+
+  it.each([
+    ['IN', 'RERA {}'],
+    ['US', 'MLS# {}'],
+    ['GB', 'EPC {}'],
+    ['AE', 'DLD Permit {}'],
+  ] as const)('TC-TPL-005-T1-01 [P0] resolver returns %s format %s', (market, expected) => {
+    expect(resolveSlotFormat('{label} {}', market)).toBe(expected);
+  });
+
+  it.each([
+    ['IN', 'RERA 12345'],
+    ['US', 'MLS# 12345'],
+    ['GB', 'EPC 12345'],
+    ['AE', 'DLD Permit 12345'],
+  ] as const)('TC-TPL-005-T1-02 [P0] applySlotFormat in %s returns %s', (market, expected) => {
+    expect(applySlotFormat('{label} {}', '12345', market)).toBe(expected);
+  });
+
+  it('TC-TPL-005-T1-03 [P0] IN colon format resolves to RERA: 12345', () => {
+    expect(resolveSlotFormat('{label}: {}', 'IN')).toBe('RERA: {}');
+    expect(applySlotFormat('{label}: {}', '12345', 'IN')).toBe('RERA: 12345');
+  });
+
+  it('TC-TPL-005-T1-04 [P0] literal RERA format remains RERA 12345 in GB', () => {
+    expect(resolveSlotFormat('RERA {}', 'GB')).toBe('RERA {}');
+    expect(applySlotFormat('RERA {}', '12345', 'GB')).toBe('RERA 12345');
+  });
+
+  it('TC-TPL-005-T1-05 [P0] GB reverse parser returns bare licence 98765 from EPC 98765', () => {
+    expect(stripSlotFormat('{label} {}', 'EPC 98765', 'GB')).toBe('98765');
+  });
+
+  it('TC-TPL-005-T1-06 [P0] legacy en-US field write projects MLS# 12345 onto agent.rera', () => {
+    usePropertyStore.getState().setProperty({ locale: 'en-US' });
+    setCanvas([text('registration', 'agent.rera', 'RERA [Your RERA number]', { slotFormat: '{label} {}' })]);
+
+    expect(writeFieldToCanvas('agentLicense', '12345')).toBe(true);
+    expect(contentOf('registration')).toBe('MLS# 12345');
+  });
+
+  it('TC-TPL-005-T1-07 [P0] legacy en-US canvas edit stores bare licence 98765', () => {
+    usePropertyStore.getState().setProperty({ locale: 'en-US' });
+
+    expect(writeCanvasToField('agent.rera', 'MLS# 98765', '{label} {}')).toBe(true);
+    expect(useAgentStore.getState().agent.license).toBe('98765');
+  });
+
+  it('TC-TPL-005-T1-08 [P0] legacy en-US hydration stores bare licence 98765 and preserves canvas text', () => {
+    usePropertyStore.getState().setProperty({ locale: 'en-US' });
+    setCanvas([text('registration', 'agent.rera', 'MLS# 98765', { slotFormat: '{label} {}' })]);
+
+    expect(hydrateStoresFromCanvas()).toBe(true);
+    expect(useAgentStore.getState().agent.license).toBe('98765');
+    expect(contentOf('registration')).toBe('MLS# 98765');
   });
 });
 
