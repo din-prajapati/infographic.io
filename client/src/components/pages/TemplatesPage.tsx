@@ -16,6 +16,9 @@ import { templatesApi, canvasTemplatesApi } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { STARTER_CANVAS_TEMPLATES } from "../../lib/starterCanvasTemplates";
 import { cn } from "../ui/utils";
+import { useAuth } from "../../lib/auth";
+import { timezoneDesignMarket } from "../../lib/v3ListingWorkflow";
+import { MARKETS, type MarketId } from "@shared/locale";
 
 interface TemplatesPageProps {
   onOpenEditor?: (templateId?: string) => void;
@@ -70,7 +73,33 @@ const starterTemplates: TemplateItem[] = STARTER_CANVAS_TEMPLATES.map((template)
   ],
 }));
 
-export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
+const galleryCountries: MarketId[] = ['IN', 'US', 'GB', 'CA', 'AE', 'EU'];
+
+function initialTemplateMarket(userId?: string): MarketId | null {
+  try {
+    const stored = userId ? localStorage.getItem(`buildographic.templateCountry.${userId}`) : null;
+    if (stored && Object.prototype.hasOwnProperty.call(MARKETS, stored)) return stored as MarketId;
+  } catch { /* Time-zone detection and filtering still work without storage. */ }
+  return timezoneDesignMarket();
+}
+
+export function TemplatesPage(props: TemplatesPageProps) {
+  const { user } = useAuth();
+  const userId = user ? String(user.id) : undefined;
+  // A new authenticated user starts with their own stored/default filter state.
+  return <UserTemplatesPage key={userId ?? 'anonymous'} {...props} userId={userId} />;
+}
+
+function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { userId?: string }) {
+  const [market, setMarket] = useState<MarketId | null>(() => initialTemplateMarket(userId));
+  const selectMarket = (next: MarketId) => {
+    if (next === market) return;
+    setMarket(next);
+    if (userId) {
+      try { localStorage.setItem(`buildographic.templateCountry.${userId}`, next); }
+      catch { /* Keep the current selection usable when persistence is unavailable. */ }
+    }
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [activeChips, setActiveChips] = useState<string[]>([]);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateItem | null>(null);
@@ -115,8 +144,8 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
     isLoading: premiumLoading,
     isError: premiumError,
   } = useQuery({
-    queryKey: ['/api/v1/canvas-templates', 'admin_curated'],
-    queryFn: () => canvasTemplatesApi.getAdminCurated(),
+    queryKey: ['/api/v1/canvas-templates', 'admin_curated', userId ?? 'anonymous', market ?? 'none'],
+    queryFn: () => canvasTemplatesApi.getAdminCurated(market),
     // Do NOT fall back to bundled data on error — show a clear error state (AC10)
     throwOnError: false,
     retry: 1,
@@ -274,6 +303,23 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                 })}
               </div>
             )}
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Country">
+              <span className="text-sm text-muted-foreground">Country</span>
+              {galleryCountries.map(country => (
+                <button
+                  key={country}
+                  type="button"
+                  aria-pressed={market === country}
+                  onClick={() => selectMarket(country)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                    market === country
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:bg-muted hover:text-foreground",
+                  )}
+                >{MARKETS[country].label}</button>
+              ))}
+            </div>
           </div>
         </div>
 
