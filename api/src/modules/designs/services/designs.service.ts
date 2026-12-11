@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { prisma } from '../../../database/prisma.client';
 import { CreateDesignDto } from '../dto/create-design.dto';
+import type { MarketId, PhotoSetId } from '@shared/locale';
+import { resolveTemplateForMarket } from './template-market';
 
 @Injectable()
 export class DesignsService {
@@ -177,7 +179,7 @@ export class DesignsService {
    * These are created exclusively by the seed-premium-templates migration script
    * and are visible to all authenticated users.
    */
-  async findAdminCuratedTemplates() {
+  async findAdminCuratedTemplates(market?: MarketId) {
     const infographics = await prisma.infographic.findMany({
       where: { aiModel: 'canvas-template' },
       orderBy: { createdAt: 'asc' },
@@ -186,8 +188,10 @@ export class DesignsService {
     return infographics.map(inf => {
       const canvasDesign = (inf.propertyData as any)?.canvasDesign;
       if (!canvasDesign) return null;
+      // Rows predating market metadata remain available in every market.
+      if (market && Array.isArray(canvasDesign.markets) && !canvasDesign.markets.includes(market)) return null;
 
-      return {
+      return resolveTemplateForMarket({
         id: inf.id,
         name: canvasDesign.name,
         type: (canvasDesign.type || 'template') as string,
@@ -200,9 +204,11 @@ export class DesignsService {
         proven: canvasDesign.proven ?? false,
         description: canvasDesign.description as string | undefined,
         badge: canvasDesign.badge as string | undefined,
+        markets: canvasDesign.markets as MarketId[] | undefined,
+        photoSets: canvasDesign.photoSets as Partial<Record<PhotoSetId, Record<string, string>>> | undefined,
         createdAt: inf.createdAt instanceof Date ? inf.createdAt.toISOString() : String(inf.createdAt),
         updatedAt: inf.updatedAt instanceof Date ? inf.updatedAt.toISOString() : String(inf.updatedAt),
-      };
+      }, market);
     }).filter(Boolean);
   }
 
