@@ -63,12 +63,12 @@ updated: 2026-12-09
 
 ## AI Implementation Prompt
 
-`
+```
 Story: US-TPL-007 — The Property's country sets the design's market.
 listing.property.country already exists (IN, US, GB, CA). Extend it; do not add a second "market" field to the
 listing. One pure designMarket() decides; binders call it. Unknown → null → passthrough. Touch only listed files.
 Gates 1, 2.
-`
+```
 
 ---
 

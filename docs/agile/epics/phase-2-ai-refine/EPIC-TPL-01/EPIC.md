@@ -8,7 +8,7 @@ updated: 2026-12-09
 # EPIC-TPL-01 — Market-Ready Templates
 
 > **Phase:** Phase 2 — Kits & Asset Quality. **Runs first in Phase 2, before [EPIC-KIT-01](../EPIC-KIT-01/EPIC.md)**: a kit is a set of proven templates applied to a Property, so kit quality is capped by template quality.
-> **Status:** 🚧 In Progress — M-TPL-01 3/4 (2026-12-11)
+> **Status:** 🚧 In Progress — M-TPL-01 4/4, in review (2026-12-11); M-TPL-02 started
 > **Absorbs:** US-MKT-001 and US-MKT-002 from [EPIC-MKT-01](../../phase-4-backlog/EPIC-MKT-01/EPIC.md) (→ US-TPL-002, US-TPL-003; closes [BL-05](../../../BACKLOG.md)), and the scope of [EPIC-AI-09](../../phase-4-backlog/EPIC-AI-09/EPIC.md) (first slice → US-TPL-006).
 > **Branch:** one epic branch, `feat/tpl/epic-tpl-01-market-templates` — owner's choice (2026-12-08) for a single Codex worktree; deviates from the milestone-branch default in `.orion/rules/AGILE.md`. One commit per task; one PR per milestone *into `main`* is still preferred, rebased from the epic branch.
 > **Linear Project:** LIN-EPIC-TPL-01
@@ -88,7 +88,7 @@ before export. The full fix is US-TPL-008/009.
 
 | Milestone | Scope | Target | Status |
 |-----------|-------|--------|:------:|
-| [M-TPL-01-market-foundation](milestones/M-TPL-01-market-foundation.md) | Real images in one seed step · MarketProfile (IN/US/GB/CA/AE/EU) · property country sets the market · regional photo sets · country tags on templates and designs | TBD | 🚧 3/4 |
+| [M-TPL-01-market-foundation](milestones/M-TPL-01-market-foundation.md) | Real images in one seed step · MarketProfile (IN/US/GB/CA/AE/EU) · property country sets the market · regional photo sets · country tags on templates and designs | TBD | 🚧 4/4 in review |
 | [M-TPL-02-market-content](milestones/M-TPL-02-market-content.md) | Market wording + registration label · missing-number Export warning · WhatsApp Post/Status templates | TBD | 🔲 |
 | [M-TPL-03-multi-market-on-hold](milestones/M-TPL-03-multi-market-on-hold.md) | Primary + extra markets · licence per market · Export cross-market checks · Assistant licence card | — | ⏸ On hold |
 
@@ -101,7 +101,7 @@ before export. The full fix is US-TPL-008/009.
 | 1 | [US-TPL-001](stories/US-TPL-001/STORY.md) | Seed curated templates with real photos in one step | F-TPL-01 | M-TPL-01 | S | — | ✅ | — |
 | 1 | [US-TPL-002](stories/US-TPL-002/STORY.md) | MarketProfile in `shared/locale.ts` — IN, US, GB, CA, AE, EU *(was US-MKT-001)* | F-TPL-02 | M-TPL-01 | M | — | ✅ | — |
 | 2 | [US-TPL-007](stories/US-TPL-007/STORY.md) | The listing's property country sets the design's market | F-TPL-02 | M-TPL-01 | S | US-TPL-002 | ✅ | — |
-| 3 | [US-TPL-004](stories/US-TPL-004/STORY.md) | Regional photo sets and country tags on templates and designs | F-TPL-03 | M-TPL-01 | M | US-TPL-001, US-TPL-007 | 🔲 | — |
+| 3 | [US-TPL-004](stories/US-TPL-004/STORY.md) | Regional photo sets and country tags on templates and designs | F-TPL-03 | M-TPL-01 | M | US-TPL-001, US-TPL-007 | ✅ | — |
 | 4 | [US-TPL-005](stories/US-TPL-005/STORY.md) | Market wording, registration label and missing-number warning | F-TPL-03 | M-TPL-02 | M | US-TPL-004 | 🔲 | — |
 | 4 | [US-TPL-006](stories/US-TPL-006/STORY.md) | WhatsApp Post and Status templates for every market *(first slice of EPIC-AI-09)* | F-TPL-04 | M-TPL-02 | M | US-TPL-004 | 🔲 | — |
 | — | [US-TPL-003](stories/US-TPL-003/STORY.md) | Primary market and extra markets per organization *(was US-MKT-002, BL-05)* | F-TPL-05 | M-TPL-03 | M | brainstorm | ⏸ | — |
