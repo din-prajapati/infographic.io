@@ -3,6 +3,8 @@ import { prisma } from '../../../database/prisma.client';
 import { CreateDesignDto } from '../dto/create-design.dto';
 import type { MarketId, PhotoSetId } from '@shared/locale';
 import { resolveTemplateForMarket } from './template-market';
+import { LISTING_COUNTRIES } from '@shared/listingWorkflow';
+import { legacyListingCountry } from '../../properties/properties.service';
 
 @Injectable()
 export class DesignsService {
@@ -147,11 +149,17 @@ export class DesignsService {
         aiModel: 'canvas-editor',
       },
       orderBy: { createdAt: 'desc' },
+      include: { property: { select: { record: true, locale: true, currency: true } } },
     });
 
     const designs = infographics.map(inf => {
       const canvasDesign = (inf.propertyData as any)?.canvasDesign;
       if (!canvasDesign) return null;
+      const recordCountry = (inf.property?.record as { property?: { country?: unknown } } | null)?.property?.country;
+      const country = inf.property
+        ? typeof recordCountry === 'string' && (LISTING_COUNTRIES as readonly string[]).includes(recordCountry)
+          ? recordCountry : legacyListingCountry(inf.property)
+        : undefined;
 
       return {
         id: inf.id,
@@ -166,6 +174,7 @@ export class DesignsService {
         proven: canvasDesign.proven,
         sourceTemplateId: canvasDesign.sourceTemplateId,
         sourceTemplateVersion: canvasDesign.sourceTemplateVersion,
+        ...(inf.property ? { country } : {}),
         createdAt: inf.createdAt instanceof Date ? inf.createdAt.toISOString() : String(inf.createdAt),
         updatedAt: inf.updatedAt instanceof Date ? inf.updatedAt.toISOString() : String(inf.updatedAt),
       };
