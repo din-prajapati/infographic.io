@@ -492,7 +492,7 @@ describe("Listing panel contracts", () => {
     await render("Agent");
     await vi.waitFor(() => expect(host.querySelector('input[aria-label="Full name"]')).toBeTruthy());
     const order = [...host.querySelectorAll<HTMLInputElement>("input[id^=agent-]")].map((input) => input.getAttribute("aria-label"));
-    expect(order).toEqual(["Full name", "Agency", "Phone", "Email", "Registration / licence"]);
+    expect(order).toEqual(["Full name", "Agency", "Phone", "Email", "Registration / licence — India · RERA"]);
     expect(host.querySelector("#agent-license")?.closest("details")).toBeNull();
     expect(host.querySelector("select")).toBeNull();
     const actions = [...host.querySelectorAll(".v3-lp-actions button")].map((button) => button.textContent);
