@@ -412,6 +412,47 @@ describe('US-TPL-005 T1 — market registration format contracts', () => {
   });
 });
 
+describe('US-TPL-005 T2 — empty registration line contracts', () => {
+  it.each(['CA', 'EU'] as const)(
+    'TC-TPL-005-T2-01 [P0] %s hides tokenized registration with a nonempty licence',
+    (market) => {
+      expect(applySlotFormat('{label} {}', '12345', market)).toBe('');
+      expect(applySlotFormat('{label}: {}', '12345', market)).toBe('');
+    },
+  );
+
+  it.each(['IN', 'US', 'GB', 'CA', 'AE', 'EU'] as const)(
+    'TC-TPL-005-T2-02 [P0] %s empty licence leaves no tokenized or literal label',
+    (market) => {
+      expect(applySlotFormat('{label} {}', '', market)).toBe('');
+      expect(applySlotFormat('{label}: {}', '', market)).toBe('');
+      expect(applySlotFormat('RERA {}', '', market)).toBe('');
+    },
+  );
+
+  it.each([
+    ['IN', '{label} {}', 'RERA 12345\nRERA 98765'],
+    ['CA', '• {}', '• 12345\n• 98765'],
+    ['EU', 'RERA {}', 'RERA 12345\nRERA 98765'],
+  ] as const)(
+    'TC-TPL-005-T2-03 [P1] %s multiline format %s preserves each value on forward/reverse formatting',
+    (market, format, expected) => {
+      expect(applySlotFormat(format, '12345\n98765', market)).toBe(expected);
+      expect(stripSlotFormat(format, expected, market)).toBe('12345\n98765');
+      expect(applySlotFormat(undefined, '12345\n98765', market)).toBe('12345\n98765');
+    },
+  );
+
+  it.each([null, undefined])(
+    'TC-TPL-005-T2-04 [P0] unresolved market %s hides the tokenized registration without inventing a label',
+    (market) => {
+      expect(applySlotFormat('{label} {}', '12345', market)).toBe('');
+      expect(applySlotFormat('{label}: {}', '12345', market)).toBe('');
+      expect(applySlotFormat('RERA {}', '12345', market)).toBe('RERA 12345');
+    },
+  );
+});
+
 /* ── US-EDIT-018 — listing facts persist with the design ──────────────────── */
 describe('the listing is saved with the design and restored on reopen', () => {
   // TC-EDIT-018-01
