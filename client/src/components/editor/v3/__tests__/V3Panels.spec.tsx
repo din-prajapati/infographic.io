@@ -10,6 +10,10 @@ import { createEmptyListing } from '@shared/listingWorkflow';
 import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
 import { createListingSnapshot, type V3ListingSnapshot } from '../../../../lib/v3ListingWorkflow';
 import type { MarketId } from '@shared/locale';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+import { PREMIUM_CANVAS_TEMPLATES } from '../../../../../../api/scripts/data/premium-templates.data';
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), getAdminCurated: vi.fn(), getOne: vi.fn() }));
 vi.mock('../../../../lib/api', async original => ({ ...await original<typeof import('../../../../lib/api')>(), canvasTemplatesApi: api }));
@@ -138,6 +142,63 @@ describe('Uploads panel stores R2 URLs', () => {
     expect(added).toMatchObject({ type: 'image', src: 'https://media.example.test/design-media/org/u.png', name: 'u.png' });
     expect(added.width / added.height).toBeCloseTo(4 / 3, 2);
     expect(added.width).toBeLessThanOrEqual(640 * 0.8);
+  });
+});
+
+describe('US-TPL-006 WhatsApp format search', () => {
+  it('AC5 shows the exact shipped Post and Status cards when searching their format tags', async () => {
+    // Read the actual seed map without importing the seed (Prisma/main side effects).
+    const seedPath = path.resolve(__dirname, '../../../../../../api/scripts/seed-premium-templates.ts');
+    const source = ts.createSourceFile(seedPath, readFileSync(seedPath, 'utf8'), ts.ScriptTarget.Latest, true);
+    const statement = source.statements.find((node) => ts.isVariableStatement(node)
+      && node.declarationList.declarations.some((declaration) =>
+        ts.isIdentifier(declaration.name) && declaration.name.text === 'BADGE_TO_FORMAT_TAG'));
+    const declaration = statement && ts.isVariableStatement(statement)
+      ? statement.declarationList.declarations.find((node) => node.name.getText(source) === 'BADGE_TO_FORMAT_TAG')
+      : undefined;
+    const initializer = declaration?.initializer;
+    expect(initializer && ts.isObjectLiteralExpression(initializer)).toBe(true);
+    const badgeMap: Record<string, string> = {};
+    if (initializer && ts.isObjectLiteralExpression(initializer)) {
+      for (const property of initializer.properties) {
+        if (ts.isPropertyAssignment(property)
+          && (ts.isStringLiteral(property.name) || ts.isIdentifier(property.name))
+          && ts.isStringLiteral(property.initializer)) {
+          badgeMap[property.name.text] = property.initializer.text;
+        }
+      }
+    }
+    const names = ['WhatsApp Listing Post', 'WhatsApp Listing Status'];
+    const curated = PREMIUM_CANVAS_TEMPLATES.filter((template) => names.includes(template.name))
+      .map((template) => ({
+        id: template.id, name: template.name, category: template.category, thumbnail: template.image,
+        tags: [template.category, badgeMap[template.badge.trim().toLowerCase()]]
+          .filter((tag): tag is string => typeof tag === 'string'),
+      }));
+    api.getAll.mockResolvedValue([]);
+    api.getAdminCurated.mockResolvedValue(curated);
+
+    await render('Templates');
+
+    const cardNames = () => Array.from(host.querySelectorAll('button.v3-template-card'))
+      .map((card) => card.querySelector('span')?.textContent);
+    await vi.waitFor(() => expect(cardNames()).toEqual(names));
+    const search = host.querySelector<HTMLInputElement>('input[type="search"][placeholder="Search templates"]');
+    expect(search).not.toBeNull();
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    // Use the native setter so React detects the actual input events.
+    for (const [tag, name] of [
+      ['whatsapp-post', 'WhatsApp Listing Post'],
+      ['whatsapp-status', 'WhatsApp Listing Status'],
+    ]) {
+      await act(async () => {
+        setValue.call(search!, tag);
+        search!.dispatchEvent(new Event('input', { bubbles: true }));
+        search!.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(search!.value).toBe(tag);
+      expect(cardNames()).toEqual([name]);
+    }
   });
 });
 
