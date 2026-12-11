@@ -1,5 +1,5 @@
 import type { PrintedListing } from './listingBindings';
-import type { LocaleId } from '@shared/locale';
+import type { LocaleId, MarketId, PhotoSetId } from '@shared/locale';
 import { apiRequest } from './queryClient';
 import type { RegisterInput, LoginInput, GenerateInfographicInput, AuthResponse, Template, Infographic, PlanTier } from '@shared/schema';
 import type { DesignMetadata } from './storage';
@@ -666,6 +666,9 @@ export interface AdminCuratedTemplate extends DesignMetadata {
   visibility: 'admin_curated';
   description?: string;
   badge?: string;
+  markets?: MarketId[];
+  photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
+  market?: MarketId;
 }
 
 // Template API - for saving/loading canvas templates
@@ -712,9 +715,9 @@ export const canvasTemplatesApi = {
   },
 
   // Get admin-curated (premium) templates from the database
-  getAdminCurated: async (): Promise<AdminCuratedTemplate[]> => {
+  getAdminCurated: async (market?: MarketId | null): Promise<AdminCuratedTemplate[]> => {
     return await apiRequest<AdminCuratedTemplate[]>(
-      getApiUrl('/canvas-templates?visibility=admin_curated'),
+      getApiUrl(`/canvas-templates?visibility=admin_curated${market ? `&market=${market}` : ''}`),
     );
   },
 
