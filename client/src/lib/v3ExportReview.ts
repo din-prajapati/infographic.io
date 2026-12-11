@@ -1,8 +1,9 @@
 import type { ListingRecord } from '@shared/listingWorkflow';
 import { validateListingRecord } from '@shared/listingWorkflow';
-import { MARKETS, type MarketId } from '@shared/locale';
+import { designMarket, MARKETS, type MarketId } from '@shared/locale';
 import type { CanvasElement } from './canvasTypes';
 import { resolveSlot } from './v3ListingWorkflow';
+import { applySlotFormat } from './slotFormatting';
 
 export interface ReviewDocument {
   elements: CanvasElement[];
@@ -65,7 +66,7 @@ export function reviewV3Export(doc: ReviewDocument, overflowingIds: string[] = [
         if (!raw || !element.src) add('image', `Choose an image for ${element.name || binding.slot}.`, element.id);
         else if (element.src !== raw) add('stale', `Update the linked image ${element.name || binding.slot}.`, element.id);
       } else if (element.type === 'text') {
-        const expected = element.slotFormat?.includes('{}') && raw ? raw.split('\n').map(line => element.slotFormat!.replace('{}', line)).join('\n') : raw;
+        const expected = applySlotFormat(element.slotFormat, raw, designMarket(record));
         if (element.content !== expected) add('stale', `Apply the current linked value to ${element.name || binding.slot}.`, element.id);
       }
     }
