@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyListing } from '@shared/listingWorkflow';
 import { createTextElement, createImageElement } from '../canvasUtils';
-import { exportRevision, reviewV3Export, prepareReviewedPng } from '../v3ExportReview';
+import { exportRevision, reviewV3Export, prepareReviewedPng, reviewV3Advisories } from '../v3ExportReview';
 
 function specimen() {
   const record = createEmptyListing();
@@ -11,6 +11,83 @@ function specimen() {
   return { elements: [text], canvasWidth: 800, canvasHeight: 600, backgroundColor: '#fff',
     v3Listing: { pending: structuredClone(record), applied: record, bindings: { price: { slot: 'property.price' } }, appliedBindings: { price: { slot: 'property.price' } }, overrides: {}, skipped: [] } };
 }
+describe('US-TPL-005 T8 — pure registration advisories', () => {
+  const requiredMarkets = [
+    ['IN', 'This is an India listing. Add your RERA number — agents usually show it on listing marketing.'],
+    ['AE', 'This is a UAE listing. Add your DLD Permit number — agents usually show it on listing marketing.'],
+  ] as const;
+
+  it.each(requiredMarkets)(
+    'TC-TPL-005-T8-01 [P0] %s without a licence returns exactly one advisory with message %s',
+    (market, message) => {
+      const listing = createEmptyListing();
+      listing.property.country = market;
+
+      expect(reviewV3Advisories(listing, market)).toEqual([
+        { code: 'missing-registration', message },
+      ]);
+    },
+  );
+
+  it.each(requiredMarkets)(
+    'TC-TPL-005-T8-02 [P0] %s treats whitespace-only licence as missing',
+    (market, message) => {
+      const listing = createEmptyListing();
+      listing.property.country = market;
+      listing.agent.license = ' \t\n ';
+
+      expect(reviewV3Advisories(listing, market)).toEqual([
+        { code: 'missing-registration', message },
+      ]);
+    },
+  );
+
+  it.each(['IN', 'AE'] as const)(
+    'TC-TPL-005-T8-03 [P0] %s with licence 12345 returns no advisory',
+    (market) => {
+      const listing = createEmptyListing();
+      listing.property.country = market;
+      listing.agent.license = '12345';
+
+      expect(reviewV3Advisories(listing, market)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['GB', 'GB'], ['US', 'US'], ['CA', 'CA'], ['DE', 'EU'],
+  ] as const)(
+    'TC-TPL-005-T8-04 [P0] country %s market %s without a licence returns no advisory',
+    (country, market) => {
+      const listing = createEmptyListing();
+      listing.property.country = country;
+
+      expect(reviewV3Advisories(listing, market)).toEqual([]);
+    },
+  );
+
+  describe.each([
+    ['IN', 'INR', '8500000', '₹85 Lakh'],
+    ['AE', 'AED', '120000', 'AED 120K'],
+  ] as const)('TC-TPL-005-T8-05 [P0] %s export findings stay independent of registration', (country, currency, amount, price) => {
+    it.each([false, true])('licence presence leaves exact findings unchanged when headline missing=%s', (missingHeadline) => {
+      const withoutLicence = specimen();
+      Object.assign(withoutLicence.v3Listing.applied.property, {
+        country, currency, amount, headline: missingHeadline ? '' : 'A home',
+      });
+      withoutLicence.v3Listing.pending = structuredClone(withoutLicence.v3Listing.applied);
+      withoutLicence.elements[0].content = price;
+      const withLicence = structuredClone(withoutLicence);
+      withLicence.v3Listing.applied.agent.license = '12345';
+      withLicence.v3Listing.pending.agent.license = '12345';
+      const expected = missingHeadline ? [{ code: 'headline', message: 'Add the property headline.' }] : [];
+
+      expect(reviewV3Export(withoutLicence)).toEqual(expected);
+      expect(reviewV3Export(withLicence)).toEqual(expected);
+      expect(reviewV3Export(withLicence)).toEqual(reviewV3Export(withoutLicence));
+    });
+  });
+});
+
 describe('reviewed V3 PNG contracts', () => {
   it('blocks prior listing photo overrides until explicitly reselected', () => {
     expect(reviewV3Export({...specimen(),v3Listing:{...specimen().v3Listing,unreviewedOverrides:['photo']}})).toContainEqual(expect.objectContaining({code:'photo-source',elementId:'photo'}));
