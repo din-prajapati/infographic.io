@@ -79,7 +79,10 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
           {summary && <p className="v3-review-meta">{summary}</p>}
           <p className="v3-review-meta">PNG · {doc.canvasWidth} × {doc.canvasHeight} px · {title}</p>
           {findings.length ? <section aria-label="Export findings" className="v3-review-findings"><h4>Resolve {findings.length} {findings.length === 1 ? 'check' : 'checks'} before download</h4><ul>{findings.map((finding, index) => <li key={`${finding.code}:${finding.elementId ?? index}`}>{finding.message}</li>)}</ul></section> : <p role="status" className="v3-review-pass">Automated checks passed. Review the artwork on the canvas before continuing.</p>}
-          {advisories.length > 0 && <section aria-label="Export advisories" style={{ background: 'var(--v3-warn-bg)', color: 'var(--v3-warn-ink)' }}><ul>{advisories.map(advisory => <li key={advisory.code}>{advisory.message}</li>)}</ul></section>}
+          {advisories.length > 0 && <section aria-label="Export advisories" style={{ margin: '14px 0', padding: 12, borderRadius: 6, background: 'var(--v3-warn-bg)', color: 'var(--v3-warn-ink)' }}>
+            <ul style={{ listStyle: 'disc', paddingLeft: 17, marginTop: 8, display: 'grid', gap: 4, fontSize: 11, lineHeight: 1.6 }}>{advisories.map(advisory => <li key={advisory.code}>{advisory.message}</li>)}</ul>
+            <button type="button" style={{ marginTop: 8, fontSize: 11, textDecoration: 'underline' }} onClick={() => { window.dispatchEvent(new Event('v3:open-listing')); onClose(); }}>Add in Listing panel</button>
+          </section>}
           <label className="v3-review-check"><input type="checkbox" checked={accepted} disabled={busy || !!findings.length} onChange={event => setAccepted(event.target.checked)} />I reviewed the facts, photos and any custom values.</label>
           <p className="v3-review-meta">{accepted ? 'Reviewed. Ready to download.' : 'Awaiting review.'}</p>
           {message && <p role={message === 'PNG downloaded.' ? 'status' : 'alert'} className={message === 'PNG downloaded.' ? 'v3-review-pass' : 'v3-review-error'}>{message}</p>}
