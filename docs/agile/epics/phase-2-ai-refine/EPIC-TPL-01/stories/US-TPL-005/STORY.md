@@ -91,3 +91,147 @@ Touch only listed files. Gates 1, 2.
 - [ ] All ACs ✅ · tests recorded · Gates 1, 2 pass
 - [ ] US-KIT-006 updated to reference this slot
 - [ ] PR merged · [TASKS.md](./TASKS.md) checked · status ✅ Done
+
+---
+
+## Implementation Notes
+
+Recorded 2026-12-11 from the completed task log. This section records the implemented behavior and reviewer decisions; Status, ACs, test-case status cells and DoD are unchanged. Historical wording/file references above are superseded only as described here. T26 is documentation only: no tests or gates were run in this task.
+
+### Decisions
+
+- **D1 — Listing country owns wording.** New V3 binds resolve `designMarket(snapshot.pending)` without timezone fallback. The default listing country is IN, so its registration label remains RERA. US-TPL-004's linked-listing/timezone distinction is for template photos, not this wording path.
+- **D2 — Label token and single formatter.** Seeded registration formats use `{label} {}` or `{label}: {}`. The pure `resolveSlotFormat` resolves `{label}` from `MARKETS[market].compliance.idLabel`; the value remains the single `agent.license`. Literal saved formats such as `RERA {}` are preserved exactly. Forward legacy/V3 formatting and reverse parsing use the same resolver. D13 authorizes its final module location.
+- **D3 — Hide the entire tokenized line.** An empty market label resolves to an empty format; `applySlotFormat` suppresses the whole line instead of returning a bare number. Empty values retain the existing empty-content rule. CA/EU and unresolved markets hide tokenized registration lines; literal/nonlabel formats retain their prior semantics.
+- **D4 — Intent and rental period.** Intent uses the listing market's `listingWords.sale`/`rent`. GB rent is `TO LET`; sale remains `FOR SALE`. The listing's own `rentalPeriod` is authoritative. GB monthly rent uses ` pcm`; other supported combinations retain ` / {period}`. AE monthly rent is not forced to annual. T18b preserves the shared price verbatim for a currency mismatch, including its existing suffix.
+- **D5 — Compact formatting default, awaiting owner confirmation.** New GB/CA/AE/EU binds use locale price/area/room helpers; IN/US keep their exact prior output. T18b qualifies compact prices by the listing's own currency. No area conversion is performed: listing `sq ft` stays `sq ft`, and listing `sq m` displays as `m²`. Locale supplies grouping, not a replacement measurement unit. Shared `formatListingPrice`/`formatSpecifications` signatures and implementations are unchanged. This resolves the earlier AED/EUR compact versus GBP/CAD full-price inconsistency in the V3 binder only.
+- **D6 — No rebinding on open.** Saved artwork loads unchanged. A saved `RERA 12345` with literal format `RERA {}` remains exactly that on open, even with GB pending facts. Explicit Apply with licence 98765 returns `RERA 98765` for the literal format; a tokenized sibling returns `EPC 98765`. Load code is unchanged.
+- **D7 — Separate nonblocking advisories.** Pure `reviewV3Advisories(listing, market)` returns `{ code: 'missing-registration', message }[]`. It reads only market compliance defaults and the trimmed listing licence. The dialog derives advisories from `snapshot.pending` and renders its own list; advisories never enter export findings, approval checks, disabled state or the Assistant count. `Add in Listing panel` dispatches the existing `v3:open-listing` event and closes review. Warning styling uses existing variables. IN/AE `compliance.required` defaults remain **awaiting owner confirmation**. D10 is the sole approved exception to leaving `reviewV3Export` unchanged.
+- **D8 — Country-labelled licence field.** The label is `Registration / licence — {market label} · {idLabel}` when a label exists, otherwise `Registration / licence (optional)`. It follows pending listing country, not the fetched agent profile. TextField's separate Optional badge is retained only for labelled markets, avoiding duplicate optional wording for CA/EU. Help remains `Adding a number does not verify it.`; counters, editing and explicit save behavior are retained.
+- **D9 — Scope boundaries.** No organization settings, plan, subscription or billing reads; no Prisma/schema change. Legacy editor files and `TemplatesPanel.tsx` are untouched. The shared template data edit is restricted to four existing registration format values; placeholder content and array additions owned by US-TPL-006 are untouched. No seed, DB operation, git mutation, branch change, push or PR was performed by this session.
+- **D10 — Correct only the stale-text comparison.** `reviewV3Export` now computes expected text with `applySlotFormat(element.slotFormat, raw, designMarket(record))`, where `record` is the applied listing already used by the comparison. This shares the resolver and hidden-line rule with binding, eliminates false stale findings and preserves literal saved formats. All other finding contracts and original review tests are unchanged. The Assistant count source is untouched; it simply no longer receives these false stale findings.
+- **D11 — Advisory article.** Use `an` for country labels beginning A/E/I/O and `a` otherwise. U is deliberately excluded: `a UAE`, `a UK`. Exact implemented IN/AE messages are recorded below.
+- **D12 — One specs separator.** New GB/CA/AE/EU specs use ` · ` throughout. The binder splits the locale room helper's ` | ` output and rejoins room/area parts with middle dots. Shared locale helpers are unchanged.
+- **D13 — Pure formatter extraction approved.** `slotFormatting.ts` contains `resolveSlotFormat`, `applySlotFormat` and `stripSlotFormat`, moved verbatim from `listingBindings.ts`, including T13's suppression rule. It imports only `@shared/locale`, with no stores/hooks. `listingBindings.ts` re-exports all three names and imports the forward/reverse helpers for legacy callers. V3 binds and export comparison import directly from the pure module. This removes the initialization cycle that otherwise failed suite collection.
+- **D14 — Update only obsolete GB/CA binder pins.** The US-TPL-007 block pinned that the earlier story did not change formatting. T19b adds GB/CA-specific exact expectations for this story's deliberate change. IN/US table rows and original assertion statements remain byte-for-byte unchanged; shared formatter tests are untouched. GB is `£750K`, `£750K pcm`, `TO LET`; CA is `C$500K`, `C$500K / month`, `FOR RENT`. Both use `3 BED · 2 BATH · 1,500 sq ft` specs/facts and `1,500 sq ft` area.
+- **D15 — No impossible missing-period contract.** `rentalPeriod` is required, defaults to `month`, and validation accepts only month/week/year/day. Apply validates before binding. The requested no-period test was never added while its contract was unresolved, so no removal was necessary. Both real currency-mismatch tests remain. No shared formatter workaround for invalid no-period input was added.
+- **D16 — Exact form-order pin approved.** T25b changes only the last expected label string in the old agent-form order assertion from `Registration / licence` to `Registration / licence — India · RERA` for its default IN listing. It retains exact `toEqual` and every other expected value.
+- **T18b — Listing currency is authoritative.** Compact market pricing applies only when `localeFromCurrencyToken(p.currency) === localeForMarket(market)`, using the existing locale mapping rather than a hard-coded currency table. Otherwise the binder keeps exactly `formatListingPrice(p)`. A GB/USD 750000 sale is `US$750,000`; a DE/GBP 750000 sale is `£750,000`. The same rule preserves mismatch rent suffixes. Currency matching is relevant to price; rooms/grouping still follow country and area retains its own unit.
+
+### Runtime audit and final paths
+
+1. **V3 projection:** `useV3ListingWorkflow` calls `applyListingSnapshot`; it validates, resolves `designMarket(snapshot.pending)`, obtains values through `resolveSlot`, then delegates text `formatValue` to pure `applySlotFormat`. No viewer timezone, organization or billing source participates in wording. Detached elements, overrides and missing-image handling are retained.
+2. **Legacy forward projection:** `listingBindings.writeFieldToCanvas` passes `marketForLocale(usePropertyStore.property.locale)` to `applySlotFormat`. Legacy property data has locale, not country; unresolved locale remains unresolved. Existing V3-active early returns, history behavior and `formatStatsLine` are retained.
+3. **Reverse parsing:** `writeCanvasToField` and `hydrateStoresFromCanvas` call `fieldValueOf` → `stripSlotFormat` with the same legacy market. GB `EPC 98765` parses to `98765` through the pure API; real en-US write/edit/hydration cases pin MLS# handling. Hydration updates stores, not artwork.
+4. **Open path:** `canvasState.restoreCanvasData` loads elements and restores the V3 snapshot, or restores legacy facts and hydrates stores. `restoreV3ListingWorkflow` restores state; no new Apply is invoked. T7 exercises the actual JSON-round-tripped restore boundary without mocking restore/binding logic.
+5. **Cycle resolved:** direct V3 → listingBindings → useV3ListingWorkflow → V3 imports caused `createListingSnapshot is not a function` before collection. D13's pure module removes that edge; both import directions are covered by B/W runs.
+6. **Export and navigation:** the dialog subscribes to `useV3ListingStore.snapshot`; advisories use pending facts, while stale comparison uses applied facts. The existing `V3Editor` window listener handles `v3:open-listing` and opens Listing after clearing competing panel state. Dialog tests assert event delivery and `onClose`; they do not mount the whole editor. `assistant/ExportCheckCard.tsx` still counts only `reviewV3Export` findings.
+7. **UI details:** TextField uses its label verbatim for the visible/accessible name; optional renders a separate sibling badge. Existing `v3-export-review.css` findings layout is not colour-neutral, so the advisory copies its layout values inline: 14px vertical margin, 12px padding, 6px radius; list inset 17px, top margin 8px, gap 4px, font 11px, line-height 1.6. Colours remain `var(--v3-warn-bg)` and `var(--v3-warn-ink)`; no CSS/config file changed.
+
+### Files changed
+
+Production:
+
+- `client/src/lib/slotFormatting.ts` (new pure formatter module).
+- `client/src/lib/listingBindings.ts` (legacy market wiring and compatible exports).
+- `client/src/lib/v3ListingWorkflow.ts` (V3 registration, wording, prices, specs and area).
+- `client/src/lib/v3ExportReview.ts` (pure advisories; only stale-text comparison changed inside the existing reviewer).
+- `client/src/components/editor/v3/V3ExportReview.tsx` (separate advisory list, layout and Listing action).
+- `client/src/components/editor/v3/V3ListingPanel.tsx` (licence label/optional presentation).
+- `api/scripts/data/premium-templates.data.ts` (only ps/sq `RERA {}` → `{label} {}` and oh/ml `RERA: {}` → `{label}: {}`).
+
+Tests and documentation:
+
+- `client/src/lib/__tests__/listingBindings.spec.ts`.
+- `client/src/lib/__tests__/v3ListingWorkflow.spec.ts`.
+- `client/src/lib/__tests__/v3ExportReview.spec.ts`.
+- `client/src/components/editor/v3/__tests__/V3ExportReview.spec.tsx` (new).
+- `client/src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx`.
+- This STORY.md Implementation Notes section and adjacent TASKS.md.
+
+Neither permitted API seed spec pinned registration formats, so neither was edited. `shared/locale.ts`, `shared/listingWorkflow.ts`, load paths, Assistant code, CSS/config and schema are unchanged.
+
+### Exact displayed contracts
+
+| Input / slot | Output |
+|---|---|
+| Licence 12345 with token format, IN / US / GB / AE | `RERA 12345` / `MLS# 12345` / `EPC 12345` / `DLD Permit 12345` |
+| Token format in CA/EU, or empty licence in any market | `''` (whole line hidden) |
+| IN tokenized colon format | `RERA: 12345` |
+| Literal `RERA {}` in GB, licence 12345 | `RERA 12345` |
+| GB sale 750000 GBP; 3 beds, no baths, 1200 sq ft | Price `£750K`; specs/facts `3 BED · 1,200 sq ft`; area `1,200 sq ft` |
+| Same GB facts with 2 baths | `3 BED · 2 BATH · 1,200 sq ft` |
+| DE sale 450000 EUR; 3 beds, 110 sq m | Price `€450K`; specs/facts `3 BED · 110 m²`; area `110 m²` |
+| DE listing with 1200 sq ft | `1,200 sq ft` (not m²) |
+| CA sale 750000 CAD / AE sale 2400000 AED | `C$750K` / `AED 2.4M` |
+| IN sale 8500000 INR / US sale 500000 USD | `₹85 Lakh` / `US$500,000` |
+| IN/US specs, 3 beds, 2 baths, 1500 sq ft | `3 BEDS · 2 BATHS · 1500 sq ft` |
+| GB monthly rent 2500 GBP | Intent `TO LET`; price `£2.5K pcm` |
+| AE rent 120000 AED, yearly / monthly | `AED 120K / year` / `AED 120K / month` |
+| US weekly rent 500000 USD | `US$500,000 / week` |
+| Licence field AE / IN | `Registration / licence — UAE · DLD Permit` / `Registration / licence — India · RERA` |
+| Licence field CA/EU | `Registration / licence (optional)` |
+
+Exact advisory messages:
+
+- IN: `This is an India listing. Add your RERA number — agents usually show it on listing marketing.`
+- AE: `This is a UAE listing. Add your DLD Permit number — agents usually show it on listing marketing.`
+
+### Recorded verification evidence (not rerun in T26)
+
+Commands below are the targeted commands used after resolving local dependency/cache issues. B/W/R/E/L run from `client`; S runs from `api`.
+
+| Alias | Exact command |
+|---|---|
+| B | `npx vitest run src/lib/__tests__/listingBindings.spec.ts --reporter=verbose --no-cache` |
+| W | `npx vitest run src/lib/__tests__/v3ListingWorkflow.spec.ts --reporter=verbose --no-cache` |
+| R | `npx vitest run src/lib/__tests__/v3ExportReview.spec.ts --reporter=verbose --no-cache` |
+| E | `npx vitest run src/components/editor/v3/__tests__/V3ExportReview.spec.tsx --reporter=verbose --no-cache` |
+| L | `npx vitest run src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx --reporter=verbose --no-cache` |
+| S | `npx vitest run tests/canvas/premium-templates-seed-data.spec.ts tests/templates/seed-template-images.spec.ts --reporter=verbose --no-cache` |
+
+All counts are passing / failing; intermediate failures reflect test-first work or the explicitly approved expectation updates, not the latest suite state. Full historical details remain in TASKS.md.
+
+| Task | Recorded evidence |
+|---|---|
+| T0 / T0b | Documentation/audit only; no tests. D10–D12 recorded. |
+| T1 | Initial runner unavailable; reviewer later ran B RED on missing resolver/literal tokens, with prior cases passing. No initial pass claim. |
+| T2 | B 44 / 19; T2 itself 8 / 5. All 36 pre-story cases passed. Initial linked-cache EPERM resolved by `--no-cache`. |
+| T3 | W 26 / 10; new cases 1 / 10, with literal GB passing. |
+| T4 | W 32 / 14; new cases 6 / 4. |
+| T5 | W 36 / 16; new cases 4 / 2. |
+| T6 | W 48 / 27; new cases 12 / 11. |
+| T7 | B 46 / 20; new cases 2 / 1, with open preservation and literal Apply passing. |
+| T8 | R 11 / 10; new cases 4 / 10; all seven original cases passed. |
+| T9 | E 4 / 7; missing advisory UI/button, real reviewer unmocked. |
+| T10 | R 13 / 16; new cases 2 / 6; literal comparisons passed. |
+| T11 | L 47 / 6; new cases 6 / 6; all 41 prior cases passed. |
+| T12 | B 61 / 5; all 14 T1 cases turned green. |
+| T13 | B 65 / 1; all 13 T2 cases green. |
+| T14 | First import attempt failed before collection and was reverted. D13 extraction: B 66 / 0; W 59 / 16, all 11 T3 cases green. |
+| T15 | W 62 / 13; all 10 T4 cases green. |
+| T16 | S: two files, 82 / 0; no seed execution. |
+| T17 | W 62 / 13; T5 5 / 1; obsolete GB expectation surfaced. |
+| T18 | W 64 / 11; all six T5 and six T6 price cases green. |
+| T18b | Tests first: W 64 / 13. Currency fix and D15 continuation: W 66 / 11; both mismatch cases green. |
+| T19 | W 75 / 2; all 23 T6 cases green; only obsolete GB/CA pins failed. |
+| T19b | W 77 / 0 after D14's exact expectation updates. |
+| T20 | B 66 / 0, then W 77 / 0; existing T7 regression sufficient, no redundant spec edit. |
+| T21 | R 23 / 6; all 14 T8 and seven original cases green; T10 stale comparisons awaited T24. |
+| T22 | E 10 / 1; only navigation button remained missing. |
+| T23 | E 11 / 0; event/onClose, download acceptance, copy and separation passed. |
+| T24 | R 29 / 0, then E 11 / 0; all eight T10 and seven original review cases green unchanged. |
+| T25 | L 52 / 1; all 12 T11 cases green; old form-order label pin failed. |
+| T25b | L 53 / 0 after D16's single-string update. |
+| T26 | Documentation only; no tests or gates. |
+
+Latest recorded per-suite results are B **66/0**, W **77/0**, R **29/0**, E **11/0**, L **53/0**, S **82/0** across two files. These are separate task checkpoint runs, not a fresh combined-branch verification. Earlier tasks recorded `git diff --check` passing; that is not Gate 1.
+
+### Pending owner decisions and limitations
+
+- **Owner confirmation pending:** D5 compact-price default for GB/CA/AE/EU, with exact IN/US preservation and the T18b currency safeguard; existing IN/AE `compliance.required` defaults. Implementation uses the reviewed defaults; confirmation is not claimed.
+- **Gate 1 pending:** reviewer will run it on the combined epic branch after integrating parallel work. This session has not run `npm run check` or `npm run test:unit`; targeted Vitest does not establish TypeScript or full-suite coverage.
+- **Visual Gate 2 unclaimed:** no running-browser/mockup comparison in light/dark. DOM tests establish copy, behavior and navigation-event delivery, not rendered visual quality or full-editor integration.
+- One licence field remains. No jurisdiction-specific validity check or wrong-market-number detection is added; a populated number may still be inappropriate for the listing's country. Cross-market licence features remain out of scope.
+- No seed, staging validation, deployment, merge or DoD closeout was performed. The API data tests cover this worktree's existing templates; parallel US-TPL-006 appended templates need the reviewer's combined-branch verification. US-KIT-006 and parent tracking documents are untouched.
+- Linked node_modules initially caused runner/cache issues; subsequent targeted runs used `--no-cache`, without config changes. Existing Browserslist-age/Tailwind-content and Vite CJS warnings appeared as recorded in TASKS.md. No new skips, todos, only filters or weakened assertions were introduced.
