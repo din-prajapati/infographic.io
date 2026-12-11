@@ -5,6 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { createEmptyListing } from '@shared/listingWorkflow';
+import { applyListingSnapshot, createListingSnapshot } from '../v3ListingWorkflow';
 import {
   FIELD_TO_SLOT,
   FIELD_TO_SLOTS,
@@ -451,6 +453,77 @@ describe('US-TPL-005 T2 — empty registration line contracts', () => {
       expect(applySlotFormat('RERA {}', '12345', market)).toBe('RERA 12345');
     },
   );
+});
+
+describe('US-TPL-005 T7 — saved registration text changes only on explicit Apply', () => {
+  let previousWorkspace: ReturnType<typeof useV3ListingStore.getState>;
+
+  beforeEach(() => {
+    previousWorkspace = useV3ListingStore.getState();
+    useV3ListingStore.setState({ active: true });
+  });
+
+  afterEach(() => {
+    useV3ListingStore.setState(previousWorkspace);
+  });
+
+  async function openSavedDesign() {
+    const { restoreCanvasData } = await import('../canvasState');
+    const record = createEmptyListing();
+    record.property.country = 'GB';
+    record.agent.license = '12345';
+    const artwork = [
+      text('legacy-registration', 'agent.rera', 'RERA 12345', { slotFormat: 'RERA {}' }),
+      text('token-registration', 'agent.rera', 'RERA 12345', { slotFormat: '{label} {}' }),
+    ];
+    const snapshot = createListingSnapshot(record, artwork);
+    snapshot.pending.agent.license = '98765';
+    const saved = JSON.parse(JSON.stringify({ elements: artwork, v3Listing: snapshot }));
+
+    expect(restoreCanvasData(saved)).toBe(true);
+    return {
+      snapshot: useV3ListingStore.getState().snapshot,
+      artwork: useCanvasStore.getState().elements,
+    };
+  }
+
+  it('TC-TPL-005-T7-01 [P0] opening a saved GB design preserves RERA 12345 and both saved formats exactly', async () => {
+    const opened = await openSavedDesign();
+
+    expect(contentOf('legacy-registration')).toBe('RERA 12345');
+    expect(contentOf('token-registration')).toBe('RERA 12345');
+    expect(opened.artwork).toMatchObject([
+      { id: 'legacy-registration', slotFormat: 'RERA {}', content: 'RERA 12345' },
+      { id: 'token-registration', slotFormat: '{label} {}', content: 'RERA 12345' },
+    ]);
+    expect(opened.snapshot.pending.property.country).toBe('GB');
+    expect(opened.snapshot.pending.agent.license).toBe('98765');
+    expect(opened.snapshot.applied.agent.license).toBe('12345');
+  });
+
+  it('TC-TPL-005-T7-02 [P0] explicit GB Apply updates the literal saved line to RERA 98765', async () => {
+    const opened = await openSavedDesign();
+
+    const result = applyListingSnapshot(opened.snapshot, opened.artwork);
+
+    expect(result.elements.find(element => element.id === 'legacy-registration')).toMatchObject({
+      slotFormat: 'RERA {}', content: 'RERA 98765',
+    });
+    expect(result.snapshot.applied.agent.license).toBe('98765');
+    expect(contentOf('legacy-registration')).toBe('RERA 12345');
+  });
+
+  it('TC-TPL-005-T7-03 [P0] explicit GB Apply resolves the tokenized sibling to EPC 98765', async () => {
+    const opened = await openSavedDesign();
+
+    const result = applyListingSnapshot(opened.snapshot, opened.artwork);
+
+    expect(result.elements.find(element => element.id === 'token-registration')).toMatchObject({
+      slotFormat: '{label} {}', content: 'EPC 98765',
+    });
+    expect(result.snapshot.applied.agent.license).toBe('98765');
+    expect(contentOf('token-registration')).toBe('RERA 12345');
+  });
 });
 
 /* ── US-EDIT-018 — listing facts persist with the design ──────────────────── */
