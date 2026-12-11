@@ -1,5 +1,6 @@
 import type { ListingRecord } from '@shared/listingWorkflow';
 import { validateListingRecord } from '@shared/listingWorkflow';
+import { MARKETS, type MarketId } from '@shared/locale';
 import type { CanvasElement } from './canvasTypes';
 import { resolveSlot } from './v3ListingWorkflow';
 
@@ -19,6 +20,18 @@ export interface ReviewDocument {
   };
 }
 export interface ExportFinding { code: string; message: string; elementId?: string }
+
+export function reviewV3Advisories(
+  listing: ListingRecord, market: MarketId | null,
+): { code: 'missing-registration'; message: string }[] {
+  if (!market || !MARKETS[market].compliance.required || listing.agent.license.trim()) return [];
+  const { label, compliance: { idLabel } } = MARKETS[market];
+  const article = /^[AEIO]/i.test(label) ? 'an' : 'a';
+  return [{
+    code: 'missing-registration',
+    message: `This is ${article} ${label} listing. Add your ${idLabel} number — agents usually show it on listing marketing.`,
+  }];
+}
 
 /** A review approves document contents, never viewport, selection or capture time. */
 export function exportRevision(doc: ReviewDocument): string {
