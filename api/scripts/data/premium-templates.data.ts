@@ -48,6 +48,9 @@ export interface StarterCanvasTemplate {
   description: string;
   category: StarterTemplateCategory;
   image: string;
+  // Keep this seed module import-free; these literal keys match shared/locale.ts.
+  markets?: Array<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>;
+  photoSets?: Partial<Record<'us' | 'in' | 'eu', Record<string, string>>>;
   badge: string;
   premium?: boolean;
   platformTag?: string;
@@ -249,6 +252,21 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     description: "Vertical 9:16 social story with hero, price chip, key facts, and CTA",
     category: "project-launch",
     image: "/template-assets/us/ps-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/ps-hero.jpg',
+        'ps-hero': '/template-assets/us/ps-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/in/luxury-portrait-alt.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
+      },
+    },
     badge: "9:16",
     premium: true,
     canvasData: {
@@ -289,6 +307,21 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     description: "1:1 social post — hero left, brand + price + features right",
     category: "project-launch",
     image: "/template-assets/us/sq-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/sq-hero.jpg',
+        'sq-hero': '/template-assets/us/sq-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/in/warm-daytime-square.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/eu/warm-daytime-square.jpg',
+      },
+    },
     badge: "1:1",
     premium: true,
     canvasData: {
@@ -327,6 +360,21 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     description: "A4 portrait at 300 DPI — print-ready, with bleed-safe layout",
     category: "project-launch",
     image: "/template-assets/us/oh-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/oh-hero.jpg',
+        'oh-hero': '/template-assets/us/oh-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/in/twilight-cover-landscape.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/eu/twilight-cover-landscape.jpg',
+      },
+    },
     badge: "A4 · 300dpi",
     premium: true,
     canvasData: {
@@ -388,6 +436,12 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     description: "3:1 email / LinkedIn header with KPI row and CTA",
     category: "progress-trust",
     image: "/template-assets/us/professional-market-square.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: { thumbnail: '/template-assets/us/professional-market-square.jpg' },
+      in: { thumbnail: '/template-assets/in/professional-market-square.jpg' },
+      eu: { thumbnail: '/template-assets/eu/professional-market-square.jpg' },
+    },
     badge: "3:1",
     premium: true,
     canvasData: {
@@ -420,6 +474,24 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     description: "Landscape MLS-ready sheet — 2-up images, specs table, agent footer",
     category: "project-launch",
     image: "/template-assets/us/ml-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/ml-hero.jpg',
+        'ml-hero': '/template-assets/us/ml-hero.jpg',
+        'ml-gallery': '/template-assets/ml-gallery.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/in/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/in/bright-living-room.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/eu/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/eu/bright-living-room.jpg',
+      },
+    },
     badge: "MLS",
     premium: true,
     canvasData: {
