@@ -378,6 +378,8 @@ async function main() {
               category: tpl.category,
               thumbnail,
               canvasData: tpl.canvasData,
+              markets: tpl.markets,
+              photoSets: tpl.photoSets,
               tags: buildTags(tpl.badge, tpl.category),
               visibility: 'admin_curated',
               description: tpl.description,
@@ -416,6 +418,8 @@ async function main() {
             category: tpl.category,
             thumbnail,
             canvasData: tpl.canvasData,
+            markets: tpl.markets,
+            photoSets: tpl.photoSets,
             // US-AI-040 AC4: real tags from badge (style) + category (content)
             tags: buildTags(tpl.badge, tpl.category),
             visibility: 'admin_curated',
