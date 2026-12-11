@@ -324,6 +324,90 @@ describe('US-TPL-005 T5 — market intent and rental-period wording', () => {
   );
 });
 
+describe('US-TPL-005 T6 — exact market price, specifications and area', () => {
+  function expectBoundText(record: ListingRecord, expected: Record<string, string>) {
+    const artwork = Object.keys(expected).map(slot => ({
+      id: slot, type: 'text', slot, content: 'Previous value',
+    })) as CanvasElement[];
+
+    for (const [slot, content] of Object.entries(expected)) {
+      expect(resolveSlot(record, slot), slot).toBe(content);
+    }
+    const result = applyListingSnapshot(createListingSnapshot(record, artwork), artwork);
+    expect(result.elements).toMatchObject(Object.entries(expected).map(([slot, content]) => ({
+      id: slot, slot, content,
+    })));
+  }
+
+  it.each([
+    ['GB', 'GBP', '750000', '£750K'],
+    ['DE', 'EUR', '450000', '€450K'],
+    ['CA', 'CAD', '750000', 'C$750K'],
+    ['AE', 'AED', '2400000', 'AED 2.4M'],
+    ['IN', 'INR', '8500000', '₹85 Lakh'],
+    ['US', 'USD', '500000', 'US$500,000'],
+  ] as const)(
+    'TC-TPL-005-T6-01 [P0] %s sale price %s %s binds exactly as %s',
+    (country, currency, amount, expected) => {
+      const record = createEmptyListing();
+      Object.assign(record.property, { country, currency, amount });
+
+      expectBoundText(record, { 'property.price': expected });
+    },
+  );
+
+  it.each([
+    ['GB', '3', '', '1200', 'sq ft', '3 BED · 1,200 sq ft', '1,200 sq ft'],
+    ['GB', '3', '2', '1200', 'sq ft', '3 BED · 2 BATH · 1,200 sq ft', '1,200 sq ft'],
+    ['DE', '3', '', '110', 'sq m', '3 BED · 110 m²', '110 m²'],
+    ['DE', '3', '', '1200', 'sq ft', '3 BED · 1,200 sq ft', '1,200 sq ft'],
+    ['CA', '3', '2', '1200', 'sq ft', '3 BED · 2 BATH · 1,200 sq ft', '1,200 sq ft'],
+    ['AE', '3', '2', '1200', 'sq ft', '3 BED · 2 BATH · 1,200 sq ft', '1,200 sq ft'],
+    ['IN', '3', '2', '1500', 'sq ft', '3 BEDS · 2 BATHS · 1500 sq ft', '1500 sq ft'],
+    ['US', '3', '2', '1500', 'sq ft', '3 BEDS · 2 BATHS · 1500 sq ft', '1500 sq ft'],
+  ] as const)(
+    'TC-TPL-005-T6-02 [P0] %s beds %s baths %s area %s %s binds specs %s and area %s',
+    (country, beds, baths, area, areaUnit, specs, displayedArea) => {
+      const record = createEmptyListing();
+      Object.assign(record.property, { country, beds, baths, area, areaUnit });
+
+      expectBoundText(record, {
+        'property.specs': specs, 'property.facts': specs, 'property.area': displayedArea,
+      });
+      expect(record.property.area).toBe(area);
+      expect(record.property.areaUnit).toBe(areaUnit);
+    },
+  );
+
+  it.each(['IN', 'US', 'GB', 'CA', 'AE', 'DE'] as const)(
+    'TC-TPL-005-T6-03 [P0] %s missing amount, rooms and area bind empty strings',
+    (country) => {
+      const record = createEmptyListing();
+      record.property.country = country;
+
+      expectBoundText(record, {
+        'property.price': '', 'property.specs': '', 'property.facts': '', 'property.area': '',
+      });
+    },
+  );
+
+  it.each([
+    ['GB', '3', '2', '', 'sq ft', '3 BED · 2 BATH', ''],
+    ['DE', '', '', '1200', 'sq m', '1,200 m²', '1,200 m²'],
+    ['CA', '', '2', '1200', 'sq ft', '2 BATH · 1,200 sq ft', '1,200 sq ft'],
+  ] as const)(
+    'TC-TPL-005-T6-04 [P1] %s partial beds %s baths %s area %s %s binds only the supplied facts',
+    (country, beds, baths, area, areaUnit, specs, displayedArea) => {
+      const record = createEmptyListing();
+      Object.assign(record.property, { country, beds, baths, area, areaUnit });
+
+      expectBoundText(record, {
+        'property.specs': specs, 'property.facts': specs, 'property.area': displayedArea,
+      });
+    },
+  );
+});
+
 describe('V3 listing apply contract', () => {
   it('keeps pending separate and applies linked text while preserving appearance and customized photos', () => {
     const artwork = elements();
