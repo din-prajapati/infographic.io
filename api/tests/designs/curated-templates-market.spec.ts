@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MarketId, PhotoSetId } from '../../../shared/locale';
+
+const { mockPrisma } = vi.hoisted(() => ({
+  mockPrisma: { infographic: { findMany: vi.fn() } },
+}));
+
+vi.mock('../../src/database/prisma.client', () => ({ prisma: mockPrisma }));
+
+import { DesignsService } from '../../src/modules/designs/services/designs.service';
 import { resolveTemplateForMarket } from '../../src/modules/designs/services/template-market';
 
 function storyFixture() {
@@ -214,5 +222,112 @@ describe('US-TPL-004 resolveTemplateForMarket', () => {
       }],
     }]);
     expect(input).toEqual(before);
+  });
+});
+
+describe('US-TPL-004 DesignsService.findAdminCuratedTemplates', () => {
+  const createdAt = new Date('2026-12-01T10:00:00.000Z');
+  const updatedAt = new Date('2026-12-02T11:00:00.000Z');
+  const row = (id: string, canvasDesign: Record<string, unknown>) => ({
+    id, aiModel: 'canvas-template', createdAt, updatedAt, propertyData: { canvasDesign },
+  });
+  const storyRow = () => row('story-template', {
+    ...storyFixture(), category: 'listing', tags: ['listing', 'instagram-story'],
+    visibility: 'admin_curated', version: 7, proven: true,
+    description: 'A full-bleed listing story', badge: 'Instagram Story',
+  });
+  const usOnlyRow = () => row('us-only', {
+    ...storyFixture(), name: 'US-only template', markets: ['US'],
+  });
+  const legacyCanvas = {
+    elements: [{ id: 'legacy-hero', type: 'image', src: '/legacy-hero.jpg' }],
+  };
+  const legacyRow = () => row('legacy-template', {
+    name: 'Legacy template', thumbnail: '/legacy-thumbnail.jpg', canvasData: legacyCanvas,
+  });
+  const expectedStory = () => ({
+    id: 'story-template', name: 'Premium Listing — Story', type: 'template',
+    category: 'listing', thumbnail: '/template-assets/us/ps-hero.jpg',
+    canvasData: storyFixture().canvasData, tags: ['listing', 'instagram-story'],
+    visibility: 'admin_curated', version: 7, proven: true,
+    description: 'A full-bleed listing story', badge: 'Instagram Story',
+    createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-02T11:00:00.000Z',
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'], photoSets: storyFixture().photoSets,
+  });
+  const expectedLegacy = () => ({
+    id: 'legacy-template', name: 'Legacy template', type: 'template',
+    category: undefined, thumbnail: '/legacy-thumbnail.jpg', canvasData: legacyCanvas,
+    tags: undefined, visibility: 'admin_curated', version: 1, proven: false,
+    description: undefined, badge: undefined,
+    createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-02T11:00:00.000Z',
+    markets: undefined, photoSets: undefined,
+  });
+
+  beforeEach(() => {
+    mockPrisma.infographic.findMany.mockReset();
+  });
+
+  it('AC2 returns the stored markets/photoSets and exact IN thumbnail and hero from the real service', async () => {
+    const rows = deepFreeze([storyRow()]);
+    const before = structuredClone(rows);
+    mockPrisma.infographic.findMany.mockResolvedValue(rows);
+
+    const result = await new DesignsService().findAdminCuratedTemplates('IN');
+
+    expect(result).toEqual([{
+      ...expectedStory(), market: 'IN', thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+      canvasData: {
+        ...storyFixture().canvasData,
+        elements: [
+          { id: 'ps-hero', type: 'image', src: '/template-assets/in/luxury-portrait-alt.jpg', slot: 'property.heroImage' },
+          ...storyFixture().canvasData.elements.slice(1),
+        ],
+      },
+    }]);
+    expect(mockPrisma.infographic.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.infographic.findMany).toHaveBeenCalledWith({
+      where: { aiModel: 'canvas-template' }, orderBy: { createdAt: 'asc' },
+    });
+    expect(rows).toEqual(before);
+  });
+
+  it('AC2 IN excludes an explicit US-only row, keeps a legacy row and preserves row order', async () => {
+    mockPrisma.infographic.findMany.mockResolvedValue([storyRow(), usOnlyRow(), legacyRow()]);
+
+    const result = await new DesignsService().findAdminCuratedTemplates('IN');
+
+    expect(result.map(template => template!.id)).toEqual(['story-template', 'legacy-template']);
+    expect(result[1]).toEqual({ ...expectedLegacy(), market: 'IN' });
+  });
+
+  it.each(['IN', 'US', 'GB', 'CA', 'AE', 'EU'] as const)(
+    'D3 a metadata-free legacy row is included for %s with original photos', async (market) => {
+      const rows = deepFreeze([legacyRow()]);
+      const before = structuredClone(rows);
+      mockPrisma.infographic.findMany.mockResolvedValue(rows);
+
+      const result = await new DesignsService().findAdminCuratedTemplates(market);
+
+      expect(result).toEqual([{ ...expectedLegacy(), market }]);
+      expect(rows).toEqual(before);
+    },
+  );
+
+  it('AC3 no market preserves every previous response field/source, includes all rows, and adds only metadata', async () => {
+    mockPrisma.infographic.findMany.mockResolvedValue([storyRow(), usOnlyRow(), legacyRow()]);
+
+    const result = await new DesignsService().findAdminCuratedTemplates();
+
+    expect(result).toStrictEqual([
+      expectedStory(),
+      {
+        ...expectedStory(), id: 'us-only', name: 'US-only template', category: undefined,
+        tags: undefined, version: 1, proven: false, description: undefined, badge: undefined,
+        markets: ['US'],
+      },
+      expectedLegacy(),
+    ]);
+    expect(result.map(template => Object.prototype.hasOwnProperty.call(template, 'market')))
+      .toEqual([false, false, false]);
   });
 });
