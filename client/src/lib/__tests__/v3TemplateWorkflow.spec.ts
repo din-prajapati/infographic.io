@@ -40,3 +40,36 @@ describe('listing Template and Design separation', () => {
     expect(doc.elements[0]).toMatchObject({ src: '' });
   });
 });
+
+describe('US-TPL-004 D12 regional image apply interpretation', () => {
+  it('keeps an unbound IN sample image and empties the bound IN hero without changing the fetched template', () => {
+    // All shipped regional image elements are bound listing photo slots.
+    // This explicit already-IN-resolved response fixture supplies an unbound
+    // regional image to pin the unchanged workflow contract for static images.
+    const unbound = {
+      ...createImageElement('/template-assets/in/bright-living-room.jpg', 40, 80, 300, 200),
+      id: 'static-regional-image',
+    };
+    const hero = {
+      ...createImageElement('/template-assets/in/luxury-portrait-alt.jpg', 0, 0, 1080, 1152),
+      id: 'ps-hero', slot: 'property.heroImage',
+    };
+    const resolvedTemplate = {
+      market: 'IN', thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+      canvasData: { elements: [unbound, hero], canvasWidth: 1080, canvasHeight: 1920 },
+    };
+    const before = structuredClone(resolvedTemplate);
+
+    const doc = createDesignFromTemplate(resolvedTemplate.canvasData, createEmptyListing());
+
+    expect(doc.elements[0]).toStrictEqual(unbound);
+    expect(doc.elements[0]).toMatchObject({
+      id: 'static-regional-image', type: 'image', src: '/template-assets/in/bright-living-room.jpg',
+    });
+    expect(doc.elements[1]).toMatchObject({
+      id: 'ps-hero', type: 'image', slot: 'property.heroImage', src: '',
+    });
+    expect(resolvedTemplate).toStrictEqual(before);
+    expect(resolvedTemplate.canvasData.elements[1].src).toBe('/template-assets/in/luxury-portrait-alt.jpg');
+  });
+});
