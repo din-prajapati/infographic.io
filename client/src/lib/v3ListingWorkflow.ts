@@ -1,6 +1,7 @@
 import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
 import { designMarket, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
+import { resolveSlotFormat } from './slotFormatting';
 
 /** Infer only a timezone market, leaving unknown or unavailable zones unresolved. */
 export function timezoneDesignMarket(timezone?: string): MarketId | null {
@@ -75,18 +76,20 @@ export function validateListingSnapshot(value: unknown): string[] {
   if (v.selectedListingVersion !== undefined && (!Number.isInteger(v.selectedListingVersion) || v.selectedListingVersion < 1)) errors.push('v3Listing.selectedListingVersion: invalid version');
   return errors;
 }
-function formatValue(format: string | undefined, value: string): string {
-  return format?.includes('{}') && value ? value.split('\n').map(line => format.replace('{}', line)).join('\n') : value;
+function formatValue(format: string | undefined, value: string, market: MarketId | null): string {
+  const resolvedFormat = resolveSlotFormat(format, market);
+  return resolvedFormat?.includes('{}') && value ? value.split('\n').map(line => resolvedFormat.replace('{}', line)).join('\n') : value;
 }
 export function applyListingSnapshot(snapshot: V3ListingSnapshot, elements: CanvasElement[]): { snapshot: V3ListingSnapshot; elements: CanvasElement[]; skipped: string[] } {
   const errors = validateListingSnapshot(snapshot);
   if (errors.length) throw new Error(errors.join('; '));
   const skipped: string[] = [];
+  const market = designMarket(snapshot.pending);
   const next = elements.map(element => {
     const binding = snapshot.bindings[element.id];
     if (!binding || snapshot.detached.includes(element.id) || !isCompatibleListingSlot(element, binding.slot) || Object.prototype.hasOwnProperty.call(snapshot.overrides, element.id)) return element;
     const value = resolveSlot(snapshot.pending, binding.slot);
-    if (element.type === 'text') return { ...element, slot: binding.slot, binding: listingBindingDescriptor(binding.slot, 'text'), content: formatValue(element.slotFormat, value) };
+    if (element.type === 'text') return { ...element, slot: binding.slot, binding: listingBindingDescriptor(binding.slot, 'text'), content: formatValue(element.slotFormat, value, market) };
     if (element.type === 'image') {
       if (!value) { skipped.push(element.id); return element; }
       return { ...element, slot: binding.slot, binding: listingBindingDescriptor(binding.slot, 'image'), src: value };
