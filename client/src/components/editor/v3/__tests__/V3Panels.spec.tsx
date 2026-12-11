@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { V3Panels } from '../V3Panels';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
-import { createTextElement } from '../../../../lib/canvasUtils';
+import { createImageElement, createTextElement } from '../../../../lib/canvasUtils';
 import { Simulate } from 'react-dom/test-utils';
 import { createEmptyListing } from '@shared/listingWorkflow';
 import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
@@ -353,5 +353,111 @@ describe('US-TPL-004 V3 Templates market from pending listing or time zone', () 
     expect(personal.textContent).toBe('My own template');
     expect(personal.querySelectorAll('[aria-label], [title]')).toHaveLength(0);
     expectCountryTag(cardNamed('More templates', 'India curated template'), 'IN', 'India');
+  });
+
+  const fetchedTemplate = (src: string, version: number, sourceTemplateVersion: number) => ({
+    id: 'regional-apply', name: 'Regional apply template', type: 'template' as const,
+    thumbnail: src, version, sourceTemplateId: 'original-source', sourceTemplateVersion,
+    createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-02T11:00:00.000Z',
+    canvasData: { canvasWidth: 1080, canvasHeight: 1920, elements: [
+      { ...createImageElement(src, 0, 0, 1080, 1152), id: 'ps-hero', slot: 'property.heroImage' },
+    ] },
+  });
+  const renderForApply = async (onUseTemplate: (template: unknown) => Promise<boolean>) => {
+    await act(async () => root.render(<QueryClientProvider client={query}><V3Panels panel="Templates" userId="agent-a" onClose={() => {}} onUseTemplate={onUseTemplate} /></QueryClientProvider>));
+    await vi.waitFor(() => expect(host.querySelectorAll('button.v3-template-card')).toHaveLength(1));
+  };
+  const chooseApplyCard = async () => {
+    const card = host.querySelector<HTMLButtonElement>('button.v3-template-card');
+    expect(card).not.toBeNull();
+    await act(async () => card!.click());
+  };
+
+  it('D12c/e applies a fresh IN getOne response and its unchanged version fields rather than the cached template', async () => {
+    stage('IN', { selectedListingId: 'saved-listing' });
+    const cached = { ...fetchedTemplate('/template-assets/us/ps-hero.jpg', 2, 1), market: 'IN' };
+    const fresh = { ...fetchedTemplate('/template-assets/in/luxury-portrait-alt.jpg', 7, 4), market: 'IN' };
+    const before = structuredClone(fresh);
+    api.getAdminCurated.mockResolvedValue([cached]);
+    let resolveFresh!: (template: typeof fresh) => void;
+    api.getOne.mockReturnValueOnce(new Promise<typeof fresh>(resolve => { resolveFresh = resolve; }));
+    const onUseTemplate = vi.fn(async (_template: unknown) => true);
+    await renderForApply(onUseTemplate);
+
+    await chooseApplyCard();
+    expect(onUseTemplate).not.toHaveBeenCalled();
+    await act(async () => resolveFresh(fresh));
+
+    expect(api.getOne).toHaveBeenCalledTimes(1);
+    expect(api.getOne).toHaveBeenCalledWith('regional-apply', 'IN');
+    expect(onUseTemplate).toHaveBeenCalledTimes(1);
+    expect(onUseTemplate.mock.calls[0][0]).toStrictEqual(before);
+    expect(onUseTemplate.mock.calls[0][0]).toMatchObject({
+      thumbnail: '/template-assets/in/luxury-portrait-alt.jpg', market: 'IN',
+      version: 7, sourceTemplateId: 'original-source', sourceTemplateVersion: 4,
+      canvasData: { elements: [expect.objectContaining({ id: 'ps-hero', src: '/template-assets/in/luxury-portrait-alt.jpg' })] },
+    });
+    expect(fresh).toStrictEqual(before);
+    expect(localStorage.getItem('v3-recent-templates:agent-a')).toBe('["regional-apply"]');
+  });
+
+  it('D12c unresolved market still re-fetches and passes the original template/version fields unchanged', async () => {
+    timezone.mockReturnValue({ ...new Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Etc/Unknown' });
+    stage('IN');
+    const fresh = fetchedTemplate('/template-assets/us/ps-hero.jpg', 7, 4);
+    api.getAdminCurated.mockResolvedValue([fresh]);
+    api.getOne.mockResolvedValue(fresh);
+    const onUseTemplate = vi.fn(async (_template: unknown) => true);
+    await renderForApply(onUseTemplate);
+
+    await chooseApplyCard();
+
+    expect(api.getOne.mock.calls.map(args => [args[0], args[1] ?? null])).toEqual([['regional-apply', null]]);
+    expect(onUseTemplate).toHaveBeenCalledTimes(1);
+    expect(onUseTemplate.mock.calls[0][0]).toStrictEqual(fresh);
+    expect(onUseTemplate.mock.calls[0][0]).toMatchObject({ version: 7, sourceTemplateVersion: 4 });
+  });
+
+  it('D12c a refused IN getOne never applies cached content or records a recent template', async () => {
+    stage('IN', { selectedListingId: 'saved-listing' });
+    api.getAdminCurated.mockResolvedValue([{
+      ...fetchedTemplate('/template-assets/in/luxury-portrait-alt.jpg', 7, 4), market: 'IN',
+    }]);
+    api.getOne.mockRejectedValue(new Error('This template is not shared with your account.'));
+    const onUseTemplate = vi.fn(async (_template: unknown) => true);
+    await renderForApply(onUseTemplate);
+
+    await chooseApplyCard();
+
+    await vi.waitFor(() => expect(host.querySelector('[role="alert"]')?.textContent).toContain('not shared with your account'));
+    expect(api.getOne).toHaveBeenCalledWith('regional-apply', 'IN');
+    expect(onUseTemplate).not.toHaveBeenCalled();
+    expect(useCanvasStore.getState().elements).toEqual([]);
+    expect(localStorage.getItem('v3-recent-templates:agent-a')).toBeNull();
+  });
+
+  it('D12c navigation during the IN re-fetch cancels apply and preserves the newer location', async () => {
+    stage('IN', { selectedListingId: 'saved-listing' });
+    const fresh = { ...fetchedTemplate('/template-assets/in/luxury-portrait-alt.jpg', 7, 4), market: 'IN' };
+    api.getAdminCurated.mockResolvedValue([fresh]);
+    let resolveFresh!: (template: typeof fresh) => void;
+    api.getOne.mockReturnValueOnce(new Promise<typeof fresh>(resolve => { resolveFresh = resolve; }));
+    const onUseTemplate = vi.fn(async (_template: unknown) => true);
+    const previousUrl = window.location.href;
+    try {
+      history.replaceState(null, '', '/editor?designId=source');
+      await renderForApply(onUseTemplate);
+      await chooseApplyCard();
+      history.replaceState(null, '', '/editor?designId=newer');
+
+      await act(async () => resolveFresh(fresh));
+
+      expect(api.getOne).toHaveBeenCalledWith('regional-apply', 'IN');
+      expect(onUseTemplate).not.toHaveBeenCalled();
+      expect(window.location.search).toBe('?designId=newer');
+      expect(localStorage.getItem('v3-recent-templates:agent-a')).toBeNull();
+    } finally {
+      history.replaceState(null, '', previousUrl);
+    }
   });
 });
