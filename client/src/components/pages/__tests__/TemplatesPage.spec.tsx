@@ -14,6 +14,14 @@ vi.mock('../../../lib/api', () => ({
 vi.mock('../../../lib/auth', () => ({
   useAuth: () => ({ user: auth.user, isAuthenticated: true, isLoading: false }),
 }));
+vi.mock('../../../lib/starterCanvasTemplates', () => ({
+  // The real starter catalog is empty. Keep one explicit unmarked fixture to
+  // prove that a gallery selection never invents a country for starter cards.
+  STARTER_CANVAS_TEMPLATES: [{
+    id: 'starter-fixture', name: 'Unmarked starter template', description: 'Starter fixture',
+    category: 'project-launch', badge: 'Starter', image: '/starter-photo.jpg',
+  }],
+}));
 
 let host: HTMLDivElement;
 let root: Root;
@@ -205,5 +213,120 @@ describe('US-TPL-004 Template Gallery Country filter', () => {
     expect(api.curated).toHaveBeenCalledWith('AE');
     expect(localStorage.getItem('buildographic.templateCountry.agent-a')).toBe('GB');
     expect(localStorage.getItem('buildographic.templateCountry.agent-b')).toBe('AE');
+  });
+});
+
+describe('US-TPL-004 Template Gallery country tags', () => {
+  const template = (id: string, name: string, thumbnail: string, market?: MarketId) => ({
+    id, name, thumbnail, type: 'template', category: 'listing',
+    tags: ['instagram-story'], badge: 'Instagram Story', visibility: 'admin_curated',
+    ...(market ? { market } : {}),
+  });
+  const cardNamed = (name: string) => {
+    const card = Array.from(host.querySelectorAll<HTMLElement>('[data-testid="template-card"]'))
+      .find(item => item.querySelector('h3')?.textContent === name);
+    expect(card, `Gallery card ${name}`).toBeDefined();
+    return card!;
+  };
+  const expectTag = (card: HTMLElement, code: string, label: string) => {
+    const tags = card.querySelectorAll<HTMLElement>(`[aria-label="${label}"][title="${label}"]`);
+    expect(tags).toHaveLength(1);
+    expect(tags[0].textContent).toBe(code);
+  };
+  const expectUntagged = (card: HTMLElement) => {
+    expect(card.querySelectorAll('[aria-label][title]')).toHaveLength(0);
+  };
+
+  it.each([
+    ['IN', 'India', '/template-assets/in/luxury-portrait-alt.jpg'],
+    ['US', 'United States', '/template-assets/us/ps-hero.jpg'],
+    ['GB', 'United Kingdom', '/template-assets/eu/luxury-portrait-alt.jpg'],
+    ['CA', 'Canada', '/template-assets/us/ps-hero.jpg'],
+    ['AE', 'UAE', '/template-assets/us/ps-hero.jpg'],
+    ['EU', 'Europe', '/template-assets/eu/luxury-portrait-alt.jpg'],
+  ] as const)('AC7 every %s card shows exact code/full label %s and its resolved thumbnail', async (market, label, thumbnail) => {
+    localStorage.setItem('buildographic.templateCountry.agent-a', market);
+    api.curated.mockResolvedValue([
+      template('first', 'First regional template', thumbnail, market),
+      template('second', 'Second regional template', thumbnail, market),
+    ]);
+
+    await renderGallery();
+    await vi.waitFor(() => expect(host.querySelectorAll('[data-testid="template-card"] h3')).toHaveLength(3));
+
+    for (const name of ['First regional template', 'Second regional template']) {
+      const card = cardNamed(name);
+      expectTag(card, market, label);
+      expect(card.querySelector('img')?.getAttribute('src')).toBe(thumbnail);
+    }
+    expectUntagged(cardNamed('Unmarked starter template'));
+  });
+
+  it('D8 tags follow the returned template.market rather than the gallery selection', async () => {
+    localStorage.setItem('buildographic.templateCountry.agent-a', 'AE');
+    api.curated.mockResolvedValue([
+      template('authoritative', 'India response template', '/template-assets/in/luxury-portrait-alt.jpg', 'IN'),
+    ]);
+
+    await renderGallery();
+    await vi.waitFor(() => expect(host.textContent).toContain('India response template'));
+
+    const card = cardNamed('India response template');
+    expectTag(card, 'IN', 'India');
+    expect(card.querySelector('[aria-label="UAE"]')).toBeNull();
+  });
+
+  it('AC7 unresolved market leaves curated, personal and starter cards without country tags', async () => {
+    timezone.mockReturnValue({ ...new Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Etc/Unknown' });
+    api.curated.mockResolvedValue([
+      template('default', 'Default photo template', '/template-assets/us/ps-hero.jpg'),
+    ]);
+    api.personal.mockResolvedValue([
+      template('personal', 'My unmarked template', '/my-photo.jpg'),
+    ]);
+
+    await renderGallery();
+    await vi.waitFor(() => expect(host.querySelectorAll('[data-testid="template-card"] h3')).toHaveLength(3));
+
+    expectUntagged(cardNamed('Default photo template'));
+    expectUntagged(cardNamed('My unmarked template'));
+    expectUntagged(cardNamed('Unmarked starter template'));
+    expect(cardNamed('Default photo template').querySelector('img')?.getAttribute('src'))
+      .toBe('/template-assets/us/ps-hero.jpg');
+  });
+
+  it('D8 an IN gallery selection tags the curated response but leaves unmarked personal/starter cards untagged', async () => {
+    localStorage.setItem('buildographic.templateCountry.agent-a', 'IN');
+    api.curated.mockResolvedValue([
+      template('india', 'India curated template', '/template-assets/in/luxury-portrait-alt.jpg', 'IN'),
+    ]);
+    api.personal.mockResolvedValue([
+      template('personal', 'My unmarked template', '/my-photo.jpg'),
+    ]);
+
+    await renderGallery();
+    await vi.waitFor(() => expect(host.querySelectorAll('[data-testid="template-card"] h3')).toHaveLength(3));
+
+    expectUntagged(cardNamed('My unmarked template'));
+    expectUntagged(cardNamed('Unmarked starter template'));
+    expectTag(cardNamed('India curated template'), 'IN', 'India');
+  });
+
+  it('AC7 the preview More like this card retains its returned IN tag and thumbnail', async () => {
+    api.curated.mockResolvedValue([
+      template('first', 'First India template', '/template-assets/in/luxury-portrait-alt.jpg', 'IN'),
+      template('second', 'Related India template', '/template-assets/in/warm-daytime-square.jpg', 'IN'),
+    ]);
+    await renderGallery();
+    await vi.waitFor(() => expect(host.textContent).toContain('First India template'));
+    const preview = cardNamed('First India template').querySelector<HTMLElement>('[data-testid="template-card-thumbnail"]');
+    expect(preview).not.toBeNull();
+
+    await act(async () => preview!.click());
+
+    const related = document.querySelector<HTMLElement>('[data-testid="more-like-this-item"]');
+    expect(related?.querySelector('p')?.textContent).toBe('Related India template');
+    expectTag(related!, 'IN', 'India');
+    expect(related?.querySelector('img')?.getAttribute('src')).toBe('/template-assets/in/warm-daytime-square.jpg');
   });
 });
