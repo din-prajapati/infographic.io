@@ -226,7 +226,7 @@ export class DesignsService {
    * Checks the user's own canvas-editor records first; falls back to
    * admin_curated canvas-template rows (visible to all authenticated users).
    */
-  async findOne(id: string, userId: string) {
+  async findOne(id: string, userId: string, market?: MarketId) {
     const infographic = await prisma.infographic.findFirst({
       where: {
         id,
@@ -248,7 +248,7 @@ export class DesignsService {
       throw new NotFoundException(`Design ${id} has no canvas data`);
     }
 
-    return {
+    const template = {
       id: infographic.id,
       name: canvasDesign.name,
       type: canvasDesign.type || 'design',
@@ -266,6 +266,12 @@ export class DesignsService {
       createdAt: infographic.createdAt instanceof Date ? infographic.createdAt.toISOString() : String(infographic.createdAt),
       updatedAt: infographic.updatedAt instanceof Date ? infographic.updatedAt.toISOString() : String(infographic.updatedAt),
     };
+    if (infographic.aiModel !== 'canvas-template') return template;
+    return resolveTemplateForMarket({
+      ...template,
+      markets: canvasDesign.markets as MarketId[] | undefined,
+      photoSets: canvasDesign.photoSets as Partial<Record<PhotoSetId, Record<string, string>>> | undefined,
+    }, market);
   }
 
   /**
