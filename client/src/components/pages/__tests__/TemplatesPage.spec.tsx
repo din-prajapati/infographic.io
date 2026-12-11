@@ -61,8 +61,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function renderGallery() {
-  await act(async () => root.render(<QueryClientProvider client={query}><TemplatesPage /></QueryClientProvider>));
+async function renderGallery(onOpenEditor?: (templateId?: string, market?: MarketId | null) => void) {
+  await act(async () => root.render(<QueryClientProvider client={query}><TemplatesPage onOpenEditor={onOpenEditor} /></QueryClientProvider>));
   await vi.waitFor(() => expect(api.curated).toHaveBeenCalled());
 }
 function countryRow() {
@@ -328,5 +328,113 @@ describe('US-TPL-004 Template Gallery country tags', () => {
     expect(related?.querySelector('p')?.textContent).toBe('Related India template');
     expectTag(related!, 'IN', 'India');
     expect(related?.querySelector('img')?.getAttribute('src')).toBe('/template-assets/in/warm-daytime-square.jpg');
+  });
+});
+
+describe('US-TPL-004 D12 gallery callback market transport', () => {
+  const entries = [
+    ['curated-story', 'Premium Listing — Story'],
+    ['personal-template', 'Personal transport template'],
+    ['starter-fixture', 'Unmarked starter template'],
+  ] as const;
+
+  beforeEach(() => {
+    api.personal.mockResolvedValue([{
+      id: 'personal-template', name: 'Personal transport template', type: 'template',
+      thumbnail: '/personal-thumbnail.jpg', tags: ['instagram-story'],
+    }]);
+  });
+
+  const useTemplate = async (name: string, action: 'card' | 'preview') => {
+    let card: HTMLElement | undefined;
+    await vi.waitFor(() => {
+      card = Array.from(host.querySelectorAll<HTMLElement>('[data-testid="template-card"]'))
+        .find(item => item.querySelector('h3')?.textContent === name);
+      expect(card, `Template card ${name}`).toBeDefined();
+    });
+    if (action === 'preview') {
+      const thumbnail = card!.querySelector<HTMLElement>('[data-testid="template-card-thumbnail"]');
+      expect(thumbnail).not.toBeNull();
+      await act(async () => thumbnail!.click());
+      const cta = document.querySelector<HTMLButtonElement>('[data-testid="customise-template-cta"]');
+      expect(cta).not.toBeNull();
+      await act(async () => cta!.click());
+    } else {
+      const cta = Array.from(card!.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Use Template');
+      expect(cta).toBeDefined();
+      await act(async () => cta!.click());
+    }
+  };
+
+  describe.each(['card', 'preview'] as const)('%s action', (action) => {
+    it.each(entries)('D12d template %s passes its exact ID and selected IN market', async (id, name) => {
+      localStorage.setItem('buildographic.templateCountry.agent-a', 'IN');
+      const onOpenEditor = vi.fn();
+      await renderGallery(onOpenEditor);
+
+      await useTemplate(name, action);
+
+      expect(onOpenEditor).toHaveBeenCalledTimes(1);
+      expect(onOpenEditor).toHaveBeenCalledWith(id, 'IN');
+    });
+
+    it('D12d selecting UAE before using a template passes AE rather than the previous IN selection', async () => {
+      localStorage.setItem('buildographic.templateCountry.agent-a', 'IN');
+      const onOpenEditor = vi.fn();
+      await renderGallery(onOpenEditor);
+      await act(async () => countryChip('UAE').click());
+      await vi.waitFor(() => expect(api.curated).toHaveBeenLastCalledWith('AE'));
+
+      await useTemplate('Premium Listing — Story', action);
+
+      expect(onOpenEditor).toHaveBeenCalledTimes(1);
+      expect(onOpenEditor).toHaveBeenCalledWith('curated-story', 'AE');
+    });
+
+    it.each(entries)('D12d unresolved market passes template %s with no market value', async (id, name) => {
+      timezone.mockReturnValue({ ...new Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Etc/Unknown' });
+      const onOpenEditor = vi.fn();
+      await renderGallery(onOpenEditor);
+
+      await useTemplate(name, action);
+
+      expect(onOpenEditor.mock.calls.map(args => [args[0], args[1] ?? null])).toEqual([[id, null]]);
+    });
+  });
+
+  it('D12d previewing a related template passes that related ID and selected IN market', async () => {
+    localStorage.setItem('buildographic.templateCountry.agent-a', 'IN');
+    api.curated.mockResolvedValue([
+      { id: 'first', name: 'First transport template', thumbnail: '/template-assets/in/luxury-portrait-alt.jpg', tags: ['instagram-story'], market: 'IN' },
+      { id: 'related', name: 'Related transport template', thumbnail: '/template-assets/in/warm-daytime-square.jpg', tags: ['instagram-story'], market: 'IN' },
+    ]);
+    const onOpenEditor = vi.fn();
+    await renderGallery(onOpenEditor);
+    await vi.waitFor(() => expect(host.textContent).toContain('First transport template'));
+    const first = host.querySelector<HTMLElement>('[aria-label="Preview First transport template"]');
+    expect(first).not.toBeNull();
+    await act(async () => first!.click());
+    const related = document.querySelector<HTMLButtonElement>('[data-testid="more-like-this-item"]');
+    expect(related?.textContent).toContain('Related transport template');
+    await act(async () => related!.click());
+    const cta = document.querySelector<HTMLButtonElement>('[data-testid="customise-template-cta"]');
+    expect(cta).not.toBeNull();
+
+    await act(async () => cta!.click());
+
+    expect(onOpenEditor).toHaveBeenCalledTimes(1);
+    expect(onOpenEditor).toHaveBeenCalledWith('related', 'IN');
+  });
+
+  it('D12d New Template keeps its existing no-argument callback even when IN is selected', async () => {
+    localStorage.setItem('buildographic.templateCountry.agent-a', 'IN');
+    const onOpenEditor = vi.fn();
+    await renderGallery(onOpenEditor);
+    const button = Array.from(host.querySelectorAll('button')).find(item => item.textContent?.trim() === 'New Template');
+    expect(button).toBeDefined();
+
+    await act(async () => button!.click());
+
+    expect(onOpenEditor.mock.calls).toEqual([[]]);
   });
 });
