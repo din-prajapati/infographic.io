@@ -260,7 +260,7 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
       catch(error){if(stillWanted()){setWorkflowNotice('');setWorkflowError(error instanceof Error?error.message:'The template could not be opened. Try again.');}}
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[designId,templateId,canvasSize?.width,canvasSize?.height,ready,session.id]);
+  },[designId,templateId,canvasSize?.width,canvasSize?.height,ready,session.id,market]);
   // Property handoff (rev-2 spec §9): /editor?[templateId|width&height]&propertyId=<id>. The editor first
   // settles its session — a template start creates and opens a new Design — then stages the authorized Property as the
   // Listing panel's pending source. Artwork changes only on Apply to design. A saved design (designId) never takes it.
