@@ -101,6 +101,7 @@ export function resolveSlotFormat(format: string | undefined, market?: MarketId 
  */
 export function applySlotFormat(format: string | undefined, value: string, market?: MarketId | null): string {
   const resolvedFormat = resolveSlotFormat(format, market);
+  if (format?.includes('{label}') && resolvedFormat === '') return '';
   if (!resolvedFormat || !resolvedFormat.includes('{}') || value === '') return value;
   return value.split('\n').map((line) => resolvedFormat.replace('{}', line)).join('\n');
 }
