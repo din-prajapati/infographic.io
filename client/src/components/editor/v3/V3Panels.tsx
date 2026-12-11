@@ -110,7 +110,7 @@ function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: 
     setError(null);
     try {
       // Fetch again at the trust boundary: cached gallery membership is not authorization.
-      const fresh = await canvasTemplatesApi.getOne(template.id);
+      const fresh = await canvasTemplatesApi.getOne(template.id, market);
       if (!mounted.current || window.location.href !== sourceUrl || useCanvasStore.getState().elements !== sourceCanvas) return;
       const data: unknown = fresh.canvasData;
       if (!hasTemplateLayout(data)) throw new Error('This template has no usable canvas layout.');
