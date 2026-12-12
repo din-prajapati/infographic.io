@@ -7,6 +7,9 @@
 #             `npm run test:unit` (API + client unit tests).
 #   scope   — files changed must be listed in the stories' TASKS.md / STORY.md (scripts/check-task-scope.mjs).
 #             Escape hatch: add the `scope-override` label and give the reason in the PR body.
+#   migrations — every migration applies to an empty Postgres and the result matches schema.prisma
+#             (scripts/check-prisma-migrations.sh). Deploy runs `prisma migrate deploy`, so a schema change without
+#             a migration would ship code without its tables (EPIC-PAY-06, fixed in #119).
 
 name: PR Checks
 
@@ -58,6 +61,42 @@ jobs:
           RAZORPAY_KEY_SECRET: test-key-secret
           RAZORPAY_PLAN_SOLO_MONTHLY: plan_solo_monthly_test
           RAZORPAY_PLAN_TEAM_MONTHLY: plan_team_monthly_test
+
+  migrations:
+    name: Prisma migrations match schema
+    if: github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: migrations_check
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d migrations_check"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies (root)
+        run: npm ci
+
+      - name: Migrations apply and match schema.prisma
+        run: scripts/check-prisma-migrations.sh
+        env:
+          # A throwaway database in this job's service container; never a real one.
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/migrations_check
 
   scope:
     name: Scope (files listed in TASKS.md)
