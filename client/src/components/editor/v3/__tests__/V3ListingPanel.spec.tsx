@@ -127,6 +127,8 @@ async function change(label: string, value: string) {
 describe.each([
   ['AE', 'Registration / licence — UAE · DLD Permit', true],
   ['IN', 'Registration / licence — India · RERA', true],
+  ['GB', 'Registration / licence (optional)', false],
+  ['US', 'Registration / licence — United States · Lic. #', true],
   ['CA', 'Registration / licence (optional)', false],
   ['DE', 'Registration / licence (optional)', false],
 ] as const)('US-TPL-005 T11 — %s registration field', (country, expectedLabel, optionalBadge) => {

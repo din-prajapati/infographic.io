@@ -77,8 +77,8 @@ T1 verification: `cd api && npx vitest run tests/ai-generation/locale.spec.ts --
 | id | locale | label | photoSet | compliance.idLabel | compliance.required | listingWords.sale | listingWords.rent | listingWords.rentPeriod |
 |---|---|---|---|---|---|---|---|---|
 | IN | en-IN | India | in | RERA | true | FOR SALE | FOR RENT | / month |
-| US | en-US | United States | us | MLS# | false | FOR SALE | FOR RENT | / month |
-| GB | en-GB | United Kingdom | eu | EPC | false | FOR SALE | TO LET | pcm |
+| US | en-US | United States | us | Lic. # | false | FOR SALE | FOR RENT | / month |
+| GB | en-GB | United Kingdom | eu | (empty) | false | FOR SALE | TO LET | pcm |
 | CA | en-CA | Canada | us | empty string | false | FOR SALE | FOR RENT | / month |
 | AE | en-AE | UAE | us | DLD Permit | true | FOR SALE | FOR RENT | / year |
 | EU | en-EU | Europe | eu | empty string | false | FOR SALE | FOR RENT | / month |
@@ -176,3 +176,4 @@ npx tsc --noEmit --project "$env:TEMP/us-tpl-002-locale-types.json"
 ```
 
 Proof: original types exit 0; temporarily adding gb to the expected PhotoSetId union fails TS2344 at the exact assertion (exit 2); restoring the original spec returns exit 0. No mutation remains. This checks both expectTypeOf cases, including all market/helper/profile/PhotoSetId contracts; npm run check alone does not include this spec.
+D20 correction (owner decision 2026-12-14): label-column pins now use US Lic. # and empty GB; other historical profile fields remain as originally recorded.

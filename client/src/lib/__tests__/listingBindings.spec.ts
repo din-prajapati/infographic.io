@@ -359,8 +359,8 @@ describe('US-TPL-005 T1 — market registration format contracts', () => {
 
   it.each([
     ['IN', 'RERA {}'],
-    ['US', 'MLS# {}'],
-    ['GB', 'EPC {}'],
+    ['US', 'Lic. # {}'],
+    ['GB', ''],
     ['AE', 'DLD Permit {}'],
   ] as const)('TC-TPL-005-T1-01 [P0] resolver returns %s format %s', (market, expected) => {
     expect(resolveSlotFormat('{label} {}', market)).toBe(expected);
@@ -368,8 +368,8 @@ describe('US-TPL-005 T1 — market registration format contracts', () => {
 
   it.each([
     ['IN', 'RERA 12345'],
-    ['US', 'MLS# 12345'],
-    ['GB', 'EPC 12345'],
+    ['US', 'Lic. # 12345'],
+    ['GB', ''],
     ['AE', 'DLD Permit 12345'],
   ] as const)('TC-TPL-005-T1-02 [P0] applySlotFormat in %s returns %s', (market, expected) => {
     expect(applySlotFormat('{label} {}', '12345', market)).toBe(expected);
@@ -385,32 +385,32 @@ describe('US-TPL-005 T1 — market registration format contracts', () => {
     expect(applySlotFormat('RERA {}', '12345', 'GB')).toBe('RERA 12345');
   });
 
-  it('TC-TPL-005-T1-05 [P0] GB reverse parser returns bare licence 98765 from EPC 98765', () => {
-    expect(stripSlotFormat('{label} {}', 'EPC 98765', 'GB')).toBe('98765');
+  it('TC-TPL-005-T1-05 [P0] GB reverse parser preserves the hidden empty line', () => {
+    expect(stripSlotFormat('{label} {}', '', 'GB')).toBe('');
   });
 
-  it('TC-TPL-005-T1-06 [P0] legacy en-US field write projects MLS# 12345 onto agent.rera', () => {
+  it('TC-TPL-005-T1-06 [P0] legacy en-US field write projects Lic. # 12345 onto agent.rera', () => {
     usePropertyStore.getState().setProperty({ locale: 'en-US' });
     setCanvas([text('registration', 'agent.rera', 'RERA [Your RERA number]', { slotFormat: '{label} {}' })]);
 
     expect(writeFieldToCanvas('agentLicense', '12345')).toBe(true);
-    expect(contentOf('registration')).toBe('MLS# 12345');
+    expect(contentOf('registration')).toBe('Lic. # 12345');
   });
 
   it('TC-TPL-005-T1-07 [P0] legacy en-US canvas edit stores bare licence 98765', () => {
     usePropertyStore.getState().setProperty({ locale: 'en-US' });
 
-    expect(writeCanvasToField('agent.rera', 'MLS# 98765', '{label} {}')).toBe(true);
+    expect(writeCanvasToField('agent.rera', 'Lic. # 98765', '{label} {}')).toBe(true);
     expect(useAgentStore.getState().agent.license).toBe('98765');
   });
 
   it('TC-TPL-005-T1-08 [P0] legacy en-US hydration stores bare licence 98765 and preserves canvas text', () => {
     usePropertyStore.getState().setProperty({ locale: 'en-US' });
-    setCanvas([text('registration', 'agent.rera', 'MLS# 98765', { slotFormat: '{label} {}' })]);
+    setCanvas([text('registration', 'agent.rera', 'Lic. # 98765', { slotFormat: '{label} {}' })]);
 
     expect(hydrateStoresFromCanvas()).toBe(true);
     expect(useAgentStore.getState().agent.license).toBe('98765');
-    expect(contentOf('registration')).toBe('MLS# 98765');
+    expect(contentOf('registration')).toBe('Lic. # 98765');
   });
 });
 
@@ -513,13 +513,13 @@ describe('US-TPL-005 T7 — saved registration text changes only on explicit App
     expect(contentOf('legacy-registration')).toBe('RERA 12345');
   });
 
-  it('TC-TPL-005-T7-03 [P0] explicit GB Apply resolves the tokenized sibling to EPC 98765', async () => {
+  it('TC-TPL-005-T7-03 [P0] explicit GB Apply hides the tokenized sibling', async () => {
     const opened = await openSavedDesign();
 
     const result = applyListingSnapshot(opened.snapshot, opened.artwork);
 
     expect(result.elements.find(element => element.id === 'token-registration')).toMatchObject({
-      slotFormat: '{label} {}', content: 'EPC 98765',
+      slotFormat: '{label} {}', content: '',
     });
     expect(result.snapshot.applied.agent.license).toBe('98765');
     expect(contentOf('token-registration')).toBe('RERA 12345');
@@ -603,4 +603,13 @@ describe('a placed poster fills the fields with what it printed', () => {
     expect(fillStoresFromPrintedListing({})).toBe(false);
     expect(usePropertyStore.getState().property.price).toBe('₹85,00,000');
   });
+});
+
+// Contract: D20 changes only tokenized labels; saved literal MLS# text retains its format.
+it('T30 literal saved MLS# format stays verbatim for US and GB', () => {
+  for (const market of ['US', 'GB'] as const) {
+    expect(resolveSlotFormat('MLS# {}', market)).toBe('MLS# {}');
+    expect(applySlotFormat('MLS# {}', '12345', market)).toBe('MLS# 12345');
+    expect(stripSlotFormat('MLS# {}', 'MLS# 12345', market)).toBe('12345');
+  }
 });
