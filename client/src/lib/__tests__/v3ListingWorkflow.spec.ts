@@ -93,8 +93,8 @@ describe('US-TPL-007 AC2 — existing saved-design slot text', () => {
   it.each([
     ['IN', 'INR', '8500000', '₹85 Lakh'],
     ['US', 'USD', '500000', 'US$500,000'],
-    ['GB', 'GBP', '750000', '£750K'],
-    ['CA', 'CAD', '500000', 'C$500K'],
+    ['GB', 'GBP', '750000', '£750,000'],
+    ['CA', 'CAD', '500000', 'C$500,000'],
   ])('retains exact price, specs, rooms, area, intent and licence text for %s', (country, currency, amount, price) => {
     const record = createEmptyListing();
     record.property = { ...record.property, country, currency, amount, beds: '3', baths: '2', area: '1500', areaUnit: 'sq ft' };
@@ -115,7 +115,7 @@ describe('US-TPL-007 AC2 — existing saved-design slot text', () => {
       });
       record.property.transaction = 'rent';
       expect(resolveSlot(record, 'property.intent')).toBe(country === 'GB' ? 'TO LET' : 'FOR RENT');
-      expect(resolveSlot(record, 'property.price')).toBe(country === 'GB' ? '£750K pcm' : 'C$500K / month');
+      expect(resolveSlot(record, 'property.price')).toBe(country === 'GB' ? '£750,000 pcm' : 'C$500,000 / month');
       return;
     }
     expect({
@@ -321,7 +321,7 @@ describe('US-TPL-005 T5 — market intent and rental-period wording', () => {
   );
 
   it.each([
-    ['GB', 'GBP', '2500', 'month', '£2.5K pcm'],
+    ['GB', 'GBP', '2500', 'month', '£2,500 pcm'],
     ['AE', 'AED', '120000', 'year', 'AED 120K / year'],
     ['AE', 'AED', '120000', 'month', 'AED 120K / month'],
     ['US', 'USD', '500000', 'week', 'US$500,000 / week'],
@@ -359,9 +359,9 @@ describe('US-TPL-005 T6 — exact market price, specifications and area', () => 
   }
 
   it.each([
-    ['GB', 'GBP', '750000', '£750K'],
-    ['DE', 'EUR', '450000', '€450K'],
-    ['CA', 'CAD', '750000', 'C$750K'],
+    ['GB', 'GBP', '750000', '£750,000'],
+    ['DE', 'EUR', '450000', '€450,000'],
+    ['CA', 'CAD', '750000', 'C$750,000'],
     ['AE', 'AED', '2400000', 'AED 2.4M'],
     ['IN', 'INR', '8500000', '₹85 Lakh'],
     ['US', 'USD', '500000', 'US$500,000'],

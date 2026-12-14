@@ -1,4 +1,4 @@
----
+﻿---
 title: Story Card — US-TPL-005
 type: story
 tags: [orion, story, tpl, locale, compliance]
@@ -104,7 +104,7 @@ Recorded 2026-12-11 from the completed task log. This section records the implem
 - **D2 — Label token and single formatter.** Seeded registration formats use `{label} {}` or `{label}: {}`. The pure `resolveSlotFormat` resolves `{label}` from `MARKETS[market].compliance.idLabel`; the value remains the single `agent.license`. Literal saved formats such as `RERA {}` are preserved exactly. Forward legacy/V3 formatting and reverse parsing use the same resolver. D13 authorizes its final module location.
 - **D3 — Hide the entire tokenized line.** An empty market label resolves to an empty format; `applySlotFormat` suppresses the whole line instead of returning a bare number. Empty values retain the existing empty-content rule. CA/EU and unresolved markets hide tokenized registration lines; literal/nonlabel formats retain their prior semantics.
 - **D4 — Intent and rental period.** Intent uses the listing market's `listingWords.sale`/`rent`. GB rent is `TO LET`; sale remains `FOR SALE`. The listing's own `rentalPeriod` is authoritative. GB monthly rent uses ` pcm`; other supported combinations retain ` / {period}`. AE monthly rent is not forced to annual. T18b preserves the shared price verbatim for a currency mismatch, including its existing suffix.
-- **D5 — Compact formatting default, awaiting owner confirmation.** New GB/CA/AE/EU binds use locale price/area/room helpers; IN/US keep their exact prior output. T18b qualifies compact prices by the listing's own currency. No area conversion is performed: listing `sq ft` stays `sq ft`, and listing `sq m` displays as `m²`. Locale supplies grouping, not a replacement measurement unit. Shared `formatListingPrice`/`formatSpecifications` signatures and implementations are unchanged. This resolves the earlier AED/EUR compact versus GBP/CAD full-price inconsistency in the V3 binder only.
+- **D5 — Price style owner confirmed by D18 (2026-12-14).** D18 supersedes the provisional compact-price default for GB/CA/AE/EU: only AE is compact; GB/CA/EU use full prices with existing locale grouping and symbol metadata. IN/US retain exact prior output; T18b currency matching remains authoritative. Area/room rules are unchanged: no conversion, sq ft stays sq ft, and sq m displays as m². Shared formatListingPrice/formatSpecifications signatures and implementations are unchanged.
 - **D6 — No rebinding on open.** Saved artwork loads unchanged. A saved `RERA 12345` with literal format `RERA {}` remains exactly that on open, even with GB pending facts. Explicit Apply with licence 98765 returns `RERA 98765` for the literal format; a tokenized sibling returns `EPC 98765`. Load code is unchanged.
 - **D7 — Separate nonblocking advisories.** Pure `reviewV3Advisories(listing, market)` returns `{ code: 'missing-registration', message }[]`. It reads only market compliance defaults and the trimmed listing licence. The dialog derives advisories from `snapshot.pending` and renders its own list; advisories never enter export findings, approval checks, disabled state or the Assistant count. `Add in Listing panel` dispatches the existing `v3:open-listing` event and closes review. Warning styling uses existing variables. IN/AE `compliance.required` defaults remain **awaiting owner confirmation**. D10 is the sole approved exception to leaving `reviewV3Export` unchanged.
 - **D8 — Country-labelled licence field.** The label is `Registration / licence — {market label} · {idLabel}` when a label exists, otherwise `Registration / licence (optional)`. It follows pending listing country, not the fetched agent profile. TextField's separate Optional badge is retained only for labelled markets, avoiding duplicate optional wording for CA/EU. Help remains `Adding a number does not verify it.`; counters, editing and explicit save behavior are retained.
@@ -116,6 +116,7 @@ Recorded 2026-12-11 from the completed task log. This section records the implem
 - **D14 — Update only obsolete GB/CA binder pins.** The US-TPL-007 block pinned that the earlier story did not change formatting. T19b adds GB/CA-specific exact expectations for this story's deliberate change. IN/US table rows and original assertion statements remain byte-for-byte unchanged; shared formatter tests are untouched. GB is `£750K`, `£750K pcm`, `TO LET`; CA is `C$500K`, `C$500K / month`, `FOR RENT`. Both use `3 BED · 2 BATH · 1,500 sq ft` specs/facts and `1,500 sq ft` area.
 - **D15 — No impossible missing-period contract.** `rentalPeriod` is required, defaults to `month`, and validation accepts only month/week/year/day. Apply validates before binding. The requested no-period test was never added while its contract was unresolved, so no removal was necessary. Both real currency-mismatch tests remain. No shared formatter workaround for invalid no-period input was added.
 - **D16 — Exact form-order pin approved.** T25b changes only the last expected label string in the old agent-form order assertion from `Registration / licence` to `Registration / licence — India · RERA` for its default IN listing. It retains exact `toEqual` and every other expected value.
+- **D18 — Owner price-style decision, 2026-12-14 (T28).** Only UAE/AE uses compact prices, e.g. AED 2.4M. GB/CA/EU show full amounts with groupDigits and LOCALES currency symbol/position/spacing metadata; the current EU locale uses western comma grouping, so 450000 EUR is €450,000. GB is £750,000 (monthly rent £2,500 pcm), CA is C$500,000. T18b still requires the listing currency to match its market locale; mismatch keeps exactly formatListingPrice, including its suffix. IN/US remain byte-identical. Legacy listingBindings passes typed price text through and was never made compact, so no legacy production or spec edit was needed. Existing exact AE compact assertions remain. This supersedes D5 price-style default and the compact-price portions of earlier D14/T18b notes; rooms, area, intent and registration rules are unchanged.
 - **T18b — Listing currency is authoritative.** Compact market pricing applies only when `localeFromCurrencyToken(p.currency) === localeForMarket(market)`, using the existing locale mapping rather than a hard-coded currency table. Otherwise the binder keeps exactly `formatListingPrice(p)`. A GB/USD 750000 sale is `US$750,000`; a DE/GBP 750000 sale is `£750,000`. The same rule preserves mismatch rent suffixes. Currency matching is relevant to price; rooms/grouping still follow country and area retains its own unit.
 
 ### Runtime audit and final paths
@@ -159,14 +160,14 @@ Neither permitted API seed spec pinned registration formats, so neither was edit
 | Token format in CA/EU, or empty licence in any market | `''` (whole line hidden) |
 | IN tokenized colon format | `RERA: 12345` |
 | Literal `RERA {}` in GB, licence 12345 | `RERA 12345` |
-| GB sale 750000 GBP; 3 beds, no baths, 1200 sq ft | Price `£750K`; specs/facts `3 BED · 1,200 sq ft`; area `1,200 sq ft` |
+| GB sale 750000 GBP; 3 beds, no baths, 1200 sq ft | Price `£750,000`; specs/facts `3 BED · 1,200 sq ft`; area `1,200 sq ft` |
 | Same GB facts with 2 baths | `3 BED · 2 BATH · 1,200 sq ft` |
-| DE sale 450000 EUR; 3 beds, 110 sq m | Price `€450K`; specs/facts `3 BED · 110 m²`; area `110 m²` |
+| DE sale 450000 EUR; 3 beds, 110 sq m | Price `€450,000`; specs/facts `3 BED · 110 m²`; area `110 m²` |
 | DE listing with 1200 sq ft | `1,200 sq ft` (not m²) |
-| CA sale 750000 CAD / AE sale 2400000 AED | `C$750K` / `AED 2.4M` |
+| CA sale 750000 CAD / AE sale 2400000 AED | `C$750,000` / `AED 2.4M` |
 | IN sale 8500000 INR / US sale 500000 USD | `₹85 Lakh` / `US$500,000` |
 | IN/US specs, 3 beds, 2 baths, 1500 sq ft | `3 BEDS · 2 BATHS · 1500 sq ft` |
-| GB monthly rent 2500 GBP | Intent `TO LET`; price `£2.5K pcm` |
+| GB monthly rent 2500 GBP | Intent `TO LET`; price `£2,500 pcm` |
 | AE rent 120000 AED, yearly / monthly | `AED 120K / year` / `AED 120K / month` |
 | US weekly rent 500000 USD | `US$500,000 / week` |
 | Licence field AE / IN | `Registration / licence — UAE · DLD Permit` / `Registration / licence — India · RERA` |
@@ -229,9 +230,13 @@ Latest recorded per-suite results are B **66/0**, W **77/0**, R **29/0**, E **11
 
 ### Pending owner decisions and limitations
 
-- **Owner confirmation pending:** D5 compact-price default for GB/CA/AE/EU, with exact IN/US preservation and the T18b currency safeguard; existing IN/AE `compliance.required` defaults. Implementation uses the reviewed defaults; confirmation is not claimed.
+- **Owner confirmation pending:** existing IN/AE compliance.required defaults. Price style is owner-confirmed by D18: AE only compact; GB/CA/EU full; IN/US preserved, with the T18b currency safeguard.
 - **Gate 1 pending:** reviewer will run it on the combined epic branch after integrating parallel work. This session has not run `npm run check` or `npm run test:unit`; targeted Vitest does not establish TypeScript or full-suite coverage.
 - **Visual Gate 2 unclaimed:** no running-browser/mockup comparison in light/dark. DOM tests establish copy, behavior and navigation-event delivery, not rendered visual quality or full-editor integration.
 - One licence field remains. No jurisdiction-specific validity check or wrong-market-number detection is added; a populated number may still be inappropriate for the listing's country. Cross-market licence features remain out of scope.
 - No seed, staging validation, deployment, merge or DoD closeout was performed. The API data tests cover this worktree's existing templates; parallel US-TPL-006 appended templates need the reviewer's combined-branch verification. US-KIT-006 and parent tracking documents are untouched.
 - Linked node_modules initially caused runner/cache issues; subsequent targeted runs used `--no-cache`, without config changes. Existing Browserslist-age/Tailwind-content and Vite CJS warnings appeared as recorded in TASKS.md. No new skips, todos, only filters or weakened assertions were introduced.
+
+### T28 owner price-style follow-up (2026-12-14)
+
+D18 implemented in the V3 price branch only; no shared helper, legacy, units/specs or template data change. Exact GB/CA/EU price pins (including the D14 block) updated; all IN/US expectations and test counts/assertion operators unchanged. Existing AE 2400000 AED -> AED 2.4M assertion remains. Tests first W: 71 passed / 6 failed. After implementation, separate --no-cache runs from client: W 77/0, R 29/0, B 66/0. Gate 1 combined-branch rerun remains pending; these targeted runs do not establish a full gate pass. Visual Gate 2 remains unclaimed.
