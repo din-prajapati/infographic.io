@@ -27,6 +27,14 @@ function storyFixture() {
         thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
         'ps-hero': '/template-assets/in/luxury-portrait-alt.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/gb/luxury-portrait-alt.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/ae/luxury-portrait-alt.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
         'ps-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
@@ -62,8 +70,8 @@ describe('US-TPL-004 resolveTemplateForMarket', () => {
   it.each([
     ['IN', '/template-assets/in/luxury-portrait-alt.jpg'],
     ['EU', '/template-assets/eu/luxury-portrait-alt.jpg'],
-    ['GB', '/template-assets/eu/luxury-portrait-alt.jpg'],
-    ['AE', '/template-assets/us/ps-hero.jpg'],
+    ['GB', '/template-assets/gb/luxury-portrait-alt.jpg'],
+    ['AE', '/template-assets/ae/luxury-portrait-alt.jpg'],
     ['CA', '/template-assets/us/ps-hero.jpg'],
     ['US', '/template-assets/us/ps-hero.jpg'],
   ] as const)('TC-TPL-004-01 %s resolves thumbnail and ps-hero to %s', (market, src) => {

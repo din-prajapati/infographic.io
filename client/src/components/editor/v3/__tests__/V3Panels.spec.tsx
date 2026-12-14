@@ -341,9 +341,9 @@ describe('US-TPL-004 V3 Templates market from pending listing or time zone', () 
   it.each([
     ['IN', 'India', 'IN', '/template-assets/in/luxury-portrait-alt.jpg'],
     ['US', 'United States', 'US', '/template-assets/us/ps-hero.jpg'],
-    ['GB', 'United Kingdom', 'GB', '/template-assets/eu/luxury-portrait-alt.jpg'],
+    ['GB', 'United Kingdom', 'GB', '/template-assets/gb/luxury-portrait-alt.jpg'],
     ['CA', 'Canada', 'CA', '/template-assets/us/ps-hero.jpg'],
-    ['AE', 'UAE', 'AE', '/template-assets/us/ps-hero.jpg'],
+    ['AE', 'UAE', 'AE', '/template-assets/ae/luxury-portrait-alt.jpg'],
     ['EU', 'Europe', 'DE', '/template-assets/eu/luxury-portrait-alt.jpg'],
   ] as const)('AC7 market %s cards show code and full label %s in both template lists', async (market, label, country, thumbnail) => {
     stage(country, { selectedListingId: 'saved-listing' });

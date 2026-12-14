@@ -241,9 +241,9 @@ describe('US-TPL-004 Template Gallery country tags', () => {
   it.each([
     ['IN', 'India', '/template-assets/in/luxury-portrait-alt.jpg'],
     ['US', 'United States', '/template-assets/us/ps-hero.jpg'],
-    ['GB', 'United Kingdom', '/template-assets/eu/luxury-portrait-alt.jpg'],
+    ['GB', 'United Kingdom', '/template-assets/gb/luxury-portrait-alt.jpg'],
     ['CA', 'Canada', '/template-assets/us/ps-hero.jpg'],
-    ['AE', 'UAE', '/template-assets/us/ps-hero.jpg'],
+    ['AE', 'UAE', '/template-assets/ae/luxury-portrait-alt.jpg'],
     ['EU', 'Europe', '/template-assets/eu/luxury-portrait-alt.jpg'],
   ] as const)('AC7 every %s card shows exact code/full label %s and its resolved thumbnail', async (market, label, thumbnail) => {
     localStorage.setItem('buildographic.templateCountry.agent-a', market);

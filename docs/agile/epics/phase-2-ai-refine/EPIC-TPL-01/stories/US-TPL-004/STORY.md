@@ -111,6 +111,8 @@ Keep legacy TemplatesPanel.tsx untouched. Touch only listed files. Gates 1, 2, 4
 
 ## Implementation Notes
 
+- **R5 — UK/UAE photo sets (owner-approved 2026-12-14).** GB uses `gb`, AE uses `ae`; CA stays `us`, EU stays `eu`. All seven templates mirror IN slots/filenames, including thumbnail, into the approved GB/AE folders. Seed data uses the canonical shared PhotoSetId via a type-only import. The generic read-time resolver and its US/original fallbacks are unchanged. Exact seed/client pins, resolver outputs and every referenced GB/AE file are verified: API 614 passed (14 files), client 69 passed (2 files), all `--no-cache`. `npm run check` and `git diff --check` also passed. TASKS.md R5 records commands and evidence. No seeding, environment action or Git mutation.
+
 T48 is documentation only, as explicitly directed by the owner. No tests or gates were run in this task. Status, acceptance criteria, test-case status and Definition of Done remain unchanged; the reviewer closes the story. The evidence below distinguishes earlier task runs from reviewer-run Gate 1 and leaves milestone review items open.
 
 ### Reviewer decisions

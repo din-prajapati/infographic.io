@@ -22,7 +22,7 @@
  * Recovered verbatim from `216c3ef^:client/src/lib/premiumTemplates.ts`. The
  * only edits are structural, not content:
  *   - `import type { StarterCanvasTemplate }` (a client-side, type-only import)
- *     is inlined below, so this module has no imports at all and cannot be
+ *     is inlined below, so this module has no client imports and cannot be
  *     broken by a client refactor or deletion again.
  *   - The unused `PREMIUM_BY_ID` lookup and `getPremiumCanvasTemplateById()`
  *     helper are dropped — the seed script only ever consumed the array.
@@ -32,6 +32,8 @@
  *
  * The data carries real `/template-assets/` paths, which the seed validates before writing.
  */
+
+import type { PhotoSetId } from '../../../shared/locale';
 
 export type StarterTemplateCategory =
   | "project-launch"
@@ -48,9 +50,9 @@ export interface StarterCanvasTemplate {
   description: string;
   category: StarterTemplateCategory;
   image: string;
-  // Keep this seed module import-free; these literal keys match shared/locale.ts.
+  // Market keys match shared/locale.ts; photo-set IDs use its canonical type.
   markets?: Array<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>;
-  photoSets?: Partial<Record<'us' | 'in' | 'eu', Record<string, string>>>;
+  photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
   badge: string;
   premium?: boolean;
   platformTag?: string;
@@ -262,6 +264,14 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
         'ps-hero': '/template-assets/in/luxury-portrait-alt.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/gb/luxury-portrait-alt.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/ae/luxury-portrait-alt.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
         'ps-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
@@ -317,6 +327,14 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         thumbnail: '/template-assets/in/warm-daytime-square.jpg',
         'sq-hero': '/template-assets/in/warm-daytime-square.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/gb/warm-daytime-square.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/ae/warm-daytime-square.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
         'sq-hero': '/template-assets/eu/warm-daytime-square.jpg',
@@ -369,6 +387,14 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
       in: {
         thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
         'oh-hero': '/template-assets/in/twilight-cover-landscape.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/gb/twilight-cover-landscape.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/ae/twilight-cover-landscape.jpg',
       },
       eu: {
         thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
@@ -440,6 +466,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     photoSets: {
       us: { thumbnail: '/template-assets/us/professional-market-square.jpg' },
       in: { thumbnail: '/template-assets/in/professional-market-square.jpg' },
+      gb: { thumbnail: '/template-assets/gb/professional-market-square.jpg' },
+      ae: { thumbnail: '/template-assets/ae/professional-market-square.jpg' },
       eu: { thumbnail: '/template-assets/eu/professional-market-square.jpg' },
     },
     badge: "3:1",
@@ -485,6 +513,16 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
         'ml-hero': '/template-assets/in/twilight-cover-landscape.jpg',
         'ml-gallery': '/template-assets/in/bright-living-room.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/gb/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/gb/bright-living-room.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/ae/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/ae/bright-living-room.jpg',
       },
       eu: {
         thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
@@ -544,6 +582,14 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         thumbnail: '/template-assets/in/warm-daytime-square.jpg',
         'wp-hero': '/template-assets/in/warm-daytime-square.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/gb/warm-daytime-square.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/ae/warm-daytime-square.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
         'wp-hero': '/template-assets/eu/warm-daytime-square.jpg',
@@ -595,6 +641,14 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
       in: {
         thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
         'ws-hero': '/template-assets/in/luxury-portrait-alt.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/gb/luxury-portrait-alt.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/ae/luxury-portrait-alt.jpg',
       },
       eu: {
         thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',

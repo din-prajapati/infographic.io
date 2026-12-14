@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
@@ -229,7 +229,7 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
   // Exact objects pin every source and exclude shared agent/logo keys from each
   // set. Existing US-TPL-001 assertions above also pin the current image slots
   // and thumbnails independently of this new metadata.
-  it('AC1 Premium Listing — Story has exactly the three thumbnail/ps-hero sets', () => {
+  it('AC1 Premium Listing — Story has exactly the five thumbnail/ps-hero sets', () => {
     expect(templateNamed('Premium Listing — Story').photoSets).toEqual({
       us: {
         thumbnail: '/template-assets/us/ps-hero.jpg',
@@ -239,6 +239,14 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
         thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
         'ps-hero': '/template-assets/in/luxury-portrait-alt.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/gb/luxury-portrait-alt.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/ae/luxury-portrait-alt.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
         'ps-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
@@ -246,7 +254,7 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
     });
   });
 
-  it('AC1 Luxury Home Showcase has exactly the three thumbnail/sq-hero sets', () => {
+  it('AC1 Luxury Home Showcase has exactly the five thumbnail/sq-hero sets', () => {
     expect(templateNamed('Luxury Home Showcase').photoSets).toEqual({
       us: {
         thumbnail: '/template-assets/us/sq-hero.jpg',
@@ -256,6 +264,14 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
         thumbnail: '/template-assets/in/warm-daytime-square.jpg',
         'sq-hero': '/template-assets/in/warm-daytime-square.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/gb/warm-daytime-square.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/ae/warm-daytime-square.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
         'sq-hero': '/template-assets/eu/warm-daytime-square.jpg',
@@ -263,7 +279,7 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
     });
   });
 
-  it('AC1 Open House Flyer — Print Ready has exactly the three thumbnail/oh-hero sets', () => {
+  it('AC1 Open House Flyer — Print Ready has exactly the five thumbnail/oh-hero sets', () => {
     expect(templateNamed('Open House Flyer — Print Ready').photoSets).toEqual({
       us: {
         thumbnail: '/template-assets/us/oh-hero.jpg',
@@ -273,6 +289,14 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
         thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
         'oh-hero': '/template-assets/in/twilight-cover-landscape.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/gb/twilight-cover-landscape.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/ae/twilight-cover-landscape.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
         'oh-hero': '/template-assets/eu/twilight-cover-landscape.jpg',
@@ -280,7 +304,7 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
     });
   });
 
-  it('AC1 MLS Listing Sheet pins all three hero/gallery sets including the shared US gallery path', () => {
+  it('AC1 MLS Listing Sheet pins all five hero/gallery sets including the shared US gallery path', () => {
     expect(templateNamed('MLS Listing Sheet').photoSets).toEqual({
       us: {
         thumbnail: '/template-assets/us/ml-hero.jpg',
@@ -291,6 +315,16 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
         thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
         'ml-hero': '/template-assets/in/twilight-cover-landscape.jpg',
         'ml-gallery': '/template-assets/in/bright-living-room.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/gb/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/gb/bright-living-room.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/ae/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/ae/bright-living-room.jpg',
       },
       eu: {
         thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
@@ -304,6 +338,8 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
     expect(templateNamed('Market Report — Email Header').photoSets).toEqual({
       us: { thumbnail: '/template-assets/us/professional-market-square.jpg' },
       in: { thumbnail: '/template-assets/in/professional-market-square.jpg' },
+      gb: { thumbnail: '/template-assets/gb/professional-market-square.jpg' },
+      ae: { thumbnail: '/template-assets/ae/professional-market-square.jpg' },
       eu: { thumbnail: '/template-assets/eu/professional-market-square.jpg' },
     });
   });
@@ -320,7 +356,7 @@ describe('US-TPL-006 exact shipped WhatsApp photo sets', () => {
     return template!;
   };
 
-  it('AC3 Post has exactly the three thumbnail/wp-hero sets', () => {
+  it('AC3 Post has exactly the five thumbnail/wp-hero sets', () => {
     expect(templateNamed('WhatsApp Listing Post').photoSets).toEqual({
       us: {
         thumbnail: '/template-assets/us/warm-daytime-square.jpg',
@@ -330,6 +366,14 @@ describe('US-TPL-006 exact shipped WhatsApp photo sets', () => {
         thumbnail: '/template-assets/in/warm-daytime-square.jpg',
         'wp-hero': '/template-assets/in/warm-daytime-square.jpg',
       },
+      gb: {
+        thumbnail: '/template-assets/gb/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/gb/warm-daytime-square.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/ae/warm-daytime-square.jpg',
+      },
       eu: {
         thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
         'wp-hero': '/template-assets/eu/warm-daytime-square.jpg',
@@ -337,7 +381,7 @@ describe('US-TPL-006 exact shipped WhatsApp photo sets', () => {
     });
   });
 
-  it('AC3 Status has exactly the three thumbnail/ws-hero sets', () => {
+  it('AC3 Status has exactly the five thumbnail/ws-hero sets', () => {
     expect(templateNamed('WhatsApp Listing Status').photoSets).toEqual({
       us: {
         thumbnail: '/template-assets/us/ps-hero.jpg',
@@ -346,6 +390,14 @@ describe('US-TPL-006 exact shipped WhatsApp photo sets', () => {
       in: {
         thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
         'ws-hero': '/template-assets/in/luxury-portrait-alt.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/gb/luxury-portrait-alt.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/ae/luxury-portrait-alt.jpg',
       },
       eu: {
         thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
@@ -377,7 +429,7 @@ describe('US-TPL-006 exact shipped WhatsApp photo sets', () => {
   });
 });
 
-describe.each(['us', 'in', 'eu'] as const)('US-TPL-004 validator photoSets.%s', (set) => {
+describe.each(['us', 'in', 'eu', 'gb', 'ae'] as const)('US-TPL-004 validator photoSets.%s', (set) => {
   let assetRoot: string;
 
   beforeEach(() => {
@@ -493,5 +545,36 @@ describe('US-TPL-004 seed metadata wiring (static AST, seed never imported or ex
     // precede it in main's first two statements. This is static evidence only.
     expect(guard && ts.isIfStatement(guard) ? guard.thenStatement.getText(source) : '')
       .toMatch(/^\{\s*for\s*\(const problem of imageProblems\)\s*\{\s*console\.error\([\s\S]*?\);\s*\}\s*process\.exit\(1\);\s*\}$/);
+  });
+});
+
+// Contract: the shipped story resolves both its thumbnail and ps-hero to the
+// exact owner-approved regional file; every declared regional slot is on disk.
+describe('US-TPL-004 R5 owner-approved regional photos', () => {
+  it.each([
+    ['GB', 'gb', '/template-assets/gb/luxury-portrait-alt.jpg'],
+    ['AE', 'ae', '/template-assets/ae/luxury-portrait-alt.jpg'],
+  ] as const)('%s resolves the shipped story and all %s references exist', (market, set, src) => {
+    const template = PREMIUM_CANVAS_TEMPLATES[0];
+    const result = resolveTemplateForMarket({ ...template, thumbnail: template.image }, market);
+    expect(result.thumbnail).toBe(src);
+    expect(result.canvasData.elements.find((element) => element.id === 'ps-hero')?.src).toBe(src);
+    for (const shipped of PREMIUM_CANVAS_TEMPLATES) {
+      for (const source of Object.values(shipped.photoSets![set]!)) {
+        expect(statSync(path.resolve(__dirname, '../../../client/public', source.slice(1))).isFile(), source).toBe(true);
+      }
+    }
+  });
+
+  it.each(['GB', 'AE'] as const)('%s without its set falls back to US, then the original source', (market) => {
+    const template = PREMIUM_CANVAS_TEMPLATES[0];
+    const projected = { ...template, thumbnail: template.image, photoSets: { us: template.photoSets!.us } };
+    const us = resolveTemplateForMarket(projected, market);
+    expect(us.thumbnail).toBe('/template-assets/us/ps-hero.jpg');
+    expect(us.canvasData.elements.find((element) => element.id === 'ps-hero')?.src).toBe('/template-assets/us/ps-hero.jpg');
+    const original = resolveTemplateForMarket({ ...projected, thumbnail: '/original.jpg', photoSets: {},
+      canvasData: { ...projected.canvasData, elements: [{ id: 'ps-hero', type: 'image', src: '/original-hero.jpg' }] } }, market);
+    expect(original.thumbnail).toBe('/original.jpg');
+    expect(original.canvasData.elements[0].src).toBe('/original-hero.jpg');
   });
 });
