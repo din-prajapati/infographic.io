@@ -14,7 +14,7 @@ updated: 2026-12-07
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 **40/42 stories Done** (recounted from the story cards 2026-12-07). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); US-EDIT-051 moved out (D8 → BL-66). On staging; production promotion pending (BL-57).
+> **Status:** 🟡 **40/44 stories Done** (recounted from the story cards 2026-12-07). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66). On staging; production promotion pending (BL-57).
 
 > **Owner:** Dinesh
 
@@ -56,6 +56,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | [M-EDIT-10-extraction-review](milestones/M-EDIT-10-extraction-review.md) | Edit Elements review — confirm links before a poster becomes editable | 🔲 |
 | [M-EDIT-11-v3-editor-slice](milestones/M-EDIT-11-v3-editor-slice.md) | Opt-in fresh V3 shell: open → edit → save → reload → PNG export | ✅ Done (PR #91) |
 | [M-EDIT-12-assistant-quick-edit-v2](milestones/M-EDIT-12-assistant-quick-edit-v2.md) | Design \| ✦ AI toolbar, canvas preview, ✦ Ask with Assistant handoff, message storage (ADR-005) | ✅ Done (PR #114, 2026-12-05) |
+| [M-EDIT-13-generate-background](milestones/M-EDIT-13-generate-background.md) | Generate a background: server backdrop path, 5-credit charge, three text-free backdrops in the Assistant (BL-66) | 🔲 Planned 2026-12-14 |
 
 ---
 
@@ -94,7 +95,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | 29 | [US-EDIT-048](stories/US-EDIT-048/STORY.md) | Make a version: Open house, Sold, Price improved | M-EDIT-08 | M | ✅ Done (PR #103 → #110) |
 | 30 | [US-EDIT-049](stories/US-EDIT-049/STORY.md) | Quick edit: Fit text to its box (no AI) | M-EDIT-08 | S | ✅ Done (PR #104 → #110) |
 | 31 | [US-EDIT-050](stories/US-EDIT-050/STORY.md) | Quick edit for photos: re-centre, brighten, warmer tone | M-EDIT-08 | M | ✅ Done (PR #105 → #110) |
-| 32 | [US-EDIT-051](stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M-EDIT-08 | M | ⏭️ Moved out (D8 → BL-66) |
+| 32 | [US-EDIT-051](stories/US-EDIT-051/STORY.md) | Generate a background: three text-free backdrops, text untouched | M-EDIT-13 | M | 🔲 Re-scoped into M-EDIT-13 (2026-12-14) |
 | 33 | [US-EDIT-052](stories/US-EDIT-052/STORY.md) | Curated listing templates show Sale/rent and listing status (BL-58) | M-EDIT-08 | S | ✅ Done (PR #96 → #110) |
 | 34 | [US-EDIT-053](stories/US-EDIT-053/STORY.md) | Template badge polish: room for long statuses, readable contrast, no doubled "Open house" | M-EDIT-08 | S | ✅ Done (PR #97 → #110) |
 | 35 | [US-EDIT-054](stories/US-EDIT-054/STORY.md) | Storage: message rows, conversation surfaces, runs history API (ADR-005) | M-EDIT-12 | M | ✅ Done (PR #114) |
@@ -105,6 +106,8 @@ facts, generate a background without touching the text, and is stopped at Export
 | 40 | [US-EDIT-059](stories/US-EDIT-059/STORY.md) | ✦ Ask on an element: marker, thread, refine, Keep / Discard, Run N asks | M-EDIT-12 | M | ✅ Done (PR #114) |
 | 41 | [US-EDIT-060](stories/US-EDIT-060/STORY.md) | Ask → Assistant handoff, "Continued in Assistant" marker | M-EDIT-12 | S | ✅ Done (PR #114) |
 | 42 | [US-EDIT-061](stories/US-EDIT-061/STORY.md) | Ask follow-ups: Ask in ⋯ More, Bolder in the panel, discarded-Ask cleanup, ADR-005 accepted | M-EDIT-12 | S | ✅ Done (PR #114) |
+| 43 | [US-EDIT-062](stories/US-EDIT-062/STORY.md) | Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status | M-EDIT-13 | M | 🔲 |
+| 44 | [US-EDIT-063](stories/US-EDIT-063/STORY.md) | Backdrop pricing and charge: 5 credits, charged on success, once per request | M-EDIT-13 | S | 🔲 |
 
 ---
 

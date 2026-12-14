@@ -1,75 +1,108 @@
 ---
 title: Story Card — US-EDIT-051
 type: story
-tags: [orion, story, phase-1.5, ai-assistant, generation, quota]
-updated: 2026-12-01
+tags: [orion, story, phase-1.5, ai-assistant, generation, credits]
+updated: 2026-12-14
 ---
 
 # Story Card — US-EDIT-051 — Generate a background: three text-free backdrops, text untouched
 
-> **Status:** ⏭️ Moved out of M-EDIT-08 (D8, owner 2026-12-02) — re-plan as BL-66; client work kept on branch `feat/edit/us-edit-051-generate-background`
+> **Status:** 🔲 Not Started — re-scoped into [M-EDIT-13](../../milestones/M-EDIT-13-generate-background.md) on 2026-12-14 (was moved out of M-EDIT-08 by D8 on 2026-12-02 → BL-66)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
-> **Milestone:** [M-EDIT-08-ai-assistant](../../milestones/M-EDIT-08-ai-assistant.md) · [Runbook](../../milestones/M-EDIT-08-RUNBOOK.md)
+> **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** M
-> **Depends on:** US-EDIT-045, US-EDIT-023, US-EDIT-046, US-EDIT-008
-> **Author / reviewer:** Claude Opus (spends quota, ADR-004) / Codex
-> **Created:** 2026-12-01 | **Closed:** —
-> **Source:** [Spec 2026-11-15 §4 calls 13–14](../../../../../../research/2026-11-15-LOVART-AI-ASSISTANT-SPEC.md) · mockup v4 scene 4 · original US-EDIT-023 AC4 (background never changes linked text) · decision D2
+> **Depends on:** US-EDIT-062 (server backdrop path), US-EDIT-063 (5-credit charge and `creditsCharged`) · already merged: US-EDIT-045, 023, 046, 008, 058
+> **Author / reviewer:** Claude Opus (spends credits, ADR-004) / Codex
+> **Created:** 2026-12-01 | **Re-scoped:** 2026-12-14 | **Closed:** —
+> **Source:** [Spec 2026-11-15 §4 calls 13–14](../../../../../../research/2026-11-15-LOVART-AI-ASSISTANT-SPEC.md) · mockup v4 scene 4 · original US-EDIT-023 AC4 (background never changes linked text) · BL-66 · `shared/credits.ts`
+
+---
+
+## What changed in the re-scope (2026-12-14)
+
+| Before (M-EDIT-08) | Now (M-EDIT-13) |
+|---|---|
+| 1 credit from the monthly design quota | **5 credits** (`background-image`), charged on success by the server (US-EDIT-063) |
+| Client sent the listing photo URL; the endpoint rejected URLs | Client sends `backdrop: { propertyId, mood, requestId }`; the server finds and stages the photo (US-EDIT-062) |
+| No idempotency, so the client never retried a paid start | Every press gets one `requestId`; a retry of the same press reuses it and is never charged twice |
+| Progress from the socket only | Progress from `GET /:id/status` (`step`, `stepLabel`, `progress`) |
+| Mood dropped during extraction | `mood` reaches the text-free prompt |
+
+The client work and Codex round-1 fixes live on `feat/edit/us-edit-051-generate-background` (`503e413`, `b01d8d8`,
+`5dcd476`, `01a6f1b`, `fd73a6a`). That branch shares no history with `main`: re-apply or cherry-pick, never merge it.
 
 ---
 
 ## Story
 
 *As* an agent who likes their layout but wants a fresher look or a festival mood
-*I want* the Assistant to generate new backdrops that match my photo
+*I want* the Assistant to generate new backdrops that match my listing photo
 *So that* the poster looks new while every fact and word stays exactly as it was
 
 ---
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** **Generate a background** (pill, 1 credit) or a routed message ("a Diwali backdrop") runs `generate-background`: the server builds a text-free backdrop prompt from the listing's main photo mood and the user's words, and the client starts the **existing** generation (`POST /infographics/generations` with the photo reference, so composition is `background`) and follows the existing status/variations endpoints. Steps stream as they happen.
-- [ ] **AC2 [happy-path]:** Up to three backdrops preview through `ResultCard` (named, e.g. "Warm dusk", "Diya glow"). Each candidate changes only the background layer; the card lists "Changed: Backdrop" and "Not touched: photo, wording, facts". Keep = one undo step.
-- [ ] **AC3 [contract]:** Every text element (linked and free) is byte-identical before and after Keep (TC-03), and contrast is kept by the existing text colours or a scrim layer the candidate adds below the text.
-- [ ] **AC4 [cost]:** The charge is the existing generation charge (one generation from the monthly quota, D2), counted by the server once per request; network retries reuse the request's idempotency key and never start a second generation. The card shows "1 credit used · N left" (US-EDIT-008).
-- [ ] **AC5 [error-path]:** Quota exhausted → the server's 402/403 becomes "0 left this month · See plans", with no preview and no fabricated result. Generation failure → "The backdrops didn't finish. Your design is unchanged." Do not promise a refund (UX spec §7).
-- [ ] **AC6 [edge-case]:** No usable listing photo URL → the request runs without a photo reference only if the prompt can stay text-free; otherwise the result asks for a photo. A `data:` photo is never sent.
+- [ ] **AC1 [happy-path]:** The **Generate a background** pill (shows "5 credits") or a routed message such as
+  "a Diwali backdrop" runs `generate-background`. The server action turns the user's words into a short `mood`
+  (≤200 chars, no listing facts) and returns it; the client starts `POST /infographics/generations` with
+  `backdrop: { propertyId, mood, requestId }` and follows `GET /:id/status` (showing `stepLabel` as each step arrives)
+  and `GET /:id/variations`. `GENERATE_BACKGROUND_ENABLED` is removed and the pill shows on the panel home.
+- [ ] **AC2 [happy-path]:** Up to three backdrops preview through `ResultCard`, each with a name (e.g. "Warm dusk",
+  "Diya glow"). Each candidate changes only the background layer; the card lists "Changed: Backdrop" and
+  "Not touched: photo, wording, facts". Keep goes through `v3AssistantApply` as one undo step.
+- [ ] **AC3 [contract]:** Every text element (linked and free) is byte-identical before and after Keep (TC-03). Contrast
+  is kept by the existing text colours or by a scrim layer the candidate adds directly below the lowest text element.
+- [ ] **AC4 [cost]:** Before anything starts, the paid confirm (US-EDIT-058) shows **5 credits** from
+  `CREDIT_COSTS['background-image']`. One press = one `requestId`; a network retry of that press reuses it, and
+  remounting the panel never starts a new run. After the backdrops arrive the card shows
+  "5 credits used · N left", with `creditsCharged` from the variations response and N from the usage quota endpoint.
+- [ ] **AC5 [error-path]:** 402 `out_of_credits` → "Not enough credits · See plans", with no preview and no fabricated
+  result. A failed run → "The backdrops didn't finish. Your design is unchanged. No credits were used." (true by
+  US-EDIT-063 AC2).
+- [ ] **AC6 [edge-case]:** A design with no saved Property (no `propertyId`) → the card asks the user to save the listing
+  first and starts nothing. A Property with no usable photo still runs text-free (US-EDIT-062 AC2); the card says the
+  backdrop was made without a photo. No URL or `data:` image is ever sent from the browser.
 
 ---
 
 ## Out of Scope
 
-- New pricing or a credits ledger; refunds or retries for free
-- Background removal / upscale (Wave 3)
-- Full AI posters with baked-in text (the old "Create design" path)
-- Changing the generation pipeline, its prompt builder or Ideogram settings beyond passing parameters it already accepts
+- Server changes to the generation start, pricing or charging (US-EDIT-062, US-EDIT-063)
+- Paid photo actions: remove background, upscale, day-to-dusk, sky (M-EDIT-14)
+- Full AI posters with baked-in text (the "AI design" path)
+- More than three backdrops, HD backdrops, or picking which listing photo to use
+- BL-71 Assistant edge cases
 
 ---
 
 ## Engineering / PR
 
-- **Branch:** `feat/edit/us-edit-051-generate-background` · **PR:** #_____
-- **Primary files touched:** [TASKS.md](./TASKS.md)
+- **Branch:** `feat/edit/us-edit-051-generate-background-v2` (off `feat/edit/m-13-generate-background`; the old branch is reference only) · **PR:** #_____
+- **Primary files touched:** see [TASKS.md](./TASKS.md)
 
 ---
 
 ## AI Implementation Prompt
 
 ```
-Story: US-EDIT-051 — Generate a background (existing generation pipeline, existing quota, text untouched)
+Story: US-EDIT-051 — Generate a background in the Assistant (M-EDIT-13). Requires US-EDIT-062 and US-EDIT-063
+merged into feat/edit/m-13-generate-background.
 Read STORY.md then TASKS.md in docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-051/.
-VERIFIED CONTEXT (2026-12-01):
-- Start: POST /infographics/generations (generations.controller.ts:40, JWT + EmailVerifiedGuard, quota enforced in
-  generationsService.generateFromChat). DTO: generate-from-chat.dto.ts — prompt, photoReference (line 120),
-  orientation, model, style. resolveAiComposition(photoReference) → 'background' when a photo URL is given
-  (api/src/modules/ai-generation/types/ai-composition.types.ts).
-- Follow: GET /:id/status and /:id/variations — client calls exist in client/src/lib/api.ts:406-416.
-- Placement precedent: loadAiVariationToCanvas with composition 'background' retains template elements
-  (US-EDIT-011 / BL-27). Do not call it directly for preview — build a candidate that swaps only the
-  background layer, then Keep via v3AssistantApply (US-EDIT-046).
-- ImageElement.aiSourceUrl carries the provider URL; src may be a large data: URL (never send it).
-Rules: touch only mapped files; tests first; gates; /security-review not required (no auth change);
-report ≤10 lines. If the generation endpoint cannot be reached with these parameters, STOP and ask.
+VERIFIED CONTEXT (2026-12-14, main @ 50700e8):
+- Stubs to replace: api/src/modules/assistant/actions/generate-background.action.ts (yields 'unavailable') and
+  client/src/components/editor/v3/assistant/resolvers/background.ts (unavailableResult()).
+- Flag to remove: GENERATE_BACKGROUND_ENABLED = false in client/.../assistant/assistantFeatures.ts; the pill is
+  rendered twice in V3AssistantPanel.tsx (~1057, ~1072). Routing regex already maps "background|backdrop" in
+  assistantCost.ts; action args schema in shared/assistant.ts ({prompt?, instruction?}); cost already wired to
+  CREDIT_COSTS['background-image'].
+- Server contract (from US-EDIT-062/063): POST /infographics/generations with backdrop {propertyId, mood?, requestId};
+  status returns step/stepLabel/progress; variations returns creditsCharged; 402 out_of_credits.
+- Old client work to re-apply: git show 503e413 b01d8d8 5dcd476 01a6f1b fd73a6a (branch
+  feat/edit/us-edit-051-generate-background). Drop its "never auto-retry" workaround in favour of requestId reuse.
+- Placement: build a candidate that swaps only the background layer; Keep via v3AssistantApply (US-EDIT-046).
+Rules: touch only mapped files; tests first; gates; one real paid run (TC-07) only with owner approval;
+report ≤10 lines. If the server contract differs from the above, STOP and ask.
 ```
 
 ---
@@ -78,21 +111,22 @@ report ≤10 lines. If the generation endpoint cannot be reached with these para
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-051-01 | Unit | P0 | Action builds a text-free prompt; listing price/contact strings are not in the prompt | 🔲 | |
-| TC-EDIT-051-02 | Unit | P0 | Resolver passes `photoReference` (https) and never a data: URL | 🔲 | |
-| TC-EDIT-051-03 | Unit | P0 | Candidate vs committed: all text elements deep-equal; only the background layer differs | 🔲 | |
-| TC-EDIT-051-04 | E2E | P0 | Pill → 3 backdrops (mocked generation) → Keep → Undo | 🔲 | |
-| TC-EDIT-051-05 | E2E | P1 | Quota error → See plans message, no preview | 🔲 | |
-| TC-EDIT-051-06 | Unit | P1 | Retry of the same request id does not start a second generation | 🔲 | |
-| TC-EDIT-051-07 | Manual | P1 | One real paid generation on local dev (owner approves the spend) | 🔲 | |
+| TC-EDIT-051-01 | Unit | P0 | Action returns a `mood` with no listing price/contact strings; never a photo URL | 🔲 | |
+| TC-EDIT-051-02 | Unit | P0 | Resolver sends `backdrop {propertyId, mood, requestId}`; no `photoReference`, URL or `data:` | 🔲 | |
+| TC-EDIT-051-03 | Unit | P0 | Candidate vs committed: all text elements deep-equal; only the background layer (and optional scrim) differs | 🔲 | |
+| TC-EDIT-051-04 | E2E | P0 | Pill → confirm 5 credits → 3 backdrops (mocked) → Keep → Undo | 🔲 | |
+| TC-EDIT-051-05 | E2E | P1 | 402 → "See plans", no preview | 🔲 | |
+| TC-EDIT-051-06 | Unit | P1 | Retry of the same press reuses `requestId`; remount starts nothing | 🔲 | |
+| TC-EDIT-051-07 | Manual | P1 | One real paid backdrop run on local dev; balance drops by 5 (owner approves the spend) | 🔲 | |
+| TC-EDIT-051-08 | Unit | P1 | No saved Property → "save the listing first", no request | 🔲 | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs ✅ · Gate 1 + editor E2E · TC-07 done with owner approval
-- [ ] Reviewed by Codex; squash-merged into the milestone branch
+- [ ] All ACs ✅ · Gate 1 + Assistant e2e · TC-07 done with owner approval
+- [ ] Reviewed by Codex; squash-merged into `feat/edit/m-13-generate-background`
 
 ---
 
-*Story hardened: 2026-12-01*
+*Story hardened: 2026-12-01 · re-scoped for M-EDIT-13: 2026-12-14*
