@@ -19,6 +19,7 @@ import {
   localeFromCurrencyToken,
   localeFromTimezone,
   groupDigitsIndian,
+  groupDigits,
   formatPriceForLocale,
   formatAreaForLocale,
   formatRoomsForLocale,
@@ -303,15 +304,15 @@ describe('US-TPL-002 — AC4 unknown and empty passthrough (TC-TPL-002-04)', () 
 });
 
 describe('US-TPL-002 — AC1 locale conventions', () => {
-  // Contract: each exact LOCALES entry supplies its symbol, spacing, western
+  // Contract: each exact LOCALES entry supplies its symbol, spacing, digit
   // grouping, K/M thresholds and area unit; public formatters supply room text.
   it.each([
-    ['en-GB', '£', false, 'SQ FT'],
-    ['en-CA', 'C$', false, 'SQ FT'],
-    ['en-AE', 'AED', true, 'SQ FT'],
-    ['en-EU', '€', false, 'm²'],
+    ['en-GB', '£', false, 'SQ FT', 'western'],
+    ['en-CA', 'C$', false, 'SQ FT', 'western'],
+    ['en-AE', 'AED', true, 'SQ FT', 'western'],
+    ['en-EU', '€', false, 'm²', 'european'],
   ] as const)('%s has the specified symbol, spacing, grouping, thresholds and area unit',
-    (id, currencySymbol, symbolSpace, areaUnit) => {
+    (id, currencySymbol, symbolSpace, areaUnit, digitGrouping) => {
       expect(LOCALES[id]).toEqual({
         currencySymbol,
         symbolPosition: 'before',
@@ -320,7 +321,7 @@ describe('US-TPL-002 — AC1 locale conventions', () => {
           { threshold: 1_000_000, suffix: 'M' },
           { threshold: 1_000, suffix: 'K' },
         ],
-        digitGrouping: 'western',
+        digitGrouping,
         areaUnit,
         formatRooms: expect.any(Function),
       });
@@ -626,4 +627,46 @@ describe('locale/billing separation — AC8', () => {
         vi.unstubAllGlobals();
       }
     });
+});
+
+// Contract: European full numbers use dot thousands/comma decimals, independent
+// of host ICU; other locale grouping and compact EU prices retain exact output.
+describe('US-TPL-005 T29 European grouping', () => {
+  it.each([
+    [450000, '450.000'],
+    [1234567, '1.234.567'],
+    [999, '999'],
+    [1234.5, '1.234,5'],
+    [-1234.5, '-1.234,5'],
+    [0, '0'],
+  ] as const)('groups %s as %s without locale APIs', (value, expected) => {
+    const locale = vi.spyOn(Number.prototype, 'toLocaleString').mockImplementation(() => {
+      throw new Error('European grouping must not depend on ICU');
+    });
+    try {
+      expect(groupDigits(value, 'european')).toBe(expected);
+    } finally {
+      locale.mockRestore();
+    }
+  });
+
+  it('pins every locale grouping policy exactly', () => {
+    expect(Object.fromEntries(Object.entries(LOCALES).map(([id, locale]) => [id, locale.digitGrouping])))
+      .toEqual({ 'en-US': 'western', 'en-IN': 'indian', 'en-GB': 'western',
+        'en-CA': 'western', 'en-AE': 'western', 'en-EU': 'european' });
+  });
+
+  it.each([
+    ['en-US', '1,234,567.5'], ['en-IN', '12,34,567.5'],
+    ['en-GB', '1,234,567.5'], ['en-CA', '1,234,567.5'], ['en-AE', '1,234,567.5'],
+  ] as const)('%s keeps its exact non-European grouped output', (id, expected) => {
+    expect(groupDigits(1234567.5, LOCALES[id].digitGrouping)).toBe(expected);
+  });
+
+  it('formats EU grouped areas, small decimal prices and unchanged compact prices', () => {
+    expect(formatAreaForLocale(1200, 'en-EU')).toBe('1.200 m²');
+    expect(formatAreaForLocale(1234.5, 'en-EU')).toBe('1.234,5 m²');
+    expect(formatPriceForLocale(999.5, 'en-EU')).toBe('€999,5');
+    expect(formatPriceForLocale(450000, 'en-EU')).toBe('€450K');
+  });
 });

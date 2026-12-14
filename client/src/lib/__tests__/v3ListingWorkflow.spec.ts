@@ -360,7 +360,7 @@ describe('US-TPL-005 T6 — exact market price, specifications and area', () => 
 
   it.each([
     ['GB', 'GBP', '750000', '£750,000'],
-    ['DE', 'EUR', '450000', '€450,000'],
+    ['DE', 'EUR', '450000', '€450.000'],
     ['CA', 'CAD', '750000', 'C$750,000'],
     ['AE', 'AED', '2400000', 'AED 2.4M'],
     ['IN', 'INR', '8500000', '₹85 Lakh'],
@@ -379,7 +379,7 @@ describe('US-TPL-005 T6 — exact market price, specifications and area', () => 
     ['GB', '3', '', '1200', 'sq ft', '3 BED · 1,200 sq ft', '1,200 sq ft'],
     ['GB', '3', '2', '1200', 'sq ft', '3 BED · 2 BATH · 1,200 sq ft', '1,200 sq ft'],
     ['DE', '3', '', '110', 'sq m', '3 BED · 110 m²', '110 m²'],
-    ['DE', '3', '', '1200', 'sq ft', '3 BED · 1,200 sq ft', '1,200 sq ft'],
+    ['DE', '3', '', '1200', 'sq ft', '3 BED · 1.200 sq ft', '1.200 sq ft'],
     ['CA', '3', '2', '1200', 'sq ft', '3 BED · 2 BATH · 1,200 sq ft', '1,200 sq ft'],
     ['AE', '3', '2', '1200', 'sq ft', '3 BED · 2 BATH · 1,200 sq ft', '1,200 sq ft'],
     ['IN', '3', '2', '1500', 'sq ft', '3 BEDS · 2 BATHS · 1500 sq ft', '1500 sq ft'],
@@ -412,7 +412,7 @@ describe('US-TPL-005 T6 — exact market price, specifications and area', () => 
 
   it.each([
     ['GB', '3', '2', '', 'sq ft', '3 BED · 2 BATH', ''],
-    ['DE', '', '', '1200', 'sq m', '1,200 m²', '1,200 m²'],
+    ['DE', '', '', '1200', 'sq m', '1.200 m²', '1.200 m²'],
     ['CA', '', '2', '1200', 'sq ft', '2 BATH · 1,200 sq ft', '1,200 sq ft'],
   ] as const)(
     'TC-TPL-005-T6-04 [P1] %s partial beds %s baths %s area %s %s binds only the supplied facts',
