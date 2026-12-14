@@ -116,6 +116,8 @@ export interface Abbreviation {
   suffix: string;
 }
 
+export type DigitGrouping = 'western' | 'indian' | 'european';
+
 export interface LocaleConventions {
   currencySymbol: string;
   symbolPosition: 'before' | 'after';
@@ -123,7 +125,7 @@ export interface LocaleConventions {
   symbolSpace: boolean;
   /** Largest threshold first — the first match wins. */
   abbreviations: Abbreviation[];
-  digitGrouping: 'western' | 'indian';
+  digitGrouping: DigitGrouping;
   areaUnit: string;
   /** Rendered room description, e.g. "3 BHK | 2 BATH". */
   formatRooms: (beds?: number, baths?: number) => string;
@@ -217,7 +219,7 @@ export const LOCALES: Record<LocaleId, LocaleConventions> = {
       { threshold: 1_000_000, suffix: 'M' },
       { threshold: 1_000, suffix: 'K' },
     ],
-    digitGrouping: 'western',
+    digitGrouping: 'european',
     areaUnit: 'm²',
     formatRooms: westernRooms,
   },
@@ -342,7 +344,12 @@ export function groupDigitsIndian(value: number): string {
   return frac ? `${out}.${frac}` : out;
 }
 
-export function groupDigits(value: number, grouping: 'western' | 'indian'): string {
+export function groupDigits(value: number, grouping: DigitGrouping): string {
+  if (grouping === 'european') {
+    const [whole, fraction] = String(value).split('.');
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return fraction ? `${grouped},${fraction}` : grouped;
+  }
   return grouping === 'indian'
     ? groupDigitsIndian(value)
     : value.toLocaleString('en-US');
