@@ -49,6 +49,15 @@ const BASELINE: Record<string, Record<string, number>> = {
     'property.heroImage': 1, 'property.price': 1, 'property.specs': 1,
     'report.period': 1,
   },
+  // US-TPL-006: non-badge slots frozen from the shipped WhatsApp definitions.
+  'premium-whatsapp-listing-post': {
+    'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1,
+    'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.price': 1,
+  },
+  'premium-whatsapp-listing-status': {
+    'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1,
+    'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.price': 1,
+  },
 };
 
 type El = Record<string, any>;
@@ -244,6 +253,8 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
     'premium-ig-story-listing': 36,
     'premium-square-listing': 34,
     'premium-mls-listing-sheet': 35,
+    'premium-whatsapp-listing-post': 66,
+    'premium-whatsapp-listing-status': 36,
   };
   const LONG_STATUS = 'OPEN HOUSE · Sunday, 15 November · 4–6 pm · RSVP';
   const TWO_LINE_TEMPLATES = ['premium-ig-story-listing', 'premium-square-listing'];
