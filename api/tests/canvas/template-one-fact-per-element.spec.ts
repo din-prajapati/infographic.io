@@ -5,9 +5,15 @@
  * the first time the agent types their name. Fixed labels live in `slotFormat`.
  */
 import { describe, it, expect } from 'vitest';
+import { marketForCountry, MARKETS } from '@shared/locale';
+import { createEmptyListing } from '@shared/listingWorkflow';
 import { PREMIUM_CANVAS_TEMPLATES } from '../../scripts/data/premium-templates.data';
 
 type El = Record<string, unknown>;
+
+const defaultMarket = marketForCountry(createEmptyListing().property.country);
+const defaultLabel = defaultMarket ? MARKETS[defaultMarket].compliance.idLabel : '';
+const resolveTemplateFormat = (format: string) => format.split('{label}').join(defaultLabel);
 
 /** Slots a sidebar field writes (client/src/lib/listingBindings.ts FIELD_TO_SLOTS). */
 const FIELD_SLOTS = new Set([
@@ -25,7 +31,7 @@ const fieldTexts = PREMIUM_CANVAS_TEMPLATES.flatMap((tpl) =>
 /** The value part of one line: the line with its slotFormat label removed. */
 function valueOf(line: string, format?: string): string {
   if (!format) return line;
-  const [before, after] = format.split('{}');
+  const [before, after] = resolveTemplateFormat(format).split('{}');
   return line.startsWith(before) && line.endsWith(after) ? line.slice(before.length, line.length - after.length) : line;
 }
 
@@ -53,9 +59,18 @@ describe('US-EDIT-019 — one fact per template element', () => {
     for (const t of fieldTexts.filter((x) => x.format)) {
       expect(t.format!.split('{}')).toHaveLength(2);
       for (const line of t.content.split('\n')) {
-        const [before, after] = t.format!.split('{}');
+        const format = resolveTemplateFormat(t.format!);
+        const [before, after] = format.split('{}');
         expect(line.startsWith(before) && line.endsWith(after), `${t.id}: "${line}"`).toBe(true);
+        expect(format.replace('{}', valueOf(line, format)), t.id).toBe(line);
       }
+    }
+  });
+
+  it('every seeded registration format contains the market label token', () => {
+    for (const el of PREMIUM_CANVAS_TEMPLATES.flatMap(tpl => tpl.canvasData.elements as El[])
+      .filter(el => el.slot === 'agent.rera')) {
+      expect(el.slotFormat, String(el.id)).toContain('{label}');
     }
   });
 
