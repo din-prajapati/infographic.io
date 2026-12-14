@@ -240,6 +240,12 @@ describe('India Tower Story composition', () => {
     for (const [id, x, y, width, height] of [
       ['its-name', 40, 36, 300, 106], ['its-qrframe', 392, 36, 64, 64],
       ['its-logo', 24, 1304, 150, 58], ['its-divider', 190, 1306, 1, 54],
+      ['its-intent', 64, 220, 316, 20], ['its-status', 388, 220, 316, 20],
+      ['its-headline', 64, 246, 640, 122], ['its-configframe', 196, 380, 376, 41],
+      ['its-config', 214, 390, 340, 21],
+      ['its-pinpoint', 302, 1331, 14, 12], ['its-pin', 300, 1318, 18, 18],
+      ['its-pinhole', 306, 1324, 6, 6], ['its-location', 324, 1318, 126, 30],
+      ['its-phoneicon', 476, 1318, 22, 30], ['its-agentphone', 500, 1318, 250, 30],
     ] as const) {
       expect(element(id).x, id).toBeCloseTo(x * scale + offset);
       expect(element(id).y, id).toBeCloseTo(y * scale);
@@ -249,8 +255,32 @@ describe('India Tower Story composition', () => {
     expect(element('its-name').fontSize).toBeCloseTo(44 * scale);
     expect(element('its-locality').letterSpacing).toBe(300);
     expect(element('its-headline')).toMatchObject({ fontFamily: 'Playfair Display', lineHeight: 1.05, align: 'center' });
+    // Centre-facing alignment joins populated slots; no literal separator can dangle.
+    expect(element('its-intent')).toMatchObject({ align: 'right' });
+    expect(element('its-status')).toMatchObject({ align: 'left' });
+    expect((element('its-intent').x as number) + (element('its-intent').width as number)).toBeCloseTo(540 - 4 * scale);
+    expect(element('its-status').x).toBeCloseTo(540 + 4 * scale);
+    expect((element('its-configframe').y as number) + (element('its-configframe').height as number)).toBeLessThan(760);
+    for (const id of ['its-agentphone', 'its-phoneicon']) {
+      expect(element(id)).toMatchObject({ fontFamily: 'Inter', fontWeight: 600, color: '#1E3A6E' });
+      expect(element(id).fontSize).toBeCloseTo(20 * scale);
+    }
+    expect(element('its-location')).toMatchObject({ fontFamily: 'Playfair Display', fontWeight: 400 });
     expect(element('its-logo')).toMatchObject({ slot: 'brand.logo', objectFit: 'contain' });
     expect(element('its-disclaimer')).toMatchObject({ rotation: -90, opacity: 0.7 });
+  });
+
+  // Contract: the Tower phone fits 15 characters plus at least three characters
+  // of spare width using the slot-capacity heuristic, with an 18-plate-unit inset.
+  it('fits a 15-character phone on one line with spare capacity and a right margin', () => {
+    const phone = element('its-agentphone');
+    const width = phone.width as number;
+    const fontSize = phone.fontSize as number;
+    const charWidthEm = 0.62;
+    expect(width).toBeGreaterThanOrEqual((15 + 3) * charWidthEm * fontSize);
+    expect(Math.floor(width / (charWidthEm * fontSize))).toBe(20);
+    expect(width).toBeGreaterThanOrEqual(230 * scale);
+    expect(template.canvasData.canvasWidth - (phone.x as number) - width).toBeGreaterThanOrEqual(18 * scale);
   });
 
   it('keeps approved decorative copy unbound and every layer editable', () => {
