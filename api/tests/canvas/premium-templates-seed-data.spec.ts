@@ -100,6 +100,7 @@ const WHATSAPP_CONTRACTS = [
 const REQUIRED_SLOTS = [
   'property.heroImage', 'property.intent', 'property.price', 'property.facts',
   'property.location', 'agent.name', 'agent.phone', 'agent.rera', 'brand.logo',
+  'property.status',
 ].sort();
 
 describe.each(WHATSAPP_CONTRACTS)('US-TPL-006 $name', (contract) => {
@@ -123,16 +124,19 @@ describe.each(WHATSAPP_CONTRACTS)('US-TPL-006 $name', (contract) => {
     });
   });
 
-  it('AC2 binds exactly the nine required slots once each, including all seven texts', () => {
+  it('AC2/US-EDIT-052 binds exactly ten slots once each, including all eight texts', () => {
     const elements = shipped().canvasData.elements;
     expect(elements.filter((element) => element.slot !== undefined).map((element) => element.slot).sort())
       .toEqual(REQUIRED_SLOTS);
     const texts = elements.filter((element) => element.type === 'text');
-    expect(texts).toHaveLength(7);
+    expect(texts).toHaveLength(8);
     expect(texts.map((element) => element.slot).sort()).toEqual([
       'property.intent', 'property.price', 'property.facts', 'property.location',
       'agent.name', 'agent.phone', 'agent.rera',
+      'property.status',
     ].sort());
+    expect(elements.find((element) => element.slot === 'property.status'))
+      .toEqual(expect.objectContaining({ type: 'text', content: '' }));
     expect(elements.find((element) => element.slot === 'agent.rera'))
       .toEqual(expect.objectContaining({
         type: 'text', content: 'RERA [Your RERA number]', slotFormat: '{label} {}',
@@ -159,7 +163,7 @@ describe.each(WHATSAPP_CONTRACTS)('US-TPL-006 $name', (contract) => {
 
   it('AC6 keeps every text rectangle inside the format safe area', () => {
     const texts = shipped().canvasData.elements.filter((element) => element.type === 'text');
-    expect(texts).toHaveLength(7);
+    expect(texts).toHaveLength(8);
     for (const element of texts) {
       const { x, y, width, height } = element as { x: number; y: number; width: number; height: number };
       expect(x, `${element.id} x`).toBeGreaterThanOrEqual(0);

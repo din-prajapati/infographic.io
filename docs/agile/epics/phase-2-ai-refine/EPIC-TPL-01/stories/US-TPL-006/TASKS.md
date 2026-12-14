@@ -2,7 +2,7 @@
 title: PR Task List — US-TPL-006
 type: tasks
 tags: [orion, tasks, tpl]
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # PR Task List — US-TPL-006 — WhatsApp Post and Status templates for every market
@@ -10,7 +10,7 @@ updated: 2026-12-11
 > **Story:** [STORY.md](./STORY.md)
 > **Epic branch:** `feat/tpl/epic-tpl-01-market-templates`
 > **PR:** #_____ (milestone PR)
-> **Status:** T0–T6 complete — all three targeted specs GREEN; reviewer Gate 1 pending on combined epic branch after US-TPL-005 lands.
+> **Status:** T0–T7 complete — 216 targeted tests GREEN; T8 pending. Full Gate 1 requires reviewer rerun after US-TPL-005 D17 lands.
 > **Run protocol:** One task per run. Stay on detached HEAD; no branch changes, staging, commits, push or seed (including dry-run). The COMMIT line is a proposed message only. This brief overrides older broad-gate/seed instructions in the handoff and story.
 
 ---
@@ -37,6 +37,9 @@ updated: 2026-12-11
 - [x] T6 — Final Implementation Notes, only when explicitly told (10 min). Edit only US-TPL-006/STORY.md Implementation Notes, plus this task's checkbox/evidence. Record reviewer decisions D1–D9 individually, source audit, actual targeted results and limitations. Preserve AC/status/DoD fields; do not mark story Done or run a closeout cascade. Re-run the same three T5 commands individually to record final focused evidence. Reviewer runs Gate 1; visual Gate 2 remains unverified unless actually performed under later authorization.
 
 ---
+
+- [x] T7 — Reviewer regression fix (US-EDIT-052/053; 25 min). Add exactly one empty property.status text to each WhatsApp template, sufficient one-line capacity, contrast >=4.5:1, no text overlap, and Status safe-area compliance. Only the two WhatsApp definitions may change. Extend premium-templates-slots.spec.ts frozen ids/non-badge slot baselines and exact capacity map, retaining all checks; update premium-templates-seed-data.spec.ts to exact ten slots/eight texts. Files: `api/scripts/data/premium-templates.data.ts`, `api/tests/templates/premium-templates-slots.spec.ts`, `api/tests/canvas/premium-templates-seed-data.spec.ts`, this TASKS.md. From `api/`: `npx vitest run tests/templates/premium-templates-slots.spec.ts tests/canvas/premium-templates-seed-data.spec.ts tests/templates/seed-template-images.spec.ts --no-cache`. Proposed commit: `fix(tpl): T7 WhatsApp templates carry the listing status badge — US-TPL-006`.
+- [ ] T8 — Follow-up documentation/evidence reconciliation (pending a later run; 10 min). Update Implementation Notes after T7 review to reflect ten slots/eight texts, status geometry/capacity and final reviewer evidence. Preserve story status/DoD until the reviewer confirms combined Gate 1. The `{label}` one-fact failure belongs to US-TPL-005 D17; do not edit its spec here. No implementation or broad gate execution authorized by this row; this run performs T7 only.
 
 ## Verification
 
@@ -68,3 +71,6 @@ All commands above are run from the stated directory; no full unit suite or type
 - T5 verification: all commands run separately with --no-cache. From `api/`, `npx vitest run tests/templates/seed-template-images.spec.ts --reporter=verbose --no-cache` exited 0 (87 passed), then `npx vitest run tests/canvas/premium-templates-seed-data.spec.ts --reporter=verbose --no-cache` exited 0 (23 passed). From `client/`, `npx vitest run src/components/editor/v3/__tests__/V3Panels.spec.tsx --reporter=verbose --no-cache` exited 0 (31 passed), including both native-event format searches. Shipped validator returns exactly []; exact photos/markets, IN resolution, bindings, id uniqueness, stored RERA format, tags and safe-area contracts pass. Existing toolchain/React warnings remain unsuppressed. `git diff --check` passed. No tests/config/UI changes, seed execution, database access or broad gates. Visual review remains unperformed; reviewer owns Gate 1. T6/Implementation Notes remain pending explicit instruction.
 - T6 (2026-12-11, explicitly authorized): added STORY.md Implementation Notes with D1–D9, exact photo table, helper/seed/resolver/filter audit, reviewer approval of T5, verification limits and pending gates. Existing story status, AC/test-case/DoD checkboxes and all other story content are unchanged. No closeout cascade.
 - T6 verification: re-ran the three exact T5 commands with --reporter=verbose --no-cache: api seed-template-images 87 passed (exit 0), api premium-templates-seed-data 23 passed (exit 0), client V3Panels 31 passed (exit 0). Existing warnings remain unsuppressed. `git diff --check` passed. Gate 1 remains pending for the reviewer on the combined epic branch after US-TPL-005 lands; visual Gate 2/manual application remain unperformed. T6 is documentation only; no production/test/config edits, seed, database access, commit or branch operations.
+- Reviewer regression report (received before T7): full backend Gate 1 failed 34 tests across premium-templates-slots.spec.ts and template-one-fact-per-element.spec.ts. The latter is a known cross-story `{label}` token failure addressed by US-TPL-005 decision D17. It remains untouched here; combined Gate 1 requires reviewer rerun after that fix lands. Historical T6 GREEN refers only to its focused specs. T7 supersedes the earlier nine-slot/seven-text requirement with the established status contract (ten slots/eight texts); STORY.md reconciliation is deferred to T8.
+- T7 (2026-12-14): reviewed the interrupted run's partial diff and the full US-EDIT-052/053 spec. Existing kept status texts use empty content, bold weight 700, high-contrast white/navy and generous one-line width; flyer remains the existing exception and market report remains excluded. Retained wp-status at (48,624,984,32), font 24, navy on the existing white panel, and ws-status at (392,440,632,40), font 28, white on a new lower-zIndex navy backing tagged frameOf property.status. Neither overlaps text; Status remains in y=250..1670. Frozen one-line capacities computed as floor(width/(0.62*fontSize)) are Post 66 and Status 36; both exceed 32. Baselines explicitly list both ids and eight non-badge slots once each (agent.name/phone/rera, brand.logo, property.facts/heroImage/location/price); existing badge assertions add exactly intent/status. T2 now pins the exact ten-slot and eight-text multisets, empty status default and safe areas. Five original templates and all original baseline values/assertions remain untouched.
+- T7 verification: from `api/`, `npx vitest run tests/templates/premium-templates-slots.spec.ts tests/canvas/premium-templates-seed-data.spec.ts tests/templates/seed-template-images.spec.ts --no-cache` exited 0: 3 files passed, 216 tests passed (106 slots/badge, 23 seed data, 87 images). `git diff --check` passed. No seed, config edits, broad gates, STORY.md edits or commits. T7 complete; T8 pending a later run.
