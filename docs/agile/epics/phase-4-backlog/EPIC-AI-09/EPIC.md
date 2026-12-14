@@ -1,7 +1,7 @@
 # EPIC-AI-09 — Sample Template Format Expansion (Phase 4 Backlog)
 
 > **Phase:** Phase 4 Backlog — likely prerequisite/trigger-adjacent to EPIC-KIT-01, not a hard gate
-> **Status:** ➡️ **Absorbed by [EPIC-TPL-01](../../phase-2-ai-refine/EPIC-TPL-01/EPIC.md) (2026-12-08).** WhatsApp formats are US-TPL-006; remaining formats become later EPIC-TPL stories. Kept for its analysis and constraints.
+> **Status:** ➡️ **Absorbed by [EPIC-TPL-01](../../phase-2-ai-refine/EPIC-TPL-01/EPIC.md) (2026-12-08).** WhatsApp formats are US-TPL-006 (✅ built 2026-12-14: WhatsApp Listing Post 1080×1080 and Status 1080×1920, all six markets); remaining formats become later EPIC-TPL stories. Kept for its analysis and constraints.
 > **Depends on:** none technically — the 5 existing templates + photo library already exist. Product-relevant to EPIC-KIT-01 (see "Relationship to EPIC-KIT-01" below).
 > **Owner:** Dinesh
 > **Backlog ref:** [Phase 4 Backlog B-19](../../phase-4-backlog/README.md#b-19--epic-ai-09--sample-template-format-expansion)

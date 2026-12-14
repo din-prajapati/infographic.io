@@ -9,7 +9,7 @@ updated: 2026-12-09
 
 > **Epic:** [EPIC-TPL-01](../EPIC.md)
 > **Feature:** F-TPL-03, F-TPL-04
-> **Status:** 🔲 Not Started
+> **Status:** 🚧 In Review — 2/2 stories done (2026-12-14); milestone review (Gates 2–4) next
 > **Target date:** TBD
 
 ---
@@ -24,8 +24,8 @@ A template opened for a market reads as locally written — price, area, rooms, 
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-TPL-005](../stories/US-TPL-005/STORY.md) | Market wording, registration label and missing-number warning | M | US-TPL-004 | 🔲 | — |
-| 1 | [US-TPL-006](../stories/US-TPL-006/STORY.md) | WhatsApp Post and Status templates for every market | M | US-TPL-004 | 🔲 | — |
+| 1 | [US-TPL-005](../stories/US-TPL-005/STORY.md) | Market wording, registration label and missing-number warning | M | US-TPL-004 | ✅ | — |
+| 1 | [US-TPL-006](../stories/US-TPL-006/STORY.md) | WhatsApp Post and Status templates for every market | M | US-TPL-004 | ✅ | — |
 
 ---
 
