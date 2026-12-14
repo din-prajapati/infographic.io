@@ -613,3 +613,25 @@ it('T30 literal saved MLS# format stays verbatim for US and GB', () => {
     expect(stripSlotFormat('MLS# {}', 'MLS# 12345', market)).toBe('12345');
   }
 });
+
+// Contract: reopening saved V3 artwork never fills an empty slot from a sample.
+it('R6 saved V3 design with an empty property image reopens byte-for-byte unchanged', async () => {
+  const { restoreCanvasData } = await import('../canvasState');
+  const previousCanvas = useCanvasStore.getState();
+  const previousWorkspace = useV3ListingStore.getState();
+  const image = { id: 'saved-empty', type: 'image' as const, slot: 'property.heroImage', src: '',
+    x: 0, y: 0, width: 100, height: 100, visible: true };
+  const snapshot = createListingSnapshot(createEmptyListing(), [image as any]);
+  const saved = { elements: [image], canvasWidth: 800, canvasHeight: 600, v3Listing: snapshot };
+  const before = structuredClone(saved);
+  try {
+    useV3ListingStore.setState({ active: true });
+    expect(restoreCanvasData(saved)).toBe(true);
+    expect(useCanvasStore.getState().elements).toEqual([image]);
+    expect(useV3ListingStore.getState().snapshot).toEqual(snapshot);
+    expect(saved).toEqual(before);
+  } finally {
+    useCanvasStore.setState(previousCanvas);
+    useV3ListingStore.setState(previousWorkspace);
+  }
+});

@@ -5,7 +5,7 @@ import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { useV3ListingStore } from '../../../hooks/useV3ListingWorkflow';
 import { captureCanvasData } from '../../../lib/canvasState';
 import { exportCanvasToImage } from '../../../lib/canvasExport';
-import { exportRevision, overflowingV3TextIds, prepareReviewedPng, reviewV3Advisories, reviewV3Export } from '../../../lib/v3ExportReview';
+import { exportRevision, overflowingV3TextIds, prepareReviewedPng, reviewV3Advisories, reviewV3SamplePhotoAdvisories, reviewV3Export } from '../../../lib/v3ExportReview';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { ASSISTANT_QUOTA_KEY } from '../../../hooks/useAssistantQuota';
 import { generationsApi } from '../../../lib/api';
@@ -30,7 +30,7 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
   const doc = captureCanvasData();
   const revision = exportRevision(doc);
   const findings = reviewV3Export(doc, overflowingV3TextIds());
-  const advisories = listing ? reviewV3Advisories(listing.pending, designMarket(listing.pending)) : [];
+  const advisories = [...(listing ? reviewV3Advisories(listing.pending, designMarket(listing.pending)) : []), ...reviewV3SamplePhotoAdvisories(doc)];
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -81,7 +81,7 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
           {findings.length ? <section aria-label="Export findings" className="v3-review-findings"><h4>Resolve {findings.length} {findings.length === 1 ? 'check' : 'checks'} before download</h4><ul>{findings.map((finding, index) => <li key={`${finding.code}:${finding.elementId ?? index}`}>{finding.message}</li>)}</ul></section> : <p role="status" className="v3-review-pass">Automated checks passed. Review the artwork on the canvas before continuing.</p>}
           {advisories.length > 0 && <section aria-label="Export advisories" style={{ margin: '14px 0', padding: 12, borderRadius: 6, background: 'var(--v3-warn-bg)', color: 'var(--v3-warn-ink)' }}>
             <ul style={{ listStyle: 'disc', paddingLeft: 17, marginTop: 8, display: 'grid', gap: 4, fontSize: 11, lineHeight: 1.6 }}>{advisories.map(advisory => <li key={advisory.code}>{advisory.message}</li>)}</ul>
-            <button type="button" style={{ marginTop: 8, fontSize: 11, textDecoration: 'underline' }} onClick={() => { window.dispatchEvent(new Event('v3:open-listing')); onClose(); }}>Add in Listing panel</button>
+            {advisories.some(advisory => advisory.code === 'missing-registration') && <button type="button" style={{ marginTop: 8, fontSize: 11, textDecoration: 'underline' }} onClick={() => { window.dispatchEvent(new Event('v3:open-listing')); onClose(); }}>Add in Listing panel</button>}
           </section>}
           <label className="v3-review-check"><input type="checkbox" checked={accepted} disabled={busy || !!findings.length} onChange={event => setAccepted(event.target.checked)} />I reviewed the facts, photos and any custom values.</label>
           <p className="v3-review-meta">{accepted ? 'Reviewed. Ready to download.' : 'Awaiting review.'}</p>

@@ -1,6 +1,7 @@
 import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
 import { designMarket, formatAreaForLocale, formatPriceForLocale, formatRoomsForLocale, groupDigits, localeForMarket, localeFromCurrencyToken, LOCALES, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
+import { isBuiltInPropertySamplePhoto } from './v3TemplatePhotos';
 import { applySlotFormat } from './slotFormatting';
 
 /** Infer only a timezone market, leaving unknown or unavailable zones unresolved. */
@@ -122,7 +123,10 @@ export function applyListingSnapshot(snapshot: V3ListingSnapshot, elements: Canv
     const value = resolveSlot(snapshot.pending, binding.slot);
     if (element.type === 'text') return { ...element, slot: binding.slot, binding: listingBindingDescriptor(binding.slot, 'text'), content: formatValue(element.slotFormat, value, market) };
     if (element.type === 'image') {
-      if (!value) { skipped.push(element.id); return element; }
+      if (!value) {
+        if (!isBuiltInPropertySamplePhoto(binding.slot, element.src)) skipped.push(element.id);
+        return element;
+      }
       return { ...element, slot: binding.slot, binding: listingBindingDescriptor(binding.slot, 'image'), src: value };
     }
     return element;

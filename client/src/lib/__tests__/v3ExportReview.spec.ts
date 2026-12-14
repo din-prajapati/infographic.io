@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createEmptyListing } from '@shared/listingWorkflow';
 import { createTextElement, createImageElement } from '../canvasUtils';
 import { applyListingSnapshot, createListingSnapshot } from '../v3ListingWorkflow';
-import { exportRevision, reviewV3Export, prepareReviewedPng, reviewV3Advisories } from '../v3ExportReview';
+import { exportRevision, reviewV3Export, prepareReviewedPng, reviewV3Advisories, reviewV3SamplePhotoAdvisories } from '../v3ExportReview';
 
 function specimen() {
   const record = createEmptyListing();
@@ -207,5 +207,47 @@ describe('reviewed V3 PNG contracts', () => {
   it('rejects a null renderer result', async () => {
     const doc = specimen();
     await expect(prepareReviewedPng(exportRevision(doc), () => doc, async () => null)).rejects.toThrow('render');
+  });
+});
+
+const sampleMessage = 'This design still uses a sample photo. Replace it with a photo of your property before you share it.';
+describe('R6 sample-photo advisory', () => {
+  const photo = (slot?: string, src = '/template-assets/in/luxury-portrait-alt.jpg') => ({
+    ...createImageElement(src, 0, 0, 100, 100), slot,
+  });
+  it.each(['property.heroImage', 'property.galleryImage', 'property.otherImage'])(
+    'reports the exact message once for bound %s photos', slot => {
+      expect(reviewV3SamplePhotoAdvisories({ elements: [photo(slot), photo(slot)] }))
+        .toEqual([{ code: 'sample-photo', message: sampleMessage }]);
+    });
+  it.each(['agent.photo', 'brand.logo', undefined])('ignores %s images', slot => {
+    expect(reviewV3SamplePhotoAdvisories({ elements: [photo(slot)] })).toEqual([]);
+  });
+  it('ignores replaced and hosted URLs, and reads snapshot bindings', () => {
+    expect(reviewV3SamplePhotoAdvisories({ elements: [photo('property.heroImage', 'https://example.com/home.jpg')] })).toEqual([]);
+    expect(reviewV3SamplePhotoAdvisories({ elements: [photo('property.heroImage', 'https://example.com/template-assets/home.jpg')] })).toEqual([]);
+    const image = photo();
+    const doc = specimen();
+    expect(reviewV3SamplePhotoAdvisories({ elements: [image], v3Listing: { ...doc.v3Listing,
+      bindings: { [image.id]: { slot: 'property.heroImage' } } } }))
+      .toEqual([{ code: 'sample-photo', message: sampleMessage }]);
+  });
+  it('ignores an unlinked sample even when stale element slot metadata remains', () => {
+    const doc = specimen();
+    const image = photo('property.heroImage');
+    expect(reviewV3SamplePhotoAdvisories({ elements: [image], v3Listing: { ...doc.v3Listing, bindings: {} } })).toEqual([]);
+  });
+  it('keeps a present bound sample non-blocking while an empty frame remains a finding', () => {
+    const doc = specimen();
+    const image = { ...photo('property.heroImage'), id: 'hero', name: 'Property photo' };
+    const snapshot = createListingSnapshot(doc.v3Listing.applied, [image]);
+    const applied = applyListingSnapshot(snapshot, [image]);
+    expect(applied.skipped).toEqual([]);
+    expect(reviewV3Export({ ...doc, elements: applied.elements, v3Listing: applied.snapshot })).toEqual([]);
+    const empty = { ...image, src: '' };
+    expect(reviewV3Export({ ...doc, elements: [empty], v3Listing: snapshot })).toEqual([
+      { code: 'image', message: 'Choose an image for Property photo.', elementId: 'hero' },
+      { code: 'image', message: 'Add an image to Property photo.', elementId: 'hero' },
+    ]);
   });
 });

@@ -5,7 +5,8 @@ import { createEmptyListing } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
 import { captureCanvasData } from '../../../../lib/canvasState';
-import { createTextElement } from '../../../../lib/canvasUtils';
+import type { CanvasElement } from '../../../../lib/canvasTypes';
+import { createTextElement, createImageElement } from '../../../../lib/canvasUtils';
 import { createListingSnapshot, type V3ListingSnapshot } from '../../../../lib/v3ListingWorkflow';
 import { reviewV3Export } from '../../../../lib/v3ExportReview';
 import { V3ExportReview } from '../V3ExportReview';
@@ -44,11 +45,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderReview(country: string, edit?: (snapshot: V3ListingSnapshot) => void) {
+async function renderReview(country: string, edit?: (snapshot: V3ListingSnapshot) => void, photos: CanvasElement[] = []) {
   const record = createEmptyListing();
   Object.assign(record.property, { country, headline: 'A home', address: '10 Oak Road', amount: '400000' });
   Object.assign(record.agent, { name: 'Alex', phone: '+1 212 555 0100' });
-  const artwork = [{ ...createTextElement(0, 0, 'A home'), id: 'headline', slot: 'property.headline' }];
+  const artwork = [{ ...createTextElement(0, 0, 'A home'), id: 'headline', slot: 'property.headline' }, ...photos];
   const snapshot = createListingSnapshot(record, artwork);
   edit?.(snapshot);
   useCanvasStore.setState({ elements: artwork, canvasWidth: 800, canvasHeight: 600, history: { past: [], future: [] } });
@@ -168,5 +169,38 @@ describe('US-TPL-005 T9 — export advisories stay separate from blocking findin
     expect(reviewV3Export(captureCanvasData())).toEqual([
       { code: 'agent', message: 'Select or enter the agent name.' },
     ]);
+  });
+});
+
+const sampleMessage = 'This design still uses a sample photo. Replace it with a photo of your property before you share it.';
+describe('R6 sample-photo export note', () => {
+  const sample = () => ({ ...createImageElement('/template-assets/gb/luxury-portrait-alt.jpg', 0, 0, 100, 100),
+    id: 'hero', slot: 'property.heroImage' });
+  it('shows one message with no button and enables Download after acceptance', async () => {
+    await renderReview('GB', undefined, [sample(), { ...sample(), id: 'gallery', slot: 'property.galleryImage' }]);
+    expectSingleAdvisory(sampleMessage);
+    expect(advisoryList().querySelector('button')).toBeNull();
+    expect(reviewV3Export(captureCanvasData())).toEqual([]);
+    const checkbox = dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(checkbox.disabled).toBe(false);
+    await act(async () => checkbox.click());
+    expect(button('Download PNG').disabled).toBe(false);
+  });
+  it('coexists with missing-registration in the same non-blocking list', async () => {
+    await renderReview('IN', undefined, [sample()]);
+    expect([...advisoryList().querySelectorAll('li')].map(item => item.textContent))
+      .toEqual([indiaMessage, sampleMessage]);
+    // The sole button belongs to missing-registration; sample-photo has none.
+    expect([...advisoryList().querySelectorAll('button')].map(item => item.textContent)).toEqual(['Add in Listing panel']);
+    const checkbox = dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => checkbox.click());
+    expect(button('Download PNG').disabled).toBe(false);
+  });
+  it('removes the message when Replace image changes the sample source', async () => {
+    await renderReview('GB', undefined, [sample()]);
+    expectSingleAdvisory(sampleMessage);
+    await act(async () => useCanvasStore.getState().updateElement('hero', { src: 'https://example.com/my-property.jpg' }));
+    expect(dialog().querySelector('[aria-label="Export advisories"]')).toBeNull();
+    expect(reviewV3Export(captureCanvasData())).toEqual([]);
   });
 });
