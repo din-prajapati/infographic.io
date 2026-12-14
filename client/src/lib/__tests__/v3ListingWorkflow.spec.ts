@@ -144,12 +144,12 @@ describe('US-TPL-005 T3 — V3 registration label application', () => {
 
   it.each([
     ['IN', '{label} {}', 'RERA 12345'],
-    ['US', '{label} {}', 'MLS# 12345'],
-    ['GB', '{label} {}', 'EPC 12345'],
+    ['US', '{label} {}', 'Lic. # 12345'],
+    ['GB', '{label} {}', ''],
     ['AE', '{label} {}', 'DLD Permit 12345'],
     ['IN', '{label}: {}', 'RERA: 12345'],
-    ['US', '{label}: {}', 'MLS#: 12345'],
-    ['GB', '{label}: {}', 'EPC: 12345'],
+    ['US', '{label}: {}', 'Lic. #: 12345'],
+    ['GB', '{label}: {}', ''],
     ['AE', '{label}: {}', 'DLD Permit: 12345'],
   ] as const)(
     'TC-TPL-005-T3-01 [P0] applying %s with %s writes %s into agent.rera',
@@ -183,7 +183,7 @@ describe('US-TPL-005 T3 — V3 registration label application', () => {
     });
   });
 
-  it('TC-TPL-005-T3-03 [P0] pending GB country and licence yield EPC 12345 despite applied AE and viewer India', () => {
+  it('TC-TPL-005-T3-03 [P0] pending GB country and licence hide registration despite applied AE and viewer India', () => {
     const record = createEmptyListing();
     record.property.country = 'AE';
     record.agent.license = 'old-licence';
@@ -197,7 +197,7 @@ describe('US-TPL-005 T3 — V3 registration label application', () => {
     try {
       const result = applyListingSnapshot(snapshot, artwork);
 
-      expect(result.elements.find(element => element.id === 'registration')).toMatchObject({ content: 'EPC 12345' });
+      expect(result.elements.find(element => element.id === 'registration')).toMatchObject({ content: '' });
       expect(result.snapshot.applied.property.country).toBe('GB');
       expect(snapshot.applied.property.country).toBe('AE');
       expect(snapshot.applied.agent.license).toBe('old-licence');

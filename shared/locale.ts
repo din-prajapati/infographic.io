@@ -42,12 +42,12 @@ export const MARKETS: Record<MarketId, MarketProfile> = {
   },
   US: {
     id: 'US', locale: 'en-US', label: 'United States', photoSet: 'us',
-    compliance: { idLabel: 'MLS#', required: false },
+    compliance: { idLabel: 'Lic. #', required: false },
     listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
   },
   GB: {
     id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'gb',
-    compliance: { idLabel: 'EPC', required: false },
+    compliance: { idLabel: '', required: false },
     listingWords: { sale: 'FOR SALE', rent: 'TO LET', rentPeriod: 'pcm' },
   },
   CA: {

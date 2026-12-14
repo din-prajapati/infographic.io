@@ -31,7 +31,7 @@ A template opened for a market reads as locally written — price, area, rooms, 
 
 ## Acceptance (Milestone Done When…)
 
-- [ ] Opening any curated template with market IN shows "₹", Indian digit grouping, "BHK", sq ft and the "RERA" label slot; GB shows "£", "bed", "EPC"; AE "AED", "DLD Permit"; US "$", "MLS#"; EU "€", m²
+- [ ] Opening any curated template with market IN shows "₹", Indian digit grouping, "BHK", sq ft and the "RERA" label slot; GB shows "£", "bed", no licence label (line hidden); AE "AED", "DLD Permit"; US "$", "Lic. #"; EU "€", m²
 - [ ] `whatsapp-post` and `whatsapp-status` each resolve to ≥1 curated template for every market
 - [ ] All stories above have status ✅ Done
 - [ ] Gate 1 green; Gate 2 visual checklist; Gate 3 E2E for the gallery filter
@@ -46,3 +46,5 @@ A template opened for a market reads as locally written — price, area, rooms, 
 ---
 
 *Milestone created: 2026-12-08*
+
+D20 (owner decision 2026-12-14): GB has no agent licence label; US uses Lic. #. Both remain optional; literal saved formats are preserved.

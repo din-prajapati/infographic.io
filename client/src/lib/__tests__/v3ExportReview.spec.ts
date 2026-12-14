@@ -107,6 +107,8 @@ describe('US-TPL-005 T10 — registration binding and export comparison agree', 
   it.each([
     ['IN', 'RERA 12345'],
     ['DE', ''],
+    ['GB', ''],
+    ['US', 'Lic. # 12345'],
   ] as const)(
     'TC-TPL-005-T10-01 [P0] real %s Apply returns registration content %s and no export findings',
     (country, expected) => {
@@ -124,6 +126,8 @@ describe('US-TPL-005 T10 — registration binding and export comparison agree', 
   it.each([
     ['IN', 'RERA 12345'],
     ['DE', ''],
+    ['GB', ''],
+    ['US', 'Lic. # 12345'],
   ] as const)(
     'TC-TPL-005-T10-02 [P0] correctly bound %s tokenized text %s has no false stale finding',
     (country, content) => {
@@ -150,7 +154,7 @@ describe('US-TPL-005 T10 — registration binding and export comparison agree', 
   );
 
   it.each([
-    ['GB', 'IN', 'EPC 12345'],
+    ['GB', 'IN', ''],
     ['DE', 'IN', ''],
   ] as const)(
     'TC-TPL-005-T10-04 [P0] applied %s text stays current when pending country changes to %s',
