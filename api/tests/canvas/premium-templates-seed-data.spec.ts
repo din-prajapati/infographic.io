@@ -32,13 +32,14 @@ const EXPECTED_NAMES = [
   'MLS Listing Sheet',
   'WhatsApp Listing Post',
   'WhatsApp Listing Status',
+  'India Tower Story',
 ];
 
 describe('BL-25 — premium template seed data', () => {
-  it('exports exactly the 7 gallery templates', () => {
+  it('exports exactly the 8 gallery templates', () => {
     // The precise number matters: 0 was the production bug, and a silent drop
     // to 4 would empty a format's shelf just as invisibly.
-    expect(PREMIUM_CANVAS_TEMPLATES).toHaveLength(7);
+    expect(PREMIUM_CANVAS_TEMPLATES).toHaveLength(8);
     expect(PREMIUM_CANVAS_TEMPLATES.map((t) => t.name)).toEqual(EXPECTED_NAMES);
   });
 
@@ -213,5 +214,59 @@ describe('US-TPL-006 shared seed contracts', () => {
     expect(Array.from(pure.buildTags(badge, 'project-launch'))).toEqual(['project-launch', tag]);
     expect(Array.from(pure.buildTags(`  ${badge.toUpperCase()}  `, 'project-launch')))
       .toEqual(['project-launch', tag]);
+  });
+});
+
+// Contract: Tower Story is the eighth proven story, composed solely of existing
+// editable element types, with plate geometry uniformly scaled to 1080 x 1920.
+describe('India Tower Story composition', () => {
+  const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === 'premium-in-tower-story')!;
+  const element = (id: string) => template.canvasData.elements.find(e => e.id === id)!;
+  const scale = 1920 / 1376;
+  const offset = (1080 - 768 * scale) / 2;
+
+  it('pins identity, canvas version, availability and status format', () => {
+    expect(template).toMatchObject({
+      id: 'premium-in-tower-story', name: 'India Tower Story', version: 1,
+      proven: true, premium: true, category: 'project-launch', badge: 'WhatsApp Status',
+      markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+      canvasData: { version: '1.0', canvasWidth: 1080, canvasHeight: 1920, zoom: 1 },
+    });
+  });
+
+  it('preserves plate proportions and full-bleed photo/footer boundaries', () => {
+    expect(element('its-hero')).toMatchObject({ x: 0, y: 0, width: 1080, height: 1800, zIndex: 0, objectFit: 'cover' });
+    expect(element('its-footer')).toMatchObject({ x: 0, y: 1800, width: 1080, height: 120, fill: '#ffffff' });
+    for (const [id, x, y, width, height] of [
+      ['its-name', 40, 36, 300, 106], ['its-qrframe', 392, 36, 64, 64],
+      ['its-logo', 24, 1304, 150, 58], ['its-divider', 190, 1306, 1, 54],
+    ] as const) {
+      expect(element(id).x, id).toBeCloseTo(x * scale + offset);
+      expect(element(id).y, id).toBeCloseTo(y * scale);
+      expect(element(id).width, id).toBeCloseTo(width * scale);
+      expect(element(id).height, id).toBeCloseTo(height * scale);
+    }
+    expect(element('its-name').fontSize).toBeCloseTo(44 * scale);
+    expect(element('its-locality').letterSpacing).toBe(300);
+    expect(element('its-headline')).toMatchObject({ fontFamily: 'Playfair Display', lineHeight: 1.05, align: 'center' });
+    expect(element('its-logo')).toMatchObject({ slot: 'brand.logo', objectFit: 'contain' });
+    expect(element('its-disclaimer')).toMatchObject({ rotation: -90, opacity: 0.7 });
+  });
+
+  it('keeps approved decorative copy unbound and every layer editable', () => {
+    for (const [id, content] of [
+      ['its-config', '3 & 4 BHK SKY RESIDENCES'],
+      ['its-registry', 'maharera.maharashtra.gov.in'],
+      ['its-disclaimer', 'ARTISTIC IMPRESSION'], ['its-qrhint', 'Replace with your QR'],
+    ]) {
+      expect(element(id)).toMatchObject({ type: 'text', content });
+      expect(element(id).slot).toBeUndefined();
+    }
+    expect(element('its-qrframe')).toMatchObject({ type: 'shape', fill: 'transparent', stroke: '#ffffff' });
+    for (const e of template.canvasData.elements) {
+      expect(['text', 'shape', 'image']).toContain(e.type);
+      expect(e).toMatchObject({ locked: false, visible: true });
+      expect(String(e.id).startsWith('its-')).toBe(true);
+    }
   });
 });

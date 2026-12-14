@@ -168,7 +168,7 @@ describe('US-TPL-006 WhatsApp format search', () => {
         }
       }
     }
-    const names = ['WhatsApp Listing Post', 'WhatsApp Listing Status'];
+    const names = ['WhatsApp Listing Post', 'WhatsApp Listing Status', 'India Tower Story'];
     const curated = PREMIUM_CANVAS_TEMPLATES.filter((template) => names.includes(template.name))
       .map((template) => ({
         id: template.id, name: template.name, category: template.category, thumbnail: template.image,
@@ -187,17 +187,17 @@ describe('US-TPL-006 WhatsApp format search', () => {
     expect(search).not.toBeNull();
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     // Use the native setter so React detects the actual input events.
-    for (const [tag, name] of [
-      ['whatsapp-post', 'WhatsApp Listing Post'],
-      ['whatsapp-status', 'WhatsApp Listing Status'],
-    ]) {
+    for (const [tag, expectedNames] of [
+      ['whatsapp-post', ['WhatsApp Listing Post']],
+      ['whatsapp-status', ['WhatsApp Listing Status', 'India Tower Story']],
+    ] as const) {
       await act(async () => {
         setValue.call(search!, tag);
         search!.dispatchEvent(new Event('input', { bubbles: true }));
         search!.dispatchEvent(new Event('change', { bubbles: true }));
       });
       expect(search!.value).toBe(tag);
-      expect(cardNames()).toEqual([name]);
+      expect(cardNames()).toEqual(expectedNames);
     }
   });
 });

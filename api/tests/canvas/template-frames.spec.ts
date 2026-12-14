@@ -34,6 +34,8 @@ describe('BL-44 — template frames', () => {
       'sq-pricechip': 'property.price',
       'sq-agentcard': 'agent.name',
     });
+    // Tower Story decoration is unbound; there are no slot-holder panels.
+    expect(framesOf('India Tower Story')).toEqual({});
     const oh = framesOf('Open House Flyer — Print Ready');
     expect(oh['oh-datechip']).toBe('openHouse.date');
     expect(oh['oh-locstrip']).toBe('property.location');
