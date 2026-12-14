@@ -1,5 +1,5 @@
 import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
-import { designMarket, formatAreaForLocale, formatPriceForLocale, formatRoomsForLocale, localeForMarket, localeFromCurrencyToken, LOCALES, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
+import { designMarket, formatAreaForLocale, formatPriceForLocale, formatRoomsForLocale, groupDigits, localeForMarket, localeFromCurrencyToken, LOCALES, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
 import { applySlotFormat } from './slotFormatting';
 
@@ -47,9 +47,15 @@ export function resolveSlot(record: ListingRecord, slot: string): string {
   const locale = localeForMarket(market);
   const matchingCurrency = locale !== null && localeFromCurrencyToken(p.currency) === locale;
   let price = formatListingPrice(p);
-  if (price && matchingCurrency && market && market !== 'IN' && market !== 'US') {
-    const compactPrice = formatPriceForLocale(Number(p.amount), locale);
-    price = compactPrice && p.transaction === 'rent' ? `${compactPrice} / ${p.rentalPeriod}` : compactPrice;
+  if (price && matchingCurrency && locale && market && market !== 'IN' && market !== 'US') {
+    const conventions = LOCALES[locale];
+    const amount = groupDigits(Number(p.amount), conventions.digitGrouping);
+    const parts = conventions.symbolPosition === 'before'
+      ? [conventions.currencySymbol, amount] : [amount, conventions.currencySymbol];
+    const marketPrice = market === 'AE'
+      ? formatPriceForLocale(Number(p.amount), locale)
+      : parts.join(conventions.symbolSpace ? ' ' : '');
+    price = marketPrice && p.transaction === 'rent' ? `${marketPrice} / ${p.rentalPeriod}` : marketPrice;
   }
   const rentalPrice = matchingCurrency && market === 'GB' && p.transaction === 'rent' && p.rentalPeriod === 'month'
     ? price.replace(/ \/ month$/, ` ${MARKETS.GB.listingWords.rentPeriod}`)
