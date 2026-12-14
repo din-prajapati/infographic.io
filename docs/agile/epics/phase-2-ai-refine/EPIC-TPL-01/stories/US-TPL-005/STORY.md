@@ -7,13 +7,13 @@ updated: 2026-12-09
 
 # Story Card — US-TPL-005 — Market wording, registration label and missing-number warning
 
-> **Status:** 🔲 Not Started
+> **Status:** ✅ Done (2026-12-14) — Gate 1 green on the combined tree; Gates 2–4 and the manual checks at the M-TPL-02 milestone review
 > **Feature:** F-TPL-03 — Market-aware templates
 > **Epic:** [EPIC-TPL-01](../../EPIC.md)
 > **Milestone:** [M-TPL-02-market-content](../../milestones/M-TPL-02-market-content.md)
 > **Linear:** LIN-XXX
 > **Size:** M
-> **Created:** 2026-12-08 | **Closed:** —
+> **Created:** 2026-12-08 | **Closed:** 2026-12-14
 > **Blocked by:** US-TPL-004 (and US-TPL-007's `designMarket`)
 > **Related:** US-KIT-006 (compliance layer) builds on the compliance slot defined here.
 
@@ -30,13 +30,13 @@ updated: 2026-12-09
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** The value is the listing's single `agent.license` (unchanged). The `agent.rera` slot's label comes from `MARKETS[designMarket(listing)].compliance.idLabel`: today's hard-coded `"RERA {}"` format in the seeded templates becomes `"{label} {}"` resolved at bind time in `client/src/lib/listingBindings.ts` — IN "RERA 123…", US "MLS# 123…", GB "EPC …", AE "DLD Permit …".
-- [ ] **AC2 [null-input]:** When the market's `idLabel` is empty (EU) or the agent's licence is empty, the whole line is hidden — no dangling label (the existing rule in `listingBindings.ts`).
-- [ ] **AC3 [happy-path]:** `property.intent` text uses `MARKETS[market].listingWords` (`client/src/lib/v3ListingWorkflow.ts`): sale/rent words and the rent period ("/ month", "/ year" for AE annual rent, "pcm" for GB).
-- [ ] **AC4 [happy-path]:** Price, area and rooms on templates already go through `formatPriceForLocale` / `formatAreaForLocale` / `formatRoomsForLocale`; the market's locale is passed in, so a GB template reads "£750K · 3 BED · 1,200 sq ft" and an EU one "€450K · 3 BED · 110 m²".
-- [ ] **AC5 [regression]:** Designs saved before this story keep their text exactly (no re-binding on open); only new binds and explicit "apply facts" use the market wording. `npm run test:unit` listingBindings specs pass with new market cases.
-- [ ] **AC6 [edge-case]:** Export warning, never blocking: when the listing's market has `compliance.required` (IN, AE by default) and the listing has no `agent.license`, `V3ExportReview.tsx` shows one amber line — "This is a {Country} listing. Add your {idLabel} number — agents usually show it on listing marketing." with "Add in Listing panel" — in a separate advisories list from `reviewV3Export()` findings. Download stays enabled; the Assistant's "Fix N things" count is unchanged.
-- [ ] **AC7 [happy-path]:** The V3 Listing panel's licence field label shows the listing's country and label — "Registration / licence — UAE · DLD Permit" — so a number typed for another country is visible before export (mitigation while US-TPL-008/009 are on hold). Countries with no label show "Registration / licence (optional)".
+- [x] **AC1 [happy-path]:** The value is the listing's single `agent.license` (unchanged). The `agent.rera` slot's label comes from `MARKETS[designMarket(listing)].compliance.idLabel`: today's hard-coded `"RERA {}"` format in the seeded templates becomes `"{label} {}"` resolved at bind time in `client/src/lib/listingBindings.ts` — IN "RERA 123…", US "MLS# 123…", GB "EPC …", AE "DLD Permit …".
+- [x] **AC2 [null-input]:** When the market's `idLabel` is empty (EU) or the agent's licence is empty, the whole line is hidden — no dangling label (the existing rule in `listingBindings.ts`).
+- [x] **AC3 [happy-path]:** `property.intent` text uses `MARKETS[market].listingWords` (`client/src/lib/v3ListingWorkflow.ts`): sale/rent words and the rent period ("/ month", "/ year" for AE annual rent, "pcm" for GB).
+- [x] **AC4 [happy-path]:** Price, area and rooms on templates already go through `formatPriceForLocale` / `formatAreaForLocale` / `formatRoomsForLocale`; the market's locale is passed in, so a GB template reads "£750K · 3 BED · 1,200 sq ft" and an EU one "€450K · 3 BED · 110 m²".
+- [x] **AC5 [regression]:** Designs saved before this story keep their text exactly (no re-binding on open); only new binds and explicit "apply facts" use the market wording. `npm run test:unit` listingBindings specs pass with new market cases.
+- [x] **AC6 [edge-case]:** Export warning, never blocking: when the listing's market has `compliance.required` (IN, AE by default) and the listing has no `agent.license`, `V3ExportReview.tsx` shows one amber line — "This is a {Country} listing. Add your {idLabel} number — agents usually show it on listing marketing." with "Add in Listing panel" — in a separate advisories list from `reviewV3Export()` findings. Download stays enabled; the Assistant's "Fix N things" count is unchanged.
+- [x] **AC7 [happy-path]:** The V3 Listing panel's licence field label shows the listing's country and label — "Registration / licence — UAE · DLD Permit" — so a number typed for another country is visible before export (mitigation while US-TPL-008/009 are on hold). Countries with no label show "Registration / licence (optional)".
 
 ---
 
@@ -77,20 +77,24 @@ Touch only listed files. Gates 1, 2.
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-TPL-005-01 | Unit | P0 | Bind agent licence 'A123' in AE → "DLD Permit A123" | 🔲 | |
-| TC-TPL-005-02 | Unit | P0 | EU market → licence line hidden | 🔲 | |
-| TC-TPL-005-03 | Unit | P0 | GB rent 2500 → "TO LET · £2,500 pcm" (exact wording per MARKETS.GB) | 🔲 | |
-| TC-TPL-005-04 | Unit | P1 | Saved design opened after market change → text unchanged | 🔲 | |
-| TC-TPL-005-05 | Unit | P0 | reviewV3Advisories: AE listing, no licence → one missing-number advisory; download not blocked | 🔲 | |
-| TC-TPL-005-06 | Unit | P1 | EU listing, no licence → no advisory; IN listing with licence → none | 🔲 | |
+| TC-TPL-005-01 | Unit | P0 | Bind agent licence 'A123' in AE → "DLD Permit A123" | ✅ | `listingBindings.spec.ts` TC-TPL-005-T1-02 (AE `{label} {}` + `12345` → `DLD Permit 12345`); `v3ListingWorkflow.spec.ts` T3-01 applies it to `agent.rera` |
+| TC-TPL-005-02 | Unit | P0 | EU market → licence line hidden | ✅ | `listingBindings.spec.ts` T2-01/T2-02/T2-04 and `v3ListingWorkflow.spec.ts` T4-01/T4-03 — EU (no label) hides the whole tokenized line |
+| TC-TPL-005-03 | Unit | P0 | GB rent 2500 → "TO LET · £2,500 pcm" (exact wording per MARKETS.GB) | ✅ | `v3ListingWorkflow.spec.ts` T5-01 (GB rent → `TO LET`) and T5-02 (GB rent 2500/month → `£2,500 pcm`); intent and price are separate slots |
+| TC-TPL-005-04 | Unit | P1 | Saved design opened after market change → text unchanged | ✅ | `listingBindings.spec.ts` T7-01 (opening a saved GB design keeps `RERA 12345` and both formats exactly); T7-02/T7-03 cover explicit Apply |
+| TC-TPL-005-05 | Unit | P0 | reviewV3Advisories: AE listing, no licence → one missing-number advisory; download not blocked | ✅ | `v3ExportReview.spec.ts` T8-01/T8-02 (one `missing-registration` advisory for IN/AE); `V3ExportReview.spec.tsx` T9-02 (Download stays enabled) |
+| TC-TPL-005-06 | Unit | P1 | EU listing, no licence → no advisory; IN listing with licence → none | ✅ | `v3ExportReview.spec.ts` T8-03 (IN/AE with licence → none) and T8-04 (GB/US/CA/EU without licence → none) |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs ✅ · tests recorded · Gates 1, 2 pass
-- [ ] US-KIT-006 updated to reference this slot
-- [ ] PR merged · [TASKS.md](./TASKS.md) checked · status ✅ Done
+- [x] All ACs ✅ · tests recorded · Gate 1 passes · [ ] Gate 2 at the M-TPL-02 review
+- [x] US-KIT-006 updated to reference this slot
+- [ ] PR merged · [x] [TASKS.md](./TASKS.md) checked · [x] status ✅ Done
+
+**Reviewer Gate 1 (2026-12-14, combined M-TPL-02 tree @ `a8847bc4` = epic tip + US-TPL-005 + US-TPL-006 + UK/UAE photo sets + R5):** backend `Test Files 94 passed (94)`, `Tests 1920 passed (1920)`; client `Test Files 117 passed (117)`, `Tests 1779 passed | 1 skipped (1780)` (pre-existing skip); `npm run check` exit 0. T29 (`25d97125`, European digit grouping) landed after that run: targeted API 413 and client 143 passed, `npm run check` exit 0; full Gate 1 is re-run at the M-TPL-02 milestone review.
+
+**Owner decisions recorded (2026-12-14):** IN and AE `compliance.required` confirmed — the Export note is a reminder only, never a block; compact prices for the UAE only (D18); European digit grouping for Europe (D19).
 
 ---
 
