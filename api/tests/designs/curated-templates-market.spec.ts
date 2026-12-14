@@ -7,6 +7,8 @@ const { mockPrisma } = vi.hoisted(() => ({
 
 vi.mock('../../src/database/prisma.client', () => ({ prisma: mockPrisma }));
 
+import { PREMIUM_CANVAS_TEMPLATES } from '../../scripts/data/premium-templates.data';
+
 import { DesignsService } from '../../src/modules/designs/services/designs.service';
 import { CanvasTemplatesController } from '../../src/modules/designs/controllers/canvas-templates.controller';
 import { resolveTemplateForMarket } from '../../src/modules/designs/services/template-market';
@@ -622,5 +624,26 @@ describe('US-TPL-004 D12 CanvasTemplatesController.findOne market parsing', () =
 
     expect(service.findOne).toHaveBeenCalledTimes(1);
     expect(service.findOne).toHaveBeenCalledWith('story-template', 'requesting-user', expected);
+  });
+});
+
+// Contract: the shipped Tower Story follows existing market photo resolution
+// without restricting availability or altering any text, logo or other metadata.
+describe('India Tower Story existing market transport', () => {
+  it.each([
+    ['IN', 'dusk'], ['US', 'dusk'], ['CA', 'dusk'],
+    ['GB', 'blue'], ['AE', 'blue'], ['EU', 'blue'],
+  ] as const)('%s resolves the %s plate and preserves the rest of the template', (market, plate) => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === 'premium-in-tower-story')!;
+    const input = deepFreeze({ ...structuredClone(template), thumbnail: template.image });
+    const before = structuredClone(input);
+    const src = `/template-assets/in/tower-story-${plate}.jpg`;
+    const resolved = resolveTemplateForMarket(input, market);
+    expect(resolved).toEqual({
+      ...before, market, thumbnail: src,
+      canvasData: { ...before.canvasData, elements: before.canvasData.elements.map(e =>
+        e.id === 'its-hero' ? { ...e, src } : e) },
+    });
+    expect(input).toEqual(before);
   });
 });

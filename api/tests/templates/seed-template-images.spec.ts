@@ -22,6 +22,7 @@ const EXPECTED_THUMBNAILS = [
   ['MLS Listing Sheet', '/template-assets/us/ml-hero.jpg'],
   ['WhatsApp Listing Post', '/template-assets/us/warm-daytime-square.jpg'],
   ['WhatsApp Listing Status', '/template-assets/us/ps-hero.jpg'],
+  ['India Tower Story', '/template-assets/in/tower-story-dusk.jpg'],
 ] as const;
 
 const EXPECTED_ELEMENT_SOURCES = [
@@ -42,6 +43,8 @@ const EXPECTED_ELEMENT_SOURCES = [
   ['WhatsApp Listing Post', 'wp-logo', '/template-assets/logo-placeholder.svg'],
   ['WhatsApp Listing Status', 'ws-hero', '/template-assets/us/ps-hero.jpg'],
   ['WhatsApp Listing Status', 'ws-logo', '/template-assets/logo-placeholder.svg'],
+  ['India Tower Story', 'its-hero', '/template-assets/in/tower-story-dusk.jpg'],
+  ['India Tower Story', 'its-logo', '/template-assets/logo-placeholder.svg'],
 ] as const;
 
 type TemplateWithPhotoSets = StarterCanvasTemplate & {
@@ -186,7 +189,7 @@ describe('US-TPL-001 shipped template images', () => {
     expect(validateTemplateImages(PREMIUM_CANVAS_TEMPLATES, assetRoot)).toEqual([]);
   });
 
-  it('AC1/AC2 ships exactly the seven curated templates', () => {
+  it('AC1/AC2 ships exactly the eight curated templates', () => {
     expect(PREMIUM_CANVAS_TEMPLATES.map((tpl) => tpl.name)).toEqual(
       EXPECTED_THUMBNAILS.map(([name]) => name),
     );
@@ -576,5 +579,23 @@ describe('US-TPL-004 R5 owner-approved regional photos', () => {
       canvasData: { ...projected.canvasData, elements: [{ id: 'ps-hero', type: 'image', src: '/original-hero.jpg' }] } }, market);
     expect(original.thumbnail).toBe('/original.jpg');
     expect(original.canvasData.elements[0].src).toBe('/original-hero.jpg');
+  });
+});
+
+// Contract: all canonical sets carry only thumbnail/hero keys, using the supplied
+// dusk default and blue alternate, with no new photo-set or market identifiers.
+describe('India Tower Story photo sets', () => {
+  it('pins every photo-set source and validates the two supplied plates', () => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === 'premium-in-tower-story')!;
+    const dusk = '/template-assets/in/tower-story-dusk.jpg';
+    const blue = '/template-assets/in/tower-story-blue.jpg';
+    expect(template.photoSets).toEqual({
+      us: { thumbnail: dusk, 'its-hero': dusk },
+      in: { thumbnail: dusk, 'its-hero': dusk },
+      gb: { thumbnail: blue, 'its-hero': blue },
+      ae: { thumbnail: blue, 'its-hero': blue },
+      eu: { thumbnail: blue, 'its-hero': blue },
+    });
+    expect(validateTemplateImages([template], path.resolve(__dirname, '../../../client/public/template-assets'))).toEqual([]);
   });
 });

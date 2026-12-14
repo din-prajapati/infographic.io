@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { marketForCountry, MARKETS } from '@shared/locale';
 import { createEmptyListing } from '@shared/listingWorkflow';
+import { applySlotFormat } from '../../../client/src/lib/slotFormatting';
 import { PREMIUM_CANVAS_TEMPLATES } from '../../scripts/data/premium-templates.data';
 
 type El = Record<string, unknown>;
@@ -79,5 +80,26 @@ describe('US-EDIT-019 — one fact per template element', () => {
     for (const id of ['ps-agentphone', 'ps-agentrera', 'oh-agentemail', 'oh-brand', 'mr-brand', 'ml-price', 'ml-agentemail']) {
       expect(ids.has(id), id).toBe(true);
     }
+  });
+});
+
+// Contract: one combined registration element resolves the existing market
+// label token; markets without a compliance label leave the layer empty.
+describe('India Tower Story combined registration', () => {
+  it('uses exactly one right-aligned label/value element', () => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === 'premium-in-tower-story')!;
+    const registration = template.canvasData.elements.filter(e => e.slot === 'agent.rera');
+    expect(registration).toHaveLength(1);
+    expect(registration[0]).toMatchObject({
+      id: 'its-agentrera', type: 'text', align: 'right',
+      content: 'RERA [Your RERA number]', slotFormat: '{label} {}',
+    });
+    const format = registration[0].slotFormat as string;
+    for (const market of ['IN', 'US', 'GB', 'CA', 'AE', 'EU'] as const) {
+      const label = MARKETS[market].compliance.idLabel;
+      expect(applySlotFormat(format, '[Your RERA number]', market))
+        .toBe(label ? `${label} [Your RERA number]` : '');
+    }
+    expect(applySlotFormat(format, '', 'IN')).toBe('');
   });
 });

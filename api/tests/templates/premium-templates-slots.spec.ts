@@ -54,6 +54,10 @@ const BASELINE: Record<string, Record<string, number>> = {
     'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1,
     'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.price': 1,
   },
+  'premium-in-tower-story': {
+    'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1,
+    'property.name': 1, 'property.headline': 1, 'property.heroImage': 1, 'property.location': 2,
+  },
   'premium-whatsapp-listing-status': {
     'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1,
     'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.price': 1,
@@ -255,6 +259,7 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
     'premium-mls-listing-sheet': 35,
     'premium-whatsapp-listing-post': 66,
     'premium-whatsapp-listing-status': 36,
+    'premium-in-tower-story': 60,
   };
   const LONG_STATUS = 'OPEN HOUSE · Sunday, 15 November · 4–6 pm · RSVP';
   const TWO_LINE_TEMPLATES = ['premium-ig-story-listing', 'premium-square-listing'];

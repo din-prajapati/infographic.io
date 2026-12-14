@@ -1,7 +1,7 @@
 /**
- * Premium canvas template seed data — the 5 format-correct designs that make up
+ * Premium canvas template seed data — the 8 format-correct designs that make up
  * the admin-curated gallery (Story, Square, A4 Print Flyer, Email Header,
- * MLS Listing Sheet).
+ * MLS Listing Sheet, WhatsApp Post/Status and India Tower Story).
  *
  * WHY THIS FILE EXISTS HERE, AND NOT IN `client/`
  * -----------------------------------------------
@@ -239,6 +239,19 @@ function img(
 /* ------------------------------------------------------------------ */
 /* 5. MLS Listing Sheet — Landscape (1280 × 960)                       */
 /* ------------------------------------------------------------------ */
+
+/** Uniform plate-to-story scale; centre the slightly narrower plate on 1080px. */
+function towerStoryElement(element: Record<string, unknown>): Record<string, unknown> {
+  const scale = 1920 / 1376;
+  const scaled = { ...element };
+  for (const key of ['x', 'y', 'width', 'height', 'fontSize', 'strokeWidth', 'cornerRadius']) {
+    if (typeof element[key] === 'number') scaled[key] = element[key] * scale;
+  }
+  scaled.x = (scaled.x as number) + (1080 - 768 * scale) / 2;
+  // Full-bleed surfaces fill the tiny side gutters; other layers stay proportional.
+  if (element.width === 768) { scaled.x = 0; scaled.width = 1080; }
+  return scaled;
+}
 
 /* ------------------------------------------------------------------ */
 /* Template definitions                                                 */
@@ -681,6 +694,64 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         text("ws-agentphone", "Agent Phone", "[Your phone]", 56, 1516, 968, 40, 30, "#ffffff", { slot: "agent.phone", weight: 600, zIndex: 3 }),
         text("ws-agentrera", "Agent RERA", "RERA [Your RERA number]", 56, 1592, 968, 36, 24, "#cbd5e1", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 3 }),
       ],
+    },
+  },
+  /* 8 - India Tower Story --------------------------------------------- */
+  {
+    id: "premium-in-tower-story",
+    version: 1,
+    proven: true,
+    name: "India Tower Story",
+    description: "A tower launch story with editable project details, registration and a clean contact footer",
+    category: "project-launch",
+    image: "/template-assets/in/tower-story-dusk.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    // Existing photo-set contract only: both plates are India assets in every region.
+    photoSets: {
+      us: { thumbnail: '/template-assets/in/tower-story-dusk.jpg', 'its-hero': '/template-assets/in/tower-story-dusk.jpg' },
+      in: { thumbnail: '/template-assets/in/tower-story-dusk.jpg', 'its-hero': '/template-assets/in/tower-story-dusk.jpg' },
+      gb: { thumbnail: '/template-assets/in/tower-story-blue.jpg', 'its-hero': '/template-assets/in/tower-story-blue.jpg' },
+      ae: { thumbnail: '/template-assets/in/tower-story-blue.jpg', 'its-hero': '/template-assets/in/tower-story-blue.jpg' },
+      eu: { thumbnail: '/template-assets/in/tower-story-blue.jpg', 'its-hero': '/template-assets/in/tower-story-blue.jpg' },
+    },
+    badge: "WhatsApp Status",
+    premium: true,
+    canvasData: {
+      version: "1.0",
+      canvasWidth: 1080,
+      canvasHeight: 1920,
+      backgroundColor: "#1E3A6E",
+      zoom: 1,
+      // Coordinates/styles here remain in the spec's 768 x 1376 plate units.
+      elements: [
+        img("its-hero", "Hero Image", "/template-assets/in/tower-story-dusk.jpg", 0, 0, 768, 1290, { slot: "property.heroImage", zIndex: 0 }),
+        { ...text("its-name", "Project Name", "[Property name]", 40, 36, 300, 106, 44, "#ffffff", { slot: "property.name", weight: 400 }), fontFamily: "Playfair Display" },
+        box("its-rule", "Name Rule", 40, 150, 200, 1, { fill: "#ffffff", opacity: 0.6, cornerRadius: 0 }),
+        { ...text("its-locality", "Locality", "[Location]", 40, 160, 260, 18, 13, "#ffffff", { slot: "property.location", weight: 400 }), textTransform: "uppercase", letterSpacing: 300 },
+        // T2: one fact with the existing market-derived label/value format.
+        text("its-agentrera", "Agent RERA", "RERA [Your RERA number]", 470, 36, 260, 40, 18, "#ffffff", { slot: "agent.rera", slotFormat: "{label} {}", weight: 600, align: "right" }),
+        { ...text("its-registry", "Registry Website", "maharera.maharashtra.gov.in", 470, 76, 260, 16, 10, "#ffffff", { weight: 400, align: "right" }), opacity: 0.75 },
+        { ...box("its-qrframe", "QR Placeholder Frame", 392, 36, 64, 64, { fill: "transparent", cornerRadius: 0 }), stroke: "#ffffff", strokeWidth: 1 },
+        text("its-qrhint", "QR Placeholder Hint", "Replace with your QR", 396, 44, 56, 48, 10, "#ffffff", { weight: 400, align: "center" }),
+        // T1: small centred kicker above the headline, using the existing badge texts.
+        text("its-intent", "Sale / Rent", "FOR SALE", 64, 180, 140, 20, 13, "#ffffff", { slot: "property.intent", weight: 800, align: "center" }),
+        text("its-status", "Listing Status", "", 220, 180, 484, 20, 13, "#ffffff", { slot: "property.status", weight: 700, align: "center" }),
+        { ...text("its-headline", "Headline", "[Property name]", 64, 206, 640, 122, 58, "#ffffff", { slot: "property.headline", weight: 400, align: "center", lineHeight: 1.05 }), fontFamily: "Playfair Display", textTransform: "uppercase" },
+        { ...box("its-configframe", "Configuration Chip Outline", 196, 340, 376, 41, { fill: "transparent", cornerRadius: 0 }), stroke: "#ffffff", strokeWidth: 1 },
+        { ...text("its-config", "Configuration", "3 & 4 BHK SKY RESIDENCES", 214, 350, 340, 21, 17, "#ffffff", { weight: 400, align: "center" }), fontFamily: "Playfair Display" },
+        box("its-footer", "Footer Bar", 0, 1290, 768, 86, { fill: "#ffffff", cornerRadius: 0 }),
+        img("its-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 24, 1304, 150, 58, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        box("its-divider", "Footer Divider", 190, 1306, 1, 54, { fill: "#D0D0D0", cornerRadius: 0, zIndex: 2 }),
+        // Icons remain ordinary editable shapes/text, with no additional slots or assets.
+        { ...box("its-pinpoint", "Location Pin Point", 402, 1331, 14, 12, { fill: "#1E3A6E", cornerRadius: 0, zIndex: 2 }), shapeType: "triangle", rotation: 180 },
+        { ...box("its-pin", "Location Pin", 400, 1318, 18, 18, { fill: "#1E3A6E", cornerRadius: 0, zIndex: 2 }), shapeType: "circle" },
+        { ...box("its-pinhole", "Location Pin Centre", 406, 1324, 6, 6, { fill: "#ffffff", cornerRadius: 0, zIndex: 3 }), shapeType: "circle" },
+        { ...text("its-location", "Footer Location", "[Location]", 424, 1318, 126, 30, 20, "#1E3A6E", { slot: "property.location", weight: 400 }), fontFamily: "Playfair Display", textTransform: "uppercase" },
+        text("its-phoneicon", "Phone Icon", "\u260e", 560, 1318, 22, 30, 20, "#1E3A6E", { weight: 400 }),
+        { ...text("its-agentphone", "Agent Phone", "[Your phone]", 584, 1318, 166, 30, 20, "#1E3A6E", { slot: "agent.phone", weight: 400 }), fontFamily: "Playfair Display" },
+        // Rotation is around the box centre: its centre sits at plate (752, 1150).
+        { ...text("its-disclaimer", "Disclaimer", "ARTISTIC IMPRESSION", 687, 1143, 130, 14, 9, "#ffffff", { weight: 400, align: "center" }), opacity: 0.7, rotation: -90 },
+      ].map(towerStoryElement),
     },
   },
 ];
