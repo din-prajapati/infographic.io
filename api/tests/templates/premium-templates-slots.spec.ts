@@ -259,7 +259,7 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
     'premium-mls-listing-sheet': 35,
     'premium-whatsapp-listing-post': 66,
     'premium-whatsapp-listing-status': 36,
-    'premium-in-tower-story': 60,
+    'premium-in-tower-story': 39,
   };
   const LONG_STATUS = 'OPEN HOUSE · Sunday, 15 November · 4–6 pm · RSVP';
   const TWO_LINE_TEMPLATES = ['premium-ig-story-listing', 'premium-square-listing'];
