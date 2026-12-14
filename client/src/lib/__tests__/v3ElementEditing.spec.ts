@@ -75,3 +75,13 @@ describe('approved element edit boundaries', () => {
     expect({ ...image, objectFit: 'contain', ...resetImageAppearancePatch() }).toMatchObject({ src: 'photo', x: 20, y: 30, width: 90, height: 100, objectFit: 'contain', opacity: 1, cornerRadius: 0, flipHorizontal: false, flipVertical: false, colorOverlay: null, filters: { brightness: 100, contrast: 100, saturation: 100 }, borderWidth: 0 });
   });
 });
+
+// Contract: the existing Replace image commit sets the exact chosen src on a sample slot.
+it('R6 Replace image replaces a built-in sample and retains the property binding', () => {
+  const sample = { ...createImageElement('/template-assets/ae/luxury-portrait-alt.jpg', 0, 0, 100, 100), slot: 'property.heroImage' };
+  useCanvasStore.setState({ elements: [sample], selectedElementIds: [sample.id] });
+  expect(commitElementPatch(sample.id, replacementImagePatch('https://example.com/my-home.jpg', 'my-home.jpg'))).toBe(true);
+  expect(useCanvasStore.getState().elements[0]).toMatchObject({
+    id: sample.id, src: 'https://example.com/my-home.jpg', slot: 'property.heroImage', name: 'my-home.jpg',
+  });
+});
