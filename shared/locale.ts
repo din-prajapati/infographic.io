@@ -21,7 +21,7 @@
 export type LocaleId = 'en-US' | 'en-IN' | 'en-GB' | 'en-CA' | 'en-AE' | 'en-EU';
 
 export type MarketId = 'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU';
-export type PhotoSetId = 'us' | 'in' | 'eu';
+export type PhotoSetId = 'us' | 'in' | 'eu' | 'gb' | 'ae';
 
 export interface MarketProfile {
   id: MarketId;
@@ -46,7 +46,7 @@ export const MARKETS: Record<MarketId, MarketProfile> = {
     listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
   },
   GB: {
-    id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'eu',
+    id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'gb',
     compliance: { idLabel: 'EPC', required: false },
     listingWords: { sale: 'FOR SALE', rent: 'TO LET', rentPeriod: 'pcm' },
   },
@@ -56,7 +56,7 @@ export const MARKETS: Record<MarketId, MarketProfile> = {
     listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
   },
   AE: {
-    id: 'AE', locale: 'en-AE', label: 'UAE', photoSet: 'us',
+    id: 'AE', locale: 'en-AE', label: 'UAE', photoSet: 'ae',
     compliance: { idLabel: 'DLD Permit', required: true },
     listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ year' },
   },

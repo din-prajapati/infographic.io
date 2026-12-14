@@ -101,7 +101,7 @@ describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
         listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
       },
       GB: {
-        id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'eu',
+        id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'gb',
         compliance: { idLabel: 'EPC', required: false },
         listingWords: { sale: 'FOR SALE', rent: 'TO LET', rentPeriod: 'pcm' },
       },
@@ -111,7 +111,7 @@ describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
         listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
       },
       AE: {
-        id: 'AE', locale: 'en-AE', label: 'UAE', photoSet: 'us',
+        id: 'AE', locale: 'en-AE', label: 'UAE', photoSet: 'ae',
         compliance: { idLabel: 'DLD Permit', required: true },
         listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ year' },
       },
@@ -127,7 +127,7 @@ describe('US-TPL-002 — AC2 market profiles (TC-TPL-002-03)', () => {
     // Checked by npx tsc --noEmit --project "$env:TEMP/us-tpl-002-locale-types.json".
     // TASKS.md Verification defines the temporary config targeting this spec.
     expectTypeOf<MarketId>().toEqualTypeOf<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>();
-    expectTypeOf<PhotoSetId>().toEqualTypeOf<'us' | 'in' | 'eu'>();
+    expectTypeOf<PhotoSetId>().toEqualTypeOf<'us' | 'in' | 'eu' | 'gb' | 'ae'>();
     expectTypeOf<MarketProfile>().toEqualTypeOf<{
       id: MarketId;
       locale: LocaleId;

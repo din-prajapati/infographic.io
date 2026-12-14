@@ -42,10 +42,9 @@ describe('BL-25 — premium template seed data', () => {
     expect(PREMIUM_CANVAS_TEMPLATES.map((t) => t.name)).toEqual(EXPECTED_NAMES);
   });
 
-  it('has no imports that a client-side refactor could delete', async () => {
+  it('imports only the canonical shared photo-set type, with no client or runtime dependency', async () => {
     // The root cause was a cross-boundary dependency (api/scripts -> client/src).
-    // This module must stay standalone; a type-only import is not enough,
-    // because the file that owned the type was itself deletable.
+    // The canonical shared type is permitted; client and runtime imports are not.
     const fs = await import('fs');
     const path = await import('path');
     const src = fs.readFileSync(
@@ -53,9 +52,12 @@ describe('BL-25 — premium template seed data', () => {
       'utf8',
     );
     const importLines = src
-      .split('\n')
+      .split(/\r?\n/)
       .filter((l) => /^\s*(import|export)\s.*\sfrom\s/.test(l));
-    expect(importLines).toEqual([]);
+    expect(importLines).toEqual(["import type { PhotoSetId } from '../../../shared/locale';"]);
+    const parsed = ts.createSourceFile('seed-data.ts', src, ts.ScriptTarget.Latest, true);
+    const imports = parsed.statements.filter(ts.isImportDeclaration);
+    expect(imports.map((entry) => entry.importClause?.isTypeOnly)).toEqual([true]);
   });
 
   it.each(EXPECTED_NAMES)('%s is seedable — the fields the seed writes are present', (name) => {
