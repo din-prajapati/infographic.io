@@ -14,7 +14,7 @@ updated: 2026-12-07
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 **40/50 stories Done** (recounted from the story cards 2026-12-07). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–070, ADR-007). On staging; production promotion pending (BL-57).
+> **Status:** 🟡 **40/51 stories Done** (recounted from the story cards 2026-12-07). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–071, ADR-007). On staging; production promotion pending (BL-57).
 
 > **Owner:** Dinesh
 
@@ -115,6 +115,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | 48 | [US-EDIT-068](stories/US-EDIT-068/STORY.md) | "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results | M-EDIT-15 | M | 🔲 |
 | 49 | [US-EDIT-069](stories/US-EDIT-069/STORY.md) | Deception refusals and per-market control of labels and features | M-EDIT-15 | M | 🔲 |
 | 50 | [US-EDIT-070](stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | M-EDIT-15 | S | 🔲 |
+| 51 | [US-EDIT-071](stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | M-EDIT-15 | S | 🔲 |
 
 ---
 

@@ -39,6 +39,7 @@ editor calls `POST /infographics/generations`).
 | 3 | [US-EDIT-068](../stories/US-EDIT-068/STORY.md) | "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results | M | 066, 067 | 🔲 | — |
 | 4 | [US-EDIT-069](../stories/US-EDIT-069/STORY.md) | Deception refusals and per-market control of labels and features | M | 066, 068 | 🔲 | — |
 | 4 | [US-EDIT-070](../stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | S | 066 | 🔲 | — |
+| 5 | [US-EDIT-071](../stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | S | 067 | 🔲 | — |
 
 Lanes: A = 065 → 066 → 069; B = 067 → 068; 070 any time after 066.
 
@@ -78,6 +79,9 @@ Lanes: A = 065 → 066 → 069; B = 067 → 068; 070 any time after 066.
 - No Terms version exists in code today; US-EDIT-065 defines one from `client/src/data/legal/terms.json` `effectiveDate`.
 - No market or country is stored per organization; US-EDIT-069 adds one (default India).
 - Lawyer questions for this milestone are listed in ADR-007 "Open points" and must be added to BL-72.
+- Owner decisions 2026-12-15 (after 065–069 build): audit records are readable by their creator only until
+  organization roles exist (BL-74); any member can set the market until then; the fixture changes for 067 AC4 are
+  accepted; US-EDIT-071 added; regenerate needs a fresh acknowledgement (067 AC7).
 
 ---
 
