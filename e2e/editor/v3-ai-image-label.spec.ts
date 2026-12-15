@@ -54,6 +54,16 @@ async function setup(page: Page) {
   await expect(page.getByTestId('design-canvas').getByText('SUNLIT HOME', { exact: true })).toBeVisible();
   return model;
 }
+/** The XMP text of a PNG's iTXt "XML:com.adobe.xmp" chunk, or '' when there is none. */
+function xmpPacket(png: Buffer): string {
+  for (let i = 8; i < png.length;) {
+    const length = png.readUInt32BE(i);
+    const type = png.toString('latin1', i + 4, i + 8);
+    if (type === 'iTXt' && png.toString('latin1', i + 8, i + 26) === 'XML:com.adobe.xmp\0') return png.toString('utf8', i + 8 + 22, i + 8 + length);
+    i += 12 + length;
+  }
+  return '';
+}
 const chip = (page: Page) => page.getByTestId('design-canvas').getByRole('note', { name: `AI image label: ${LABEL}` });
 
 test('TC-EDIT-066-03/04/05 label on by default; remove needs a confirm; Review & export lists it, Turn label on restores it; export records the state', async ({ page }, info) => {
@@ -94,8 +104,14 @@ test('TC-EDIT-066-03/04/05 label on by default; remove needs a confirm; Review &
   const downloadPromise = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Download PNG', exact: true }).click();
   const download = await downloadPromise;
-  await expect.poll(() => model.events.at(-1)?.body).toMatchObject({ type: 'exported', labelOn: true, format: 'png' });
+  await expect.poll(() => model.events.at(-1)?.body).toMatchObject({ type: 'exported', labelOn: true, format: 'png', provenance: 'xmp' });
   const file = info.outputPath('labelled.png'); await download.saveAs(file);
+  // US-EDIT-072 (TC-EDIT-072-05) — the file carries the provenance XMP with the three fields, and nothing private.
+  const xmp = xmpPacket(await readFile(file));
+  expect(xmp).toContain('Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"');
+  expect(xmp).toContain('xmp:CreatorTool="Buildographic"');
+  expect(xmp).toContain('Contains an illustrative image made with AI. It is not a photo of the actual property.');
+  expect(xmp).not.toMatch(/audit-1|ai-1|Garden|Morgan|ideogram/i);
   const dark = await page.evaluate(async encoded => {
     const img = new Image(); img.src = 'data:image/png;base64,' + encoded; await img.decode();
     const out = document.createElement('canvas'); out.width = img.width; out.height = img.height;
