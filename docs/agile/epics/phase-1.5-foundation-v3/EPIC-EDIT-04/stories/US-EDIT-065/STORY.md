@@ -47,6 +47,8 @@ updated: 2026-12-15
   lawyer review). `note` is never logged; logs carry ids only.
 - [ ] **AC6 [access]:** Audit rows are readable only by the owning organization's admins through an internal endpoint
   `GET /api/v1/ai-image-audits/:id` (JWT, organization-scoped; 404 for others). No UI in this story.
+  **Owner decision 2026-12-15:** there is no organization admin role yet, so the endpoint returns only the caller's
+  own records within their organization. Admin access waits for organization roles (BL-74).
 
 ---
 

@@ -36,7 +36,9 @@ updated: 2026-12-15
 - [ ] **AC2 [not over-refusing]:** "make it look realistic", "photorealistic style" and "more natural lighting" are
   **not** refused (test list of 10 allowed and 10 refused phrasings, in English and Hinglish).
 - [ ] **AC3 [market]:** `Organization` gains `country` (ISO 3166-1 alpha-2, default `IN`), with a migration, set in
-  Settings › Organization by an admin. Existing organizations get `IN`.
+  Settings › Organization by an admin. Existing organizations get `IN`. **Owner decision 2026-12-15:** with no admin
+  role yet, any member can set it (as for other organization settings). This must be admin-only before any market
+  gets stricter rules than the defaults (BL-74).
 - [ ] **AC4 [policy table]:** One shared table `shared/ai-image-policy.ts` maps a market (country, or country +
   region code such as `US-CA`) to `{ labelLocked: boolean, generatedPropertyImage: boolean, restylePhoto: boolean }`.
   Default for every market: `{ false, true, true }`. Changing a value needs only an edit to this table (no new code
