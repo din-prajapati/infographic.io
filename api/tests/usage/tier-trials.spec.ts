@@ -53,6 +53,8 @@ import { LayerExtractionService } from '../../src/modules/ai-generation/services
 
 let plan = 'FREE';
 const IMAGE = 'https://cdn.ideogram.ai/compositions/abc/output.jpg';
+// Contract change (US-EDIT-067 AC4): generation needs a listing photo or the illustrative choice.
+const PHOTO = '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg';
 const flush = () => new Promise(r => setTimeout(r, 0));
 const trials = (tier: string) => store.entries.filter(e => e.kind === 'trial' && e.tier === tier);
 
@@ -158,7 +160,7 @@ describe('US-PAY-128 generation path', () => {
     const s = new CreditsService();
     await s.recordTrial('org-f', 'u-1', 'hd', 'old');
     const ctx = generations(s);
-    await expect(ctx.service.generateFromChat({ prompt: 'x', quality: 'hd' } as any, 'u-1')).rejects.toBeInstanceOf(TierNotInPlanError);
+    await expect(ctx.service.generateFromChat({ prompt: 'x', quality: 'hd', photoReference: PHOTO } as any, 'u-1')).rejects.toBeInstanceOf(TierNotInPlanError);
     expect(ctx.extractor.extractPropertyData).not.toHaveBeenCalled();
     expect(ctx.orch.generateInfographic).not.toHaveBeenCalled();
   });
@@ -167,7 +169,7 @@ describe('US-PAY-128 generation path', () => {
     const s = new CreditsService();
     const spend = vi.spyOn(s, 'assertCanSpend');
     const ctx = generations(s);
-    await ctx.service.generateFromChat({ prompt: 'x', quality: 'hd' } as any, 'u-1');
+    await ctx.service.generateFromChat({ prompt: 'x', quality: 'hd', photoReference: PHOTO } as any, 'u-1');
     await flush();
     expect(spend).toHaveBeenCalledWith('org-f', 20);
     expect(ctx.orch.generateInfographic.mock.calls[0][1]).toMatchObject({ qualityTier: 'hd', creditTrial: true });

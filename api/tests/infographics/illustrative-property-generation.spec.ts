@@ -1,0 +1,399 @@
+/**
+ * US-EDIT-067 — no-photo generation on the server: a text-free illustrative image from the Listing and three answers
+ * (ADR-007 §3, hard line 3).
+ *
+ *   TC-EDIT-067-01   valid illustrativeProperty → text-free prompt with the answers; imageKind stored and returned
+ *   TC-EDIT-067-02   the prompt contains none of price, area, address, locality, phone, email, agent, brokerage, digits
+ *   TC-EDIT-067-03   no photo and no choice → 422 photo_or_choice_required before credits and any provider call
+ *   TC-EDIT-067-04   acknowledged missing or false → 400
+ *   TC-EDIT-067-05   another organization's property → 404, no row
+ *   TC-EDIT-067-06   note "with a swimming pool", Listing has no pool → pool left out; leftOutFeatures ['pool']; charged
+ *   TC-EDIT-067-06b  a chosen feature the Listing lacks → 400 feature_not_in_listing before credits
+ *   TC-EDIT-067-06c  a note feature the Listing has stays in the prompt; leftOutFeatures empty
+ *   TC-EDIT-067-07   the audit opens with the answers, the note as typed and the acknowledgement
+ *   TC-EDIT-067-08   requests with photoReference are unchanged (regression)
+ */
+import 'reflect-metadata';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+
+vi.mock('axios', () => ({ default: { post: vi.fn(), get: vi.fn() } }));
+const { db } = vi.hoisted(() => ({ db: {
+  usageLedger: { createMany: vi.fn() },
+  creditEntry: { createMany: vi.fn(), findFirst: vi.fn(), aggregate: vi.fn(), findMany: vi.fn() },
+  infographic: { findUnique: vi.fn(), update: vi.fn() },
+  organization: { findUnique: vi.fn() },
+  subscription: { findFirst: vi.fn() },
+} }));
+vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
+
+import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
+import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
+import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
+import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
+import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
+import { LayerExtractionService } from '../../src/modules/ai-generation/services/layer-extraction.service';
+import { buildIllustrativePropertyPrompt, sanitizeIllustrativeText } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
+import { matchPropertyFeatures, removeUnlistedFeatures, listingHasFeature } from '@shared/property-features';
+
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const PHOTO = '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg';
+
+/** A Listing with every kind of fact the prompt must never carry. */
+const LISTING_ROW = {
+  id: 'prop-1', name: 'Sea Breeze Residency', address: '12 Carter Road, Bandra West, Mumbai 400050', type: 'residential',
+  headline: 'Sunlit Sea Breeze Home', price: '₹4.2 Cr', transaction: 'sale', rentalPeriod: null, beds: 3, baths: 2,
+  sqft: '1450', features: ['Garden', 'Modular kitchen', 'Covered parking'],
+  record: {
+    property: {
+      name: 'Sea Breeze Residency', headline: 'Sunlit Sea Breeze Home', address: '12 Carter Road, Bandra West, Mumbai 400050',
+      description: '', type: 'residential', country: 'IN', currency: 'INR', amount: '42000000', transaction: 'sale',
+      rentalPeriod: 'month', beds: '3', baths: '2', area: '1450', areaUnit: 'sq ft', status: 'active',
+      features: ['Garden', 'Modular kitchen', 'Covered parking'],
+    },
+    agent: { name: 'Anita Deshmukh', phone: '+91 98200 12345', email: 'anita@skyline.example', agency: 'Skyline Realty', license: 'RERA-1', photo: '' },
+    brand: { name: 'Skyline Realty', logo: '', tagline: '', accent: '' },
+    photos: [],
+  },
+};
+const FORBIDDEN = ['4.2', 'Cr', '₹', '1450', 'sq', 'Carter', 'Bandra', 'Mumbai', '400050', '98200', '12345', '@', 'anita',
+  'Anita', 'Deshmukh', 'Skyline', 'Realty', 'Sea Breeze', 'Residency', 'Sunlit'];
+
+const ANSWERS = { view: 'exterior', homeType: 'villa', style: 'modern', storeys: 2, features: ['Garden'] } as const;
+const body = (illustrative: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
+  prompt: 'Design from my listing',
+  illustrativeProperty: { propertyId: 'prop-1', acknowledged: true, answers: { ...ANSWERS }, ...illustrative },
+  ...extra,
+}) as unknown as GenerateFromChatDto;
+
+function build(opts: { property?: unknown } = {}) {
+  const prisma = {
+    infographic: { create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn().mockResolvedValue({}), findUnique: vi.fn() },
+    property: { findFirst: vi.fn().mockResolvedValue(opts.property === undefined ? LISTING_ROW : opts.property) },
+    conversation: { findUnique: vi.fn() },
+  };
+  const extractorService = {
+    extractPropertyData: vi.fn().mockResolvedValue({ extractedData: { address: '12 Sea Road', price: '₹4.2 Cr', beds: 3 } }),
+    getExtraction: vi.fn(),
+  };
+  const aiOrchestrator = { generateInfographic: vi.fn().mockResolvedValue(undefined) };
+  const usageLimitService = { resolveOrganizationIdForUser: vi.fn().mockResolvedValue('org-1') };
+  const release = vi.fn();
+  const credits = { assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }), assertCanSpend: vi.fn().mockResolvedValue(release) };
+  const audits = { open: vi.fn().mockResolvedValue({ id: 'audit-1' }), record: vi.fn().mockResolvedValue(true) };
+  const service = new GenerationsService(
+    extractorService as any, {} as any, aiOrchestrator as any, { selectBestTemplate: vi.fn().mockResolvedValue('tpl-1') } as any,
+    { checkAndAlert: vi.fn().mockResolvedValue(undefined) } as any, usageLimitService as any, { emitProgress: vi.fn() } as any,
+    prisma as any, credits as any, audits as any,
+  );
+  return { service, prisma, extractorService, aiOrchestrator, usageLimitService, credits, audits };
+}
+
+let logs: string[];
+beforeEach(() => {
+  vi.resetAllMocks();
+  logs = [];
+  const capture = (...args: unknown[]) => { logs.push(args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')); };
+  vi.spyOn(console, 'log').mockImplementation(capture);
+  vi.spyOn(console, 'warn').mockImplementation(capture);
+  vi.spyOn(console, 'error').mockImplementation(capture);
+});
+
+/** Runs the orchestrator for real (providers mocked) on the propertyData the service built, returning the prompt. */
+async function promptFor(propertyData: any): Promise<{ prompt: string; ideogram: any; openAi: any }> {
+  process.env.IDEOGRAM_API_KEY = 'test-key-067';
+  delete process.env.DEMO_MODE;
+  db.infographic.findUnique.mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' });
+  db.usageLedger.createMany.mockResolvedValue({ count: 1 });
+  db.creditEntry.createMany.mockResolvedValue({ count: 1 });
+  const prisma = {
+    infographic: { findUnique: vi.fn().mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' }), update: vi.fn().mockResolvedValue({}) },
+    organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
+    usageRecord: { create: vi.fn().mockResolvedValue({}) },
+  };
+  const openAi = new OpenAiService() as any;
+  openAi.analyzeProperty = vi.fn().mockResolvedValue('LLM headline');
+  const ideogram = new IdeogramService() as any;
+  ideogram.generateImage = vi.fn().mockResolvedValue('https://cdn.ideogram.ai/x/output.jpg');
+  ideogram.generateImageV4 = vi.fn();
+  ideogram.convertTextPromptToV4Json = vi.fn();
+  ideogram.composeWithSourceImage = vi.fn();
+  const orch = new AiOrchestrator(openAi, ideogram, prisma as any, new LayerExtractionService());
+  await orch.generateInfographic('inf-1', propertyData, { variations: 3 });
+  return { prompt: ideogram.generateImage.mock.calls[0]?.[0] ?? '', ideogram, openAi };
+}
+
+describe('US-EDIT-067 request contract', () => {
+  const errors = (b: unknown) => validateSync(plainToInstance(GenerateFromChatDto, b)).map(e => e.property);
+
+  it('accepts a valid illustrativeProperty', () => {
+    expect(errors(body({ note: 'morning light' }))).toEqual([]);
+  });
+
+  it.each([
+    [{ acknowledged: false }],
+    [{ acknowledged: undefined }],
+    [{ acknowledged: 'true' }],
+  ])('TC-EDIT-067-04 acknowledged %j is a 400', (patch) => {
+    expect(errors(body(patch))).toContain('illustrativeProperty');
+  });
+
+  it.each([
+    [{ answers: { ...ANSWERS, view: 'aerial' } }],
+    [{ answers: { ...ANSWERS, homeType: 'castle' } }],
+    [{ answers: { ...ANSWERS, style: 'baroque' } }],
+    [{ answers: { ...ANSWERS, storeys: 61 } }],
+    [{ answers: { ...ANSWERS, floor: 201 } }],
+    [{ answers: { ...ANSWERS, floor: -1 } }],
+    [{ answers: { ...ANSWERS, features: 'Garden' } }],
+    [{ note: 'x'.repeat(301) }],
+    [{ propertyId: undefined }],
+    [{ answers: undefined }],
+  ])('AC1 rejects out-of-contract answers %j', (patch) => {
+    expect(errors(body(patch))).toContain('illustrativeProperty');
+  });
+
+  it('TC-EDIT-067-04 the service refuses acknowledged !== true even if validation was skipped', async () => {
+    const ctx = build();
+    const err = await ctx.service.generateFromChat(body({ acknowledged: false }), 'user-1', 'org-1').catch(e => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
+  });
+
+  it('AC1 cannot be combined with photoReference (or backdrop)', async () => {
+    for (const extra of [{ photoReference: PHOTO }, { backdrop: { kind: 'festival' } }]) {
+      const ctx = build();
+      const err = await ctx.service.generateFromChat(body({}, extra), 'user-1', 'org-1').catch(e => e);
+      expect(err).toBeInstanceOf(BadRequestException);
+      expect(err.getResponse()).toMatchObject({ code: 'options_mutually_exclusive' });
+      expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe('US-EDIT-067 start', () => {
+  it('TC-EDIT-067-03 no photo and no choice → 422 photo_or_choice_required before credits and any provider call', async () => {
+    const ctx = build();
+    const err = await ctx.service.generateFromChat({ prompt: '3 BHK in Bandra, ₹4.2 Cr' } as GenerateFromChatDto, 'user-1', 'org-1').catch(e => e);
+    expect(err).toBeInstanceOf(UnprocessableEntityException);
+    expect(err.getStatus()).toBe(422);
+    expect(err.getResponse()).toMatchObject({ code: 'photo_or_choice_required', message: 'Add a listing photo, or choose to generate an illustrative image' });
+    expect(ctx.usageLimitService.resolveOrganizationIdForUser).not.toHaveBeenCalled();
+    expect(ctx.credits.assertTierAccess).not.toHaveBeenCalled();
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(ctx.extractorService.extractPropertyData).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
+    expect(ctx.aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-067-05 another organization’s property → 404, no row, no credits', async () => {
+    const ctx = build({ property: null });
+    await expect(ctx.service.generateFromChat(body(), 'user-2', 'org-2')).rejects.toBeInstanceOf(NotFoundException);
+    expect(ctx.prisma.property.findFirst.mock.calls[0][0].where).toEqual({ id: 'prop-1', organizationId: 'org-1' });
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
+    expect(ctx.audits.open).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-067-06b a chosen feature the Listing lacks → 400 feature_not_in_listing before credits', async () => {
+    const ctx = build();
+    const err = await ctx.service.generateFromChat(body({ answers: { ...ANSWERS, features: ['Garden', 'Swimming pool'] } }), 'user-1', 'org-1').catch(e => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(err.getResponse()).toMatchObject({ code: 'feature_not_in_listing' });
+    expect(ctx.credits.assertTierAccess).not.toHaveBeenCalled();
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-067-01 a valid request stores a background, imageKind and the answers; no extraction call', async () => {
+    const ctx = build();
+    await expect(ctx.service.generateFromChat(body(), 'user-1', 'org-1')).resolves.toMatchObject({ id: 'inf-1', status: 'processing' });
+    await flush();
+    expect(ctx.extractorService.extractPropertyData).not.toHaveBeenCalled();
+    const created = ctx.prisma.infographic.create.mock.calls[0][0].data;
+    expect(created.propertyId).toBe('prop-1');
+    expect(created.propertyData).toMatchObject({
+      composition: 'background', imageKind: 'illustrative-property',
+      illustrativeProperty: { propertyId: 'prop-1', answers: { view: 'exterior', homeType: 'villa', style: 'modern', storeys: 2, features: ['Garden'] }, leftOutFeatures: [] },
+    });
+    // Price is unchanged: ai-design by tier, checked before the run and charged on success (ADR-006).
+    expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 10);
+    expect(ctx.aiOrchestrator.generateInfographic).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-EDIT-067-06 a note feature the Listing lacks is left out, reported and still charged normally', async () => {
+    const ctx = build();
+    await ctx.service.generateFromChat(body({ note: 'Evening light, with a swimming pool and lawn' }), 'user-1', 'org-1');
+    await flush();
+    const propertyData = ctx.prisma.infographic.create.mock.calls[0][0].data.propertyData;
+    expect(propertyData.illustrativeProperty.leftOutFeatures).toEqual(['pool']);
+    expect(propertyData.illustrativeProperty.note).toBe('Evening light, with a and lawn');
+    expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 10);
+
+    const { prompt } = await promptFor(propertyData);
+    expect(prompt.toLowerCase()).not.toContain('pool');
+    expect(prompt).toContain('lawn');
+
+    // Returned on the variations.
+    ctx.prisma.infographic.findUnique.mockResolvedValue({
+      id: 'inf-1', status: 'completed', imageUrl: 'u',
+      propertyData: { ...propertyData, variations: [{ id: 'v1', imageUrl: 'u' }] },
+    });
+    const [variation] = await ctx.service.getVariations('inf-1');
+    expect(variation).toMatchObject({ composition: 'background', imageKind: 'illustrative-property', leftOutFeatures: ['pool'] });
+  });
+
+  it('TC-EDIT-067-06c a note feature the Listing has stays in the prompt; leftOutFeatures empty', async () => {
+    const ctx = build();
+    await ctx.service.generateFromChat(body({ note: 'kids playing in the garden near the car park' }), 'user-1', 'org-1');
+    await flush();
+    const propertyData = ctx.prisma.infographic.create.mock.calls[0][0].data.propertyData;
+    expect(propertyData.illustrativeProperty.leftOutFeatures).toEqual([]);
+    const { prompt } = await promptFor(propertyData);
+    expect(prompt).toContain('garden');
+    expect(prompt).toContain('car park');
+  });
+
+  it('TC-EDIT-067-07 the audit opens with the answers, the note as typed and leftOutFeatures, and records the acknowledgement', async () => {
+    const ctx = build();
+    const note = 'Morning light and a swimming pool, ask Anita';
+    await ctx.service.generateFromChat(body({ note }), 'user-1', 'org-1');
+    expect(ctx.audits.open).toHaveBeenCalledWith(
+      { userId: 'user-1', organizationId: 'org-1', runId: 'inf-1', kind: 'generated-property', propertyId: 'prop-1' },
+      { view: 'exterior', homeType: 'villa', style: 'modern', storeys: 2, features: ['Garden'], leftOutFeatures: ['pool'] },
+      note,
+    );
+    expect(ctx.audits.record).toHaveBeenCalledWith('audit-1', { type: 'acknowledged', labelOn: true, clientEventId: 'inf-1' });
+    // Before the run starts.
+    expect(ctx.audits.record.mock.invocationCallOrder[0]).toBeLessThan(ctx.aiOrchestrator.generateInfographic.mock.invocationCallOrder[0] ?? Infinity);
+    // The note and listing facts are never logged.
+    const out = logs.join('\n');
+    for (const secret of ['Morning light', 'Anita', 'Carter Road', '4.2 Cr']) expect(out).not.toContain(secret);
+  });
+
+  it('TC-EDIT-067-07b a run whose audit cannot be written does not start', async () => {
+    const ctx = build();
+    ctx.audits.open.mockRejectedValue(new Error('db down'));
+    await expect(ctx.service.generateFromChat(body(), 'user-1', 'org-1')).rejects.toBeInstanceOf(BadRequestException);
+    await flush();
+    expect(ctx.aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'inf-1' }, data: expect.objectContaining({ status: 'failed' }) }));
+  });
+
+  it('TC-EDIT-067-08 a request with photoReference is unchanged: extraction, photo composition, no audit', async () => {
+    const ctx = build();
+    await ctx.service.generateFromChat({ prompt: '3 BHK, 12 Sea Road, ₹4.2 Cr', photoReference: PHOTO } as GenerateFromChatDto, 'user-1', 'org-1');
+    await flush();
+    expect(ctx.extractorService.extractPropertyData).toHaveBeenCalledTimes(1);
+    expect(ctx.prisma.property.findFirst).not.toHaveBeenCalled();
+    expect(ctx.audits.open).not.toHaveBeenCalled();
+    const propertyData = ctx.prisma.infographic.create.mock.calls[0][0].data.propertyData;
+    expect(propertyData.composition).toBe('background');
+    expect(propertyData.imageKind).toBeUndefined();
+    expect(ctx.aiOrchestrator.generateInfographic.mock.calls[0][2].photoReference).toBe(PHOTO);
+  });
+});
+
+describe('US-EDIT-067 regenerate (AC4)', () => {
+  it('a pre-existing poster row → 422 before credits and before any row is created', async () => {
+    const ctx = build();
+    ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyData: { composition: 'poster', address: 'x' } });
+    const err = await ctx.service.regenerate('inf-0', []).catch(e => e);
+    expect(err).toBeInstanceOf(UnprocessableEntityException);
+    expect(err.getResponse()).toMatchObject({ code: 'photo_or_choice_required' });
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
+  });
+
+  it('an illustrative row regenerates from its stored answers and opens its own audit without an acknowledgement', async () => {
+    const ctx = build();
+    const illustrativeProperty = { propertyId: 'prop-1', answers: { ...ANSWERS, features: ['Garden'] }, note: 'dusk', leftOutFeatures: [] };
+    ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyId: 'prop-1', templateId: 't', propertyData: { composition: 'background', imageKind: 'illustrative-property', illustrativeProperty } });
+    ctx.prisma.infographic.create.mockResolvedValue({ id: 'inf-2' });
+    await ctx.service.regenerate('inf-0', []);
+    await flush();
+    expect(ctx.audits.open).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: 'inf-2', kind: 'generated-property', propertyId: 'prop-1' }),
+      expect.objectContaining({ regeneratedFrom: 'inf-0', view: 'exterior' }),
+      'dusk',
+    );
+    expect(ctx.audits.record).not.toHaveBeenCalled();
+    expect(ctx.aiOrchestrator.generateInfographic.mock.calls[0][1]).toMatchObject({ imageKind: 'illustrative-property', illustrativeProperty });
+  });
+});
+
+describe('US-EDIT-067 prompt (AC3)', () => {
+  async function servicePropertyData(illustrative: Record<string, unknown> = {}) {
+    const ctx = build();
+    await ctx.service.generateFromChat(body(illustrative), 'user-1', 'org-1');
+    return ctx.prisma.infographic.create.mock.calls[0][0].data.propertyData;
+  }
+
+  it('TC-EDIT-067-01 the orchestrator uses the text-free illustrative prompt with the answers, on the V3 text endpoint', async () => {
+    const propertyData = await servicePropertyData();
+    const { prompt, ideogram, openAi } = await promptFor(propertyData);
+    expect(prompt).toContain('exterior of the home');
+    expect(prompt).toContain('three-bedroom villa');
+    expect(prompt).toContain('two storeys');
+    expect(prompt).toContain('modern');
+    expect(prompt).toContain('Garden');
+    expect(prompt).toMatch(/No text of any kind: no letters, numbers, signage/);
+    expect(prompt).not.toMatch(/property photo as full background/);
+    expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
+    expect(ideogram.generateImage.mock.calls[0][1]).toBe('ideogram-3'); // V4 standard → V3 text path, magic prompt off
+    expect(ideogram.convertTextPromptToV4Json).not.toHaveBeenCalled();
+    expect(ideogram.generateImageV4).not.toHaveBeenCalled();
+    // No headline call: the image has no text, and listing facts are not sent to the text model for it.
+    expect(openAi.analyzeProperty).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-067-02 the prompt contains no price, area, address, locality, phone, email, agent, brokerage or digit', async () => {
+    const note = 'Golden hour at 12 Carter Road in Bandra, call Anita on +91 98200 12345 or anita@skyline.example, Skyline Realty, ₹4.2 Cr, 1450 sq ft';
+    const propertyData = await servicePropertyData({ note, answers: { ...ANSWERS, homeType: 'apartment', floor: 14, features: ['Garden', 'Covered parking'] } });
+    const { prompt } = await promptFor(propertyData);
+    for (const fact of FORBIDDEN) expect(prompt, fact).not.toContain(fact);
+    expect(prompt).not.toMatch(/\d/);
+    expect(prompt).toContain('Golden hour');
+    expect(prompt).toContain('on a high floor');
+  });
+
+  it('features from the Listing that carry digits or identifying words are dropped', () => {
+    const propertyData = {
+      address: '12 Carter Road, Bandra West', agent: { name: 'Anita Deshmukh', brokerage: 'Skyline Realty' }, beds: 2,
+      illustrativeProperty: { propertyId: 'p', answers: { view: 'living-room', homeType: 'apartment', style: 'minimal', features: ['24x7 security', 'Near Bandra station', 'Modular kitchen'] } },
+    };
+    const prompt = buildIllustrativePropertyPrompt(propertyData);
+    expect(prompt).toContain('Modular kitchen');
+    expect(prompt).not.toMatch(/\d|Bandra/);
+  });
+
+  it('studio and counts above ten use words, never digits', () => {
+    const prompt = buildIllustrativePropertyPrompt({ beds: 12, illustrativeProperty: { propertyId: 'p', answers: { view: 'bedroom', homeType: 'villa', style: 'classic', storeys: 40, features: [] } } });
+    expect(prompt).toContain('large-bedroom villa');
+    expect(prompt).not.toMatch(/\d/);
+    expect(sanitizeIllustrativeText('Call 98200 12345', {})).toBe('Call');
+  });
+});
+
+describe('shared/property-features (AC2a)', () => {
+  it('matches whole words and synonyms, case-insensitively', () => {
+    expect(matchPropertyFeatures('A Swimming Pool and an OCEAN VIEW')).toEqual(['pool', 'sea view']);
+    expect(matchPropertyFeatures('liverpool gymnastics')).toEqual([]);
+    expect(matchPropertyFeatures('sea-facing rooftop deck')).toEqual(['sea view', 'rooftop']);
+  });
+
+  it('a Listing feature written its own way still counts as listed', () => {
+    expect(listingHasFeature(['Infinity Pool'], 'pool')).toBe(true);
+    expect(listingHasFeature(['Garden'], 'pool')).toBe(false);
+  });
+
+  it('removes only unlisted features from the note', () => {
+    expect(removeUnlistedFeatures('lawn, jacuzzi and a hot tub by the sea view', ['Garden', 'Sea view'])).toEqual({
+      note: 'lawn, and a by the sea view', leftOut: ['jacuzzi'],
+    });
+    expect(removeUnlistedFeatures('', [])).toEqual({ note: '', leftOut: [] });
+  });
+});

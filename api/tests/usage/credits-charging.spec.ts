@@ -61,6 +61,9 @@ import { GenerationsService } from '../../src/modules/infographics/services/gene
 import { AssistantService } from '../../src/modules/assistant/assistant.service';
 import { QUALITY_TIER_MODELS } from '../../src/config/quality-tiers.config';
 
+// Contract change (US-EDIT-067 AC4): only an illustrative-property design can be regenerated without a photo.
+const ILLUSTRATIVE = { imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'prop-1', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: [] } } };
+
 const PROP = { headline: 'Luxury Penthouse', address: '1 Park Ave', price: 2500000, aiModel: 'ideogram-4', qualityTier: 'standard' };
 const IMAGE = 'https://cdn.ideogram.ai/compositions/abc/output.jpg';
 const charges = (orgId = 'org-1') => store.entries.filter(e => e.organizationId === orgId && e.kind === 'charge');
@@ -199,7 +202,7 @@ describe('US-PAY-127 AI design and regenerate', () => {
       const aiOrchestrator = { generateInfographic: vi.fn().mockResolvedValue(undefined) };
       const prisma = {
         infographic: {
-          findUnique: vi.fn().mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', aiModel: 'ideogram-turbo', propertyData: { address: 'x', ...(tier ? { qualityTier: tier } : {}) } }),
+          findUnique: vi.fn().mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', aiModel: 'ideogram-turbo', propertyData: { address: 'x', ...ILLUSTRATIVE, ...(tier ? { qualityTier: tier } : {}) } }),
           create: vi.fn().mockResolvedValue({ id: 'inf-2' }),
           update: vi.fn(),
         },
@@ -207,7 +210,8 @@ describe('US-PAY-127 AI design and regenerate', () => {
       const service = new GenerationsService({} as any, {} as any, aiOrchestrator as any, {} as any, {} as any, {} as any,
         { emitProgress: vi.fn() } as any, prisma as any,
         // Contract change (US-PAY-128): regenerate checks the plan for the original tier first.
-        { assertCanSpend: vi.fn().mockResolvedValue(() => undefined), assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }) } as any);
+        { assertCanSpend: vi.fn().mockResolvedValue(() => undefined), assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }) } as any,
+        { open: vi.fn().mockResolvedValue({ id: 'audit-1' }), record: vi.fn() } as any);
       await service.regenerate('inf-0', []);
       await new Promise(r => setImmediate(r));
       const [, data, options] = aiOrchestrator.generateInfographic.mock.calls[0];
