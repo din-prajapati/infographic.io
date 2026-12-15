@@ -64,6 +64,11 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
   illustrative-property row requires `acknowledged: true` in the regenerate request (400 otherwise, before credits).
   The new audit record (with `regeneratedFrom`) records its own `acknowledged` event with the Terms version. Poster
   and real-photo rows keep returning 422 on regenerate (the photo is not stored on the row; BL-75).
+- [ ] **AC8 [regenerate ownership]:** (Owner decision 2026-12-15; pre-existing bug made worse by the audit record.)
+  `POST /infographics/generations/:id/regenerate` takes the caller from the JWT. A generation outside the caller's
+  organization returns 404 (the same as a missing id) before any check, credit or audit write. The new row and its
+  audit record carry the **caller's** `userId`, not the original creator's, so the `acknowledged` event names the
+  person who pressed regenerate. Credits come from the caller's organization (which is the row's organization).
 - **Accepted test change (owner decision 2026-12-15):** existing fixtures that generated or regenerated with no photo
   and no choice now carry a photo or an illustrative choice, marked "Contract change (US-EDIT-067 AC4)".
 
@@ -123,6 +128,8 @@ Rules: tests first; touch only mapped files; never log prompt text or listing fa
 | TC-EDIT-067-08 | Unit | P1 | Requests with `photoReference` unchanged (regression) | 🔲 | |
 | TC-EDIT-067-09 | Manual | P1 | Legacy editor shows the 422 message cleanly | ⏭️ Waived | Owner decision 2026-12-15: the legacy editor will be retired. AC5's code trace stands. |
 | TC-EDIT-067-10 | Unit | P0 | Regenerate an illustrative row without `acknowledged: true` → 400 before credits; with it → new audit has its own `acknowledged` event | ✅ | 7e75e19 / 7a1082a |
+| TC-EDIT-067-11 | Unit | P0 | Regenerate another organization's generation → 404; no credit check, row or audit | 🔲 | |
+| TC-EDIT-067-12 | Unit | P0 | Regenerate by a second member of the same organization → new row and audit carry the caller's userId | 🔲 | |
 
 ---
 
