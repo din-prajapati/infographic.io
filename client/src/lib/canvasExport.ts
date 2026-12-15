@@ -8,6 +8,7 @@ import { useCanvasStore } from '../hooks/useCanvasStore';
 import { CanvasElement, TextElement, ShapeElement, ImageElement, LineElement } from './canvasTypes';
 import { colorWithOpacity, finiteClamp, strokeDash } from './elementStyles';
 import { lineCommands, lineDecorations } from './lineGeometry';
+import { drawAiLabel, recordAiLabelExport } from '../components/editor/v3/AiImageLabel';
 import { formatTextContent, textLetterSpacingPx, textAnchorOffset } from './textLayout';
 import { shapeEffectPadding, shapeEffectShadows } from './shapeEffects';
 import {
@@ -151,6 +152,12 @@ export async function exportCanvasToImage(
       }
       
       ctx.restore();
+
+      // US-EDIT-066 — the AI image label is drawn right after its image (so later layers cover it, as on the canvas),
+      // outside the image's flip so the text never mirrors. Same geometry and style as the editor chip.
+      if (element.type === 'image' && (element as ImageElement).aiLabel?.on) {
+        drawAiLabel(ctx, element as ImageElement);
+      }
     }
     
     // Draw watermark for FREE / unknown plans (US-PAY-132 AC1–AC3)
@@ -885,6 +892,8 @@ export async function downloadCanvas(
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    // US-EDIT-066 AC5 — every export records each labelled image's label state (Review & export records its own).
+    recordAiLabelExport(useCanvasStore.getState().elements, format);
 
     return true;
   } catch (error) {

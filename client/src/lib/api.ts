@@ -824,3 +824,17 @@ export const usersApi = {
       body: JSON.stringify({ email }),
     }),
 };
+
+/** US-EDIT-066 — events on an AI image audit record (US-EDIT-065). Ids, enums and the export format only. */
+export type AiImageAuditClientEvent =
+  | { type: 'label-removed'; labelOn: false; clientEventId: string }
+  | { type: 'label-restored'; labelOn: true; clientEventId: string }
+  | { type: 'exported'; labelOn: boolean; clientEventId: string; format: 'png' | 'jpg' | 'pdf' };
+
+export const aiImageAuditsApi = {
+  recordEvent: (auditId: string, event: AiImageAuditClientEvent) =>
+    apiRequest<{ stored: boolean }>(getApiUrl(`/ai-image-audits/${encodeURIComponent(auditId)}/events`), {
+      method: 'POST',
+      body: JSON.stringify(event),
+    }),
+};

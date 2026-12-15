@@ -14,6 +14,7 @@ import { ImageElement } from '../../canvas/ImageElement';
 import { LineElement } from '../../canvas/LineElement';
 import { RotationHandle } from '../../canvas/RotationHandle';
 import { V3ElementToolbar } from './V3ElementToolbar';
+import { AiImageLabel } from './AiImageLabel';
 import { AskHint, AskLayer, useAskCanvasEntry } from './assistant/asks/AskLayer';
 import { disarmAsk } from './assistant/asks/askStore';
 import { AskStatus } from './assistant/asks/AskStatus';
@@ -91,7 +92,7 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
             if(element.type==='text')return <TextElement key={element.id} element={element} {...props}/>;
             if(element.type==='shape')return <ShapeElement key={element.id} element={element} {...props}/>;
             if(element.type==='line')return <LineElement key={element.id} element={element} {...props} readOnly={isPreviewMode}/>;
-            return <ImageElement key={element.id} element={element} {...props} allowFrameResize/>;
+            return <React.Fragment key={element.id}><ImageElement element={element} {...props} allowFrameResize/>{element.aiLabel?.on&&<AiImageLabel element={geometryPreview?.id===element.id?{...element,...geometryPreview}:element} readOnly={isPreviewMode}/>}</React.Fragment>;
           })}
           </div>
           {!isPreviewMode&&showLinks&&<V3LinkOverlay zoom={zoom}/>}
