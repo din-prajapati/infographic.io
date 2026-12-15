@@ -82,6 +82,9 @@ Lanes: A = 065 → 066 → 069; B = 067 → 068; 070 any time after 066.
 - Owner decisions 2026-12-15 (after 065–069 build): audit records are readable by their creator only until
   organization roles exist (BL-74); any member can set the market until then; the fixture changes for 067 AC4 are
   accepted; US-EDIT-071 added; regenerate needs a fresh acknowledgement (067 AC7).
+- Owner decisions 2026-12-15 (later): TC-EDIT-067-09 waived (the legacy editor will be retired). Designs without a
+  listing get the label on the image but no "AI in this design" list in Review & export, accepted for now. The label
+  in PDF export is backlog BL-76 (V3 exports PNG only today).
 
 ---
 

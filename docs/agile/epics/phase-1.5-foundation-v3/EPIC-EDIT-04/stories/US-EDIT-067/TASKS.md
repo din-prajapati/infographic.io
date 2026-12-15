@@ -37,7 +37,7 @@ updated: 2026-12-15
 **Effort:** S
 ### T6 — Verify
 - [x] TC-EDIT-067-01…08 (incl. 06b, 06c) unit; `/security-review` clean (2026-12-15)
-- [ ] TC-EDIT-067-09 manual: legacy editor shows the 422 message (code-traced: both callers show `message` in their existing error state; screenshot pending)
+- [x] TC-EDIT-067-09 waived (owner decision 2026-12-15: the legacy editor will be retired; AC5 code trace stands)
 **Effort:** S
 
 ## File → Task Map
