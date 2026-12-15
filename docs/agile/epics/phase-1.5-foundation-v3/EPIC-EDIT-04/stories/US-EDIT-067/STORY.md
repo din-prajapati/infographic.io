@@ -1,0 +1,119 @@
+---
+title: Story Card — US-EDIT-067
+type: story
+tags: [orion, story, phase-1.5, ai, generation, imagery]
+updated: 2026-12-15
+---
+
+# Story Card — US-EDIT-067 — No-photo generation on the server: text-free image from listing specs and answers
+
+> **Status:** 🔲 Not Started
+> **Epic:** [EPIC-EDIT-04](../../EPIC.md)
+> **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
+> **Size:** M
+> **Depends on:** — (calls US-EDIT-065's service when merged; stub the call until then)
+> **Author / reviewer:** Claude Opus (paid generation path, ADR-004) / Codex
+> **Created:** 2026-12-15 | **Closed:** —
+> **Source:** [ADR-007](../../../../../decisions/ADR-007-ai-imagery-and-listings.md) §3, hard line 3 · `buildImagePrompt` finding (2026-12-15)
+
+---
+
+## Story
+
+*As* an agent with no listing photo who chose to generate one
+*I want* the image built from my Listing and my answers, with no text in it
+*So that* the design shows what I described, and every fact stays editable text
+
+---
+
+## Acceptance Criteria
+
+- [ ] **AC1 [request]:** `POST /infographics/generations` accepts an optional `illustrativeProperty` object:
+  `{ propertyId, acknowledged: true, answers: { view: 'exterior'|'living-room'|'bedroom'|'balcony-view'|'amenities',
+  homeType: 'apartment'|'villa'|'independent-house'|'row-house'|'penthouse'|'studio', style:
+  'modern'|'classic'|'traditional-indian'|'minimal', storeys?: number (1–60), floor?: number (0–200),
+  features: string[] }, note?: string (≤300) }`. `acknowledged` must be `true` (400 otherwise). It cannot be combined
+  with `photoReference` or `backdrop` (400).
+- [ ] **AC2 [ownership]:** The property must belong to the caller's organization (404 otherwise, no row created).
+  `answers.features` entries not in the Property's `features` are allowed and returned as `unlistedFeatures` on the
+  row so the label can note them.
+- [ ] **AC3 [text-free prompt]:** The run uses the text-free builder (US-AI-051 path in
+  `infographic-prompt.builder.ts`) extended with the answers and the Property's type, beds and features. The prompt
+  never contains price, area figures, address, locality name, phone, email, agent or brokerage name, and asks for
+  no text, signage or numbers (unit test checks each). The row stores `composition: 'background'` and
+  `imageKind: 'illustrative-property'`; `GET /:id/variations` returns `imageKind` and `unlistedFeatures`.
+- [ ] **AC4 [no silent invention, all callers]:** A request with **no** `photoReference`, `backdrop` or
+  `illustrativeProperty` no longer uses the "property photo as full background" poster prompt. It returns 422
+  `photo_or_choice_required` ("Add a listing photo, or choose to generate an illustrative image") before any credit
+  check or provider call. Regenerating a pre-existing poster row follows the same rule.
+- [ ] **AC5 [legacy check]:** The legacy editor's AI design (`editor=legacy`, `RightSidebar.tsx`, `AIChatBox.tsx`)
+  shows the 422 message as its existing error state (PT-10) and does not crash. Verified by a test or recorded in the
+  PR with a screenshot.
+- [ ] **AC6 [audit]:** On start, the server opens an audit record (`kind: 'generated-property'`, answers, note,
+  Terms version) and records `acknowledged`, via US-EDIT-065's service. Price is unchanged: `ai-design` by tier,
+  charged on success (ADR-006).
+
+---
+
+## Out of Scope
+
+- The V3 screens and question card (US-EDIT-068)
+- The label component (US-EDIT-066)
+- Generate a background (US-EDIT-062) and Restyle photo (M-EDIT-14)
+- A `propertyType` field on Property (the card asks it)
+- Idempotency for this path beyond what the generation start already has (BL-63)
+
+---
+
+## Engineering / PR
+
+- **Branch:** `feat/edit/us-edit-067-no-photo-generation` · **PR:** #_____
+- **Primary files touched:** see [TASKS.md](./TASKS.md)
+- **Coordination:** US-EDIT-062 (M-EDIT-13) adds `backdrop` to the same DTO and service. Whichever merges second
+  rebases onto the other; keep the three options mutually exclusive.
+
+---
+
+## AI Implementation Prompt
+
+```
+Story: US-EDIT-067 — No-photo generation on the server (M-EDIT-15). Read ADR-007 §3 first.
+Read STORY.md then TASKS.md in docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-067/.
+VERIFIED CONTEXT (2026-12-15, main):
+- buildImagePrompt (infographic-prompt.builder.ts ~177) is the no-photo poster prompt: "property photo as full
+  background" with headline, address, price and agent baked in. The text-free builder is ~407 (US-AI-051).
+- Composition: resolveAiComposition in ai-generation/types/ai-composition.types.ts; chosen in
+  ai-orchestrator.service.ts ~286.
+- Start: generations.controller.ts → generations.service.ts generateFromChat (credit check, tier access).
+- Property model: type defaults to "residential" (no apartment/villa field); features String[]; beds, baths.
+- Legacy callers: client/src/components/editor/legacy/RightSidebar.tsx:531, client/src/components/ai-chat/AIChatBox.tsx:782.
+Rules: tests first; touch only mapped files; never log prompt text or listing facts; /security-review required
+(ownership check). Report ≤10 lines.
+```
+
+---
+
+## Test Cases
+
+| TC ID | Type | Priority | Scenario | Status | Finding |
+|-------|------|:--------:|----------|:------:|---------|
+| TC-EDIT-067-01 | Unit | P0 | Valid `illustrativeProperty` → text-free prompt with answers; `imageKind` stored | 🔲 | |
+| TC-EDIT-067-02 | Unit | P0 | Prompt contains none of price, address, locality, phone, email, agent, brokerage | 🔲 | |
+| TC-EDIT-067-03 | Unit | P0 | No photo and no choice → 422 before credit check and provider call | 🔲 | |
+| TC-EDIT-067-04 | Unit | P0 | `acknowledged` missing or false → 400 | 🔲 | |
+| TC-EDIT-067-05 | Unit | P0 | Other organization's property → 404, no row | 🔲 | |
+| TC-EDIT-067-06 | Unit | P1 | Unlisted feature returned in `unlistedFeatures` | 🔲 | |
+| TC-EDIT-067-07 | Unit | P1 | Audit opened with answers and `acknowledged` event | 🔲 | |
+| TC-EDIT-067-08 | Unit | P1 | Requests with `photoReference` unchanged (regression) | 🔲 | |
+| TC-EDIT-067-09 | Manual | P1 | Legacy editor shows the 422 message cleanly | 🔲 | |
+
+---
+
+## Definition of Done
+
+- [ ] All ACs ✅ · Gate 1 · `/security-review`
+- [ ] Reviewed by Codex; squash-merged into `feat/edit/m-15-ai-design-without-photo`
+
+---
+
+*Story created: 2026-12-15*

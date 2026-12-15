@@ -1,0 +1,64 @@
+---
+title: Tasks — US-EDIT-068
+type: tasks
+tags: [orion, ai, assistant]
+updated: 2026-12-15
+---
+
+# Tasks — US-EDIT-068
+
+> **Story:** [US-EDIT-068](./STORY.md) · **Branch:** `feat/edit/us-edit-068-design-from-listing` · **PR:** #_____
+> **PR scope:** V3 "Design from my listing": photo-first choice, three-question card, acknowledgement on Generate, labelled results, Replace with real photo.
+
+## Four-Pillars Pre-flight
+
+- [ ] **Brain** — ADR-007 §3; STORY.md ACs; mockup screen for this flow.
+- [ ] **Muscle** — US-EDIT-066 and 067 merged; generation mocked locally.
+- [ ] **Map** — `V3AssistantPanel.tsx`, `ResultCard.tsx`, `resolvers/`, `useAssistantQuota.ts`, `V3ListingPanel.tsx`, `api.ts` generate, `loadAiVariationToCanvas`.
+- [ ] **Env** — `npm run dev`; `IDEOGRAM_API_KEY` only for TC-09.
+
+## Tasks
+
+### T1 — Entry and photo-first choice
+- [ ] Home pill with cost; saved-Property check; Upload / Generate instead.
+**Effort:** S
+### T2 — Question card
+- [ ] Three one-tap questions, Listing pre-fill, feature chips from Listing only, note, Skip.
+**Effort:** M
+### T3 — Generate and results
+- [ ] Acknowledgement line + cost on the button; request; status follow; 3 options with `aiLabel`; Keep/Undo; errors.
+**Effort:** M
+### T4 — Replace with real photo
+- [ ] Toolbar action on generated property images.
+**Effort:** S
+### T5 — Verify
+- [ ] TC-EDIT-068-01…09.
+**Effort:** S
+
+## File → Task Map
+
+| File | Task | Change type |
+|---|:--:|---|
+| `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T1 | edit |
+| `client/src/components/editor/v3/assistant/DesignFromListingCard.tsx` | T2, T3 | new |
+| `client/src/components/editor/v3/assistant/resolvers/designFromListing.ts` | T3 | new |
+| `client/src/components/editor/v3/assistant/resolvers/index.ts` | T3 | edit |
+| `client/src/lib/api.ts` | T3 | edit (request type) |
+| `client/src/components/editor/v3/V3ElementToolbar.tsx` | T4 | edit |
+| `client/src/components/editor/v3/assistant/__tests__/designFromListing.spec.tsx` | T5 | new |
+| `e2e/editor/v3-design-from-listing.spec.ts` | T5 | new |
+
+## Test Commands
+
+```bash
+npm run check && npm run test:unit
+npm run test:module -- editor --e2e
+```
+
+## Anti-patterns for this story
+
+- **Do not generate before the agent chooses.** Photo-first is the whole point.
+- **Do not offer features the Listing doesn't have as chips.** Unlisted features come only from the agent's own note.
+- **Do not call the result a photo** anywhere in the UI.
+
+*Tasks created: 2026-12-15*
