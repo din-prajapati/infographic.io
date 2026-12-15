@@ -8,6 +8,7 @@ import {
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { aiImageAuditsApi, usersApi } from '../../../lib/api';
 import { DEFAULT_AI_IMAGE_POLICY, type AiImagePolicy } from '@shared/ai-image-policy';
+import { writesProvenance } from '../../../lib/exportProvenance';
 import type { AiImageLabelKind, CanvasElement, ImageElement } from '../../../lib/canvasTypes';
 
 /**
@@ -177,8 +178,10 @@ export function setAiLabelOn(elementId: string, on: boolean): boolean {
 export function recordAiLabelExport(elements: CanvasElement[], format: 'png' | 'jpg' | 'pdf'): number {
   const exportId = newEventId();
   const labelled = elements.filter((el): el is ImageElement => el.type === 'image' && !!el.aiLabel?.auditId);
+  // US-EDIT-072 AC4 — the file carried the provenance XMP (same rule as the export: a PNG with a visible AI image).
+  const provenance = format === 'png' && writesProvenance(elements) ? { provenance: 'xmp' as const } : {};
   for (const el of labelled) {
-    void aiImageAuditsApi.recordEvent(el.aiLabel!.auditId, { type: 'exported', labelOn: !!el.aiLabel!.on, clientEventId: `${exportId}:${el.id}`, format }).catch(() => undefined);
+    void aiImageAuditsApi.recordEvent(el.aiLabel!.auditId, { type: 'exported', labelOn: !!el.aiLabel!.on, clientEventId: `${exportId}:${el.id}`, format, ...provenance }).catch(() => undefined);
   }
   return labelled.length;
 }

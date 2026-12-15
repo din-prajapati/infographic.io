@@ -218,6 +218,15 @@ describe('POST /ai-image-audits/:id/events (US-EDIT-066)', () => {
     expect(db.aiImageAuditEvent.createMany.mock.calls[0][0].data[0]).toEqual({ auditId: 'audit-1', type: 'exported', labelOn: false, clientEventId: 'exp-1:img-1', meta: { format: 'png' } });
   });
 
+  it('US-EDIT-072 records provenance: xmp in meta; any other provenance value is a 400', async () => {
+    const controller = new AiImageAuditController(service);
+    db.aiImageAudit.findFirst.mockResolvedValue({ id: 'audit-1', events: [] });
+    await controller.recordEvent('audit-1', { type: 'exported', labelOn: true, clientEventId: 'exp-2:img-1', format: 'png', provenance: 'xmp' }, owner);
+    expect(db.aiImageAuditEvent.createMany.mock.calls[0][0].data[0].meta).toEqual({ format: 'png', provenance: 'xmp' });
+    await expect(controller.recordEvent('audit-1', { type: 'exported', labelOn: true, clientEventId: 'exp-3:img-1', format: 'png', provenance: 'c2pa' }, owner)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.recordEvent('audit-1', { type: 'label-removed', labelOn: false, clientEventId: 'c-9', provenance: 'xmp' }, owner)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('another organization’s audit → 404 and nothing written', async () => {
     const controller = new AiImageAuditController(service);
     db.aiImageAudit.findFirst.mockResolvedValue(null);

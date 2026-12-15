@@ -864,7 +864,7 @@ export interface OrganizationMarket {
 export type AiImageAuditClientEvent =
   | { type: 'label-removed'; labelOn: false; clientEventId: string }
   | { type: 'label-restored'; labelOn: true; clientEventId: string }
-  | { type: 'exported'; labelOn: boolean; clientEventId: string; format: 'png' | 'jpg' | 'pdf' };
+  | { type: 'exported'; labelOn: boolean; clientEventId: string; format: 'png' | 'jpg' | 'pdf'; provenance?: 'xmp' };
 
 export const aiImageAuditsApi = {
   recordEvent: (auditId: string, event: AiImageAuditClientEvent) =>

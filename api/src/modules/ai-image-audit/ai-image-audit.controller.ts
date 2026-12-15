@@ -17,14 +17,16 @@ const CLIENT_EVENT_ID = /^[A-Za-z0-9:_-]{1,100}$/;
 export function parseClientAuditEvent(body: unknown): AiImageAuditEventInput {
   const b = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
   const fail = () => { throw new BadRequestException({ code: 'bad_event', message: 'Invalid label event.' }); };
-  const allowed = b.type === 'exported' ? ['type', 'labelOn', 'clientEventId', 'format'] : ['type', 'labelOn', 'clientEventId'];
+  const allowed = b.type === 'exported' ? ['type', 'labelOn', 'clientEventId', 'format', 'provenance'] : ['type', 'labelOn', 'clientEventId'];
   if (Object.keys(b).some(key => !allowed.includes(key))) fail();
   if (typeof b.clientEventId !== 'string' || !CLIENT_EVENT_ID.test(b.clientEventId)) fail();
   const clientEventId = b.clientEventId as string;
   if (b.type === 'label-removed' && b.labelOn === false) return { type: 'label-removed', labelOn: false, clientEventId };
   if (b.type === 'label-restored' && b.labelOn === true) return { type: 'label-restored', labelOn: true, clientEventId };
-  if (b.type === 'exported' && typeof b.labelOn === 'boolean' && EXPORT_FORMATS.includes(b.format as (typeof EXPORT_FORMATS)[number])) {
-    return { type: 'exported', labelOn: b.labelOn, clientEventId, meta: { format: b.format as string } };
+  // US-EDIT-072 AC4 — `provenance: 'xmp'` when the file carried the provenance metadata; nothing else is accepted.
+  if (b.type === 'exported' && typeof b.labelOn === 'boolean' && EXPORT_FORMATS.includes(b.format as (typeof EXPORT_FORMATS)[number])
+    && (b.provenance === undefined || b.provenance === 'xmp')) {
+    return { type: 'exported', labelOn: b.labelOn, clientEventId, meta: { format: b.format as string, ...(b.provenance === 'xmp' ? { provenance: 'xmp' } : {}) } };
   }
   return fail();
 }
