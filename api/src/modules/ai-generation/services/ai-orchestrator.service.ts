@@ -1,4 +1,4 @@
-import { Injectable, Inject, HttpException } from '@nestjs/common';
+import { Injectable, Inject, HttpException, UnprocessableEntityException } from '@nestjs/common';
 import { PrismaService } from '../../../common/services/prisma.service';
 import { OpenAiService } from './openai.service';
 import { IdeogramService } from './ideogram.service';
@@ -10,6 +10,7 @@ import { logGen, elapsed } from '../../../common/utils/ai-gen-logger';
 import {
   buildImagePrompt,
   buildTextFreeImagePrompt,
+  buildIllustrativePropertyPrompt,
   buildExpectedTexts,
   buildPrintedListing,
   verifyAndRepairV4JsonPrompt,
@@ -24,6 +25,23 @@ import { mapBlocksToFields } from './text-block.mapper';
 import { UsageLedgerService } from '../../usage/usage-ledger.service';
 import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS, creditsFor } from '@shared/credits';
+
+/**
+ * US-EDIT-067 AC4 (ADR-007 §3) — the refusal for a generation that has no listing photo and no choice to generate an
+ * illustrative image. Never invent a house silently. Thrown before any credit check or provider call.
+ */
+export const PHOTO_OR_CHOICE_REQUIRED = {
+  code: 'photo_or_choice_required',
+  message: 'Add a listing photo, or choose to generate an illustrative image',
+} as const;
+export function photoOrChoiceRequired(): UnprocessableEntityException {
+  return new UnprocessableEntityException({ statusCode: 422, error: 'Unprocessable Entity', ...PHOTO_OR_CHOICE_REQUIRED });
+}
+
+/** US-EDIT-067 — an illustrative-property request: the agent chose to generate an image of the listing. */
+export function isIllustrativePropertyRun(propertyData: any): boolean {
+  return propertyData?.imageKind === 'illustrative-property' && !!propertyData?.illustrativeProperty?.answers;
+}
 
 /** US-PAY-118: which paid action a generation is, for the usage ledger. */
 export type GenerationUsageAction = 'ai-design' | 'regenerate-design';
@@ -164,6 +182,9 @@ export class AiOrchestrator {
     const style = options?.style;
     const orientation = options?.orientation || propertyData.orientation || 'landscape';
     const photoReference = options?.photoReference;
+    // US-EDIT-067: the agent chose to generate an illustrative image of the listing (no photo). The refusal for a
+    // request with neither a photo nor that choice (AC4) is made in GenerationsService, before credits.
+    const isIllustrative = isIllustrativePropertyRun(propertyData);
     const isDemoMode = process.env.DEMO_MODE === 'true';
     const imageModel = normalizeImageModel(propertyData.aiModel || 'ideogram-turbo');
     const usageAction: GenerationUsageAction = options?.usageAction ?? 'ai-design';
@@ -231,7 +252,12 @@ export class AiOrchestrator {
         // (FREE/SOLO/TEAM → Gemini 2.5 Flash, BROKERAGE → GPT-4o).
         // ────────────────────────────────────────────────────────────────
         const t1 = Date.now();
-        if (propertyData.headline) {
+        if (isIllustrative) {
+          // US-EDIT-067: the illustrative image carries no text, so no headline call is made (and no listing facts are
+          // sent to the text model for it). The design's headline stays live text from the Listing.
+          headline = typeof propertyData.headline === 'string' ? propertyData.headline : '';
+          logGen({ generationId: infographicId, event: 'gen:headline:skipped-illustrative' });
+        } else if (propertyData.headline) {
           headline = propertyData.headline;
           logGen({ generationId: infographicId, event: 'gen:headline:user-provided', value: headline });
         } else {
@@ -264,7 +290,34 @@ export class AiOrchestrator {
           const imagePrompt = applyStylePreset(buildImagePrompt(propertyData, headline), style);
           logGen({ generationId: infographicId, event: 'gen:prompt:ok', durationMs: elapsed(t2) });
 
-          if (photoReference) {
+          if (isIllustrative) {
+            // ────────────────────────────────────────────────────────────────
+            // ILLUSTRATIVE PATH — US-EDIT-067 (ADR-007 §3, hard line 3)
+            // The agent chose to generate an image of the listing. Text-free
+            // prompt from their answers and the Listing's safe specs; never
+            // price, area, address, locality, contact or names. V4 skips the
+            // magic-prompt conversion (it adds layout text) and uses the V3
+            // text endpoint with magic prompt OFF, as the V4 fallback does.
+            // ────────────────────────────────────────────────────────────────
+            const illustrativePrompt = buildIllustrativePropertyPrompt(propertyData);
+            logGen({ generationId: infographicId, event: 'gen:prompt:illustrative:ok', promptChars: illustrativePrompt.length });
+            progressGateway?.emitProgress(infographicId, {
+              status: 'processing',
+              step: 3,
+              stepLabel: `Generating ${variations} image${variations > 1 ? 's' : ''}...`,
+            });
+            const effectiveModel = isV4 ? 'ideogram-3' : imageModel;
+            const t3 = Date.now();
+            logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: 'illustrative' });
+            imageUrls = await Promise.all(
+              Array.from({ length: variations }, () =>
+                this.ideogramService.generateImage(illustrativePrompt, effectiveModel, orientation, infographicId),
+              ),
+            );
+            imagesReceived = true;
+            spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
+            logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel: effectiveModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
+          } else if (photoReference) {
             // ────────────────────────────────────────────────────────────────
             // PHOTO PATH — V4 Remix with source image (US-AI-031)
             //
