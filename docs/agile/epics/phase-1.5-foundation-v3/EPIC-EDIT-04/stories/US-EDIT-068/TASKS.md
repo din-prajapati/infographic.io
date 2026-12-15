@@ -12,27 +12,28 @@ updated: 2026-12-15
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — ADR-007 §3; STORY.md ACs; mockup screen for this flow.
-- [ ] **Muscle** — US-EDIT-066 and 067 merged; generation mocked locally.
-- [ ] **Map** — `V3AssistantPanel.tsx`, `ResultCard.tsx`, `resolvers/`, `useAssistantQuota.ts`, `V3ListingPanel.tsx`, `api.ts` generate, `loadAiVariationToCanvas`.
-- [ ] **Env** — `npm run dev`; `IDEOGRAM_API_KEY` only for TC-09.
+- [x] **Brain** — ADR-007 §3; STORY.md ACs; mockup screen for this flow.
+- [x] **Muscle** — US-EDIT-066 and 067 merged; generation mocked locally.
+- [x] **Map** — `V3AssistantPanel.tsx`, `ResultCard.tsx`, `resolvers/`, `useAssistantQuota.ts`, `V3ListingPanel.tsx`, `api.ts` generate, `loadAiVariationToCanvas`.
+- [ ] **Env** — `npm run dev`; `IDEOGRAM_API_KEY` only for TC-09 (not run: owner approval pending)
 
 ## Tasks
 
 ### T1 — Entry and photo-first choice
-- [ ] Home pill with cost; saved-Property check; Upload / Generate instead.
+- [x] Home pill with cost; saved-Property check; Upload / Generate instead.
 **Effort:** S
 ### T2 — Question card
-- [ ] Three one-tap questions, Listing pre-fill, feature chips from Listing only, note with live unlisted-feature check and Add to Listing, Skip.
+- [x] Three one-tap questions, Listing pre-fill, feature chips from Listing only, note with live unlisted-feature check and Add to Listing, Skip.
 **Effort:** M
 ### T3 — Generate and results
-- [ ] Acknowledgement line + cost on the button; request; status follow; 3 options with `aiLabel`; Keep/Undo; errors.
+- [x] Acknowledgement line + cost on the button; request; status follow; 3 options with `aiLabel`; Keep/Undo; errors.
 **Effort:** M
 ### T4 — Replace with real photo
-- [ ] Toolbar action on generated property images.
+- [x] Toolbar action on generated property images.
 **Effort:** S
 ### T5 — Verify
-- [ ] TC-EDIT-068-01…09.
+- [x] TC-EDIT-068-01…08 (unit + e2e)
+- [ ] TC-EDIT-068-09 one real paid run on local dev — waits for the owner's approval of the spend
 **Effort:** S
 
 ## File → Task Map
