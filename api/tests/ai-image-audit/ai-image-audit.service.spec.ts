@@ -12,7 +12,7 @@ import 'reflect-metadata';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 vi.mock('axios', () => ({ default: { post: vi.fn(), get: vi.fn() } }));
 const { db } = vi.hoisted(() => ({ db: {
@@ -196,5 +196,50 @@ describe('Usage ledger separation (ADR-006 rule 5)', () => {
       expect(['string', 'number', 'boolean'].includes(typeof value) || value === null, key).toBe(true);
     }
     expect(row).toMatchObject({ userId: 'user-1', organizationId: 'org-1', infographicId: 'inf-1', source: 'generation', actionId: 'ai-design' });
+  });
+});
+
+describe('POST /ai-image-audits/:id/events (US-EDIT-066)', () => {
+  const req = (user: object) => ({ user }) as any;
+  const owner = req({ id: 'user-1', organizationId: 'org-1' });
+
+  it('records label-removed on the caller’s own audit, after an organization- and user-scoped lookup', async () => {
+    const controller = new AiImageAuditController(service);
+    db.aiImageAudit.findFirst.mockResolvedValue({ id: 'audit-1', events: [] });
+    await expect(controller.recordEvent('audit-1', { type: 'label-removed', labelOn: false, clientEventId: 'c-1' }, owner)).resolves.toEqual({ stored: true });
+    expect(db.aiImageAudit.findFirst.mock.calls[0][0].where).toEqual({ id: 'audit-1', organizationId: 'org-1', userId: 'user-1' });
+    expect(db.aiImageAuditEvent.createMany.mock.calls[0][0].data[0]).toEqual({ auditId: 'audit-1', type: 'label-removed', labelOn: false, clientEventId: 'c-1' });
+  });
+
+  it('records exported with the format in meta', async () => {
+    const controller = new AiImageAuditController(service);
+    db.aiImageAudit.findFirst.mockResolvedValue({ id: 'audit-1', events: [] });
+    await controller.recordEvent('audit-1', { type: 'exported', labelOn: false, clientEventId: 'exp-1:img-1', format: 'png' }, owner);
+    expect(db.aiImageAuditEvent.createMany.mock.calls[0][0].data[0]).toEqual({ auditId: 'audit-1', type: 'exported', labelOn: false, clientEventId: 'exp-1:img-1', meta: { format: 'png' } });
+  });
+
+  it('another organization’s audit → 404 and nothing written', async () => {
+    const controller = new AiImageAuditController(service);
+    db.aiImageAudit.findFirst.mockResolvedValue(null);
+    await expect(controller.recordEvent('audit-1', { type: 'label-removed', labelOn: false, clientEventId: 'c-1' }, req({ id: 'user-2', organizationId: 'org-2' })))
+      .rejects.toBeInstanceOf(NotFoundException);
+    expect(db.aiImageAuditEvent.createMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ type: 'acknowledged', labelOn: true, clientEventId: 'c' }],
+    [{ type: 'label-removed', labelOn: true, clientEventId: 'c' }],
+    [{ type: 'label-restored', labelOn: false, clientEventId: 'c' }],
+    [{ type: 'exported', labelOn: true, clientEventId: 'c', format: 'gif' }],
+    [{ type: 'exported', labelOn: 'yes', clientEventId: 'c', format: 'png' }],
+    [{ type: 'label-removed', labelOn: false, clientEventId: 'c', note: 'free text' }],
+    [{ type: 'label-removed', labelOn: false, clientEventId: 'has spaces' }],
+    [{ type: 'label-removed', labelOn: false }],
+    [null],
+  ])('rejects %j with 400 before any lookup', async (body) => {
+    const controller = new AiImageAuditController(service);
+    await expect(controller.recordEvent('audit-1', body, owner)).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.aiImageAudit.findFirst).not.toHaveBeenCalled();
+    expect(db.aiImageAuditEvent.createMany).not.toHaveBeenCalled();
   });
 });
