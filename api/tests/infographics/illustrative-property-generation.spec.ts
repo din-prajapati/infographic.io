@@ -242,8 +242,10 @@ describe('US-EDIT-067 start', () => {
       id: 'inf-1', status: 'completed', imageUrl: 'u',
       propertyData: { ...propertyData, variations: [{ id: 'v1', imageUrl: 'u' }] },
     });
+    (ctx.prisma as any).aiImageAudit = { findUnique: vi.fn().mockResolvedValue({ id: 'audit-1' }) };
     const [variation] = await ctx.service.getVariations('inf-1');
-    expect(variation).toMatchObject({ composition: 'background', imageKind: 'illustrative-property', leftOutFeatures: ['pool'] });
+    expect(variation).toMatchObject({ composition: 'background', imageKind: 'illustrative-property', leftOutFeatures: ['pool'], auditId: 'audit-1' });
+    expect((ctx.prisma as any).aiImageAudit.findUnique.mock.calls[0][0].where).toEqual({ runId_kind: { runId: 'inf-1', kind: 'generated-property' } });
   });
 
   it('TC-EDIT-067-06c a note feature the Listing has stays in the prompt; leftOutFeatures empty', async () => {

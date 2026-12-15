@@ -1,0 +1,281 @@
+/**
+ * US-EDIT-068 — "Design from my listing" in V3 (ADR-007 §3).
+ *
+ *   TC-EDIT-068-01   Property with a durable photo → real-photo path, no question card
+ *   TC-EDIT-068-02   no photo → Upload / Generate instead; nothing sent before a choice
+ *   TC-EDIT-068-03   Generate sends illustrativeProperty with the answers and acknowledged: true
+ *   TC-EDIT-068-04   feature chips come only from the Listing
+ *   TC-EDIT-068-04b  note names an unlisted feature → inline message + Add to Listing; Generate still enabled
+ *   TC-EDIT-068-04c  leftOutFeatures on the result → "I left out …" with Add to Listing
+ *   TC-EDIT-068-06   Skip sends the defaults
+ *   TC-EDIT-068-07   Replace with real photo removes the label
+ *   AC5 labelled options, Keep one undo step; AC7 errors and the 422 guard
+ */
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const { getProperty, saveProperty } = vi.hoisted(() => ({ getProperty: vi.fn(), saveProperty: vi.fn() }));
+vi.mock('../../../../../lib/listingApi', () => ({ propertiesApi: { get: getProperty, save: saveProperty, list: vi.fn() } }));
+const { uploadV3Image } = vi.hoisted(() => ({ uploadV3Image: vi.fn() }));
+vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image }));
+
+import { DesignFromListingCard } from '../DesignFromListingCard';
+import {
+  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, buildIllustrativeRequest, leftOutMessage, runAiDesign,
+  unlistedNoteFeatures,
+} from '../resolvers/designFromListing';
+import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
+import { useV3DesignPreview, discardPreview } from '../../../../../hooks/useV3DesignPreview';
+import { ApiError } from '../../../../../lib/queryClient';
+import { createEmptyListing, type ListingRecord, type SavedProperty } from '@shared/listingWorkflow';
+import type { GenerateFromChatInput, ResultVariation } from '../../../../../lib/api';
+import type { ImageElement, TextElement } from '../../../../../lib/canvasTypes';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+function saved(patch: { features?: string[]; photos?: ListingRecord['photos'] } = {}): SavedProperty {
+  const record = createEmptyListing();
+  Object.assign(record.property, { name: 'Sea Breeze', headline: 'Sunlit home', address: '12 Carter Road', amount: '42000000', beds: '3', baths: '2', features: patch.features ?? ['Garden', 'Covered parking'] });
+  record.photos = patch.photos ?? [];
+  return { id: 'prop-1', version: 4, record, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' };
+}
+const headline: TextElement = {
+  id: 'text-1', type: 'text', name: 'Headline', x: 40, y: 40, width: 400, height: 60, rotation: 0, opacity: 1, zIndex: 2, visible: true, locked: false,
+  content: 'Sunlit home', fontFamily: 'Arial', fontSize: 32, fontWeight: 700, bold: true, italic: false, underline: false, strikethrough: false,
+  color: '#111111', align: 'left', lineHeight: 1.2, textTransform: 'none', listStyle: 'none', slot: 'property.headline',
+} as TextElement;
+const variations = (extra: Partial<ResultVariation> = {}): ResultVariation[] => [1, 2, 3].map(i => ({
+  id: `inf-1_var_${i}`, imageUrl: `https://cdn.example.test/inf-1/v${i}.jpg`, title: `Variation ${i}`, description: '', composition: 'background',
+  imageKind: 'illustrative-property', leftOutFeatures: [], auditId: 'audit-1', ...extra,
+}));
+
+let host: HTMLDivElement | undefined;
+let root: ReturnType<typeof createRoot> | undefined;
+let run: ReturnType<typeof vi.fn>;
+let uploadPhoto: ReturnType<typeof vi.fn>;
+let onOpenListing: ReturnType<typeof vi.fn>;
+async function render(propertyId: string | null = 'prop-1') {
+  host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+  await act(async () => root!.render(<QueryClientProvider client={new QueryClient()}>
+    <DesignFromListingCard propertyId={propertyId ?? undefined} onClose={() => undefined} onOpenListing={onOpenListing} run={run as any} uploadPhoto={uploadPhoto as any} />
+  </QueryClientProvider>));
+  await act(async () => { await Promise.resolve(); });
+}
+const button = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>('button')]
+  .find(b => typeof name === 'string' ? (b.textContent === name || b.getAttribute('aria-label') === name) : name.test(b.textContent ?? ''));
+const click = async (name: string | RegExp) => { const b = button(name); if (!b) throw new Error(`no button ${name}`); await act(async () => { b.click(); }); };
+const sent = () => run.mock.calls.map(call => call[0] as GenerateFromChatInput);
+function type(el: HTMLTextAreaElement, value: string) {
+  act(() => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); });
+}
+
+beforeEach(() => {
+  getProperty.mockReset().mockResolvedValue(saved());
+  saveProperty.mockReset();
+  run = vi.fn().mockResolvedValue({ status: 'ready', generationId: 'inf-1', variations: variations() });
+  uploadPhoto = vi.fn().mockResolvedValue('3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg');
+  onOpenListing = vi.fn();
+  discardPreview();
+  useCanvasStore.getState().loadCanvas({ elements: [headline], canvasWidth: 1080, canvasHeight: 1080, history: { past: [], future: [] } });
+});
+afterEach(() => { if (root) act(() => root!.unmount()); host?.remove(); root = undefined; document.body.innerHTML = ''; discardPreview(); });
+
+describe('US-EDIT-068 entry and photo first', () => {
+  it('AC1 without a saved Property it asks to save the listing first and starts nothing', async () => {
+    await render(null);
+    expect(document.body.textContent).toContain('Save this listing first');
+    await click('Open Listing');
+    expect(onOpenListing).toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    expect(getProperty).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-068-01 a durable listing photo runs the real-photo path, with no question card', async () => {
+    getProperty.mockResolvedValue(saved({ photos: [{ id: 'p1', name: 'Front', src: 'https://assets.example.test/p1.jpg' }] }));
+    await render();
+    expect(uploadPhoto).toHaveBeenCalledWith('https://assets.example.test/p1.jpg');
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0].photoReference).toBe('3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg');
+    expect(sent()[0].illustrativeProperty).toBeUndefined();
+    expect(sent()[0].prompt).toContain('12 Carter Road');
+    expect(document.querySelector('[aria-label="Describe the home"]')).toBeNull();
+  });
+
+  it('TC-EDIT-068-02 no photo → Upload photo / Generate an image instead; nothing sent before a choice', async () => {
+    getProperty.mockResolvedValue(saved({ photos: [{ id: 'p1', name: 'Inline', src: 'data:image/png;base64,AAAA' }] }));
+    await render();
+    expect(document.body.textContent).toContain('Add a listing photo for the best result');
+    expect(button('Upload photo')).toBeTruthy();
+    expect(button('Generate an image instead')).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    await click('Upload photo');
+    expect(onOpenListing).toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('US-EDIT-068 question card', () => {
+  async function openQuestions() { await render(); await click('Generate an image instead'); }
+
+  it('TC-EDIT-068-04 feature chips come only from the Listing, pre-chosen', async () => {
+    await openQuestions();
+    const chips = [...document.querySelectorAll('[aria-label="Listing features"] button')];
+    expect(chips.map(c => c.textContent)).toEqual(['Garden', 'Covered parking']);
+    expect(chips.every(c => c.getAttribute('aria-pressed') === 'true')).toBe(true);
+  });
+
+  it('TC-EDIT-068-03/AC4 the acknowledgement line sits above Generate (with the cost); Generate sends the answers and acknowledged: true', async () => {
+    await openQuestions();
+    const ack = document.querySelector('.v3-dfl-ack')!;
+    expect(ack.textContent).toBe(ACKNOWLEDGEMENT_LINE);
+    expect(ACKNOWLEDGEMENT_LINE).toBe("This creates an illustrative image, not a photo of the property. I'll disclose it where required.");
+    const generate = button(`Generate · ${AI_DESIGN_COST_LABEL}`)!;
+    expect(AI_DESIGN_COST_LABEL).toBe('10 credits');
+    expect(ack.nextElementSibling?.contains(generate)).toBe(true);
+    expect(document.querySelector('[aria-label="Describe the home"] input[type=checkbox]')).toBeNull();
+    await click('Living room');
+    await click('Villa');
+    await click('Traditional Indian');
+    act(() => { const s = document.querySelector<HTMLSelectElement>('[aria-label="Storeys"]')!; s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await click('Covered parking'); // un-choose
+    type(document.querySelector('textarea')!, 'Evening light, warm');
+    await click(`Generate · ${AI_DESIGN_COST_LABEL}`);
+    expect(sent()).toEqual([expect.objectContaining({
+      illustrativeProperty: { propertyId: 'prop-1', acknowledged: true, note: 'Evening light, warm',
+        answers: { view: 'living-room', homeType: 'villa', style: 'traditional-indian', storeys: 2, features: ['Garden'] } },
+    })]);
+    expect(sent()[0].photoReference).toBeUndefined();
+  });
+
+  it('TC-EDIT-068-06 Skip sends the defaults', async () => {
+    await openQuestions();
+    await click('Bedroom');
+    await click('Skip');
+    await click(`Generate · ${AI_DESIGN_COST_LABEL}`);
+    expect(sent()[0].illustrativeProperty).toEqual({ propertyId: 'prop-1', acknowledged: true, answers: DEFAULT_ANSWERS });
+    expect(DEFAULT_ANSWERS).toEqual({ view: 'exterior', homeType: 'apartment', style: 'modern', features: [] });
+  });
+
+  it('TC-EDIT-068-04b an unlisted feature in the note shows a message and Add to Listing; Generate stays enabled', async () => {
+    await openQuestions();
+    type(document.querySelector('textarea')!, 'Sunset with a swimming pool by the garden');
+    expect(document.body.textContent).toContain("Your listing doesn't have a pool, so it won't be in the image.");
+    expect(document.body.textContent).not.toContain("doesn't have a garden");
+    expect(button(`Generate · ${AI_DESIGN_COST_LABEL}`)!.disabled).toBe(false);
+
+    const updated = saved({ features: ['Garden', 'Covered parking', 'pool'] });
+    getProperty.mockResolvedValue(saved());
+    saveProperty.mockResolvedValue({ ...updated, version: 5 });
+    await click('Add pool to Listing');
+    expect(saveProperty).toHaveBeenCalledWith(expect.objectContaining({ property: expect.objectContaining({ features: ['Garden', 'Covered parking', 'pool'] }) }), { id: 'prop-1', expectedVersion: 4 });
+    const chips = [...document.querySelectorAll('[aria-label="Listing features"] button')];
+    expect(chips.map(c => c.textContent)).toContain('pool');
+    expect(document.body.textContent).not.toContain("doesn't have a pool");
+  });
+
+  it('the note check matches the server rule (shared vocabulary)', () => {
+    expect(unlistedNoteFeatures('rooftop jacuzzi and lawn', ['Garden'])).toEqual(['rooftop', 'jacuzzi']);
+  });
+});
+
+describe('US-EDIT-068 results', () => {
+  async function generateIllustrative() {
+    await render(); await click('Generate an image instead'); await click(`Generate · ${AI_DESIGN_COST_LABEL}`);
+  }
+
+  it('AC5 three options preview, each labelled and keeping the design’s linked text; Keep is one undo step', async () => {
+    await generateIllustrative();
+    const preview = useV3DesignPreview.getState();
+    expect(preview.variants).toHaveLength(3);
+    for (const candidate of preview.variants) {
+      if (candidate.kind !== 'design') throw new Error('design candidate expected');
+      const image = candidate.elements.find(el => el.type === 'image') as ImageElement;
+      expect(image.aiLabel).toEqual({ kind: 'illustrative-property', on: true, auditId: 'audit-1' });
+      expect(image.zIndex).toBeLessThan(headline.zIndex);
+      expect(candidate.elements.find(el => el.id === 'text-1')).toEqual(headline);
+    }
+    expect(useCanvasStore.getState().elements).toEqual([headline]); // preview only
+    await click('Keep');
+    const kept = useCanvasStore.getState();
+    expect(kept.elements).toHaveLength(2);
+    expect(kept.history.past).toHaveLength(1);
+    act(() => kept.undo());
+    expect(useCanvasStore.getState().elements).toEqual([headline]);
+  });
+
+  it('TC-EDIT-068-04c leftOutFeatures → "I left out the pool" with Add pool to Listing', async () => {
+    run.mockResolvedValue({ status: 'ready', generationId: 'inf-1', variations: variations({ leftOutFeatures: ['pool'] }) });
+    await generateIllustrative();
+    expect(document.body.textContent).toContain(leftOutMessage(['pool']));
+    expect(leftOutMessage(['pool'])).toBe("I left out the pool: it isn't in your listing.");
+    expect(button('Add pool to Listing')).toBeTruthy();
+  });
+
+  it('AC7 402 → Not enough credits · See plans, no preview', async () => {
+    run.mockResolvedValue({ status: 'out-of-credits' });
+    await generateIllustrative();
+    expect(document.body.textContent).toContain('Not enough credits · See plans');
+    expect(document.querySelector('a[href="/pricing"]')).not.toBeNull();
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+  });
+
+  it('AC7 a failed run says the design is unchanged and no credits were used', async () => {
+    run.mockResolvedValue({ status: 'failed' });
+    await generateIllustrative();
+    expect(document.body.textContent).toContain(FAILED_RUN_MESSAGE);
+    expect(FAILED_RUN_MESSAGE).toBe("The designs didn't finish. Your design is unchanged. No credits were used.");
+    expect(useCanvasStore.getState().elements).toEqual([headline]);
+  });
+
+  it('AC7 guard: every request this flow sends has a photo or the illustrative choice (422 cannot occur)', async () => {
+    getProperty.mockResolvedValue(saved({ photos: [{ id: 'p1', name: 'Front', src: 'https://assets.example.test/p1.jpg' }] }));
+    await render();
+    await act(async () => root!.unmount()); root = undefined; host?.remove();
+    getProperty.mockResolvedValue(saved());
+    await generateIllustrative();
+    expect(sent()).toHaveLength(2);
+    for (const input of sent()) expect(!!input.photoReference !== !!input.illustrativeProperty).toBe(true);
+    expect(buildIllustrativeRequest('p', DEFAULT_ANSWERS, '  ').acknowledged).toBe(true);
+  });
+
+  it('runAiDesign: 402 is out of credits; a failed status is failed; completed returns the variations', async () => {
+    const wait = () => Promise.resolve();
+    const api = { generate: vi.fn().mockRejectedValue(new ApiError('Not enough credits', 402, 'out_of_credits')), getStatus: vi.fn(), getVariations: vi.fn() };
+    await expect(runAiDesign({ prompt: 'x' }, { api, wait })).resolves.toEqual({ status: 'out-of-credits' });
+    api.generate.mockResolvedValue({ id: 'inf-9', status: 'processing' });
+    api.getStatus.mockResolvedValueOnce({ id: 'inf-9', status: 'processing' }).mockResolvedValueOnce({ id: 'inf-9', status: 'failed' });
+    await expect(runAiDesign({ prompt: 'x' }, { api, wait })).resolves.toEqual({ status: 'failed' });
+    api.getStatus.mockResolvedValue({ id: 'inf-9', status: 'completed' });
+    api.getVariations.mockResolvedValue(variations());
+    await expect(runAiDesign({ prompt: 'x' }, { api, wait })).resolves.toMatchObject({ status: 'ready', generationId: 'inf-9' });
+  });
+});
+
+describe('TC-EDIT-068-07 Replace with real photo', () => {
+  it('appears on a kept generated property image and removes its label', async () => {
+    const { V3ElementToolbar } = await import('../../V3ElementToolbar');
+    const image = {
+      id: 'ai-1', type: 'image', name: 'Illustrative image', x: 0, y: 0, width: 1080, height: 1080, rotation: 0, opacity: 1, zIndex: 0, visible: true, locked: false,
+      src: 'https://cdn.example.test/v1.jpg', isAiImport: true, aiComposition: 'background', objectFit: 'cover', cornerRadius: 0, flipHorizontal: false, flipVertical: false,
+      colorOverlay: null, filters: { brightness: 100, contrast: 100, saturation: 100 }, aiLabel: { kind: 'illustrative-property', on: true, auditId: 'audit-1' },
+    } as ImageElement;
+    useCanvasStore.getState().loadCanvas({ elements: [image, headline], selectedElementIds: ['ai-1'], history: { past: [], future: [] } });
+    uploadV3Image.mockResolvedValue({ src: 'https://assets.example.test/real.jpg', name: 'real.jpg' });
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+    await act(async () => root!.render(<V3ElementToolbar element={image} onEditImage={() => undefined} />));
+    const replace = button('Replace with real photo')!;
+    expect(replace).toBeTruthy();
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    const file = new File(['x'], 'real.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    await act(async () => { await Promise.resolve(); });
+    const after = useCanvasStore.getState().elements.find(el => el.id === 'ai-1') as ImageElement;
+    expect(after.src).toBe('https://assets.example.test/real.jpg');
+    expect(after.aiLabel).toBeUndefined();
+    expect(after.isAiImport).toBeUndefined();
+  });
+});
