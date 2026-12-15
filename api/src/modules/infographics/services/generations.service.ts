@@ -629,14 +629,19 @@ export class GenerationsService {
   }
 
   async regenerate(
+    /** US-EDIT-067 AC8 — who pressed regenerate (from the JWT). The generation must be in their organization. */
+    caller: { id: string },
     generationId: string,
     modifications: string[],
     style?: string,
     /** US-EDIT-067 AC7 — the agent's acknowledgement for this new run (required for an illustrative row). */
     acknowledged = false,
   ): Promise<{ id: string; status: string }> {
-    const original = await this.prisma.infographic.findUnique({
-      where: { id: generationId },
+    // US-EDIT-067 AC8 (owner decision 2026-12-15): scoped to the caller's organization. A generation elsewhere reads
+    // as missing (404) before any tier, market, credit or audit work.
+    const callerOrganizationId = await this.usageLimitService.resolveOrganizationIdForUser(caller.id);
+    const original = await this.prisma.infographic.findFirst({
+      where: { id: generationId, organizationId: callerOrganizationId },
     });
 
     if (!original) {
@@ -689,7 +694,8 @@ export class GenerationsService {
     try {
       newGeneration = await this.prisma.infographic.create({
         data: {
-          userId: original.userId,
+          // US-EDIT-067 AC8 — the new run is the caller's, not the original creator's.
+          userId: caller.id,
           organizationId: original.organizationId,
           templateId: original.templateId,
           propertyData: propertyData,
@@ -705,7 +711,7 @@ export class GenerationsService {
       if (carriedRequest && original.organizationId) {
         const createdId = newGeneration.id;
         await this.audits.open(
-          { userId: original.userId, organizationId: original.organizationId, runId: newGeneration.id, kind: 'generated-property', propertyId: carriedRequest.propertyId },
+          { userId: caller.id, organizationId: original.organizationId, runId: newGeneration.id, kind: 'generated-property', propertyId: carriedRequest.propertyId },
           { ...carriedRequest.answers, leftOutFeatures: carriedRequest.leftOutFeatures ?? [], regeneratedFrom: original.id },
           carriedRequest.note,
         ).then(async opened => {

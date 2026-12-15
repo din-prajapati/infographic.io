@@ -109,9 +109,10 @@ export class GenerationsController {
   @UseGuards(AuthGuard('jwt'), EmailVerifiedGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Regenerate infographic with modifications' })
-  async regenerate(@Param('id') id: string, @ValidatedBody(RegenerateDto) dto: RegenerateDto) {
+  async regenerate(@Param('id') id: string, @ValidatedBody(RegenerateDto) dto: RegenerateDto, @Req() req: any) {
     try {
-      return await this.generationsService.regenerate(id, dto.modifications || [], dto.style, dto.acknowledged === true);
+      // US-EDIT-067 AC8 — the caller comes from the JWT; the service scopes the generation to their organization.
+      return await this.generationsService.regenerate({ id: req.user.id }, id, dto.modifications || [], dto.style, dto.acknowledged === true);
     } catch (error: any) {
       console.error(`❌ [GenerationsController] Regenerate failed:`, error?.message || error);
       throw error;
