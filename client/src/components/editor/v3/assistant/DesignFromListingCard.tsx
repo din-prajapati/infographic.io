@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { ResultCard } from './ResultCard';
+import { useAiLabelPolicy } from '../AiImageLabel';
 import './v3-design-from-listing.css';
 import { propertiesApi } from '../../../../lib/listingApi';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
@@ -56,6 +57,7 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
   const alive = useRef(true);
   const queryClient = useQueryClient();
   const preview = useV3DesignPreview();
+  const generatedAllowed = useAiLabelPolicy(state => state.generatedPropertyImage);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const orientation = () => { const { canvasWidth, canvasHeight } = useCanvasStore.getState(); return deriveOrientationFromCanvas(canvasWidth, canvasHeight); };
@@ -141,8 +143,10 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
         <p>{PHOTO_FIRST_MESSAGE}</p>
         <div className="v3-assistant-chips">
           <button type="button" onClick={onOpenListing}>Upload photo</button>
-          <button type="button" onClick={() => setStep({ name: 'questions' })}>Generate an image instead</button>
+          {/* US-EDIT-069 — hidden where the market turns generated property images off (the server refuses them too). */}
+          {generatedAllowed && <button type="button" onClick={() => setStep({ name: 'questions' })}>Generate an image instead</button>}
         </div>
+        {!generatedAllowed && <p className="v3-dfl-hint">Generated property images aren't available in your market. Add a listing photo to continue.</p>}
       </div>;
       case 'questions': return <form className="v3-dfl-questions" aria-label="Describe the home" onSubmit={event => { event.preventDefault(); generate(); }}>
         <fieldset><legend>What should buyers see?</legend>

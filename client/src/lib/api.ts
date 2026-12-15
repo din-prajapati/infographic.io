@@ -819,6 +819,12 @@ export const usersApi = {
   getOrganizationInfo: () =>
     apiRequest<{ data: OrganizationInfo | null }>(getApiUrl('/users/organization')),
 
+  /** US-EDIT-069 — the organization's market and the AI image policy it gets. */
+  getMarket: () =>
+    apiRequest<{ data: OrganizationMarket }>(getApiUrl('/users/organization/market')),
+  setMarket: (country: string, region?: string | null) =>
+    apiRequest<{ data: OrganizationMarket }>(getApiUrl('/users/organization/market'), { method: 'PATCH', body: JSON.stringify({ country, region: region || null }) }),
+
   getOrganizationMembers: () =>
     apiRequest<{ data: OrganizationMember[] }>(getApiUrl('/users/organization/members')),
 
@@ -844,6 +850,15 @@ export const usersApi = {
       body: JSON.stringify({ email }),
     }),
 };
+
+/** US-EDIT-069 — GET/PATCH /users/organization/market. */
+export interface OrganizationMarket {
+  country: string;
+  region: string | null;
+  policy: { labelLocked: boolean; generatedPropertyImage: boolean; restylePhoto: boolean };
+  /** False for an account with no organization: it reads the default market and cannot change it. */
+  editable: boolean;
+}
 
 /** US-EDIT-066 — events on an AI image audit record (US-EDIT-065). Ids, enums and the export format only. */
 export type AiImageAuditClientEvent =

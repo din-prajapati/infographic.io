@@ -1,4 +1,5 @@
-import { Injectable, Inject, NotFoundException, BadRequestException, HttpException, forwardRef, Optional } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException, ForbiddenException, HttpException, forwardRef, Optional } from '@nestjs/common';
+import { aiImagePolicyFor, DECEPTION_REFUSAL, isDeceptiveImageRequest } from '@shared/ai-image-policy';
 import type { ListingRecord } from '@shared/listingWorkflow';
 import { removeUnlistedFeatures } from '@shared/property-features';
 import { PrismaService } from '../../../common/services/prisma.service';
@@ -84,6 +85,14 @@ export class GenerationsService {
     @Optional() @Inject(AiImageAuditService) private audits: AiImageAuditService = new AiImageAuditService(),
   ) {}
 
+  /** US-EDIT-069 — the organization's market policy decides; the client only hides what this refuses. */
+  private async assertMarketAllows(organizationId: string, feature: 'generatedPropertyImage' | 'restylePhoto'): Promise<void> {
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { country: true, region: true } });
+    if (!aiImagePolicyFor(org?.country, org?.region)[feature]) {
+      throw new ForbiddenException({ code: 'not_available_in_market', message: 'This isn’t available in your market.' });
+    }
+  }
+
   /**
    * US-EDIT-067 AC2/AC2a — loads the Listing for an illustrative-property run, scoped to the caller's organization
    * (404 otherwise), checks the chosen features against it (400 feature_not_in_listing) and removes from the note any
@@ -154,6 +163,10 @@ export class GenerationsService {
     if (illustrative && illustrative.acknowledged !== true) {
       throw new BadRequestException({ code: 'acknowledgement_required', message: 'acknowledged must be true' });
     }
+    // US-EDIT-069 (ADR-007 §4.4): a request to hide that the image is generated is refused before credits or providers.
+    if ([dto.prompt, dto.headline, illustrative?.note].some(isDeceptiveImageRequest)) {
+      throw new BadRequestException({ code: 'refused', message: DECEPTION_REFUSAL });
+    }
 
     // US-PAY-119 (ADR-006 rule 8): the tier decides the model and the number of options; any `model` or `variations`
     // the browser sends is ignored. Tiers that are not on yet are refused before any provider call or quota check.
@@ -168,6 +181,8 @@ export class GenerationsService {
     const resolvedOrgId = await this.usageLimitService.resolveOrganizationIdForUser(userId);
     // US-EDIT-067 AC2: the Listing must be the caller's organization's (404 otherwise, nothing written), and every
     // chosen feature must be one it lists (400 feature_not_in_listing) — both before credits.
+    // US-EDIT-069 (ADR-007 §4.7): a market that switches the feature off gets 403 before anything is loaded or reserved.
+    if (illustrative) await this.assertMarketAllows(resolvedOrgId, 'generatedPropertyImage');
     const illustrativeSource = illustrative ? await this.loadIllustrativeSource(illustrative, resolvedOrgId) : null;
     // US-PAY-128: the plan decides the tier (403 tier_not_in_plan, or a trial), and the tier decides the price.
     const access = await this.credits.assertTierAccess(resolvedOrgId, qualityTier);
@@ -631,6 +646,7 @@ export class GenerationsService {
     // poster or photo-background row is refused the same way as a new request — before credits.
     const regenIllustrative = isIllustrativePropertyRun(original.propertyData);
     if (!regenIllustrative) throw photoOrChoiceRequired();
+    if (original.organizationId) await this.assertMarketAllows(original.organizationId, 'generatedPropertyImage');
 
     // US-PAY-126: a regenerate is priced like a new design and checked against credits.
     // US-PAY-128: a regenerate is checked against the plan for the original design's tier and priced by that tier.

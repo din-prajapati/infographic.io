@@ -38,6 +38,7 @@ import {
 } from '../../../../hooks/useV3DesignPreview';
 import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
 import { DesignFromListingCard } from './DesignFromListingCard';
+import { useAiImagePolicySync } from '../AiImageLabel';
 import { AI_DESIGN_COST_LABEL } from './resolvers/designFromListing';
 import { keepCandidate } from '../../../../lib/v3AssistantApply';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from './quickEditEvents';
@@ -563,6 +564,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const home = view === 'chat' && thread.messages.length === 0;
   // US-EDIT-068 — "Design from my listing" (AI design, 10 credits) runs in its own card over the home.
   const [designFromListing, setDesignFromListing] = useState(false);
+  // US-EDIT-069 — the organization's market policy (labels locked, features off) for the AI image features here.
+  useAiImagePolicySync();
   const appliedPropertyId = useV3ListingStore(state => state.snapshot.appliedListingId);
   const activeTitle = conversations.find(conversation => conversation.id === activeId)?.title ?? '';
   useEffect(() => { setAssistantActivity(thread.isRunning, activeTitle); }, [thread.isRunning, activeTitle]);

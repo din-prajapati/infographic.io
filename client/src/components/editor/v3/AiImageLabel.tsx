@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { create } from 'zustand';
 import {
@@ -6,7 +6,8 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from '../../ui/alert-dialog';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
-import { aiImageAuditsApi } from '../../../lib/api';
+import { aiImageAuditsApi, usersApi } from '../../../lib/api';
+import { DEFAULT_AI_IMAGE_POLICY, type AiImagePolicy } from '@shared/ai-image-policy';
 import type { AiImageLabelKind, CanvasElement, ImageElement } from '../../../lib/canvasTypes';
 
 /**
@@ -125,12 +126,31 @@ export function aiLabelContrastOver(rgb: [number, number, number]): number {
   return (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
 }
 
-// ── Market lock hook (AC6) ──────────────────────────────────────────────────────────────────────────────────────
-/** US-EDIT-069 sets `labelLocked` from the organization's market. While true, labels cannot be removed. */
-export const useAiLabelPolicy = create<{ labelLocked: boolean; setLabelLocked: (locked: boolean) => void }>(set => ({
-  labelLocked: false,
+// ── Market policy (US-EDIT-066 AC6, US-EDIT-069) ───────────────────────────────────────────────────────────────
+/**
+ * The organization's AI image policy (shared/ai-image-policy.ts), loaded from the server. `labelLocked` hides the ×;
+ * `generatedPropertyImage` hides "Generate an image instead". The server enforces both; this only hides what it refuses.
+ */
+export const useAiLabelPolicy = create<AiImagePolicy & { setLabelLocked: (locked: boolean) => void; setPolicy: (policy: AiImagePolicy) => void }>(set => ({
+  ...DEFAULT_AI_IMAGE_POLICY,
   setLabelLocked: labelLocked => set({ labelLocked }),
+  setPolicy: policy => set({ labelLocked: policy.labelLocked, generatedPropertyImage: policy.generatedPropertyImage, restylePhoto: policy.restylePhoto }),
 }));
+
+let policyRequest: Promise<void> | null = null;
+/** Loads the market policy once per page (again after `force`, e.g. when Settings changes the market). */
+export function loadAiImagePolicy(force = false): Promise<void> {
+  if (!policyRequest || force) {
+    policyRequest = usersApi.getMarket()
+      .then(response => { if (response?.data?.policy) useAiLabelPolicy.getState().setPolicy(response.data.policy); })
+      .catch(() => { policyRequest = null; });
+  }
+  return policyRequest;
+}
+/** Call where AI image features show (the Assistant panel); loads the market policy on mount. */
+export function useAiImagePolicySync(): void {
+  useEffect(() => { void loadAiImagePolicy(); }, []);
+}
 
 // ── Turning a label on or off (AC3) ─────────────────────────────────────────────────────────────────────────────
 const newEventId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(36).slice(2)}`);

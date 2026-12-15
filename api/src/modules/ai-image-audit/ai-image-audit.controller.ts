@@ -1,4 +1,6 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { aiImagePolicyFor } from '@shared/ai-image-policy';
+import { prisma } from '../../database/prisma.client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
@@ -53,7 +55,13 @@ export class AiImageAuditController {
   @ApiOperation({ summary: 'Record a label change or an export on an AI image audit' })
   async recordEvent(@Param('id') id: string, @Body() body: unknown, @Req() req: Request): Promise<{ stored: boolean }> {
     const event = parseClientAuditEvent(body);
-    const audit = await this.audits.read(this.caller(req), String(id).slice(0, 64));
+    const caller = this.caller(req);
+    const audit = await this.audits.read(caller, String(id).slice(0, 64));
+    // US-EDIT-069 — where the market locks labels, removing one is refused here, not only hidden in the editor.
+    if (event.type === 'label-removed') {
+      const org = await prisma.organization.findUnique({ where: { id: audit.organizationId }, select: { country: true, region: true } });
+      if (aiImagePolicyFor(org?.country, org?.region).labelLocked) throw new ForbiddenException({ code: 'label_locked', message: 'Labels are required in your market.' });
+    }
     return { stored: await this.audits.record(audit.id, event) };
   }
 }
