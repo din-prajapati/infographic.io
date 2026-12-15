@@ -61,6 +61,9 @@ that responsibility visible and provable.
 - Only if the agent chooses **Generate an image instead**: one card with three quick questions (what buyers should see;
   what the home looks like; what should stand out — listed features only, plus an optional note), pre-filled where the
   Listing knows, with Skip. One card counts as the Assistant's single question.
+- **The image never shows a feature the Listing doesn't have**, whether it comes from a chip or the note. A feature
+  named in the note that the Listing lacks is left out, and the agent is told, with a one-tap "Add it to Listing".
+  Same rule as hard line 2 for real photos (owner decision 2026-12-15).
 - The Generate card shows the cost and one acknowledgement line: *"This creates an illustrative image, not a photo of
   the property. I'll disclose it where required."* Recorded per run.
 - Output is text-free (hard line 3), labelled (tier 2), and offers **Replace with real photo** everywhere afterwards.

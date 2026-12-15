@@ -23,9 +23,10 @@ updated: 2026-12-15
 - [ ] `IllustrativePropertyDto` with enums and limits; mutual exclusion with `photoReference` and `backdrop`.
 **Effort:** S
 ### T2 — Ownership and storage
-- [ ] Organization-scoped Property load; `imageKind`, `unlistedFeatures` on the row and in variations.
+- [ ] Organization-scoped Property load; `answers.features` subset check (400); `imageKind`, `leftOutFeatures` on the row and in variations.
 **Effort:** S
 ### T3 — Prompt
+- [ ] `shared/property-features.ts` vocabulary + matcher; remove unlisted features from the note before the prompt.
 - [ ] Extend the text-free builder with answers and safe specs; never facts or names.
 **Effort:** M
 ### T4 — No silent invention
@@ -35,7 +36,7 @@ updated: 2026-12-15
 - [ ] Open audit + `acknowledged`; check legacy error display.
 **Effort:** S
 ### T6 — Verify
-- [ ] TC-EDIT-067-01…09; `/security-review`.
+- [ ] TC-EDIT-067-01…09 (incl. 06b, 06c); `/security-review`.
 **Effort:** S
 
 ## File → Task Map
@@ -46,6 +47,7 @@ updated: 2026-12-15
 | `api/src/modules/infographics/services/generations.service.ts` | T2, T4, T5 | edit |
 | `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T3 | edit |
 | `api/src/modules/ai-generation/services/infographic-prompt.builder.ts` | T3 | edit |
+| `shared/property-features.ts` | T3 | new (also used by US-EDIT-068) |
 | `client/src/components/editor/legacy/RightSidebar.tsx` | T5 | edit only if the 422 breaks it |
 | `client/src/components/ai-chat/AIChatBox.tsx` | T5 | edit only if the 422 breaks it |
 | `api/tests/infographics/illustrative-property-generation.spec.ts` | T6 | new |
@@ -62,5 +64,6 @@ cd api && npx vitest run tests/infographics/illustrative-property-generation.spe
 - **Do not keep any path that invents a house without the agent's choice.** AC4 covers start and regenerate.
 - **Do not put locality or address in the prompt**, even as "style" — the model may write it as text.
 - **Do not check credits before the 422.** A refused request costs nothing and touches no provider.
+- **Do not let an unlisted feature reach the prompt**, from chips or the note. Leave it out and report it; don't refuse the run.
 
 *Tasks created: 2026-12-15*

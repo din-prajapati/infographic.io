@@ -3,6 +3,7 @@ title: Story Card — US-EDIT-067
 type: story
 tags: [orion, story, phase-1.5, ai, generation, imagery]
 updated: 2026-12-15
+revised: 2026-12-15 — unlisted features are left out, not flagged (owner decision)
 ---
 
 # Story Card — US-EDIT-067 — No-photo generation on the server: text-free image from listing specs and answers
@@ -35,13 +36,19 @@ updated: 2026-12-15
   features: string[] }, note?: string (≤300) }`. `acknowledged` must be `true` (400 otherwise). It cannot be combined
   with `photoReference` or `backdrop` (400).
 - [ ] **AC2 [ownership]:** The property must belong to the caller's organization (404 otherwise, no row created).
-  `answers.features` entries not in the Property's `features` are allowed and returned as `unlistedFeatures` on the
-  row so the label can note them.
+  `answers.features` must be a subset of the Property's `features` (400 `feature_not_in_listing` otherwise).
+- [ ] **AC2a [no unlisted features, from the note either]:** A new `shared/property-features.ts` holds a vocabulary of
+  common property features with synonyms (e.g. pool: "pool", "swimming pool"; garden: "garden", "lawn"; sea view:
+  "sea view", "ocean view"; terrace, rooftop, gym, clubhouse, parking, lift, jacuzzi, fireplace, lake or river view).
+  The server matches the note against it (whole words, case-insensitive). A matched feature that the Property does
+  not list is removed from the note before the prompt is built, and returned on the row and in `GET /:id/variations`
+  as `leftOutFeatures` (canonical names). The run still goes ahead and is charged normally. Known limit: phrasing
+  outside the vocabulary is not caught; US-EDIT-069 owns wider refusals.
 - [ ] **AC3 [text-free prompt]:** The run uses the text-free builder (US-AI-051 path in
   `infographic-prompt.builder.ts`) extended with the answers and the Property's type, beds and features. The prompt
   never contains price, area figures, address, locality name, phone, email, agent or brokerage name, and asks for
   no text, signage or numbers (unit test checks each). The row stores `composition: 'background'` and
-  `imageKind: 'illustrative-property'`; `GET /:id/variations` returns `imageKind` and `unlistedFeatures`.
+  `imageKind: 'illustrative-property'`; `GET /:id/variations` returns `imageKind` and `leftOutFeatures`.
 - [ ] **AC4 [no silent invention, all callers]:** A request with **no** `photoReference`, `backdrop` or
   `illustrativeProperty` no longer uses the "property photo as full background" poster prompt. It returns 422
   `photo_or_choice_required` ("Add a listing photo, or choose to generate an illustrative image") before any credit
@@ -49,8 +56,8 @@ updated: 2026-12-15
 - [ ] **AC5 [legacy check]:** The legacy editor's AI design (`editor=legacy`, `RightSidebar.tsx`, `AIChatBox.tsx`)
   shows the 422 message as its existing error state (PT-10) and does not crash. Verified by a test or recorded in the
   PR with a screenshot.
-- [ ] **AC6 [audit]:** On start, the server opens an audit record (`kind: 'generated-property'`, answers, note,
-  Terms version) and records `acknowledged`, via US-EDIT-065's service. Price is unchanged: `ai-design` by tier,
+- [ ] **AC6 [audit]:** On start, the server opens an audit record (`kind: 'generated-property'`, answers, note as the
+  agent typed it, `leftOutFeatures`, Terms version) and records `acknowledged`, via US-EDIT-065's service. Price is unchanged: `ai-design` by tier,
   charged on success (ADR-006).
 
 ---
@@ -102,7 +109,9 @@ Rules: tests first; touch only mapped files; never log prompt text or listing fa
 | TC-EDIT-067-03 | Unit | P0 | No photo and no choice → 422 before credit check and provider call | 🔲 | |
 | TC-EDIT-067-04 | Unit | P0 | `acknowledged` missing or false → 400 | 🔲 | |
 | TC-EDIT-067-05 | Unit | P0 | Other organization's property → 404, no row | 🔲 | |
-| TC-EDIT-067-06 | Unit | P1 | Unlisted feature returned in `unlistedFeatures` | 🔲 | |
+| TC-EDIT-067-06 | Unit | P0 | Note "with a swimming pool", Property has no pool → "pool" not in prompt; `leftOutFeatures: ['pool']`; run charged normally | 🔲 | |
+| TC-EDIT-067-06b | Unit | P0 | `answers.features` with a feature the Property lacks → 400 `feature_not_in_listing`, before credits | 🔲 | |
+| TC-EDIT-067-06c | Unit | P1 | Note names a feature the Property has → kept in the prompt; `leftOutFeatures` empty | 🔲 | |
 | TC-EDIT-067-07 | Unit | P1 | Audit opened with answers and `acknowledged` event | 🔲 | |
 | TC-EDIT-067-08 | Unit | P1 | Requests with `photoReference` unchanged (regression) | 🔲 | |
 | TC-EDIT-067-09 | Manual | P1 | Legacy editor shows the 422 message cleanly | 🔲 | |

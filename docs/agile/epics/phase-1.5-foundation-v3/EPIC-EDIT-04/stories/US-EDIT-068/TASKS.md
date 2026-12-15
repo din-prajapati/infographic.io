@@ -23,7 +23,7 @@ updated: 2026-12-15
 - [ ] Home pill with cost; saved-Property check; Upload / Generate instead.
 **Effort:** S
 ### T2 — Question card
-- [ ] Three one-tap questions, Listing pre-fill, feature chips from Listing only, note, Skip.
+- [ ] Three one-tap questions, Listing pre-fill, feature chips from Listing only, note with live unlisted-feature check and Add to Listing, Skip.
 **Effort:** M
 ### T3 — Generate and results
 - [ ] Acknowledgement line + cost on the button; request; status follow; 3 options with `aiLabel`; Keep/Undo; errors.
@@ -58,7 +58,8 @@ npm run test:module -- editor --e2e
 ## Anti-patterns for this story
 
 - **Do not generate before the agent chooses.** Photo-first is the whole point.
-- **Do not offer features the Listing doesn't have as chips.** Unlisted features come only from the agent's own note.
+- **Do not offer features the Listing doesn't have as chips.** A feature typed in the note that the Listing lacks is left out of the image (server) and explained (card and result), never silently dropped.
+- **Do not show Replace with real photo during the preview.** Only after Keep.
 - **Do not call the result a photo** anywhere in the UI.
 
 *Tasks created: 2026-12-15*

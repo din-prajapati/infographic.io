@@ -3,6 +3,7 @@ title: Story Card — US-EDIT-068
 type: story
 tags: [orion, story, phase-1.5, ai, assistant, imagery]
 updated: 2026-12-15
+revised: 2026-12-15 — unlisted features are left out, not flagged (owner decision)
 ---
 
 # Story Card — US-EDIT-068 — "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results
@@ -41,15 +42,21 @@ updated: 2026-12-15
   1. *What should buyers see?* Exterior · Living room · Bedroom · Balcony or view · Amenities
   2. *What does the home look like?* Home type (apartment, villa, independent house, row house, penthouse, studio) ·
      style (modern, classic, traditional Indian, minimal) · storeys or floor
-  3. *What should stand out?* Chips for the Listing's features only, plus an optional note (≤300 characters)
+  3. *What should stand out?* Chips for the Listing's features only, plus an optional note (≤300 characters) for
+     mood and look. As the agent types, the card checks the note with `shared/property-features.ts` (US-EDIT-067):
+     a feature the Listing doesn't have shows under the note as "Your listing doesn't have a pool, so it won't be in
+     the image." with **Add pool to Listing** (saves it to the Property, then the chip appears). Generate stays
+     enabled; nothing is blocked.
 - [ ] **AC4 [acknowledgement and cost]:** The card's Generate button shows "10 credits" and, directly above it, the line
   "This creates an illustrative image, not a photo of the property. I'll disclose it where required." Pressing
   Generate sends `illustrativeProperty` with `acknowledged: true` (US-EDIT-067). There is no separate checkbox; the
   button is the act.
 - [ ] **AC5 [results]:** Three options preview through `ResultCard`; each image carries
-  `aiLabel: { kind: 'illustrative-property', on: true }` (US-EDIT-066), plus "includes features not in your listing:
-  …" when `unlistedFeatures` is not empty. Keep = one undo step. All text elements stay linked to Listing.
-- [ ] **AC6 [replace later]:** Selecting a generated property image shows **Replace with real photo** in its toolbar;
+  `aiLabel: { kind: 'illustrative-property', on: true }` (US-EDIT-066). If `leftOutFeatures` is not empty, the
+  result says "I left out the pool: it isn't in your listing." with **Add pool to Listing**. Keep = one undo step.
+  All text elements stay linked to Listing.
+- [ ] **AC6 [replace later]:** After Keep (never during the preview), selecting a generated property image shows
+  **Replace with real photo** in its toolbar;
   replacing it removes the `aiLabel` and records nothing further.
 - [ ] **AC7 [errors]:** 402 → "Not enough credits · See plans"; 422 `photo_or_choice_required` cannot occur from this
   flow (guard test); a failed run → "The designs didn't finish. Your design is unchanged. No credits were used."
@@ -97,6 +104,8 @@ Rules: tests first; touch only mapped files; the acknowledgement line text is ex
 | TC-EDIT-068-02 | Unit | P0 | No photo → Upload / Generate choice; nothing sent before a choice | 🔲 | |
 | TC-EDIT-068-03 | Unit | P0 | Generate sends `illustrativeProperty` with answers and `acknowledged: true` | 🔲 | |
 | TC-EDIT-068-04 | Unit | P0 | Feature chips come only from the Listing | 🔲 | |
+| TC-EDIT-068-04b | Unit | P0 | Note names an unlisted feature → inline message + Add to Listing; Generate still enabled | 🔲 | |
+| TC-EDIT-068-04c | Unit | P1 | `leftOutFeatures` in the result → "I left out …" line with Add to Listing | 🔲 | |
 | TC-EDIT-068-05 | E2E | P0 | Pill → Generate instead → 3 taps → 10 credits → 3 labelled options → Keep → Undo | 🔲 | |
 | TC-EDIT-068-06 | Unit | P1 | Skip sends defaults | 🔲 | |
 | TC-EDIT-068-07 | Unit | P1 | Replace with real photo removes the label | 🔲 | |
