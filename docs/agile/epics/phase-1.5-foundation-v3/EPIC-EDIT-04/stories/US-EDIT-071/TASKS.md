@@ -12,21 +12,21 @@ updated: 2026-12-15
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — ADR-007 §3; US-EDIT-067 AC4; STORY.md ACs.
-- [ ] **Muscle** — unit tests run with the orchestrator mocked.
-- [ ] **Map** — `infographics.service.ts` (generate), `infographics.controller.ts` (~98), `ai-orchestrator.service.ts` (read only: does `dto.photos` reach the image prompt?).
-- [ ] **Env** — `npm run dev` not required; unit tests only.
+- [x] **Brain** — ADR-007 §3; US-EDIT-067 AC4; STORY.md ACs.
+- [x] **Muscle** — unit tests run with the orchestrator mocked.
+- [x] **Map** — `infographics.service.ts` (generate), `infographics.controller.ts` (~98), `ai-orchestrator.service.ts` (read only: does `dto.photos` reach the image prompt?).
+- [x] **Env** — `npm run dev` not required; unit tests only.
 
 ## Tasks
 
 ### T1 — Check the photos field
-- [ ] Trace `dto.photos` through `generateInfographic`; record the answer (used as background or not) in the PR.
+- [x] Trace `dto.photos` through `generateInfographic`; record the answer (used as background or not) in the PR.
 **Effort:** XS
 ### T2 — Guard
-- [ ] `photoOrChoiceRequired()` as the first step of `InfographicsService.generate` (AC1, AC2).
+- [x] `photoOrChoiceRequired()` as the first step of `InfographicsService.generate` (AC1, AC2).
 **Effort:** XS
 ### T3 — Verify
-- [ ] TC-EDIT-071-01…04; Gate 1; `/security-review`.
+- [x] TC-EDIT-071-01…04; Gate 1; `/security-review`.
 **Effort:** S
 
 ## File → Task Map

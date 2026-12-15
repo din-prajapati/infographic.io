@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-071 — Old generate endpoint: no invented house
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-15 (T1: `dto.photos` never reaches the image, so every request gets the 422)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** S
@@ -38,16 +38,16 @@ A guard inside the orchestrator broke 27 unrelated tests, so the guard goes at t
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [refuse at entry]:** `InfographicsService.generate` throws `photoOrChoiceRequired()` (422
+- [x] **AC1 [refuse at entry]:** `InfographicsService.generate` throws `photoOrChoiceRequired()` (422
   `photo_or_choice_required`, the same body as US-EDIT-067) as its first step, before the organization lookup or
   default-org creation, the usage check, the template choice, the record create and any provider call. No row is
   created and nothing is charged or counted.
-- [ ] **AC2 [photos field]:** T1 checks whether `dto.photos` ever reaches the orchestrator as the background image.
+- [x] **AC2 [photos field]:** T1 checks whether `dto.photos` ever reaches the orchestrator as the background image.
   If it does, a request whose `photos` holds at least one https URL that the orchestrator uses is allowed through
   unchanged. If it does not (expected), every request gets the 422, and the finding is written in the PR.
-- [ ] **AC3 [no other change]:** `POST /infographics/generations` and every other route behave exactly as before
+- [x] **AC3 [no other change]:** `POST /infographics/generations` and every other route behave exactly as before
   (regression tests). The orchestrator is not changed.
-- [ ] **AC4 [logs]:** The refusal logs ids only (`userId`, no request body); the existing `JSON.stringify(result)` log
+- [x] **AC4 [logs]:** The refusal logs ids only (`userId`, no request body); the existing `JSON.stringify(result)` log
   line is not extended.
 
 ---
@@ -87,10 +87,10 @@ Rules: tests first; touch only mapped files; do not change the orchestrator; Gat
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-071-01 | Unit | P0 | No photo → 422 `photo_or_choice_required`; no org create, usage check, record create or orchestrator call | 🔲 | |
-| TC-EDIT-071-02 | Unit | P0 | User with no organization → 422 and no default org created | 🔲 | |
-| TC-EDIT-071-03 | Unit | P1 | `photos` behaviour per AC2 (allowed only if the orchestrator really uses it) | 🔲 | |
-| TC-EDIT-071-04 | Unit | P1 | `POST /infographics/generations` unchanged (regression) | 🔲 | |
+| TC-EDIT-071-01 | Unit | P0 | No photo → 422 `photo_or_choice_required`; no org create, usage check, record create or orchestrator call | ✅ | 422 before org lookup/create, usage, template, row, orchestrator |
+| TC-EDIT-071-02 | Unit | P0 | User with no organization → 422 and no default org created | ✅ | no default org created |
+| TC-EDIT-071-03 | Unit | P1 | `photos` behaviour per AC2 (allowed only if the orchestrator really uses it) | ✅ | `photos` is read nowhere after the DTO → 422 too |
+| TC-EDIT-071-04 | Unit | P1 | `POST /infographics/generations` unchanged (regression) | ✅ | photo request on /generations still starts |
 
 ---
 

@@ -60,7 +60,7 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
   agent typed it, `leftOutFeatures`, Terms version) and records `acknowledged`, via US-EDIT-065's service. Price is unchanged: `ai-design` by tier,
   charged on success (ADR-006).
 
-- [ ] **AC7 [regenerate needs a new acknowledgement]:** (Owner decision 2026-12-15.) Regenerating an
+- [x] **AC7 [regenerate needs a new acknowledgement]:** (Owner decision 2026-12-15.) Regenerating an
   illustrative-property row requires `acknowledged: true` in the regenerate request (400 otherwise, before credits).
   The new audit record (with `regeneratedFrom`) records its own `acknowledged` event with the Terms version. Poster
   and real-photo rows keep returning 422 on regenerate (the photo is not stored on the row; BL-75).
@@ -122,7 +122,7 @@ Rules: tests first; touch only mapped files; never log prompt text or listing fa
 | TC-EDIT-067-07 | Unit | P1 | Audit opened with answers and `acknowledged` event | 🔲 | |
 | TC-EDIT-067-08 | Unit | P1 | Requests with `photoReference` unchanged (regression) | 🔲 | |
 | TC-EDIT-067-09 | Manual | P1 | Legacy editor shows the 422 message cleanly | 🔲 | |
-| TC-EDIT-067-10 | Unit | P0 | Regenerate an illustrative row without `acknowledged: true` → 400 before credits; with it → new audit has its own `acknowledged` event | 🔲 | |
+| TC-EDIT-067-10 | Unit | P0 | Regenerate an illustrative row without `acknowledged: true` → 400 before credits; with it → new audit has its own `acknowledged` event | ✅ | 7e75e19 / 7a1082a |
 
 ---
 
