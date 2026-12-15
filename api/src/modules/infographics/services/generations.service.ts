@@ -1,4 +1,6 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, HttpException, forwardRef, Optional } from '@nestjs/common';
+import type { ListingRecord } from '@shared/listingWorkflow';
+import { removeUnlistedFeatures } from '@shared/property-features';
 import { PrismaService } from '../../../common/services/prisma.service';
 import { PromptExtractorService } from './prompt-extractor.service';
 import { InfographicsService } from './infographics.service';
@@ -6,10 +8,12 @@ import { AiOrchestrator } from '../../ai-generation/services/ai-orchestrator.ser
 import { TemplatesService } from '../../templates/services/templates.service';
 import { UsageAlertService } from './usage-alert.service';
 import { UsageLimitService, EditableRequiresUpgradeException } from './usage-limit.service';
-import { composeCacheKey } from '../../ai-generation/services/ai-orchestrator.service';
+import { composeCacheKey, photoOrChoiceRequired, isIllustrativePropertyRun } from '../../ai-generation/services/ai-orchestrator.service';
+import type { IllustrativePropertyRequest } from '../../ai-generation/services/infographic-prompt.builder';
+import { AiImageAuditService } from '../../ai-image-audit/ai-image-audit.service';
 import { AiComposition, resolveAiComposition } from '../../ai-generation/types/ai-composition.types';
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
-import { GenerateFromChatDto } from '../dto/generate-from-chat.dto';
+import { GenerateFromChatDto, IllustrativePropertyDto } from '../dto/generate-from-chat.dto';
 import { availableQualityTiers, DEFAULT_QUALITY_TIER, isQualityTier, type QualityTier } from '@shared/quality';
 import { modelForTier } from '../../../config/quality-tiers.config';
 import { CreditsService } from '../../usage/credits.service';
@@ -31,6 +35,37 @@ export interface ResultVariation {
   description: string;
 }
 
+/** US-EDIT-067 — the Property columns an illustrative-property run reads. */
+const ILLUSTRATIVE_PROPERTY_SELECT = {
+  id: true, record: true, name: true, address: true, type: true, headline: true, price: true, transaction: true,
+  rentalPeriod: true, beds: true, baths: true, sqft: true, features: true,
+} as const;
+type IllustrativeSource = {
+  id: string; record: unknown; name: string; address: string; type: string; headline: string; price: string;
+  transaction: string | null; rentalPeriod: string | null; beds: number; baths: number; sqft: string; features: string[];
+};
+
+/** The Listing as the property's saved record has it, falling back to the legacy columns. */
+function listingOf(row: IllustrativeSource) {
+  const record = row.record && typeof row.record === 'object' ? (row.record as ListingRecord) : null;
+  const p = record?.property;
+  const num = (value: unknown, fallback: number) => (Number.isFinite(Number(value)) && value !== '' ? Number(value) : fallback);
+  return {
+    name: p?.name ?? row.name ?? '',
+    headline: p?.headline ?? row.headline ?? '',
+    address: p?.address ?? row.address ?? '',
+    price: row.price ?? '',
+    transaction: (p?.transaction ?? row.transaction) === 'rent' ? 'for_rent' : 'for_sale',
+    rentalPeriod: p?.rentalPeriod ?? row.rentalPeriod ?? undefined,
+    beds: num(p?.beds, row.beds ?? 0),
+    baths: num(p?.baths, row.baths ?? 0),
+    sqft: p?.area ?? row.sqft ?? '',
+    features: Array.isArray(p?.features) ? p!.features.filter((f): f is string => typeof f === 'string') : (row.features ?? []),
+    agent: record?.agent,
+    brandName: record?.brand?.name ?? '',
+  };
+}
+
 @Injectable()
 export class GenerationsService {
   constructor(
@@ -45,7 +80,61 @@ export class GenerationsService {
     // US-PAY-126: optional so the specs that build this service positionally keep working; the app injects the
     // global UsageModule instance (one in-flight reservation map for the whole API).
     @Optional() @Inject(CreditsService) private credits: CreditsService = new CreditsService(),
+    // US-EDIT-067: optional for the same reason; the app injects the global AiImageAuditModule instance.
+    @Optional() @Inject(AiImageAuditService) private audits: AiImageAuditService = new AiImageAuditService(),
   ) {}
+
+  /**
+   * US-EDIT-067 AC2/AC2a — loads the Listing for an illustrative-property run, scoped to the caller's organization
+   * (404 otherwise), checks the chosen features against it (400 feature_not_in_listing) and removes from the note any
+   * vocabulary feature it doesn't list. Never logs the note or listing facts.
+   */
+  private async loadIllustrativeSource(input: IllustrativePropertyDto, organizationId: string) {
+    const row = await this.prisma.property.findFirst({
+      where: { id: input.propertyId, organizationId },
+      select: ILLUSTRATIVE_PROPERTY_SELECT,
+    }) as IllustrativeSource | null;
+    if (!row) throw new NotFoundException('Property not found');
+    const listing = listingOf(row);
+    const listed = new Set(listing.features.map((f) => f.trim().toLowerCase()));
+    const chosen = input.answers.features ?? [];
+    if (chosen.some((f) => !listed.has(String(f).trim().toLowerCase()))) {
+      throw new BadRequestException({ code: 'feature_not_in_listing', message: 'Choose only features your Listing has.' });
+    }
+    const { note, leftOut } = removeUnlistedFeatures(input.note ?? '', listing.features);
+    const { view, homeType, style, storeys, floor } = input.answers;
+    const request: IllustrativePropertyRequest = {
+      propertyId: row.id,
+      answers: {
+        view, homeType, style,
+        ...(typeof storeys === 'number' ? { storeys } : {}),
+        ...(typeof floor === 'number' ? { floor } : {}),
+        // The Listing's own spelling of each chosen feature.
+        features: chosen.map((f) => listing.features.find((l) => l.trim().toLowerCase() === String(f).trim().toLowerCase()) ?? f),
+      },
+      ...(note ? { note } : {}),
+      leftOutFeatures: leftOut,
+    };
+    console.log(`🧭 [GenerationsService] illustrative property=${row.id} features=${chosen.length} noteChars=${(input.note ?? '').length} leftOut=${leftOut.length}`);
+    const agent = listing.agent;
+    return {
+      request,
+      listing,
+      extractedData: {
+        propertyType: row.type || 'residential',
+        listingType: listing.transaction,
+        rentalPeriod: listing.rentalPeriod,
+        address: listing.address,
+        price: listing.price,
+        beds: listing.beds,
+        baths: listing.baths,
+        sqft: listing.sqft,
+        features: listing.features,
+        headline: listing.headline,
+        agent: agent ? { name: agent.name, brokerage: agent.agency, phone: agent.phone, email: agent.email } : undefined,
+      },
+    };
+  }
 
   async generateFromChat(
     dto: GenerateFromChatDto,
@@ -53,6 +142,18 @@ export class GenerationsService {
     organizationId: string | null,
   ): Promise<{ id: string; status: string; conversationId?: string }> {
     console.log(`🚀 [GenerationsService] Starting chat-based generation for user ${userId}`);
+
+    // US-EDIT-067 AC4 (ADR-007 §3): never invent a house silently. A request with no listing photo and no choice to
+    // generate an illustrative image is refused before any credit check or provider call.
+    const illustrative = dto.illustrativeProperty;
+    if (!illustrative && !dto.photoReference) throw photoOrChoiceRequired();
+    // AC1: the options are mutually exclusive (US-EDIT-062 adds `backdrop` to the same rule).
+    if (illustrative && (dto.photoReference || (dto as { backdrop?: unknown }).backdrop)) {
+      throw new BadRequestException({ code: 'options_mutually_exclusive', message: 'Choose a listing photo or an illustrative image, not both.' });
+    }
+    if (illustrative && illustrative.acknowledged !== true) {
+      throw new BadRequestException({ code: 'acknowledgement_required', message: 'acknowledged must be true' });
+    }
 
     // US-PAY-119 (ADR-006 rule 8): the tier decides the model and the number of options; any `model` or `variations`
     // the browser sends is ignored. Tiers that are not on yet are refused before any provider call or quota check.
@@ -65,6 +166,9 @@ export class GenerationsService {
     // US-PAY-126: credits replace the monthly design count. Refused with 402 out_of_credits before any provider call;
     // the reservation is released when the background generation ends (US-PAY-127 charges it on success).
     const resolvedOrgId = await this.usageLimitService.resolveOrganizationIdForUser(userId);
+    // US-EDIT-067 AC2: the Listing must be the caller's organization's (404 otherwise, nothing written), and every
+    // chosen feature must be one it lists (400 feature_not_in_listing) — both before credits.
+    const illustrativeSource = illustrative ? await this.loadIllustrativeSource(illustrative, resolvedOrgId) : null;
     // US-PAY-128: the plan decides the tier (403 tier_not_in_plan, or a trial), and the tier decides the price.
     const access = await this.credits.assertTierAccess(resolvedOrgId, qualityTier);
     let spend: () => void;
@@ -81,7 +185,10 @@ export class GenerationsService {
       
       // If extractionId provided, fetch from database
       // Otherwise, extract from prompt
-      if (dto.extractionId) {
+      if (illustrativeSource) {
+        // US-EDIT-067: the facts come from the agent's Listing, not from the chat prompt; no extraction call is made.
+        extractedData = illustrativeSource.extractedData;
+      } else if (dto.extractionId) {
         try {
           const extraction = await this.extractorService.getExtraction(dto.extractionId, userId);
           extractedData = extraction.extractedData;
@@ -142,7 +249,7 @@ export class GenerationsService {
       // The fix is to stop making the client infer structure from prose. The
       // message now names only what is actually absent, and the real answer
       // travels beside it in a field the client can read directly.
-      if (!extractedData.address || !extractedData.price) {
+      if (!illustrativeSource && (!extractedData.address || !extractedData.price)) {
         const missing: string[] = [];
         if (!extractedData.address) missing.push('address');
         if (!extractedData.price) missing.push('price');
@@ -156,7 +263,7 @@ export class GenerationsService {
 
     // Convert extracted data to GenerateInfographicDto format
     // dto.agent overrides extractor results — enables AgentInfoForm values to reach generation
-    const extractedAgent = extractedData.agent || {};
+    const extractedAgent = (extractedData.agent || {}) as { name?: string; brokerage?: string; phone?: string; email?: string; brandColors?: string[] };
     const dtoAgent = dto.agent || {};
     const agentData = {
       name: dtoAgent.name || extractedAgent.name || 'Agent',
@@ -189,7 +296,7 @@ export class GenerationsService {
       ...(access.trial ? { creditTrial: true } : {}),
       orientation: dto.orientation || 'landscape',
       // undefined = no user headline → orchestrator will call LLM to generate one
-      headline: dto.headline?.trim() || undefined,
+      headline: dto.headline?.trim() || (illustrativeSource ? extractedData.headline || undefined : undefined),
       // US-GEN-003: output formatting only — resolved client-side, never derived from
       // billing. Both undefined = passthrough (echo what the user typed, invent nothing).
       locale: dto.locale,
@@ -200,7 +307,14 @@ export class GenerationsService {
       // the row exists, so a run that fails or is cancelled would otherwise leave no
       // record of what it attempted (AC3). Same predicate both places, so the value
       // persisted and the prompt actually chosen can never disagree.
-      composition: resolveAiComposition(dto.photoReference),
+      composition: illustrativeSource ? 'background' : resolveAiComposition(dto.photoReference),
+      // US-EDIT-067 AC3: an illustrative image of the listing, text-free, from the answers and the Listing's specs.
+      ...(illustrativeSource ? {
+        imageKind: 'illustrative-property',
+        name: illustrativeSource.listing.name,
+        brandName: illustrativeSource.listing.brandName,
+        illustrativeProperty: illustrativeSource.request,
+      } : {}),
     };
 
     // Generate infographic using existing service
@@ -217,8 +331,27 @@ export class GenerationsService {
         imageUrl: '',
         aiModel: tierModel.model,
         status: 'processing',
+        ...(illustrativeSource ? { propertyId: illustrativeSource.request.propertyId } : {}),
       },
     });
+
+      // US-EDIT-067 AC6 (ADR-007 §4.1): the agent's choice is evidence. The audit opens with the answers, the note as
+      // typed, what was left out and the Terms version, and records the acknowledgement — before any provider call.
+      // A run whose audit could not be written does not start.
+      if (illustrativeSource && illustrative) {
+        try {
+          const audit = await this.audits.open(
+            { userId, organizationId: resolvedOrgId, runId: infographic.id, kind: 'generated-property', propertyId: illustrativeSource.request.propertyId },
+            { ...illustrativeSource.request.answers, leftOutFeatures: illustrativeSource.request.leftOutFeatures ?? [] },
+            illustrative.note,
+          );
+          await this.audits.record(audit.id, { type: 'acknowledged', labelOn: true, clientEventId: infographic.id });
+        } catch (auditErr: any) {
+          console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}: ${auditErr?.name ?? 'Error'}`);
+          await this.prisma.infographic.update({ where: { id: infographic.id }, data: { status: 'failed', errorMessage: 'Generation could not start — please try again.' } }).catch(() => undefined);
+          throw new BadRequestException({ code: 'generation_not_started', message: 'Generation could not start — please try again.' });
+        }
+      }
 
       // Emit initial progress
       this.progressGateway.emitProgress(infographic.id, {
@@ -362,6 +495,14 @@ export class GenerationsService {
       propertyData?.printedListing && typeof propertyData.printedListing === 'object'
         ? { listing: propertyData.printedListing }
         : {};
+    // US-EDIT-067 AC2a/AC3 — what the image is, and the features left out of the note, for the label and the
+    // "Add it to Listing" offer. Absent on every other kind of generation.
+    if (propertyData?.imageKind === 'illustrative-property') {
+      Object.assign(listingField, {
+        imageKind: 'illustrative-property',
+        leftOutFeatures: Array.isArray(propertyData?.illustrativeProperty?.leftOutFeatures) ? propertyData.illustrativeProperty.leftOutFeatures : [],
+      });
+    }
 
     if (propertyData?.variations && Array.isArray(propertyData.variations)) {
       return propertyData.variations.map((v: any) => ({
@@ -477,6 +618,12 @@ export class GenerationsService {
       throw new NotFoundException(`Generation ${generationId} not found`);
     }
 
+    // US-EDIT-067 AC4: a regenerate never invents a house either. Only an illustrative-property run (the agent's own
+    // choice, with its stored answers) can be regenerated without a photo; the photo is not stored on the row, so a
+    // poster or photo-background row is refused the same way as a new request — before credits.
+    const regenIllustrative = isIllustrativePropertyRun(original.propertyData);
+    if (!regenIllustrative) throw photoOrChoiceRequired();
+
     // US-PAY-126: a regenerate is priced like a new design and checked against credits.
     // US-PAY-128: a regenerate is checked against the plan for the original design's tier and priced by that tier.
     const originalTier = isQualityTier((original.propertyData as any)?.qualityTier) ? (original.propertyData as any).qualityTier as QualityTier : DEFAULT_QUALITY_TIER;
@@ -519,8 +666,23 @@ export class GenerationsService {
           imageUrl: '',
           aiModel: regenModel.model,
           status: 'processing',
+          ...(original.propertyId ? { propertyId: original.propertyId } : {}),
         },
       });
+      // US-EDIT-067 AC6: each run has its own audit. A regenerate carries the original run's answers and points to it;
+      // it records no acknowledgement, because none was given for this run.
+      const carriedRequest = (originalData as { illustrativeProperty?: IllustrativePropertyRequest }).illustrativeProperty;
+      if (carriedRequest && original.organizationId) {
+        const createdId = newGeneration.id;
+        await this.audits.open(
+          { userId: original.userId, organizationId: original.organizationId, runId: newGeneration.id, kind: 'generated-property', propertyId: carriedRequest.propertyId },
+          { ...carriedRequest.answers, leftOutFeatures: carriedRequest.leftOutFeatures ?? [], regeneratedFrom: original.id },
+          carriedRequest.note,
+        ).catch(async (auditErr) => {
+          await this.prisma.infographic.update({ where: { id: createdId }, data: { status: 'failed', errorMessage: 'Generation could not start — please try again.' } }).catch(() => undefined);
+          throw auditErr;
+        });
+      }
     } catch (err) {
       release();
       throw err;
