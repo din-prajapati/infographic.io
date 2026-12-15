@@ -74,7 +74,8 @@ that responsibility visible and provable.
    acknowledgement with time and Terms version.
 2. **Disclosure on by default**; removing a label is the agent's recorded act.
 3. **Disclosure that survives label removal**: provenance metadata in exported files (Content Credentials / C2PA) where
-   feasible.
+   feasible. *Decided 2026-12-15 (US-EDIT-070 spike):* unsigned IPTC/XMP "made with AI" metadata in every PNG export
+   with an AI image, label on or off (US-EDIT-072). Signed C2PA only when a portal or regulator asks for it.
 4. **Wording never calls a generated image a photo** (UI, pricing page, emails, Assistant). Requests to deceive ("make it
    look like a real photo", "remove AI marks", "no disclaimer") are refused.
 5. **Audit record per AI image run**: answers, acknowledgements, label changes, label state at each export, Terms
