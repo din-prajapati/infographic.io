@@ -67,6 +67,10 @@ model Organization {
   activeSubscriptionId String?
   brandColors          String[]       @default([])
   logoUrl              String?
+  /// US-EDIT-069 (ADR-007 §4.7) — the market AI image rules follow (shared/ai-image-policy.ts). ISO 3166-1 alpha-2.
+  country              String         @default("IN")
+  /// US-EDIT-069 — optional region within the country (e.g. "CA" for US-CA), for region rules.
+  region               String?
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
   users                User[]

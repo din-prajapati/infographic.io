@@ -4,10 +4,44 @@ import { Link } from 'wouter';
 import { Loader2, UserPlus } from 'lucide-react';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { usersApi, type OrganizationMember } from '@/lib/api';
+import { MARKET_COUNTRIES } from '@shared/ai-image-policy';
+import { loadAiImagePolicy } from '@/components/editor/v3/AiImageLabel';
 import { useAuth } from '@/lib/auth';
 import { accountInitials } from '../../workspace/navigation';
 import { planName } from './UsagePane';
 import { SettingRow, SettingSection, UsageMeter } from '../SettingsPrimitives';
+
+const MARKET_KEY = ['users', 'organization', 'market'] as const;
+
+/**
+ * US-EDIT-069 (ADR-007 §4.7) — the market AI image rules follow (labels, features). Any member can set it, like the
+ * other organization settings (no roles exist). Shown for every account; one with no organization reads India.
+ */
+function MarketRow() {
+  const queryClient = useQueryClient();
+  const market = useQuery({ queryKey: MARKET_KEY, queryFn: () => usersApi.getMarket().then(response => response.data) });
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: ({ country, region }: { country: string; region: string | null }) => usersApi.setMarket(country, region),
+    onSuccess: async () => { setError(null); await queryClient.invalidateQueries({ queryKey: MARKET_KEY }); void loadAiImagePolicy(true); },
+    onError: (err: Error) => setError(err.message || 'The market could not be saved.'),
+  });
+  const data = market.data;
+  const [region, setRegion] = useState<string | null>(null);
+  const regionValue = region ?? data?.region ?? '';
+  return (
+    <SettingRow id="organization-market" title={<label htmlFor="st-market">Market</label>}
+      description={error ?? 'Where your listings are advertised. AI image labels and features follow the rules for this market.'}>
+      <select id="st-market" className="st-input" aria-label="Market" disabled={!data?.editable || save.isPending} value={data?.country ?? 'IN'}
+        onChange={event => save.mutate({ country: event.target.value, region: null })}>
+        {MARKET_COUNTRIES.map(country => <option key={country.code} value={country.code}>{country.name}</option>)}
+      </select>
+      {data?.country === 'US' && <input className="st-input" aria-label="State code" placeholder="State, e.g. CA" maxLength={3} disabled={!data.editable || save.isPending}
+        value={regionValue} onChange={event => setRegion(event.target.value.toUpperCase())}
+        onBlur={() => { if (regionValue !== (data.region ?? '')) save.mutate({ country: data.country, region: regionValue || null }); }} />}
+    </SettingRow>
+  );
+}
 
 const ORG_KEYS = [['users', 'organization'], ['users', 'organization', 'members'], ['users', 'organization', 'slots']] as const;
 
@@ -54,6 +88,7 @@ export default function OrganizationPane() {
         <SettingRow id="organization-seats" title="No shared organization" description="Your account works on its own. Team and Brokerage plans add an organization with several seats.">
           <Link href="/pricing" className="ws-btn ws-btn-small">View plans</Link>
         </SettingRow>
+        <MarketRow />
       </SettingSection>
     );
   }
@@ -78,6 +113,7 @@ export default function OrganizationPane() {
           {unlimited ? <span className="st-value">{userSlots.current} used · Unlimited</span> : <UsageMeter label="Seats used" used={userSlots.current} limit={seatLimit} />}
           {(singleSeat || full) && <Link href="/pricing" className="ws-btn ws-btn-small">{singleSeat ? 'Compare plans' : 'Upgrade'}</Link>}
         </SettingRow>
+        <MarketRow />
       </SettingSection>
 
       <SettingSection title="Members">
