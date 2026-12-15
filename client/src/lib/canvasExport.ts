@@ -9,6 +9,7 @@ import { CanvasElement, TextElement, ShapeElement, ImageElement, LineElement } f
 import { colorWithOpacity, finiteClamp, strokeDash } from './elementStyles';
 import { lineCommands, lineDecorations } from './lineGeometry';
 import { drawAiLabel, recordAiLabelExport } from '../components/editor/v3/AiImageLabel';
+import { withAiProvenance } from './exportProvenance';
 import { formatTextContent, textLetterSpacingPx, textAnchorOffset } from './textLayout';
 import { shapeEffectPadding, shapeEffectShadows } from './shapeEffects';
 import {
@@ -167,7 +168,8 @@ export async function exportCanvasToImage(
 
     // Convert to data URL
     const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
-    return canvas.toDataURL(mimeType, quality);
+    // US-EDIT-072 — a PNG of a design with an AI image (label on or off) carries the provenance XMP; never a thumbnail.
+    return withAiProvenance(canvas.toDataURL(mimeType, quality), state.elements, { thumbnail: options.thumbnail });
   } catch (error) {
     console.error('Error exporting canvas:', error);
     return null;
