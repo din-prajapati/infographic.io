@@ -8,7 +8,7 @@ updated: 2026-12-09
 # EPIC-TPL-01 — Market-Ready Templates
 
 > **Phase:** Phase 2 — Kits & Asset Quality. **Runs first in Phase 2, before [EPIC-KIT-01](../EPIC-KIT-01/EPIC.md)**: a kit is a set of proven templates applied to a Property, so kit quality is capped by template quality.
-> **Status:** 🚧 In Progress — M-TPL-01 4/4 and M-TPL-02 2/2, both in review (2026-12-14)
+> **Status:** ✅ Done at current scope — M-TPL-01 (#121, #122) and M-TPL-02 (#123) merged 2026-12-15; M-TPL-03 multi-market ⏸ on hold
 > **Absorbs:** US-MKT-001 and US-MKT-002 from [EPIC-MKT-01](../../phase-4-backlog/EPIC-MKT-01/EPIC.md) (→ US-TPL-002, US-TPL-003; closes [BL-05](../../../BACKLOG.md)), and the scope of [EPIC-AI-09](../../phase-4-backlog/EPIC-AI-09/EPIC.md) (first slice → US-TPL-006).
 > **Branch:** one epic branch, `feat/tpl/epic-tpl-01-market-templates` — owner's choice (2026-12-08) for a single Codex worktree; deviates from the milestone-branch default in `.orion/rules/AGILE.md`. One commit per task; one PR per milestone *into `main`* is still preferred, rebased from the epic branch.
 > **Linear Project:** LIN-EPIC-TPL-01
@@ -174,8 +174,8 @@ US-TPL-001 and US-TPL-002 can run in parallel; then US-TPL-007, then US-TPL-004.
 - [ ] All stories have PR merged and STORY.md status = ✅ Done
 - [ ] Verified on staging environment (seed `--refresh` run once, data-layer check)
 - [ ] All verification gates pass (see PROJECT_CONTEXT.yaml.gates)
-- [ ] PHASE_TRACKER.md updated
-- [ ] AGILE_INDEX.md epic row updated to ✅ Done
+- [x] PHASE_TRACKER.md updated
+- [x] AGILE_INDEX.md epic row updated to ✅ Done
 - [ ] Production promotion runbook (`docs/agile/runbooks/production-promotion.md`) no longer lists `update-template-images.ts` as a separate step
 
 ---
