@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-070 — Spike: provenance metadata (Content Credentials) in exported files
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 Findings ready — FINDINGS.md 2026-12-16; recommendation: ship unsigned XMP (follow-up stub); owner decision pending
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** S (time-boxed spike, ≤4h)
@@ -72,8 +72,8 @@ Rules: no merge of spike code; findings note with commands and outputs; no provi
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-070-01 | Manual | P0 | Exported PNG with an AI image → metadata readable by `exiftool` | 🔲 | |
-| TC-EDIT-070-02 | Manual | P1 | Export with no AI image → no AI metadata | 🔲 | |
+| TC-EDIT-070-01 | Manual | P0 | Exported PNG with an AI image → metadata readable by `exiftool` | ✅ | exiftool 12.76 reads DigitalSourceType, CreatorTool, description (FINDINGS §2) |
+| TC-EDIT-070-02 | Manual | P1 | Export with no AI image → no AI metadata | ✅ | 0 XMP tags (FINDINGS §2) |
 
 ---
 
