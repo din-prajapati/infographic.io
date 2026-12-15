@@ -9,7 +9,7 @@ updated: 2026-12-09
 
 > **Epic:** [EPIC-TPL-01](../EPIC.md)
 > **Feature:** F-TPL-01, F-TPL-02, F-TPL-03
-> **Status:** 🚧 In Review — 4/4 stories done (2026-12-11); milestone review (Gates 2–4) next
+> **Status:** ✅ Done — merged to `main` on 2026-12-15 in #121 (US-TPL-001, 002, 007) and #122 (US-TPL-004). It went in as two rebase-merges because GitHub cannot rebase-merge more than 100 commits
 > **Target date:** TBD
 
 ---
@@ -33,12 +33,12 @@ One seed command produces curated templates with real photos; a design's photos 
 
 ## Acceptance (Milestone Done When…)
 
-- [ ] `npx tsx api/scripts/seed-premium-templates.ts --refresh` alone leaves zero `data:image/svg` image `src` values on curated rows (logo placeholder excepted) and a real thumbnail on every row
+- [x] `npx tsx api/scripts/seed-premium-templates.ts --refresh` alone leaves zero `data:image/svg` image `src` values on curated rows (logo placeholder excepted) and a real thumbnail on every row
 - [ ] A listing with property country IN shows `in/` photos in the V3 Templates panel and "This listing is in India"; AE shows the AE fallback set (`us/`) and "UAE"; a design with no listing country uses the time-zone market, else the US set
 - [ ] Every template card (gallery + V3 panel) shows a country tag; the gallery country filter switches the photo set; every My Designs card with a linked Property shows that Property's country tag
-- [ ] All stories above have status ✅ Done
-- [ ] Gate 1 (`npm run check`, `npm run test:unit`) green; Gate 2 visual checklist for the gallery
-- [ ] Owner, on the dev/staging DB: `seed-premium-templates.ts --refresh --dry-run`, then `--refresh`; the gallery shows 5 real photo thumbnails (US-TPL-001 TC-04)
+- [x] All stories above have status ✅ Done
+- [x] Gate 1 (`npm run check`, `npm run test:unit`) green (84470b02, rebased on main) · Gate 2 visual checklist deferred by the owner on 2026-12-15 (E2E had run against the legacy editor; it will be redone later on V3)
+- [x] Owner, on the dev/staging DB (2026-12-14): `seed-premium-templates.ts --refresh --dry-run`, then `--refresh`; the gallery shows 5 real photo thumbnails (US-TPL-001 TC-04)
 - [ ] Owner confirms the IN/AE `compliance.required: true` defaults (US-TPL-002)
 
 ---

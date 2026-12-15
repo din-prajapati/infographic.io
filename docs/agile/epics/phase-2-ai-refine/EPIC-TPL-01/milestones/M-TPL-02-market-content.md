@@ -9,7 +9,7 @@ updated: 2026-12-09
 
 > **Epic:** [EPIC-TPL-01](../EPIC.md)
 > **Feature:** F-TPL-03, F-TPL-04
-> **Status:** 🚧 In Review — 2/2 stories done (2026-12-14); milestone review (Gates 2–4) next
+> **Status:** ✅ Done — merged to `main` on 2026-12-15 in #123
 > **Target date:** TBD
 
 ---
@@ -32,9 +32,9 @@ A template opened for a market reads as locally written — price, area, rooms, 
 ## Acceptance (Milestone Done When…)
 
 - [ ] Opening any curated template with market IN shows "₹", Indian digit grouping, "BHK", sq ft and the "RERA" label slot; GB shows "£", "bed", no licence label (line hidden); AE "AED", "DLD Permit"; US "$", "Lic. #"; EU "€", m²
-- [ ] `whatsapp-post` and `whatsapp-status` each resolve to ≥1 curated template for every market
-- [ ] All stories above have status ✅ Done
-- [ ] Gate 1 green; Gate 2 visual checklist; Gate 3 E2E for the gallery filter
+- [x] `whatsapp-post` and `whatsapp-status` each resolve to ≥1 curated template for every market
+- [x] All stories above have status ✅ Done
+- [x] Gate 1 green (e5dedc70, rebased on main) · Gate 2 visual checklist and Gate 3 E2E deferred by the owner on 2026-12-15 (E2E had run against the legacy editor; it will be redone later on V3)
 
 ---
 
