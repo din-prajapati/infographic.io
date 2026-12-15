@@ -213,8 +213,9 @@ describe('US-PAY-127 AI design and regenerate', () => {
         { emitProgress: vi.fn() } as any, prisma as any,
         // Contract change (US-PAY-128): regenerate checks the plan for the original tier first.
         { assertCanSpend: vi.fn().mockResolvedValue(() => undefined), assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }) } as any,
-        { open: vi.fn().mockResolvedValue({ id: 'audit-1' }), record: vi.fn() } as any);
-      await service.regenerate('inf-0', []);
+        { open: vi.fn().mockResolvedValue({ id: 'audit-1' }), record: vi.fn().mockResolvedValue(true) } as any);
+      // Contract change (US-EDIT-067 AC7): a regenerate of an illustrative design sends its own acknowledgement.
+      await service.regenerate('inf-0', [], undefined, true);
       await new Promise(r => setImmediate(r));
       const [, data, options] = aiOrchestrator.generateInfographic.mock.calls[0];
       expect(options).toMatchObject({ usageAction: 'regenerate-design', variations: 3 });

@@ -30,7 +30,7 @@ const { db } = vi.hoisted(() => ({ db: {
 vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 
 import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
-import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
+import { GenerateFromChatDto, RegenerateDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
 import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
 import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
 import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
@@ -302,6 +302,14 @@ describe('US-EDIT-067 start', () => {
 });
 
 describe('US-EDIT-067 regenerate (AC4)', () => {
+  it('the regenerate request accepts only acknowledged: true', () => {
+    const errors = (b: unknown) => validateSync(plainToInstance(RegenerateDto, b)).map(e => e.property);
+    expect(errors({ acknowledged: true })).toEqual([]);
+    expect(errors({})).toEqual([]);
+    expect(errors({ acknowledged: false })).toContain('acknowledged');
+    expect(errors({ acknowledged: 'true' })).toContain('acknowledged');
+  });
+
   it('a pre-existing poster row → 422 before credits and before any row is created', async () => {
     const ctx = build();
     ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyData: { composition: 'poster', address: 'x' } });
@@ -312,19 +320,28 @@ describe('US-EDIT-067 regenerate (AC4)', () => {
     expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
   });
 
-  it('an illustrative row regenerates from its stored answers and opens its own audit without an acknowledgement', async () => {
+  // Contract change (US-EDIT-067 AC7, owner decision 2026-12-15): a regenerate needs its own acknowledgement.
+  it('TC-EDIT-067-10 an illustrative row without acknowledged: true → 400 before credits; with it → its own audit and acknowledged event', async () => {
     const ctx = build();
     const illustrativeProperty = { propertyId: 'prop-1', answers: { ...ANSWERS, features: ['Garden'] }, note: 'dusk', leftOutFeatures: [] };
     ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyId: 'prop-1', templateId: 't', propertyData: { composition: 'background', imageKind: 'illustrative-property', illustrativeProperty } });
     ctx.prisma.infographic.create.mockResolvedValue({ id: 'inf-2' });
-    await ctx.service.regenerate('inf-0', []);
+
+    const refused = await ctx.service.regenerate('inf-0', []).catch(e => e);
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect(refused.getResponse()).toMatchObject({ code: 'acknowledgement_required' });
+    expect(ctx.credits.assertTierAccess).not.toHaveBeenCalled();
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
+
+    await ctx.service.regenerate('inf-0', [], undefined, true);
     await flush();
     expect(ctx.audits.open).toHaveBeenCalledWith(
       expect.objectContaining({ runId: 'inf-2', kind: 'generated-property', propertyId: 'prop-1' }),
       expect.objectContaining({ regeneratedFrom: 'inf-0', view: 'exterior' }),
       'dusk',
     );
-    expect(ctx.audits.record).not.toHaveBeenCalled();
+    expect(ctx.audits.record).toHaveBeenCalledWith('audit-1', { type: 'acknowledged', labelOn: true, clientEventId: 'inf-2' });
     expect(ctx.aiOrchestrator.generateInfographic.mock.calls[0][1]).toMatchObject({ imageKind: 'illustrative-property', illustrativeProperty });
   });
 });

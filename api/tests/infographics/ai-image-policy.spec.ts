@@ -89,7 +89,7 @@ describe('generation (server decides)', () => {
   it('a regenerate of an illustrative design is refused in a market that turned the feature off', async () => {
     const ctx = build('XX');
     ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u', organizationId: 'org-1', propertyData: { imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'prop-1', answers: ANSWERS } } });
-    await expect(ctx.service.regenerate('inf-0', [])).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(ctx.service.regenerate('inf-0', [], undefined, true)).rejects.toBeInstanceOf(ForbiddenException);
     expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
   });
 

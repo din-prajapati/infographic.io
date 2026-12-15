@@ -7,7 +7,8 @@ import { OutOfCreditsError } from '../../src/modules/usage/credits.service';
 import { AssistantService } from '../../src/modules/assistant/assistant.service';
 
 // Contract change (US-EDIT-067 AC4): generation needs a listing photo or the illustrative choice, and only an
-// illustrative-property design can be regenerated without a photo.
+// illustrative-property design can be regenerated without a photo. Contract change (US-EDIT-067 AC7): a regenerate
+// sends its own acknowledgement.
 const PHOTO = '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg';
 const ILLUSTRATIVE = { imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'prop-1', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: [] } } };
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -71,14 +72,14 @@ describe('US-PAY-126 generate from chat', () => {
 describe('US-PAY-126 regenerate', () => {
   it('AC4 refuses before creating the new generation', async () => {
     const ctx = build({ refuse: true });
-    await expect(ctx.service.regenerate('inf-0', undefined as any)).rejects.toBeInstanceOf(OutOfCreditsError);
+    await expect(ctx.service.regenerate('inf-0', undefined as any, undefined, true)).rejects.toBeInstanceOf(OutOfCreditsError);
     expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
     expect(ctx.aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
   });
 
   it.each([false, true])('AC6 checks 10 credits on the design\'s organization and releases after the run (provider fails: %s)', async providerFails => {
     const ctx = build({ providerFails });
-    await ctx.service.regenerate('inf-0', undefined as any);
+    await ctx.service.regenerate('inf-0', undefined as any, undefined, true);
     expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 10);
     await flush(); await flush();
     expect(ctx.release).toHaveBeenCalled();
