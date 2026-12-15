@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { DECEPTION_REFUSAL, isDeceptiveImageRequest, requestStrings } from '@shared/ai-image-policy';
 import { z } from 'zod';
 import {
   ASSISTANT_CREDITS,
@@ -455,6 +456,17 @@ export class AssistantService {
     yield { type: 'step', label: 'Reading your request' };
 
     const message = body.request.kind === 'message' ? body.request.text : null;
+    // US-EDIT-069 (ADR-007 §4.4): a request to hide that an image is generated or edited is refused before any model
+    // call, on every surface. Typed text, action args and skill answers are all checked. Nothing is charged.
+    const asked = [
+      ...(message !== null ? [message] : []),
+      ...requestStrings(body.request.kind === 'action' ? body.request.args : body.request.kind === 'skill' ? body.request.inputs : undefined),
+    ];
+    if (asked.some(isDeceptiveImageRequest)) {
+      state.outcome = 'refused';
+      yield { type: 'text', text: DECEPTION_REFUSAL };
+      return;
+    }
     let requested: { actionId: unknown; args: unknown };
     if (body.request.kind === 'action') {
       requested = { actionId: body.request.actionId, args: body.request.args };
