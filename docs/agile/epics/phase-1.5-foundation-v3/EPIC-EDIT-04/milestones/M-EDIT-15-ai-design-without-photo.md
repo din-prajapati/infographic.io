@@ -40,6 +40,7 @@ editor calls `POST /infographics/generations`).
 | 4 | [US-EDIT-069](../stories/US-EDIT-069/STORY.md) | Deception refusals and per-market control of labels and features | M | 066, 068 | 🔲 | — |
 | 4 | [US-EDIT-070](../stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | S | 066 | 🔲 | — |
 | 5 | [US-EDIT-071](../stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | S | 067 | 🔲 | — |
+| 5 | [US-EDIT-072](../stories/US-EDIT-072/STORY.md) | "Made with AI" metadata in exported PNGs (unsigned) | S | 066, 070 | 🔲 | — |
 
 Lanes: A = 065 → 066 → 069; B = 067 → 068; 070 any time after 066.
 
@@ -87,6 +88,8 @@ Lanes: A = 065 → 066 → 069; B = 067 → 068; 070 any time after 066.
   in PDF export is backlog BL-76 (V3 exports PNG only today).
 - Owner decision 2026-12-15: fix the pre-existing regenerate ownership bug in this milestone (US-EDIT-067 AC8) and
   delete the unreachable copy of the old generate route (US-EDIT-071 AC5).
+- Owner decision 2026-12-15 (US-EDIT-070 findings): ship unsigned XMP metadata now (US-EDIT-072); signed Content
+  Credentials (C2PA) only when a portal or regulator asks.
 
 ---
 
