@@ -235,10 +235,14 @@ function ImageToolbar({ element, onEditImage,onBrowseElements }: { element: Imag
   const [error, setError] = useState<string | null>(null);
   const disabled=useContext(Disabled);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // US-EDIT-068 AC6 — a generated property image offers its real-photo replacement; any replacement drops the AI label
+  // (the new image is the agent's own), and records nothing further.
+  const illustrative = element.aiLabel?.kind === 'illustrative-property';
+  const replaceLabel = illustrative ? 'Replace with real photo' : 'Replace image';
   const replace = async (file?: File) => {
     if (!file) return;
     setBusy(true); setError(null);
-    try { const replacement = await uploadV3Image(file); if (alive.current) commitElementPatch(element.id, replacementImagePatch(replacement.src, replacement.name)); }
+    try { const replacement = await uploadV3Image(file); if (alive.current) commitElementPatch(element.id, { ...replacementImagePatch(replacement.src, replacement.name), aiLabel: undefined }); }
     catch (cause) { if (alive.current) setError(cause instanceof Error ? cause.message : 'Unable to replace image. Choose another image to retry.'); }
     finally { if (alive.current) setBusy(false); if (fileInput.current) fileInput.current.value = ''; }
   };
@@ -246,7 +250,7 @@ function ImageToolbar({ element, onEditImage,onBrowseElements }: { element: Imag
   return <ToolbarGroups prefix="image"><Action label="Edit image" onClick={onEditImage}><SlidersHorizontal/><span>Edit</span></Action>
     <div className="v3-replace-control">
     <input ref={fileInput} hidden type="file" accept="image/*" aria-label="Replace image file" onChange={event => void replace(event.target.files?.[0])}/>
-    <button type="button" disabled={busy || disabled} aria-label="Replace image" onClick={() => fileInput.current?.click()}><Replace/>{busy ? 'Replacing…' : 'Replace'}</button></div>
+    <button type="button" disabled={busy || disabled} aria-label={replaceLabel} onClick={() => fileInput.current?.click()}><Replace/>{busy ? 'Replacing…' : illustrative ? 'Replace with real photo' : 'Replace'}</button></div>
     <span className="v3-toolbar-divider" aria-hidden="true"/>
     <Action label="Flip horizontal" pressed={element.flipHorizontal} onClick={() => commitElementPatch(element.id, { flipHorizontal: !element.flipHorizontal })}><FlipIcon/></Action><Action label="Flip vertical" pressed={element.flipVertical} onClick={() => commitElementPatch(element.id, { flipVertical: !element.flipVertical })}><FlipIcon vertical/></Action>
     <V3ColorButton element={element} slot="stroke" label="Border color" ring/><Menu label="Border" hideHeading contentClassName="v3-stroke-menu" iconOnly compact icon={<BorderIcon/>}><Border element={element}/></Menu>
