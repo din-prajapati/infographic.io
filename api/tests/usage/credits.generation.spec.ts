@@ -20,6 +20,8 @@ function build(opts: { refuse?: boolean; providerFails?: boolean } = {}) {
       findUnique: vi.fn().mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyData: { ...ILLUSTRATIVE }, aiModel: 'ideogram-4' }),
     },
     conversation: { findUnique: vi.fn() },
+    // Contract change (US-EDIT-069): an illustrative regenerate checks the organization's market first.
+    organization: { findUnique: vi.fn().mockResolvedValue({ country: 'IN', region: null }) },
   };
   const extractorService = { extractPropertyData: vi.fn().mockResolvedValue({ extractedData: { address: '12 Sea Road', price: '₹4.2 Cr' } }), getExtraction: vi.fn() };
   const aiOrchestrator = { generateInfographic: opts.providerFails ? vi.fn().mockRejectedValue(new Error('provider')) : vi.fn().mockResolvedValue(undefined) };

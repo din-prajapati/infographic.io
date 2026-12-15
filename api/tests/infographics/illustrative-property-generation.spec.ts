@@ -72,6 +72,8 @@ function build(opts: { property?: unknown } = {}) {
   const prisma = {
     infographic: { create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn().mockResolvedValue({}), findUnique: vi.fn() },
     property: { findFirst: vi.fn().mockResolvedValue(opts.property === undefined ? LISTING_ROW : opts.property) },
+    // US-EDIT-069: the organization's market decides whether the feature is on.
+    organization: { findUnique: vi.fn().mockResolvedValue({ country: 'IN', region: null }) },
     conversation: { findUnique: vi.fn() },
   };
   const extractorService = {

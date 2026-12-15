@@ -206,6 +206,8 @@ describe('US-PAY-127 AI design and regenerate', () => {
           create: vi.fn().mockResolvedValue({ id: 'inf-2' }),
           update: vi.fn(),
         },
+        // Contract change (US-EDIT-069): an illustrative regenerate checks the organization's market first.
+        organization: { findUnique: vi.fn().mockResolvedValue({ country: 'IN', region: null }) },
       };
       const service = new GenerationsService({} as any, {} as any, aiOrchestrator as any, {} as any, {} as any, {} as any,
         { emitProgress: vi.fn() } as any, prisma as any,
