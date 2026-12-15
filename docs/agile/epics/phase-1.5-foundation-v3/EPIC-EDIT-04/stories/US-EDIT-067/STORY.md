@@ -8,7 +8,7 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
 
 # Story Card — US-EDIT-067 — No-photo generation on the server: text-free image from listing specs and answers
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-15; awaiting Codex review
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M

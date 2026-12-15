@@ -12,27 +12,27 @@ updated: 2026-12-15
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — ADR-007 §4; ADR-006 rules 2, 5; STORY.md ACs.
-- [ ] **Muscle** — local Postgres for the migration check; unit tests run without a DB.
-- [ ] **Map** — `schema.prisma`, `assistant-retention.service.ts` (job precedent), `usage-ledger` module, `terms.json`.
-- [ ] **Env** — `npm run dev`; `DATABASE_URL` to an empty throwaway DB for `check:migrations`.
+- [x] **Brain** — ADR-007 §4; ADR-006 rules 2, 5; STORY.md ACs.
+- [x] **Muscle** — local Postgres for the migration check; unit tests run without a DB.
+- [x] **Map** — `schema.prisma`, `assistant-retention.service.ts` (job precedent), `usage-ledger` module, `terms.json`.
+- [x] **Env** — `npm run dev`; `DATABASE_URL` to an empty throwaway DB for `check:migrations`.
 
 ## Tasks
 
 ### T1 — Models and migration
-- [ ] `AiImageAudit`, `AiImageAuditEvent`, cascades from User, indexes on (`organizationId`, `createdAt`) and (`createdAt`).
+- [x] `AiImageAudit`, `AiImageAuditEvent`, cascades from User, indexes on (`organizationId`, `createdAt`) and (`createdAt`).
 **Effort:** S
 ### T2 — Service
-- [ ] `open`, `record` (append-only, idempotent), `labelState`; ids-only logging.
+- [x] `open`, `record` (append-only, idempotent), `labelState`; ids-only logging.
 **Effort:** M
 ### T3 — Terms version
-- [ ] `shared/terms.ts` constant + test against `terms.json`.
+- [x] `shared/terms.ts` constant + test against `terms.json`.
 **Effort:** XS
 ### T4 — Read endpoint and retention job
-- [ ] Organization-scoped `GET /api/v1/ai-image-audits/:id`; daily retention job with `AI_IMAGE_AUDIT_RETENTION_DAYS`.
+- [x] Organization-scoped `GET /api/v1/ai-image-audits/:id`; daily retention job with `AI_IMAGE_AUDIT_RETENTION_DAYS`.
 **Effort:** S
 ### T5 — Verify
-- [ ] TC-EDIT-065-01…07; `/security-review`.
+- [x] TC-EDIT-065-01…06 unit; TC-07 cascade checked by hand on local Postgres 16; `/security-review` clean (2026-12-15)
 **Effort:** S
 
 ## File → Task Map
