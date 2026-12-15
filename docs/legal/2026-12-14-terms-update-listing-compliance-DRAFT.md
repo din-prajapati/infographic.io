@@ -2,7 +2,8 @@
 title: Terms of Service update — listing compliance, AI imagery and service defects (DRAFT)
 type: legal-draft
 tags: [legal, terms, compliance, ai-imagery]
-updated: 2026-12-14
+updated: 2026-12-15
+revision: 2 (ADR-007: generated property images, labels, records)
 status: draft — needs owner review and review by a lawyer qualified in India before it goes live
 ---
 
@@ -73,19 +74,39 @@ and we also cover listing facts, AI-altered or generated images, and defects we 
 > only. They may not appear in every case, and they do not make a design compliant. Do not remove a label where
 > disclosure is required.
 >
+> **Generated property images.** If you have no photo of a property, the service may offer to generate an
+> illustrative image from your Listing details and the choices you make (for example: which room or view, the type and
+> style of home, and the features to show). A generated property image is not a photo of the property and may not look
+> like it. It is created at your request, from information and choices you supply, and you decide whether to use it.
+> Before you publish it, you must check that it does not misrepresent the property, and you must label or disclose it
+> as an illustrative or AI-generated image wherever a law, regulator, listing service, portal or brokerage requires.
+> Replace it with a real photo as soon as you can where those rules expect one.
+>
+> **Labels and your choices are recorded.** Labels such as "Illustrative image", "Digitally enhanced" or "Virtually
+> staged" are switched on by default. You can remove a label, but only after you confirm that you will make any required
+> disclosure in another way. We record the choices you make when you generate or edit an image, your acknowledgement,
+> whether a label was on or removed, and whether the image was exported, as described in our Privacy Policy. We may
+> rely on these records if a complaint or claim is made about an image you published.
+>
+> **Where a feature is not offered.** Some image features, or the option to remove a label, may be turned off in some
+> countries or for some accounts because of local rules. Turning a feature on or off does not change your
+> responsibility under this section.
+>
 > **People and identity.** You must not use the service to create an image of a real, identifiable person without their
 > consent, or to present a generated person, face, logo or brand as a real agent, brokerage or company.
 >
 > **We may restrict.** We may refuse, limit or remove a feature, request or output that we believe could misrepresent a
 > property or a person, with or without notice.
 
-### 2.4 Acceptable Use — add three bullets
+### 2.4 Acceptable Use — add four bullets
 
 > - Create or publish advertising that is false, misleading or deceptive, including misrepresenting a property's
 >   price, features, condition, location or availability
 > - Impersonate any person, agent, brokerage, developer or organisation, or use their name, likeness or branding
 >   without permission
 > - Use the service to discriminate against any person in the sale or rental of property
+> - Present a generated or edited image as an unedited photo of a real property, or remove a label in order to hide
+>   that an image was generated or edited where disclosure is required
 
 ### 2.5 AI-Generated Content — replace the paragraph
 
@@ -129,6 +150,10 @@ and we also cover listing facts, AI-altered or generated images, and defects we 
 - Show the new compliance summary once in the product: a one-time acknowledgement before the first export, download
   or share ("You're responsible for checking facts and advertising rules before you publish"), recorded with the
   Terms version accepted.
+- Every generated property image is preceded by its own one-line acknowledgement on the Generate button's card:
+  "This creates an illustrative image, not a photo of the property. I'll disclose it where required." The exact text
+  and the Terms version are recorded with the run (US-EDIT-065, US-EDIT-068). Changing this wording needs the lawyer.
+- Update the Privacy Policy for the AI image records (what is kept, for how long — 3 years by default — and why).
 - Keep Review & export's checklist wording consistent with section 2.3.
 
 ---
@@ -143,6 +168,16 @@ and we also cover listing facts, AI-altered or generated images, and defects we 
    should standardise for the "Digitally enhanced" and "Illustrative image" labels.
 4. Is a click-through acknowledgement at first export enough to bind existing users to the new sections?
 5. IT Act intermediary obligations, if any, once users can generate images (grievance officer, takedown timelines).
+6. Generated property images: is "illustrative image, not a photo of the property" adequate disclosure wording for
+   India (ASCI, state RERA), or should the label name AI explicitly ("AI-generated illustration")?
+7. Is the per-run acknowledgement (pressing Generate under the acknowledgement line, recorded with the Terms version)
+   enough to place responsibility for a generated property image on the agent, or do we need an explicit checkbox?
+8. Label removal: should we allow it at all in India, given the agent confirms they will disclose elsewhere? Which
+   markets (if any we serve) should lock the label on? Today the default is removable everywhere (ADR-007, US-EDIT-069).
+9. AI image records: is 3 years the right retention for evidence (limitation periods for consumer and RERA
+   complaints), and does keeping answers and notes need anything beyond a Privacy Policy update under the DPDP Act, 2023?
+10. Provenance metadata (Content Credentials / IPTC "digital source type") in exported files: helpful evidence, or does
+    it create any duty to keep it intact (US-EDIT-070 spike)?
 
 ---
 
@@ -150,9 +185,22 @@ and we also cover listing facts, AI-altered or generated images, and defects we 
 
 | Clause | Needs in product | Where |
 |---|---|---|
-| 2.3 labels | "Digitally enhanced" / "Illustrative image" tags | M-EDIT-14, pending the owner's AI imagery rule (ADR-007, not written) |
-| 2.3 "we may restrict" | Assistant refusals for misleading requests | Assistant router (exists for facts; extend for imagery) |
-| 2.10 acknowledgement | One-time export acknowledgement + Terms version recorded | New story (not yet planned) |
+| 2.3 labels | "Illustrative image" / "Digitally enhanced" / "Virtually staged" labels, default on, removal confirmed and recorded | US-EDIT-066 (M-EDIT-15); photo actions in M-EDIT-14 reuse it |
+| 2.3 generated property images | Photo first, three questions, acknowledgement line, labelled results | US-EDIT-067, US-EDIT-068 (M-EDIT-15) |
+| 2.3 records | AI image audit record: answers, acknowledgement, Terms version, label changes, exports | US-EDIT-065 (M-EDIT-15) |
+| 2.3 "where a feature is not offered" | Organization country + per-market switches enforced on the server | US-EDIT-069 (M-EDIT-15) |
+| 2.3 "we may restrict" | Assistant refusals for deceptive image requests | US-EDIT-069 (M-EDIT-15) |
+| 2.10 acknowledgement | One-time export acknowledgement + Terms version recorded | Terms version constant lands in US-EDIT-065; export acknowledgement story not yet planned |
+| 2.10 Privacy Policy | AI image records and retention | Not yet planned (legal copy only) |
 | 2.9 credits | Charge on success, refund on failure | Done (ADR-006, M-PAY-07) |
 
-*Draft created: 2026-12-14 · not published*
+---
+
+## 5. Outside the Terms: insurance
+
+Terms move responsibility to the agent but do not stop a claim from being made against us. Before the generated
+property image feature goes live, get quotes for **technology errors and omissions (tech E&O)** cover, ideally with
+media liability, and confirm it covers claims from third parties (buyers, tenants) who relied on an image a user
+published. Record the decision in ADR-007 when made.
+
+*Draft created: 2026-12-14 · revision 2 2026-12-15 (ADR-007) · not published*
