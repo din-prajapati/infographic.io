@@ -47,6 +47,8 @@ A guard inside the orchestrator broke 27 unrelated tests, so the guard goes at t
   unchanged. If it does not (expected), every request gets the 422, and the finding is written in the PR.
 - [ ] **AC3 [no other change]:** `POST /infographics/generations` and every other route behave exactly as before
   (regression tests). The orchestrator is not changed.
+- [ ] **AC5 [no dead code]:** (Owner decision 2026-12-15.) The route's old body is deleted, not kept as an unreachable
+  method. Git history keeps it if the route is ever re-enabled.
 - [ ] **AC4 [logs]:** The refusal logs ids only (`userId`, no request body); the existing `JSON.stringify(result)` log
   line is not extended.
 
