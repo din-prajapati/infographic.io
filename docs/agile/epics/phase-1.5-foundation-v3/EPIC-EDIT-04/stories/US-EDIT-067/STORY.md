@@ -121,7 +121,7 @@ Rules: tests first; touch only mapped files; never log prompt text or listing fa
 | TC-EDIT-067-06c | Unit | P1 | Note names a feature the Property has → kept in the prompt; `leftOutFeatures` empty | 🔲 | |
 | TC-EDIT-067-07 | Unit | P1 | Audit opened with answers and `acknowledged` event | 🔲 | |
 | TC-EDIT-067-08 | Unit | P1 | Requests with `photoReference` unchanged (regression) | 🔲 | |
-| TC-EDIT-067-09 | Manual | P1 | Legacy editor shows the 422 message cleanly | 🔲 | |
+| TC-EDIT-067-09 | Manual | P1 | Legacy editor shows the 422 message cleanly | ⏭️ Waived | Owner decision 2026-12-15: the legacy editor will be retired. AC5's code trace stands. |
 | TC-EDIT-067-10 | Unit | P0 | Regenerate an illustrative row without `acknowledged: true` → 400 before credits; with it → new audit has its own `acknowledged` event | 🔲 | |
 
 ---
