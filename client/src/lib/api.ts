@@ -92,6 +92,18 @@ export interface AgentInput {
   brandColors?: string[];
 }
 
+/** US-EDIT-067 — the three quick answers, as structured choices the server validates. */
+export type IllustrativeView = 'exterior' | 'living-room' | 'bedroom' | 'balcony-view' | 'amenities';
+export type IllustrativeHomeType = 'apartment' | 'villa' | 'independent-house' | 'row-house' | 'penthouse' | 'studio';
+export type IllustrativeStyle = 'modern' | 'classic' | 'traditional-indian' | 'minimal';
+export interface IllustrativePropertyInput {
+  propertyId: string;
+  /** The Generate button is the act; always true when sent. */
+  acknowledged: true;
+  answers: { view: IllustrativeView; homeType: IllustrativeHomeType; style: IllustrativeStyle; storeys?: number; floor?: number; features: string[] };
+  note?: string;
+}
+
 export interface GenerateFromChatInput {
   prompt: string;
   extractionId?: string;
@@ -115,6 +127,8 @@ export interface GenerateFromChatInput {
   locale?: 'en-US' | 'en-IN';
   /** The currency token the user typed, echoed verbatim when `locale` is unresolved. */
   currencyToken?: string;
+  /** US-EDIT-067/068 — the agent chose to generate an illustrative image of the listing (no photo). */
+  illustrativeProperty?: IllustrativePropertyInput;
   // US-EDIT-009 removed `renderMode` from this request. Generation is always
   // flat; whether text becomes editable is decided later, on the canvas.
 }
@@ -204,6 +218,12 @@ export interface ResultVariation {
    * for generations made before US-EDIT-018.
    */
   listing?: PrintedListing;
+  /** US-EDIT-067 — present on an illustrative image of the listing generated without a photo. */
+  imageKind?: 'illustrative-property';
+  /** US-EDIT-067 — canonical feature names removed from the note because the Listing lacks them. */
+  leftOutFeatures?: string[];
+  /** US-EDIT-068 — the audit record label changes and exports are recorded against (US-EDIT-066). */
+  auditId?: string;
 }
 
 // Payments API

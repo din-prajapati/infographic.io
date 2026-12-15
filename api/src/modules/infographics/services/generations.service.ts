@@ -498,9 +498,17 @@ export class GenerationsService {
     // US-EDIT-067 AC2a/AC3 — what the image is, and the features left out of the note, for the label and the
     // "Add it to Listing" offer. Absent on every other kind of generation.
     if (propertyData?.imageKind === 'illustrative-property') {
+      // US-EDIT-068 — the audit id the editor records label changes and exports against (US-EDIT-066).
+      let audit: { id: string } | null = null;
+      try {
+        audit = await this.prisma.aiImageAudit.findUnique({
+          where: { runId_kind: { runId: infographic.id, kind: 'generated-property' } }, select: { id: true },
+        });
+      } catch { audit = null; }
       Object.assign(listingField, {
         imageKind: 'illustrative-property',
         leftOutFeatures: Array.isArray(propertyData?.illustrativeProperty?.leftOutFeatures) ? propertyData.illustrativeProperty.leftOutFeatures : [],
+        ...(audit?.id ? { auditId: audit.id } : {}),
       });
     }
 
