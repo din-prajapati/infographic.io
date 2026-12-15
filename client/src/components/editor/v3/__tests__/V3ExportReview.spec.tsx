@@ -1,8 +1,10 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyListing } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
+import { ASSISTANT_QUOTA_KEY } from '../../../../hooks/useAssistantQuota';
 import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
 import { captureCanvasData } from '../../../../lib/canvasState';
 import type { CanvasElement } from '../../../../lib/canvasTypes';
@@ -17,6 +19,7 @@ vi.mock('../../../../lib/canvasExport', () => ({
 
 let host: HTMLDivElement;
 let root: Root;
+let query: QueryClient;
 let previousCanvas: ReturnType<typeof useCanvasStore.getState>;
 let previousWorkspace: ReturnType<typeof useV3ListingStore.getState>;
 const onClose = vi.fn();
@@ -27,6 +30,10 @@ beforeEach(() => {
   vi.stubGlobal('React', React);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.useFakeTimers();
+  // Match the credits spec: cached data stays stable while refetch never answers.
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+  query = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  query.setQueryData(ASSISTANT_QUOTA_KEY, { planTier: 'FREE' });
   onClose.mockClear();
   previousCanvas = useCanvasStore.getState();
   previousWorkspace = useV3ListingStore.getState();
@@ -37,6 +44,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
+  query.clear();
   host.remove();
   useCanvasStore.setState(previousCanvas);
   useV3ListingStore.setState(previousWorkspace);
@@ -54,7 +62,7 @@ async function renderReview(country: string, edit?: (snapshot: V3ListingSnapshot
   edit?.(snapshot);
   useCanvasStore.setState({ elements: artwork, canvasWidth: 800, canvasHeight: 600, history: { past: [], future: [] } });
   useV3ListingStore.setState({ active: true, snapshot, lastApply: null });
-  await act(async () => root.render(<V3ExportReview title="Listing artwork" onClose={onClose} />));
+  await act(async () => root.render(<QueryClientProvider client={query}><V3ExportReview title="Listing artwork" onClose={onClose} /></QueryClientProvider>));
 }
 
 function dialog(): HTMLElement {
