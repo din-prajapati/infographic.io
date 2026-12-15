@@ -70,7 +70,7 @@ const body = (illustrative: Record<string, unknown> = {}, extra: Record<string, 
 
 function build(opts: { property?: unknown } = {}) {
   const prisma = {
-    infographic: { create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn().mockResolvedValue({}), findUnique: vi.fn() },
+    infographic: { create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn().mockResolvedValue({}), findUnique: vi.fn(), findFirst: vi.fn() },
     property: { findFirst: vi.fn().mockResolvedValue(opts.property === undefined ? LISTING_ROW : opts.property) },
     // US-EDIT-069: the organization's market decides whether the feature is on.
     organization: { findUnique: vi.fn().mockResolvedValue({ country: 'IN', region: null }) },
@@ -301,7 +301,40 @@ describe('US-EDIT-067 start', () => {
   });
 });
 
-describe('US-EDIT-067 regenerate (AC4)', () => {
+describe('US-EDIT-067 regenerate (AC4, AC7, AC8)', () => {
+  // Contract change (US-EDIT-067 AC8): regenerate takes the caller and finds the generation within the caller's organization.
+  const CALLER = { id: 'u-1' };
+  const ILLUSTRATIVE_ROW = (extra: Record<string, unknown> = {}) => ({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyId: 'prop-1', templateId: 't',
+    propertyData: { composition: 'background', imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'prop-1', answers: { ...ANSWERS, features: ['Garden'] }, note: 'dusk', leftOutFeatures: [] } }, ...extra });
+
+  it('TC-EDIT-067-11 another organization\'s generation → 404 before tier, market, credits, row or audit', async () => {
+    const ctx = build();
+    ctx.usageLimitService.resolveOrganizationIdForUser.mockResolvedValue('org-2');
+    ctx.prisma.infographic.findFirst.mockResolvedValue(null);
+    const err = await ctx.service.regenerate({ id: 'intruder' }, 'inf-0', [], undefined, true).catch(e => e);
+    expect(err).toBeInstanceOf(NotFoundException);
+    expect(ctx.prisma.infographic.findFirst.mock.calls[0][0].where).toEqual({ id: 'inf-0', organizationId: 'org-2' });
+    expect(ctx.usageLimitService.resolveOrganizationIdForUser).toHaveBeenCalledWith('intruder');
+    expect(ctx.prisma.infographic.findUnique).not.toHaveBeenCalled();
+    expect(ctx.prisma.organization.findUnique).not.toHaveBeenCalled();
+    expect(ctx.credits.assertTierAccess).not.toHaveBeenCalled();
+    expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
+    expect(ctx.audits.open).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-067-12 a second member of the same organization → the new row and its audit carry the caller, credits from the organization', async () => {
+    const ctx = build();
+    ctx.prisma.infographic.findFirst.mockResolvedValue(ILLUSTRATIVE_ROW());
+    ctx.prisma.infographic.create.mockResolvedValue({ id: 'inf-3' });
+    await ctx.service.regenerate({ id: 'u-2' }, 'inf-0', [], undefined, true);
+    await flush();
+    expect(ctx.prisma.infographic.create.mock.calls[0][0].data).toMatchObject({ userId: 'u-2', organizationId: 'org-1' });
+    expect(ctx.audits.open.mock.calls[0][0]).toMatchObject({ userId: 'u-2', organizationId: 'org-1', runId: 'inf-3' });
+    expect(ctx.audits.record).toHaveBeenCalledWith('audit-1', { type: 'acknowledged', labelOn: true, clientEventId: 'inf-3' });
+    expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 10);
+  });
+
   it('the regenerate request accepts only acknowledged: true', () => {
     const errors = (b: unknown) => validateSync(plainToInstance(RegenerateDto, b)).map(e => e.property);
     expect(errors({ acknowledged: true })).toEqual([]);
@@ -312,8 +345,8 @@ describe('US-EDIT-067 regenerate (AC4)', () => {
 
   it('a pre-existing poster row → 422 before credits and before any row is created', async () => {
     const ctx = build();
-    ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyData: { composition: 'poster', address: 'x' } });
-    const err = await ctx.service.regenerate('inf-0', []).catch(e => e);
+    ctx.prisma.infographic.findFirst.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyData: { composition: 'poster', address: 'x' } });
+    const err = await ctx.service.regenerate(CALLER, 'inf-0', []).catch(e => e);
     expect(err).toBeInstanceOf(UnprocessableEntityException);
     expect(err.getResponse()).toMatchObject({ code: 'photo_or_choice_required' });
     expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
@@ -324,17 +357,17 @@ describe('US-EDIT-067 regenerate (AC4)', () => {
   it('TC-EDIT-067-10 an illustrative row without acknowledged: true → 400 before credits; with it → its own audit and acknowledged event', async () => {
     const ctx = build();
     const illustrativeProperty = { propertyId: 'prop-1', answers: { ...ANSWERS, features: ['Garden'] }, note: 'dusk', leftOutFeatures: [] };
-    ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyId: 'prop-1', templateId: 't', propertyData: { composition: 'background', imageKind: 'illustrative-property', illustrativeProperty } });
+    ctx.prisma.infographic.findFirst.mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyId: 'prop-1', templateId: 't', propertyData: { composition: 'background', imageKind: 'illustrative-property', illustrativeProperty } });
     ctx.prisma.infographic.create.mockResolvedValue({ id: 'inf-2' });
 
-    const refused = await ctx.service.regenerate('inf-0', []).catch(e => e);
+    const refused = await ctx.service.regenerate(CALLER, 'inf-0', []).catch(e => e);
     expect(refused).toBeInstanceOf(BadRequestException);
     expect(refused.getResponse()).toMatchObject({ code: 'acknowledgement_required' });
     expect(ctx.credits.assertTierAccess).not.toHaveBeenCalled();
     expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
     expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
 
-    await ctx.service.regenerate('inf-0', [], undefined, true);
+    await ctx.service.regenerate(CALLER, 'inf-0', [], undefined, true);
     await flush();
     expect(ctx.audits.open).toHaveBeenCalledWith(
       expect.objectContaining({ runId: 'inf-2', kind: 'generated-property', propertyId: 'prop-1' }),

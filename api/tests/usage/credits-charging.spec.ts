@@ -202,20 +202,22 @@ describe('US-PAY-127 AI design and regenerate', () => {
       const aiOrchestrator = { generateInfographic: vi.fn().mockResolvedValue(undefined) };
       const prisma = {
         infographic: {
-          findUnique: vi.fn().mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', aiModel: 'ideogram-turbo', propertyData: { address: 'x', ...ILLUSTRATIVE, ...(tier ? { qualityTier: tier } : {}) } }),
+          // Contract change (US-EDIT-067 AC8): regenerate takes the caller and finds the generation within the caller's organization.
+          findFirst: vi.fn().mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', aiModel: 'ideogram-turbo', propertyData: { address: 'x', ...ILLUSTRATIVE, ...(tier ? { qualityTier: tier } : {}) } }),
           create: vi.fn().mockResolvedValue({ id: 'inf-2' }),
           update: vi.fn(),
         },
         // Contract change (US-EDIT-069): an illustrative regenerate checks the organization's market first.
         organization: { findUnique: vi.fn().mockResolvedValue({ country: 'IN', region: null }) },
       };
-      const service = new GenerationsService({} as any, {} as any, aiOrchestrator as any, {} as any, {} as any, {} as any,
+      const service = new GenerationsService({} as any, {} as any, aiOrchestrator as any, {} as any, {} as any,
+        { resolveOrganizationIdForUser: vi.fn().mockResolvedValue('org-1') } as any,
         { emitProgress: vi.fn() } as any, prisma as any,
         // Contract change (US-PAY-128): regenerate checks the plan for the original tier first.
         { assertCanSpend: vi.fn().mockResolvedValue(() => undefined), assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }) } as any,
         { open: vi.fn().mockResolvedValue({ id: 'audit-1' }), record: vi.fn().mockResolvedValue(true) } as any);
       // Contract change (US-EDIT-067 AC7): a regenerate of an illustrative design sends its own acknowledgement.
-      await service.regenerate('inf-0', [], undefined, true);
+      await service.regenerate({ id: 'u-1' }, 'inf-0', [], undefined, true);
       await new Promise(r => setImmediate(r));
       const [, data, options] = aiOrchestrator.generateInfographic.mock.calls[0];
       expect(options).toMatchObject({ usageAction: 'regenerate-design', variations: 3 });

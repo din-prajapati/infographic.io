@@ -19,6 +19,8 @@ function build(opts: { refuse?: boolean; providerFails?: boolean } = {}) {
       create: vi.fn().mockResolvedValue({ id: 'inf-1' }),
       update: vi.fn().mockResolvedValue({}),
       findUnique: vi.fn().mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyData: { ...ILLUSTRATIVE }, aiModel: 'ideogram-4' }),
+      // Contract change (US-EDIT-067 AC8): regenerate takes the caller and finds the generation within the caller's organization.
+      findFirst: vi.fn().mockResolvedValue({ id: 'inf-0', userId: 'u-1', organizationId: 'org-1', propertyData: { ...ILLUSTRATIVE }, aiModel: 'ideogram-4' }),
     },
     conversation: { findUnique: vi.fn() },
     // Contract change (US-EDIT-069): an illustrative regenerate checks the organization's market first.
@@ -72,14 +74,14 @@ describe('US-PAY-126 generate from chat', () => {
 describe('US-PAY-126 regenerate', () => {
   it('AC4 refuses before creating the new generation', async () => {
     const ctx = build({ refuse: true });
-    await expect(ctx.service.regenerate('inf-0', undefined as any, undefined, true)).rejects.toBeInstanceOf(OutOfCreditsError);
+    await expect(ctx.service.regenerate({ id: 'u-1' }, 'inf-0', undefined as any, undefined, true)).rejects.toBeInstanceOf(OutOfCreditsError);
     expect(ctx.prisma.infographic.create).not.toHaveBeenCalled();
     expect(ctx.aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
   });
 
   it.each([false, true])('AC6 checks 10 credits on the design\'s organization and releases after the run (provider fails: %s)', async providerFails => {
     const ctx = build({ providerFails });
-    await ctx.service.regenerate('inf-0', undefined as any, undefined, true);
+    await ctx.service.regenerate({ id: 'u-1' }, 'inf-0', undefined as any, undefined, true);
     expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 10);
     await flush(); await flush();
     expect(ctx.release).toHaveBeenCalled();

@@ -35,7 +35,7 @@ const body = (extra: Record<string, unknown> = {}) => ({ prompt: 'Design from my
 
 function build(country: string, region: string | null = null) {
   const prisma = {
-    infographic: { create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn(), findUnique: vi.fn() },
+    infographic: { create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn() },
     property: { findFirst: vi.fn().mockResolvedValue({ id: 'prop-1', record: null, name: '', address: '', type: 'residential', headline: '', price: '', transaction: null, rentalPeriod: null, beds: 2, baths: 1, sqft: '', features: [] }) },
     organization: { findUnique: vi.fn().mockResolvedValue({ country, region }) },
   };
@@ -88,8 +88,9 @@ describe('generation (server decides)', () => {
 
   it('a regenerate of an illustrative design is refused in a market that turned the feature off', async () => {
     const ctx = build('XX');
-    ctx.prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-0', userId: 'u', organizationId: 'org-1', propertyData: { imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'prop-1', answers: ANSWERS } } });
-    await expect(ctx.service.regenerate('inf-0', [], undefined, true)).rejects.toBeInstanceOf(ForbiddenException);
+    // Contract change (US-EDIT-067 AC8): regenerate takes the caller and finds the generation within the caller's organization.
+    ctx.prisma.infographic.findFirst.mockResolvedValue({ id: 'inf-0', userId: 'u', organizationId: 'org-1', propertyData: { imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'prop-1', answers: ANSWERS } } });
+    await expect(ctx.service.regenerate({ id: 'u' }, 'inf-0', [], undefined, true)).rejects.toBeInstanceOf(ForbiddenException);
     expect(ctx.credits.assertCanSpend).not.toHaveBeenCalled();
   });
 
