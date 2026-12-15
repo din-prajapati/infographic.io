@@ -111,7 +111,7 @@ export class GenerationsController {
   @ApiOperation({ summary: 'Regenerate infographic with modifications' })
   async regenerate(@Param('id') id: string, @ValidatedBody(RegenerateDto) dto: RegenerateDto) {
     try {
-      return await this.generationsService.regenerate(id, dto.modifications || [], dto.style);
+      return await this.generationsService.regenerate(id, dto.modifications || [], dto.style, dto.acknowledged === true);
     } catch (error: any) {
       console.error(`❌ [GenerationsController] Regenerate failed:`, error?.message || error);
       throw error;

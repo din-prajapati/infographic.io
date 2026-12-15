@@ -274,5 +274,14 @@ export class RegenerateDto {
   @IsString()
   @IsOptional()
   style?: string;
+
+  /**
+   * US-EDIT-067 AC7 — regenerating an illustrative image of the listing is a new run and needs its own
+   * acknowledgement (the agent pressed the button that states it). Ignored for other rows.
+   */
+  @ApiProperty({ required: false, description: 'Required (true) to regenerate an illustrative property image.' })
+  @Equals(true, { message: 'acknowledged must be true' })
+  @IsOptional()
+  acknowledged?: true;
 }
 

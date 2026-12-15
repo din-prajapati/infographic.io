@@ -632,6 +632,8 @@ export class GenerationsService {
     generationId: string,
     modifications: string[],
     style?: string,
+    /** US-EDIT-067 AC7 — the agent's acknowledgement for this new run (required for an illustrative row). */
+    acknowledged = false,
   ): Promise<{ id: string; status: string }> {
     const original = await this.prisma.infographic.findUnique({
       where: { id: generationId },
@@ -646,6 +648,10 @@ export class GenerationsService {
     // poster or photo-background row is refused the same way as a new request — before credits.
     const regenIllustrative = isIllustrativePropertyRun(original.propertyData);
     if (!regenIllustrative) throw photoOrChoiceRequired();
+    // US-EDIT-067 AC7 (owner decision 2026-12-15): a regenerate is a new run, so it needs its own acknowledgement.
+    if (acknowledged !== true) {
+      throw new BadRequestException({ code: 'acknowledgement_required', message: 'acknowledged must be true' });
+    }
     if (original.organizationId) await this.assertMarketAllows(original.organizationId, 'generatedPropertyImage');
 
     // US-PAY-126: a regenerate is priced like a new design and checked against credits.
@@ -693,8 +699,8 @@ export class GenerationsService {
           ...(original.propertyId ? { propertyId: original.propertyId } : {}),
         },
       });
-      // US-EDIT-067 AC6: each run has its own audit. A regenerate carries the original run's answers and points to it;
-      // it records no acknowledgement, because none was given for this run.
+      // US-EDIT-067 AC6/AC7: each run has its own audit. A regenerate carries the original run's answers, points to it,
+      // and records its own acknowledgement (required above).
       const carriedRequest = (originalData as { illustrativeProperty?: IllustrativePropertyRequest }).illustrativeProperty;
       if (carriedRequest && original.organizationId) {
         const createdId = newGeneration.id;
@@ -702,7 +708,10 @@ export class GenerationsService {
           { userId: original.userId, organizationId: original.organizationId, runId: newGeneration.id, kind: 'generated-property', propertyId: carriedRequest.propertyId },
           { ...carriedRequest.answers, leftOutFeatures: carriedRequest.leftOutFeatures ?? [], regeneratedFrom: original.id },
           carriedRequest.note,
-        ).catch(async (auditErr) => {
+        ).then(async opened => {
+          await this.audits.record(opened.id, { type: 'acknowledged', labelOn: true, clientEventId: createdId });
+          return opened;
+        }).catch(async (auditErr) => {
           await this.prisma.infographic.update({ where: { id: createdId }, data: { status: 'failed', errorMessage: 'Generation could not start — please try again.' } }).catch(() => undefined);
           throw auditErr;
         });
