@@ -129,6 +129,11 @@ export interface GenerateFromChatInput {
   currencyToken?: string;
   /** US-EDIT-067/068 — the agent chose to generate an illustrative image of the listing (no photo). */
   illustrativeProperty?: IllustrativePropertyInput;
+  /**
+   * US-EDIT-062 — a text-free backdrop for a saved listing. The server finds the listing photo itself; never send a
+   * photo with it. `requestId` (UUID v4) is one per press and is reused on a retry, so a retry never charges twice.
+   */
+  backdrop?: { propertyId: string; mood?: string; requestId: string };
   // US-EDIT-009 removed `renderMode` from this request. Generation is always
   // flat; whether text becomes editable is decided later, on the canvas.
 }
@@ -183,6 +188,9 @@ export interface ComposedDesign {
 export interface GenerationStatus {
   id: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
+  /** US-EDIT-062 — the last step the run reached; absent on generations made before it was recorded. */
+  step?: number;
+  stepLabel?: string;
   progress?: number;
   currentStep?: string;
   errorMessage?: string;
@@ -224,6 +232,8 @@ export interface ResultVariation {
   leftOutFeatures?: string[];
   /** US-EDIT-068 — the audit record label changes and exports are recorded against (US-EDIT-066). */
   auditId?: string;
+  /** US-EDIT-063 — credits this backdrop run was charged (present on backdrop runs only). */
+  creditsCharged?: number;
 }
 
 // Payments API

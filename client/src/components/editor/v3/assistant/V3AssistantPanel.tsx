@@ -8,7 +8,7 @@ import { formatListingPrice } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS, type AssistantActionId, type AssistantMention } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
@@ -260,15 +260,20 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   const actions = React.useContext(ResultActionsContext);
   const runStarter = React.useContext(StarterContext);
   const [keepNotice, setKeepNotice] = useState<string | null>(null);
-  useEffect(() => { setKeepNotice(null); }, [toolName, resultKey]);
+  // US-EDIT-051 AC1: a resolver that follows a server run (Generate a background) reports each step as it arrives.
+  const [step, setStep] = useState('');
+  const queryClient = useQueryClient();
+  useEffect(() => { setKeepNotice(null); setStep(''); }, [toolName, resultKey]);
   useEffect(() => {
     let cancelled = false;
     const accept = (value: ResolvedResult) => {
       if (cancelled) return;
       setResolution({ toolName, resultKey, value });
       if (value.status === 'ready') { startPreview(value.candidates); previewOwner = owner; }
+      // A paid result is charged by the server when it finishes, after the stream ended: refresh the balance then.
+      if (isPaidAction(toolName as AssistantActionId)) void invalidateCredits(queryClient).catch(() => {});
     };
-    const value = resolveResult(toolName, JSON.parse(resultKey));
+    const value = resolveResult(toolName, JSON.parse(resultKey), label => { if (!cancelled) setStep(label); });
     if (value instanceof Promise) {
       setResolution({ toolName, resultKey, value: null });
       void value.then(accept);
@@ -292,7 +297,10 @@ function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
   })();
   const skill = request?.skillId ? SKILLS.find(item => item.id === request.skillId) : undefined;
   const headlineId = headlineElementId();
-  if (!resolved) return current ? <p className="v3-assistant-reply" role="status">Loading result…</p> : null;
+  if (!resolved) {
+    const pending = toolName === 'generate-background' ? (step || 'Making 3 backdrops… this takes about 20 seconds') : 'Loading result…';
+    return current ? <p className="v3-assistant-reply" role="status"><AssistantText text={pending} /></p> : null;
+  }
   if (resolved.status === 'unavailable') return <p className="v3-assistant-error"><AssistantText text={resolved.message} /></p>;
   if (resolved.status === 'notice') return <div className="v3-assistant-question">
     <p><AssistantText text={resolved.message} /></p>
@@ -339,7 +347,7 @@ function SkillNext({ skillId, skillName }: { skillId: string; skillName: string 
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
-const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {} });
+const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {}, 'see-plans': () => {} });
 const RequestsContext = React.createContext<React.MutableRefObject<Map<string, AssistantRunConfigCustom | undefined>>>({ current: new Map() });
 const MessageIdContext = React.createContext<string | null>(null);
 const StarterContext = React.createContext<(starter: Starter) => void>(() => {});
@@ -490,12 +498,14 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
     },
   ));
   const runtime = useLocalRuntime(adapter);
+  const [, navigate] = useLocation();
   runtimeRef.current = runtime;
   useEffect(() => { syncPreviewDesignId(props.designId ?? null); }, [props.designId]);
   useEffect(() => () => clearDesignPreviewOnUnmount(), []);
   return <AssistantRuntimeProvider runtime={runtime}>
     <ResultActionsContext.Provider value={{
       'pick-template': props.onPickTemplate,
+      'see-plans': () => navigate('/pricing'),
       'design-ideas': () => {
         runtimeRef.current?.thread.append({ role: 'user', content: [{ type: 'text', text: 'Design ideas from my listing' }],
           runConfig: { custom: { actionId: 'design-ideas', args: {} } } });
