@@ -178,6 +178,13 @@ export class GenerationsService {
     };
   }
 
+  /** US-EDIT-062 AC3 — the generation one press of Generate a background started, if any. Scoped to the user. */
+  private async findBackdropRun(userId: string, requestId: string): Promise<{ id: string; status: string } | null> {
+    const row = await this.prisma.infographic.findFirst({ where: { userId, requestId }, select: { id: true, status: true } });
+    if (row) console.log(`🔁 [GenerationsService] backdrop repeat generation=${row.id} status=${row.status}`);
+    return row ?? null;
+  }
+
   async generateFromChat(
     dto: GenerateFromChatDto,
     userId: string,
@@ -205,6 +212,13 @@ export class GenerationsService {
     // US-EDIT-069 (ADR-007 §4.4): a request to hide that the image is generated is refused before credits or providers.
     if ([dto.prompt, dto.headline, illustrative?.note, backdrop?.mood].some(isDeceptiveImageRequest)) {
       throw new BadRequestException({ code: 'refused', message: DECEPTION_REFUSAL });
+    }
+
+    // US-EDIT-062 AC3 (BL-63, backdrop path): a repeat of the same press returns the first generation — before the
+    // quality, credit and provider steps, so it is never charged or started twice. The key is the user's own.
+    if (backdrop) {
+      const existing = await this.findBackdropRun(userId, backdrop.requestId);
+      if (existing) return { id: existing.id, status: existing.status, conversationId: dto.conversationId };
     }
 
     // US-PAY-119 (ADR-006 rule 8): the tier decides the model and the number of options; any `model` or `variations`
@@ -398,19 +412,29 @@ export class GenerationsService {
     // For now, create infographic record and trigger generation with variations
     const templateId = await this.templatesService.selectBestTemplate(propertyData);
     
-    const infographic = await this.prisma.infographic.create({
-      data: {
-        userId,
-        organizationId: resolvedOrgId,
-        templateId,
-        propertyData: propertyData as any,
-        imageUrl: '',
-        aiModel: tierModel.model,
-        status: 'processing',
-        ...(illustrativeSource ? { propertyId: illustrativeSource.request.propertyId } : {}),
-        ...(backdropProperty ? { propertyId: backdropProperty.propertyId } : {}),
-      },
-    });
+    let infographic: { id: string };
+    try {
+      infographic = await this.prisma.infographic.create({
+        data: {
+          userId,
+          organizationId: resolvedOrgId,
+          templateId,
+          propertyData: propertyData as any,
+          imageUrl: '',
+          aiModel: tierModel.model,
+          status: 'processing',
+          ...(illustrativeSource ? { propertyId: illustrativeSource.request.propertyId } : {}),
+          ...(backdropProperty && backdrop ? { propertyId: backdropProperty.propertyId, requestId: backdrop.requestId } : {}),
+        },
+      });
+    } catch (createErr: any) {
+      // US-EDIT-062 AC3: two copies of one press raced past the lookup above; the unique (userId, requestId) index lets
+      // one row in. The other returns that row's id and releases its reservation — nothing is started twice.
+      const raced = backdrop && createErr?.code === 'P2002' ? await this.findBackdropRun(userId, backdrop.requestId) : null;
+      if (!raced) throw createErr;
+      release();
+      return { id: raced.id, status: raced.status, conversationId: dto.conversationId };
+    }
 
       // US-EDIT-067 AC6 (ADR-007 §4.1): the agent's choice is evidence. The audit opens with the answers, the note as
       // typed, what was left out and the Terms version, and records the acknowledgement — before any provider call.

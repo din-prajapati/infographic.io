@@ -5,6 +5,7 @@
  *   TC-EDIT-062-01   backdrop with an owned property → generation starts with a staged UUID photoReference and
  *                    composition 'background'
  *   TC-EDIT-062-02   backdrop prompt contains the mood; none of price, address, phone, email, agent name, brokerage
+ *   TC-EDIT-062-03   same user + same requestId twice → same id returned, provider and credit check called once
  *   TC-EDIT-062-04   property of another organization → 404, no row created, no credit check
  *   TC-EDIT-062-05   property with no durable photo → text-free run without a reference, composition 'background'
  *   TC-EDIT-062-07   DTO: bad requestId, long mood, backdrop + photoReference → 400
@@ -377,5 +378,58 @@ describe('TC-EDIT-062-02 the backdrop prompt', () => {
     });
     expect(openAi.analyzeProperty).toHaveBeenCalledTimes(1);
     expect(ideogram.generateImage.mock.calls[0][0]).toMatch(/^Professional real estate listing infographic:/);
+  });
+});
+
+describe('TC-EDIT-062-03 one press, one generation', () => {
+  it('a repeat of the same requestId returns the first id; one credit check, one provider start', async () => {
+    const { service, prisma, credits, aiOrchestrator } = build({ store: null });
+    prisma.infographic.findFirst.mockResolvedValueOnce(null).mockResolvedValue({ id: 'inf-1', status: 'processing' });
+    const first = await service.generateFromChat(body(), 'user-1', 'org-1');
+    const second = await service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush();
+    expect(second).toEqual(first);
+    expect(prisma.infographic.create).toHaveBeenCalledTimes(1);
+    expect(prisma.infographic.create.mock.calls[0][0].data.requestId).toBe(REQUEST_ID);
+    expect(credits.assertTierAccess).toHaveBeenCalledTimes(1);
+    expect(credits.assertCanSpend).toHaveBeenCalledTimes(1);
+    expect(aiOrchestrator.generateInfographic).toHaveBeenCalledTimes(1);
+    expect(prisma.infographic.findFirst).toHaveBeenLastCalledWith({ where: { userId: 'user-1', requestId: REQUEST_ID }, select: { id: true, status: true } });
+  });
+
+  it('the key is read from the database, so a repeat after an API restart (new instance) is still de-duplicated', async () => {
+    const { service, prisma, credits, aiOrchestrator } = build({ store: null });
+    prisma.infographic.findFirst.mockResolvedValue({ id: 'inf-earlier', status: 'completed' });
+    const res = await service.generateFromChat(body(), 'user-1', 'org-1');
+    expect(res).toEqual({ id: 'inf-earlier', status: 'completed', conversationId: undefined });
+    expect(prisma.property.findFirst).not.toHaveBeenCalled();
+    expect(credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(prisma.infographic.create).not.toHaveBeenCalled();
+    expect(aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
+  });
+
+  it('the key is scoped to the user: the lookup always carries the caller\'s id', async () => {
+    const { service, prisma } = build({ store: null });
+    await service.generateFromChat(body(), 'user-2', 'org-1');
+    expect(prisma.infographic.findFirst.mock.calls[0][0].where).toEqual({ userId: 'user-2', requestId: REQUEST_ID });
+  });
+
+  it('two copies racing past the lookup: the unique index lets one in, the other returns its id and releases', async () => {
+    const { service, prisma, aiOrchestrator, release } = build({ store: null });
+    prisma.infographic.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'inf-winner', status: 'processing' });
+    prisma.infographic.create.mockRejectedValue(Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }));
+    const res = await service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush();
+    expect(res.id).toBe('inf-winner');
+    expect(aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalled();
+  });
+
+  it('a request without backdrop never looks up or stores a request id (poster path unchanged)', async () => {
+    const { service, prisma, extractorService } = build({ store: null });
+    extractorService.extractPropertyData.mockResolvedValue({ extractedData: { address: '12 Sea Road', price: '₹4.2 Cr', beds: 3 } });
+    await service.generateFromChat({ prompt: '3BR in Pune', photoReference: PHOTO } as any, 'user-1', 'org-1');
+    expect(prisma.infographic.findFirst).not.toHaveBeenCalled();
+    expect(prisma.infographic.create.mock.calls[0][0].data).not.toHaveProperty('requestId');
   });
 });

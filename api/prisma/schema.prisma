@@ -183,7 +183,11 @@ model Infographic {
   usageRecord     UsageRecord?
   propertyId      String?
   property        Property?    @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  /// US-EDIT-062 — the client's key for one press of Generate a background. A repeat with the same key from the same
+  /// user returns the first generation instead of starting (and charging) a second. Null for every other generation.
+  requestId       String?
 
+  @@unique([userId, requestId])
   @@index([userId])
   @@index([organizationId])
   @@index([status])
