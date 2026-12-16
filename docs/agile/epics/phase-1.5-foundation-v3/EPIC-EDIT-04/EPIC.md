@@ -14,7 +14,7 @@ updated: 2026-12-07
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 **40/52 stories Done** (recounted from the story cards 2026-12-07). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–072, ADR-007). On staging; production promotion pending (BL-57).
+> **Status:** 🟡 **40/53 stories Done** (recounted from the story cards 2026-12-07). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–072, ADR-007). On staging; production promotion pending (BL-57).
 
 > **Owner:** Dinesh
 
@@ -117,7 +117,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | 50 | [US-EDIT-070](stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | M-EDIT-15 | S | 🔲 |
 | 51 | [US-EDIT-071](stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | M-EDIT-15 | S | 🔲 |
 | 52 | [US-EDIT-072](stories/US-EDIT-072/STORY.md) | "Made with AI" metadata in exported PNGs (unsigned) | M-EDIT-15 | S | 🔲 |
-| 53 | [US-EDIT-073](stories/US-EDIT-073/STORY.md) | Hotfix: bound generated-image processing and preserve provider spend | M-EDIT-15 | M | 🟡 Locally verified; parent merge pending |
+| 53 | [US-EDIT-073](stories/US-EDIT-073/STORY.md) | Hotfix: bound generated-image processing and preserve provider spend | M-EDIT-15 | M | 🟡 In Review — merged into milestone branch at b59580a1; TC-EDIT-068-09 paid re-run pending |
 
 ---
 
@@ -197,7 +197,7 @@ Phone canvas-first/bottom sheet, compact tablet shell and measured V3 viewport f
 
 ## Implementation Update — 2026-12-16 — US-EDIT-073
 
-Hotfix `206dc649` on `hotfix/edit/generated-image-processing` repairs the TC-EDIT-068-09 post-generation stall: a shared 20-second rehosting deadline with transport cancellation, ordered provider-URL fallbacks and late-upload orphan reporting; early provider-spend receipts, partial-batch accounting and zero-use quota/alert compatibility. No schema, dependencies or frontend changes. Type checks, 1,717 backend + 1,587 client unit tests pass (one existing skip), 85 scoped regressions, actual HTTP abort smoke and API health pass. Independent review approves the scoped repair. Parent milestone review/merge remains pending; no paid retest, PR, main merge or deployment. Provider-generation call deadlines remain a separate limitation. [Package and evidence](../../../../testing/reports/2026-12-tc-edit-068-09/HOTFIX.md).
+Hotfix `206dc649` on `hotfix/edit/generated-image-processing` repairs the TC-EDIT-068-09 post-generation stall: a shared 20-second rehosting deadline with transport cancellation, ordered provider-URL fallbacks and late-upload orphan reporting; early provider-spend receipts, partial-batch accounting and zero-use quota/alert compatibility. No schema, dependencies or frontend changes. Type checks, 1,717 backend + 1,587 client unit tests pass (one existing skip), 85 scoped regressions, actual HTTP abort smoke and API health pass. Independent review approves the scoped repair. Merged into the M-EDIT-15 milestone branch at `b59580a1` on 2026-12-16 (In Review); Gate 1 re-run on the merged tree passes. No paid retest, PR, main merge or deployment. Provider-generation call deadlines remain a separate limitation. [Package and evidence](../../../../testing/reports/2026-12-tc-edit-068-09/HOTFIX.md).
 
 ## Release reconciliation — 2026-11-14
 

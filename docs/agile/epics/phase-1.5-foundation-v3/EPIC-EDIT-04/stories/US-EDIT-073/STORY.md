@@ -7,7 +7,7 @@ updated: 2026-12-16
 
 # Story Card — US-EDIT-073 — Bound generated-image processing and preserve provider spend
 
-> **Status:** 🟡 In Review — implemented and locally verified 2026-12-16; parent milestone merge pending
+> **Status:** 🟡 In Review — merged into milestone branch at b59580a1; TC-EDIT-068-09 paid re-run pending
 > **Feature:** N/A — M-EDIT-15 repair
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
