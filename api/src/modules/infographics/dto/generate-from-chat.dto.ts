@@ -111,6 +111,20 @@ export class BackdropRequestDto {
   requestId: string;
 }
 
+/** US-EDIT-063 AC4 — backdrops are Standard quality only. */
+@ValidatorConstraint({ name: 'backdropStandardOnly', async: false })
+class BackdropStandardOnlyConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown, args: ValidationArguments): boolean {
+    if (value === undefined || value === null) return true;
+    const quality = (args.object as { quality?: unknown }).quality;
+    return quality === undefined || quality === 'standard';
+  }
+
+  defaultMessage(): string {
+    return 'backdrop is available in standard quality only';
+  }
+}
+
 /** US-EDIT-062 AC5 — `backdrop` cannot be combined with `photoReference` or `illustrativeProperty`. */
 @ValidatorConstraint({ name: 'backdropExclusive', async: false })
 class BackdropExclusiveConstraint implements ValidatorConstraintInterface {
@@ -300,6 +314,7 @@ export class GenerateFromChatDto {
     required: false,
   })
   @Validate(BackdropExclusiveConstraint)
+  @Validate(BackdropStandardOnlyConstraint)
   @ValidateNested()
   @Type(() => BackdropRequestDto)
   @IsOptional()

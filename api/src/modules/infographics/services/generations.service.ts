@@ -259,6 +259,10 @@ export class GenerationsService {
     // US-PAY-119 (ADR-006 rule 8): the tier decides the model and the number of options; any `model` or `variations`
     // the browser sends is ignored. Tiers that are not on yet are refused before any provider call or quota check.
     const qualityTier: QualityTier = dto.quality ?? DEFAULT_QUALITY_TIER;
+    // US-EDIT-063 AC4: backdrops are Standard only in this milestone (HD backdrops are `hd-photo-action`, later).
+    if (backdrop && qualityTier !== 'standard') {
+      throw new BadRequestException({ code: 'quality_unavailable', message: 'Backdrops are available in Standard quality only.' });
+    }
     if (!availableQualityTiers().includes(qualityTier)) {
       throw new BadRequestException({ code: 'quality_unavailable', message: 'This quality is not available yet.' });
     }
@@ -278,7 +282,8 @@ export class GenerationsService {
     const access = await this.credits.assertTierAccess(resolvedOrgId, qualityTier);
     let spend: () => void;
     try {
-      spend = await this.credits.assertCanSpend(resolvedOrgId, creditsFor('ai-design', qualityTier));
+      // US-EDIT-063 AC1: a backdrop is priced `background-image`; everything else is an AI design by tier (unchanged).
+      spend = await this.credits.assertCanSpend(resolvedOrgId, backdrop ? CREDIT_COSTS['background-image'] : creditsFor('ai-design', qualityTier));
     } catch (err) {
       access.release();
       throw err;
