@@ -11,6 +11,8 @@ import { buildImagePrompt } from './infographic-prompt.builder';
 import { UsageLedgerService } from '../../usage/usage-ledger.service';
 import { CreditsService } from '../../usage/credits.service';
 import { creditsFor } from '@shared/credits';
+import { storeGeneratedImage } from './generated-image-storage';
+import { logGen } from '../../../common/utils/ai-gen-logger';
 
 const usageLedger = new UsageLedgerService();
 const credits = new CreditsService();
@@ -32,30 +34,36 @@ export class InfographicProcessor {
    * so leaving it out would mean rows created through this route keep rotting after the story
    * ships — a durability hole that would look fixed everywhere it was tested.
    *
-   * Kept as a local copy rather than shared: the two live in different classes with different
-   * logging conventions (this one uses console, the orchestrator uses logGen), and a shared
-   * helper would have to abstract over both for eight lines of body.
+   * Both entry points share the same deadline so the queue cannot retain the old unbounded download path.
    */
-  private async uploadAndFallback(sourceUrl: string, storageKey: string): Promise<string> {
-    if (!this.storageService || !sourceUrl) return sourceUrl;
-    try {
-      const res = await fetch(sourceUrl);
-      if (!res.ok) throw new Error(`fetch ${res.status} from provider CDN`);
-      const buffer = Buffer.from(await res.arrayBuffer());
-      const contentType = /\.png(\?|$)/i.test(sourceUrl) ? 'image/png' : 'image/jpeg';
-      return await this.storageService.upload(buffer, storageKey, contentType);
-    } catch (err: any) {
-      // Non-fatal, exactly as in the orchestrator: the Ideogram fee is already spent, so failing
-      // here would bill for a deliverable and then discard it.
-      console.warn(`⚠️ [Processor] R2 upload failed for ${storageKey}, keeping provider URL: ${err?.message}`);
-      return sourceUrl;
-    }
+  private async uploadAndFallback(sourceUrl: string, storageKey: string, generationId: string): Promise<string> {
+    const result = await storeGeneratedImage(this.storageService, sourceUrl, storageKey,
+      error => logGen({ generationId, event: 'storage:upload:warn', storageKey, error: error instanceof Error ? error.message : 'Storage failed' }, 'warn'),
+      key => logGen({ generationId, event: 'storage:orphan', storageKey: key }, 'error'));
+    return result.url;
   }
 
   @Process()
   async handleInfographicGeneration(job: Job<{ infographicId: string; propertyData: any }>): Promise<void> {
     const { infographicId, propertyData } = job.data;
     const startTime = Date.now();
+    const isDemoMode = process.env.DEMO_MODE === 'true';
+    const aiModel = propertyData.aiModel || 'ideogram-turbo';
+    let costUsd = 0;
+    let imagesReceived = false;
+    const recordSpend = async (creditsUsed: 0 | 1) => {
+      try {
+        const owner = await prisma.infographic.findUnique({ where: { id: infographicId }, select: { userId: true, organizationId: true } });
+        if (!owner?.userId) return;
+        await prisma.usageRecord.upsert({
+          where: { infographicId },
+          create: { userId: owner.userId, organizationId: owner.organizationId, infographicId, aiModel, costUsd, creditsUsed },
+          update: creditsUsed === 1 ? { creditsUsed: 1 } : { costUsd },
+        });
+      } catch (error) {
+        logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel: aiModel, costUsd, error: error instanceof Error ? error.name : 'Error' }, 'error');
+      }
+    };
 
     // Look up plan tier for LLM routing
     let planTier = '';
@@ -78,7 +86,6 @@ export class InfographicProcessor {
     try {
       console.log(`📝 [Processor] Starting generation for ${infographicId}`);
       
-      const isDemoMode = process.env.DEMO_MODE === 'true';
       let headline: string;
       let imageUrl: string;
 
@@ -94,15 +101,17 @@ export class InfographicProcessor {
         // Build canonical text prompt (pure TS — FREE, no AI call)
         const imagePrompt = buildImagePrompt(propertyData, headline);
         console.log(`🎨 [Processor] Calling Ideogram for ${infographicId}...`);
-        const aiModel = normalizeImageModel(propertyData.aiModel || 'ideogram-turbo');
         const orientation = propertyData.orientation || 'landscape';
         // 💰 AI CALL — Ideogram image generation (text-prompt path)
-        imageUrl = await this.ideogramService.generateImage(imagePrompt, aiModel, orientation);
+        imageUrl = await this.ideogramService.generateImage(imagePrompt, normalizeImageModel(aiModel), orientation);
+        imagesReceived = true;
+        costUsd = getTotalCost(aiModel);
+        await recordSpend(0);
         console.log(`🖼️ [Processor] Got image URL: ${imageUrl.substring(0, 80)}...`);
 
         // US-INFRA-002 — re-host in R2 before the DB write, so the row never holds a URL we
         // intended to replace. Key matches the orchestrator's single-variation convention.
-        imageUrl = await this.uploadAndFallback(imageUrl, `infographics/${infographicId}/image-v0.jpg`);
+        imageUrl = await this.uploadAndFallback(imageUrl, `infographics/${infographicId}/image-v0.jpg`, infographicId);
       }
 
       console.log(`💾 [Processor] Updating DB for ${infographicId}...`);
@@ -115,24 +124,11 @@ export class InfographicProcessor {
       });
       console.log(`✅ [Processor] Updated status to completed for ${infographicId}`);
 
-      const aiModel = propertyData.aiModel || 'ideogram-turbo';
-      const costUsd = isDemoMode ? 0 : getTotalCost(aiModel);
-
       const infographic = await prisma.infographic.findUnique({
         where: { id: infographicId },
       });
 
-      console.log(`📊 [Processor] Creating usage record...`);
-      await prisma.usageRecord.create({
-        data: {
-          userId: infographic.userId,
-          organizationId: infographic.organizationId,
-          infographicId,
-          aiModel,
-          costUsd,
-          creditsUsed: 1,
-        },
-      });
+      await recordSpend(1);
 
       // US-PAY-118: the queue path meters the same way as the orchestrator — one ledger row per generation.
       const tier = (propertyData as any).qualityTier;
@@ -165,6 +161,20 @@ export class InfographicProcessor {
     } catch (error: any) {
       const elapsed = Date.now() - startTime;
       console.error(`❌ [Processor] FAILED after ${elapsed}ms:`, error?.message || error);
+      try {
+        const owner = await prisma.infographic.findUnique({ where: { id: infographicId }, select: { userId: true, organizationId: true } });
+        if (owner?.userId) {
+          const tier = propertyData.qualityTier;
+          await usageLedger.record({
+            userId: owner.userId, organizationId: owner.organizationId, source: 'generation', actionId: 'ai-design',
+            tier: tier === 'standard' || tier === 'hd' || tier === 'ultra' ? tier : null,
+            provider: 'ideogram', model: aiModel, outcome: 'failed', providerCalled: imagesReceived && !isDemoMode,
+            credits: creditsFor('ai-design', tier), providerCostUsd: costUsd, latencyMs: elapsed, infographicId, idempotencyKey: infographicId,
+          });
+        }
+      } catch (ledgerError) {
+        logGen({ generationId: infographicId, event: 'gen:ledger:error', error: ledgerError instanceof Error ? ledgerError.name : 'Error' }, 'warn');
+      }
 
       let errorMessage = error?.message || 'Unknown error';
       if (error?.message?.includes('connection') || error?.code === 'FATAL') {

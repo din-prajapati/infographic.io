@@ -25,6 +25,11 @@ export class StorageService {
   private readonly logger = new Logger(StorageService.name);
   private client: S3Client | null = null;
 
+  isConfigured(): boolean {
+    return ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME', 'R2_PUBLIC_URL']
+      .every(key => !!process.env[key]?.trim());
+  }
+
   /** Built on first use — see the class doc on why this is not done in the constructor. */
   private getClient(): S3Client {
     if (this.client) return this.client;
@@ -67,7 +72,7 @@ export class StorageService {
    * that silently swallowed the error would take that choice away and make the fallback
    * indistinguishable from success.
    */
-  async upload(buffer: Buffer, key: string, contentType?: string): Promise<string> {
+  async upload(buffer: Buffer, key: string, contentType?: string, abortSignal?: AbortSignal): Promise<string> {
     const bucket = process.env.R2_BUCKET_NAME;
     if (!bucket) {
       throw new Error(
@@ -84,6 +89,7 @@ export class StorageService {
         // R2 would serve it with no Content-Type and browsers would download rather than render.
         ContentType: contentType ?? 'application/octet-stream',
       }),
+      ...(abortSignal ? [{ abortSignal }] : []),
     );
 
     return this.getPublicUrl(key);

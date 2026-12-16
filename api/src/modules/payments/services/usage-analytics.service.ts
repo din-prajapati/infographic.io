@@ -101,7 +101,7 @@ export class UsageAnalyticsService {
       },
     });
 
-    const count = records.reduce((sum, r) => sum + (r.creditsUsed || 1), 0);
+    const count = records.reduce((sum, r) => sum + (r.creditsUsed ?? 1), 0);
     return { count };
   }
 

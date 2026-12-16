@@ -49,6 +49,13 @@ describe('StorageService (US-INFRA-001)', () => {
   // AC1 / TC-INFRA-001-01
   // ---------------------------------------------------------------------------
   describe('AC1: upload() returns the owned URL on success', () => {
+    // Contract: the generated-image deadline's signal reaches the SDK transport, not only its caller.
+    it('forwards upload cancellation to the SDK', async () => {
+      mockSend.mockResolvedValue({});
+      const controller = new AbortController();
+      await service.upload(Buffer.from('x'), 'timed.jpg', 'image/jpeg', controller.signal);
+      expect(mockSend).toHaveBeenCalledWith(expect.anything(), { abortSignal: controller.signal });
+    });
     it('resolves to R2_PUBLIC_URL + key when PutObjectCommand succeeds', async () => {
       mockSend.mockResolvedValue({});
 
@@ -185,6 +192,17 @@ describe('StorageService (US-INFRA-001)', () => {
   // Unconfigured environments — R2 is unprovisioned in most of them today
   // ---------------------------------------------------------------------------
   describe('when R2 is not configured', () => {
+    // Contract: configuration can be checked synchronously before downloading a paid provider image.
+    it('is configured only when every upload and public URL setting exists', () => {
+      expect(service.isConfigured()).toBe(true);
+      for (const key of ENV_KEYS) {
+        const value = process.env[key];
+        delete process.env[key];
+        expect(service.isConfigured()).toBe(false);
+        process.env[key] = value;
+      }
+      expect(mockSend).toHaveBeenCalledTimes(0);
+    });
     it('getPublicUrl() still works without credentials — it takes no network path', () => {
       delete process.env.R2_ACCESS_KEY_ID;
       delete process.env.R2_SECRET_ACCESS_KEY;
