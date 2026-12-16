@@ -117,6 +117,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | 50 | [US-EDIT-070](stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | M-EDIT-15 | S | 🔲 |
 | 51 | [US-EDIT-071](stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | M-EDIT-15 | S | 🔲 |
 | 52 | [US-EDIT-072](stories/US-EDIT-072/STORY.md) | "Made with AI" metadata in exported PNGs (unsigned) | M-EDIT-15 | S | 🔲 |
+| 53 | [US-EDIT-073](stories/US-EDIT-073/STORY.md) | Hotfix: bound generated-image processing and preserve provider spend | M-EDIT-15 | M | 🟡 Locally verified; parent merge pending |
 
 ---
 
@@ -193,6 +194,10 @@ Listing mockup integration through persistence and reviewed PNG export implement
 ### 2026-11-13 — US-EDIT-044 responsive V3 implementation
 Phone canvas-first/bottom sheet, compact tablet shell and measured V3 viewport fit implemented on codex/v3-arrange-opus. Gate1/full units/build pass;29 scoped responsive/Layers browser checks pass. Historical shell Listing/template fixture debt remains documented in story; review/merge pending.
 
+
+## Implementation Update — 2026-12-16 — US-EDIT-073
+
+Hotfix `206dc649` on `hotfix/edit/generated-image-processing` repairs the TC-EDIT-068-09 post-generation stall: a shared 20-second rehosting deadline with transport cancellation, ordered provider-URL fallbacks and late-upload orphan reporting; early provider-spend receipts, partial-batch accounting and zero-use quota/alert compatibility. No schema, dependencies or frontend changes. Type checks, 1,717 backend + 1,587 client unit tests pass (one existing skip), 85 scoped regressions, actual HTTP abort smoke and API health pass. Independent review approves the scoped repair. Parent milestone review/merge remains pending; no paid retest, PR, main merge or deployment. Provider-generation call deadlines remain a separate limitation. [Package and evidence](../../../../testing/reports/2026-12-tc-edit-068-09/HOTFIX.md).
 
 ## Release reconciliation — 2026-11-14
 

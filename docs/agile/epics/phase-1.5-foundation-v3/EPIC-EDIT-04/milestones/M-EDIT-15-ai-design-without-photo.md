@@ -41,6 +41,7 @@ editor calls `POST /infographics/generations`).
 | 4 | [US-EDIT-070](../stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | S | 066 | 🔲 | — |
 | 5 | [US-EDIT-071](../stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | S | 067 | 🔲 | — |
 | 5 | [US-EDIT-072](../stories/US-EDIT-072/STORY.md) | "Made with AI" metadata in exported PNGs (unsigned) | S | 066, 070 | 🔲 | — |
+| 6 | [US-EDIT-073](../stories/US-EDIT-073/STORY.md) | Hotfix: bound generated-image processing and preserve provider spend | M | 067, 068 | 🟡 Locally verified; parent merge pending | — |
 
 Lanes: A = 065 → 066 → 069; B = 067 → 068; 070 any time after 066.
 
@@ -77,6 +78,7 @@ Lanes: A = 065 → 066 → 069; B = 067 → 068; 070 any time after 066.
 
 ## Notes / Blockers
 
+- TC-EDIT-068-09 found a provider failure on attempt one and a post-generation image-handling stall on the separately approved attempt two. US-EDIT-073 is locally verified on `hotfix/edit/generated-image-processing`, targeting this milestone: type checks, 3,304 unit passes (one existing skip), 85 scoped regressions, real HTTP abort smoke and API health pass; code review approves the scoped repair. [Package/evidence](../../../../../testing/reports/2026-12-tc-edit-068-09/HOTFIX.md). Parent review/merge remains; the full paid browser acceptance is still unverified. No additional paid run was made.
 - No Terms version exists in code today; US-EDIT-065 defines one from `client/src/data/legal/terms.json` `effectiveDate`.
 - No market or country is stored per organization; US-EDIT-069 adds one (default India).
 - Lawyer questions for this milestone are listed in ADR-007 "Open points" and must be added to BL-72.
