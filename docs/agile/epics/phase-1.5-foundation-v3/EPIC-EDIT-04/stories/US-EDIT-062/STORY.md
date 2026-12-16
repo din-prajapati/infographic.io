@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-062
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, generation, backdrop]
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # Story Card — US-EDIT-062 — Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16 (Codex review pending)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** M
@@ -28,25 +28,25 @@ updated: 2026-12-14
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path, listing photo]:** `POST /infographics/generations` accepts an optional `backdrop` object
+- [x] **AC1 [happy-path, listing photo]:** `POST /infographics/generations` accepts an optional `backdrop` object
   `{ propertyId: string, mood?: string (≤200 chars), requestId: string (UUID v4) }`. With it, the server loads the
   property (owned by the caller's organization), takes its first durable listing photo (the same `isListingMedia`
   filter `properties.service.ts` uses), stages it as an uploaded-photo reference, and starts the generation with
   `composition: 'background'` stored on the row. The browser sends no photo URL, `data:` URL or `photoReference`.
-- [ ] **AC2 [contract, text-free]:** A backdrop run always uses the text-free background prompt
+- [x] **AC2 [contract, text-free]:** A backdrop run always uses the text-free background prompt
   (`infographic-prompt.builder.ts`, US-AI-051) and stores `composition: 'background'`, even when the property has no
   usable photo. The prompt includes `mood` when given and never includes the listing's price, address, phone, email,
   agent name or brokerage (unit test asserts each string is absent).
-- [ ] **AC3 [idempotency]:** A second request from the same user with the same `backdrop.requestId` returns the first
+- [x] **AC3 [idempotency]:** A second request from the same user with the same `backdrop.requestId` returns the first
   request's generation `id` with HTTP 200/201 and starts no second provider call and no second credit check. The key is
   stored on the infographic row (or a unique index on `(userId, requestId)`) and survives an API restart.
-- [ ] **AC4 [progress on status]:** `GET /infographics/generations/:id/status` returns the last progress the run
+- [x] **AC4 [progress on status]:** `GET /infographics/generations/:id/status` returns the last progress the run
   reached as additive fields `step`, `stepLabel`, `progress` (0–100), persisted where `emitProgress` is called today.
   Fields are absent for rows created before this change. Labels contain no provider or model names (ADR-006 rule 9).
-- [ ] **AC5 [error-path]:** A `propertyId` the caller's organization does not own → 404 with no generation row created.
+- [x] **AC5 [error-path]:** A `propertyId` the caller's organization does not own → 404 with no generation row created.
   A `mood` over 200 characters or a `requestId` that is not a UUID → 400 from DTO validation. A `backdrop` request that
   also sends `photoReference` → 400 (`photoReference` and `backdrop` are mutually exclusive).
-- [ ] **AC6 [regression]:** A request without `backdrop` behaves exactly as before: same composition rule
+- [x] **AC6 [regression]:** A request without `backdrop` behaves exactly as before: same composition rule
   (`resolveAiComposition`), same prompt, same pricing, same response shape (existing generation specs stay green
   unchanged).
 
@@ -65,7 +65,7 @@ updated: 2026-12-14
 
 ## Engineering / PR
 
-- **Branch:** `feat/edit/us-edit-062-backdrop-server-path` (off `feat/edit/m-13-generate-background`) · **PR:** #_____
+- **Branch:** `feat/edit/m-13-generate-background` (milestone branch; no per-story branch) · **PR:** #_____
 - **Primary files touched:** see [TASKS.md](./TASKS.md)
   - `api/src/modules/infographics/dto/generate-from-chat.dto.ts`
   - `api/src/modules/infographics/services/generations.service.ts`
@@ -106,22 +106,22 @@ Report ≤10 lines. If staging a listing photo needs network access the API does
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-062-01 | Unit | P0 | `backdrop` with an owned property → generation starts with a staged UUID `photoReference` and `composition: 'background'` | 🔲 | |
-| TC-EDIT-062-02 | Unit | P0 | Backdrop prompt contains `mood`; contains none of price, address, phone, email, agent name, brokerage | 🔲 | |
-| TC-EDIT-062-03 | Unit | P0 | Same user + same `requestId` twice → same id returned, provider and credit check called once | 🔲 | |
-| TC-EDIT-062-04 | Unit | P0 | Property of another organization → 404, no row created | 🔲 | |
-| TC-EDIT-062-05 | Unit | P1 | Property with no durable photo → text-free run without a reference, `composition: 'background'` | 🔲 | |
-| TC-EDIT-062-06 | Unit | P1 | Status returns `step`/`stepLabel`/`progress` after an emit; absent on an old row | 🔲 | |
-| TC-EDIT-062-07 | Unit | P1 | DTO: bad `requestId`, long `mood`, `backdrop` + `photoReference` → 400 | 🔲 | |
-| TC-EDIT-062-08 | Unit | P1 | Request without `backdrop` → unchanged composition, prompt and response (regression) | 🔲 | |
+| TC-EDIT-062-01 | Unit | P0 | `backdrop` with an owned property → generation starts with a staged UUID `photoReference` and `composition: 'background'` | ✅ | |
+| TC-EDIT-062-02 | Unit | P0 | Backdrop prompt contains `mood`; contains none of price, address, phone, email, agent name, brokerage | ✅ | |
+| TC-EDIT-062-03 | Unit | P0 | Same user + same `requestId` twice → same id returned, provider and credit check called once | ✅ | |
+| TC-EDIT-062-04 | Unit | P0 | Property of another organization → 404, no row created | ✅ | |
+| TC-EDIT-062-05 | Unit | P1 | Property with no durable photo → text-free run without a reference, `composition: 'background'` | ✅ | |
+| TC-EDIT-062-06 | Unit | P1 | Status returns `step`/`stepLabel`/`progress` after an emit; absent on an old row | ✅ | |
+| TC-EDIT-062-07 | Unit | P1 | DTO: bad `requestId`, long `mood`, `backdrop` + `photoReference` → 400 | ✅ | |
+| TC-EDIT-062-08 | Unit | P1 | Request without `backdrop` → unchanged composition, prompt and response (regression) | ✅ | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs ✅ · Gate 1 (`npm run check`, `npm run test:unit`) · `/security-review` · migration check if the schema changed
+- [x] All ACs ✅ · Gate 1 (`npm run check`, `npm run test:unit`) · security review (manual) · migration check (local empty Postgres)
 - [ ] Reviewed by Codex; squash-merged into `feat/edit/m-13-generate-background`
-- [ ] BL-63 note updated: backdrop path de-duplicated by `requestId`; poster path still open
+- [x] BL-63 note updated: backdrop path de-duplicated by `requestId`; poster path still open
 
 ---
 

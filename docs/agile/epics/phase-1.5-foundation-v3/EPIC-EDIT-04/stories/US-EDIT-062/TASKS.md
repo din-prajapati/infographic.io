@@ -2,7 +2,7 @@
 title: Tasks — US-EDIT-062
 type: tasks
 tags: [orion, ai-assistant, generation, backdrop]
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # Tasks — US-EDIT-062
@@ -12,31 +12,41 @@ updated: 2026-12-14
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — STORY.md ACs; BL-66 items 1–3; BL-63; ADR-006 rules 3 and 9; US-AI-051 text-free prompt.
-- [ ] **Muscle** — local `POST /infographics/generations` works on a QA account with image generation mocked; one saved Property with a durable photo.
-- [ ] **Map** — `generate-from-chat.dto.ts`, `generations.service.ts` (generateFromChat, getStatus, emitProgress calls), `ai-orchestrator.service.ts` (~286 composition branch, ledger ~600), `infographic-prompt.builder.ts` (~407), `properties.service.ts` (`isListingMedia`), `infographics.controller.ts` (upload-photo staging dir).
-- [ ] **Env** — `npm run dev`; a local Postgres for the migration check if the schema changes.
+- [x] **Brain** — STORY.md ACs; BL-66 items 1–3; BL-63; ADR-006 rules 3 and 9; US-AI-051 text-free prompt.
+- [x] **Muscle** — local `POST /infographics/generations` works on a QA account with image generation mocked; one saved Property with a durable photo.
+- [x] **Map** — `generate-from-chat.dto.ts`, `generations.service.ts` (generateFromChat, getStatus, emitProgress calls), `ai-orchestrator.service.ts` (~286 composition branch, ledger ~600), `infographic-prompt.builder.ts` (~407), `properties.service.ts` (`isListingMedia`), `infographics.controller.ts` (upload-photo staging dir).
+- [x] **Env** — `npm run dev`; a local Postgres for the migration check if the schema changes.
 
 ## Tasks
 
 ### T1 — DTO and validation
-- [ ] `BackdropRequestDto` nested in `GenerateFromChatDto`: `propertyId`, `mood?` (≤200), `requestId` (UUID v4); `backdrop` and `photoReference` mutually exclusive.
+- [x] `BackdropRequestDto` nested in `GenerateFromChatDto`: `propertyId`, `mood?` (≤200), `requestId` (UUID v4); `backdrop` and `photoReference` mutually exclusive.
 **Effort:** S
 ### T2 — Listing photo staging and ownership
-- [ ] Load the property scoped to the caller's organization (404 otherwise); pick the first durable listing photo; stage it as a UUID file in the upload directory; pass it as `photoReference`. No photo → run without a reference.
+- [x] Load the property scoped to the caller's organization (404 otherwise); pick the first durable listing photo; stage it as a UUID file in the upload directory; pass it as `photoReference`. No photo → run without a reference.
 **Effort:** M
 ### T3 — Text-free prompt with mood
-- [ ] Backdrop runs force `composition: 'background'`; the text-free builder takes `mood`; no listing facts in the prompt.
+- [x] Backdrop runs force `composition: 'background'`; the text-free builder takes `mood`; no listing facts in the prompt.
 **Effort:** S
 ### T4 — Request id de-duplication
-- [ ] Store `requestId` with the row (column + unique `(userId, requestId)` or `propertyData` + lookup — decide during Map, prefer the unique index); a repeat returns the first id before any credit check or provider call.
+- [x] Store `requestId` with the row (column + unique `(userId, requestId)` or `propertyData` + lookup — decide during Map, prefer the unique index); a repeat returns the first id before any credit check or provider call.
 **Effort:** M
 ### T5 — Progress on status
-- [ ] Persist the last `{step, stepLabel, progress}` when progress is emitted; `getStatus` returns them when present.
+- [x] Persist the last `{step, stepLabel, progress}` when progress is emitted; `getStatus` returns them when present.
 **Effort:** S
 ### T6 — Verify
-- [ ] TC-EDIT-062-01…08; `/security-review`; migration check if T4 adds a column.
+- [x] TC-EDIT-062-01…08; `/security-review`; migration check if T4 adds a column.
 **Effort:** S
+
+## Build notes (2026-12-16)
+
+- Built on `feat/edit/m-13-generate-background`, based on `feat/edit/m-15-ai-design-without-photo` @ `7d15d6d` (M-EDIT-15 changed the same generation start and is not merged). One milestone branch, no per-story branch.
+- **Muscle:** generation verified with providers mocked in unit tests only; no local server run, no real provider call.
+- **Map decisions:** T4 adds `Infographic.requestId` + unique `(userId, requestId)` (migration `20261217000000_generation_request_id`); T5 adds `Infographic.progress` (migration `20261217000100_generation_progress`). `npm run check:migrations` passed on an empty local Postgres 16.
+- **Photo staging (T2):** only an https photo in this app's bucket under `design-media/<caller's org or user-id>/` is staged (read via the storage SDK, re-encoded to JPEG with sharp). Any other host, or another owner's upload, → text-free run without a photo. The server never fetches an arbitrary URL from a listing record.
+- **No photo (T3):** the backdrop prompt asks for a decorative backdrop and never a house (ADR-007 §3), rather than US-AI-051's "property photo as full background".
+- **Mood (T3):** deception refusal (`isDeceptiveImageRequest`) runs on it before credits; features the Listing lacks are removed (`removeUnlistedFeatures`, recorded as `backdrop.leftOutFeatures`); digits, contact details and identifying words are stripped (`sanitizeIllustrativeText`). Q2 to the planning session (2026-12-16) asks to confirm the feature removal.
+- **Security review (T6):** manual (the `/security-review` skill needs `origin/HEAD`). Fixed: staging restricted to the caller's own uploads. Noted, unchanged: `GET /:id/status` has no ownership check (pre-existing; the ids are unguessable cuids and the new fields are fixed step labels).
 
 ## File → Task Map
 
@@ -46,8 +56,8 @@ updated: 2026-12-14
 | `api/src/modules/infographics/services/generations.service.ts` | T2, T4, T5 | edit |
 | `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T3, T5 | edit |
 | `api/src/modules/ai-generation/services/infographic-prompt.builder.ts` | T3 | edit |
-| `api/src/modules/infographics/services/backdrop-photo.ts` (TBC) | T2 | new |
-| `api/prisma/schema.prisma` + `api/prisma/migrations/<ts>_generation_request_id/` (TBC) | T4 | edit / new |
+| `api/src/modules/infographics/services/backdrop-photo.ts` | T2 | new |
+| `api/prisma/schema.prisma` + `api/prisma/migrations/20261217000000_generation_request_id/`, `20261217000100_generation_progress/` | T4, T5 | edit / new |
 | `api/tests/infographics/backdrop-generation.spec.ts` | T6 | new |
 
 ## Test Commands
