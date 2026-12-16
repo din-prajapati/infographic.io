@@ -26,9 +26,25 @@ import { ComposedDesign } from '../../ai-generation/types/composed-design.types'
 export interface GenerationStatus {
   id: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
+  /** US-EDIT-062 AC4 — the last progress the run reached; absent on rows created before it was recorded. */
+  step?: number;
+  stepLabel?: string;
   progress?: number;
   currentStep?: string;
   errorMessage?: string;
+}
+
+/** The steps a run reports (0 start … 5 finalising). */
+const PROGRESS_LAST_STEP = 5;
+
+type ProgressPayload = { status?: string; step?: number; stepLabel?: string; progress?: number; errorMessage?: string };
+type ProgressSink = { emitProgress(generationId: string, payload: ProgressPayload): void };
+
+/** US-EDIT-062 AC4 — the stored progress for a step: `progress` as sent, else derived from the step, clamped 0–100. */
+export function storedProgress(payload: ProgressPayload): { step: number; stepLabel: string; progress: number } | null {
+  if (typeof payload?.step !== 'number' || typeof payload.stepLabel !== 'string') return null;
+  const raw = typeof payload.progress === 'number' ? payload.progress : (payload.step / PROGRESS_LAST_STEP) * 100;
+  return { step: payload.step, stepLabel: payload.stepLabel, progress: Math.max(0, Math.min(100, Math.round(raw))) };
 }
 
 export interface ResultVariation {
@@ -174,6 +190,25 @@ export class GenerationsService {
         features: listing.features,
         headline: listing.headline,
         agent: agent ? { name: agent.name, brokerage: agent.agency, phone: agent.phone, email: agent.email } : undefined,
+      },
+    };
+  }
+
+  /**
+   * US-EDIT-062 AC4 — the progress sink for one run: every emit still goes out on the socket, and the last step reached
+   * is also saved on the row so `GET /:id/status` can return it. Writes run one after another (a late write never
+   * overwrites a later step) and never fail the run. Labels are the fixed step texts — no provider or model names.
+   */
+  private progressFor(generationId: string): ProgressSink {
+    let chain: Promise<unknown> = Promise.resolve();
+    return {
+      emitProgress: (id: string, payload: ProgressPayload) => {
+        this.progressGateway.emitProgress(id, payload as any);
+        const progress = storedProgress(payload);
+        if (!progress || id !== generationId) return;
+        chain = chain
+          .then(() => this.prisma.infographic.update({ where: { id }, data: { progress } }))
+          .catch((err: any) => console.warn(`⚠️ [GenerationsService] progress write failed generation=${id} error=${err?.name ?? 'Error'}`));
       },
     };
   }
@@ -455,7 +490,8 @@ export class GenerationsService {
       }
 
       // Emit initial progress
-      this.progressGateway.emitProgress(infographic.id, {
+      const progress = this.progressFor(infographic.id);
+      progress.emitProgress(infographic.id, {
         status: 'processing',
         step: 0,
         stepLabel: 'Starting generation...',
@@ -478,11 +514,11 @@ export class GenerationsService {
               // US-EDIT-062: a backdrop's staged listing photo (never one from the browser).
               photoReference: backdropProperty ? backdropPhotoReference ?? undefined : dto.photoReference,
             },
-            this.progressGateway, // Pass gateway for progress updates
+            progress, // US-EDIT-062 AC4: the socket gateway, with the last step saved for the status endpoint
           );
           
           // Emit completion
-          this.progressGateway.emitProgress(infographic.id, {
+          progress.emitProgress(infographic.id, {
             status: 'completed',
             step: 5,
             stepLabel: 'Generation complete!',
@@ -519,7 +555,7 @@ export class GenerationsService {
           });
 
           // Emit failure
-          this.progressGateway.emitProgress(infographic.id, {
+          progress.emitProgress(infographic.id, {
             status: 'failed',
             errorMessage,
           });
@@ -557,10 +593,13 @@ export class GenerationsService {
       throw new NotFoundException(`Generation ${generationId} not found`);
     }
 
+    // US-EDIT-062 AC4: additive, and only when the run recorded a step (never on older rows).
+    const saved = storedProgress(((infographic as { progress?: unknown }).progress ?? {}) as ProgressPayload);
     return {
       id: infographic.id,
       status: infographic.status as any,
       errorMessage: infographic.errorMessage || undefined,
+      ...(saved ?? {}),
     };
   }
 
@@ -814,7 +853,8 @@ export class GenerationsService {
       throw err;
     }
 
-    this.progressGateway.emitProgress(newGeneration.id, {
+    const progress = this.progressFor(newGeneration.id);
+    progress.emitProgress(newGeneration.id, {
       status: 'processing',
       step: 0,
       stepLabel: 'Starting regeneration...',
@@ -828,10 +868,10 @@ export class GenerationsService {
           propertyData,
           // US-PAY-118: the ledger records this as a regenerate, not a new AI design.
           { style, usageAction: 'regenerate-design', variations: regenModel.variations },
-          this.progressGateway,
+          progress,
         );
 
-        this.progressGateway.emitProgress(newGeneration.id, {
+        progress.emitProgress(newGeneration.id, {
           status: 'completed',
           step: 5,
           stepLabel: 'Regeneration complete!',
@@ -846,7 +886,7 @@ export class GenerationsService {
           },
         });
 
-        this.progressGateway.emitProgress(newGeneration.id, {
+        progress.emitProgress(newGeneration.id, {
           status: 'failed',
           errorMessage: error?.message || 'Regeneration failed',
         });

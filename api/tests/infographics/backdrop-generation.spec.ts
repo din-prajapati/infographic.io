@@ -8,6 +8,7 @@
  *   TC-EDIT-062-03   same user + same requestId twice → same id returned, provider and credit check called once
  *   TC-EDIT-062-04   property of another organization → 404, no row created, no credit check
  *   TC-EDIT-062-05   property with no durable photo → text-free run without a reference, composition 'background'
+ *   TC-EDIT-062-06   status returns step/stepLabel/progress after an emit; absent on an old row
  *   TC-EDIT-062-07   DTO: bad requestId, long mood, backdrop + photoReference → 400
  */
 import 'reflect-metadata';
@@ -30,7 +31,7 @@ const { db } = vi.hoisted(() => ({ db: {
 vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 
 import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
-import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
+import { GenerationsService, storedProgress } from '../../src/modules/infographics/services/generations.service';
 import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
 import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
 import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
@@ -431,5 +432,76 @@ describe('TC-EDIT-062-03 one press, one generation', () => {
     await service.generateFromChat({ prompt: '3BR in Pune', photoReference: PHOTO } as any, 'user-1', 'org-1');
     expect(prisma.infographic.findFirst).not.toHaveBeenCalled();
     expect(prisma.infographic.create.mock.calls[0][0].data).not.toHaveProperty('requestId');
+  });
+});
+
+describe('TC-EDIT-062-06 progress on the status endpoint', () => {
+  it('every emit still reaches the socket, and the last step is saved on the row', async () => {
+    const { service, prisma, gateway, aiOrchestrator } = build({ store: null });
+    aiOrchestrator.generateInfographic.mockImplementation(async (id: string, _pd: unknown, _o: unknown, sink: any) => {
+      sink.emitProgress(id, { status: 'processing', step: 1, stepLabel: 'Analyzing property details...' });
+      sink.emitProgress(id, { status: 'processing', step: 3, stepLabel: 'Generating 3 images...' });
+    });
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush(); await flush();
+    expect(gateway.emitProgress.mock.calls.map(c => c[1].step)).toEqual([0, 1, 3, 5]);
+    const writes = prisma.infographic.update.mock.calls.map(c => c[0]).filter(w => w.data.progress);
+    expect(writes.map(w => w.data.progress)).toEqual([
+      { step: 0, stepLabel: 'Starting generation...', progress: 0 },
+      { step: 1, stepLabel: 'Analyzing property details...', progress: 20 },
+      { step: 3, stepLabel: 'Generating 3 images...', progress: 60 },
+      { step: 5, stepLabel: 'Generation complete!', progress: 100 },
+    ]);
+    expect(writes.every(w => w.where.id === 'inf-1')).toBe(true);
+  });
+
+  it('a failed progress write never fails the run', async () => {
+    const { service, prisma, aiOrchestrator } = build({ store: null });
+    prisma.infographic.update.mockRejectedValue(new Error('db down'));
+    await expect(service.generateFromChat(body(), 'user-1', 'org-1')).resolves.toMatchObject({ id: 'inf-1' });
+    await flush(); await flush();
+    expect(aiOrchestrator.generateInfographic).toHaveBeenCalled();
+  });
+
+  it('status returns the saved step, label and progress', async () => {
+    const { service, prisma } = build();
+    prisma.infographic.findUnique.mockResolvedValue({
+      id: 'inf-1', status: 'processing', errorMessage: null, progress: { step: 3, stepLabel: 'Generating 3 images...', progress: 60 },
+    });
+    expect(await service.getStatus('inf-1')).toEqual({
+      id: 'inf-1', status: 'processing', errorMessage: undefined, step: 3, stepLabel: 'Generating 3 images...', progress: 60,
+    });
+  });
+
+  it('an old row with no saved progress returns exactly what it did before', async () => {
+    const { service, prisma } = build();
+    prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-old', status: 'completed', errorMessage: null, progress: null });
+    const status = await service.getStatus('inf-old');
+    expect(status).toEqual({ id: 'inf-old', status: 'completed', errorMessage: undefined });
+    expect(Object.keys(status)).not.toEqual(expect.arrayContaining(['step']));
+  });
+
+  it('progress is clamped to 0–100; a payload with no step is not saved', () => {
+    expect(storedProgress({ step: 9, stepLabel: 'x' })).toEqual({ step: 9, stepLabel: 'x', progress: 100 });
+    expect(storedProgress({ step: 2, stepLabel: 'x', progress: -5 })).toEqual({ step: 2, stepLabel: 'x', progress: 0 });
+    expect(storedProgress({ status: 'failed', errorMessage: 'x' })).toBeNull();
+  });
+
+  it('the labels a real backdrop run saves name no provider or model (ADR-006 rule 9)', async () => {
+    const data = await storedPropertyData(body());
+    const labels: string[] = [];
+    const sink = { emitProgress: (_id: string, p: any) => { if (p.stepLabel) labels.push(p.stepLabel); } };
+    process.env.IDEOGRAM_API_KEY = 'test-key-062';
+    db.infographic.findUnique.mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' });
+    const ideogram = new IdeogramService() as any;
+    ideogram.composeWithSourceImage = vi.fn().mockResolvedValue('https://cdn.ideogram.ai/x/remix.jpg');
+    const orch = new AiOrchestrator(new OpenAiService(), ideogram, {
+      infographic: { findUnique: vi.fn().mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' }), update: vi.fn().mockResolvedValue({}) },
+      organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
+      usageRecord: { create: vi.fn().mockResolvedValue({}) },
+    } as any, new LayerExtractionService());
+    await orch.generateInfographic('inf-1', data, { variations: 3, photoReference: PHOTO }, sink);
+    expect(labels.length).toBeGreaterThan(2);
+    for (const label of labels) expect(label).not.toMatch(/ideogram|openai|gpt|gemini|nano|banana|flux|sdxl|model/i);
   });
 });
