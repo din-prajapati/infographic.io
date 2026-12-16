@@ -11,7 +11,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
 import { ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS, type AssistantActionId, type AssistantMention } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
-import { GENERATE_BACKGROUND_ENABLED } from './assistantFeatures';
 import { creditsLeftLabel, invalidateCredits, notifyOutOfCredits, useCredits, usePaidGate } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRequestInfo, type AssistantRunConfigCustom } from './assistantAdapter';
 import { elementSummary, getAssistantContext } from './assistantContext';
@@ -1079,7 +1078,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
             <span className="v3-assistant-cost">{AI_DESIGN_COST_LABEL}</span>
           </button>}
           {card({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, 'Layouts built from your listing facts', LayoutGrid)}
-          {GENERATE_BACKGROUND_ENABLED && card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
+          {card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
         </> : <>
           <div className="v3-assistant-card v3-assistant-card-group">
             <span className="v3-assistant-card-icon" aria-hidden="true"><Layers /></span>
@@ -1099,7 +1098,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
             <span className="v3-assistant-card-icon" aria-hidden="true"><Type /></span>
             <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Rewrite the headline</span><span className="v3-assistant-card-desc">Shorter, more premium, Hindi or Gujarati</span></span>
           </button>}
-          {GENERATE_BACKGROUND_ENABLED && card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
+          {card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
         </>}
       </div>
       <p className="v3-assistant-hint"><kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>@</kbd> context · <kbd>/</kbd> skills</p>
