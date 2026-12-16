@@ -520,6 +520,8 @@ export class GenerationsService {
               // alone — a fact about the request, not a user preference.
               // US-EDIT-062: a backdrop's staged listing photo (never one from the browser).
               photoReference: backdropProperty ? backdropPhotoReference ?? undefined : dto.photoReference,
+              // US-EDIT-063 AC1/AC2: the ledger row and the on-success charge are `background-image` for a backdrop.
+              ...(backdropProperty ? { usageAction: 'background-image' as const } : {}),
             },
             progress, // US-EDIT-062 AC4: the socket gateway, with the last step saved for the status endpoint
           );

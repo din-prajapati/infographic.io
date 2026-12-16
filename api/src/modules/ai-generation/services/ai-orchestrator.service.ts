@@ -49,8 +49,13 @@ export function isBackdropRun(propertyData: any): boolean {
   return propertyData?.imageKind === 'backdrop' && !!propertyData?.backdrop;
 }
 
-/** US-PAY-118: which paid action a generation is, for the usage ledger. */
-export type GenerationUsageAction = 'ai-design' | 'regenerate-design';
+/** US-PAY-118: which paid action a generation is, for the usage ledger. US-EDIT-063: a backdrop is `background-image`. */
+export type GenerationUsageAction = 'ai-design' | 'regenerate-design' | 'background-image';
+
+/** US-PAY-128 / US-EDIT-063 — the price of a generation: AI design and regenerate by tier, a backdrop at its own price. */
+export function generationCredits(action: GenerationUsageAction, tier?: string | null): number {
+  return action === 'background-image' ? CREDIT_COSTS['background-image'] : creditsFor(action, tier);
+}
 
 /**
  * Return a stable cache key for a (generation, variation) pair.
@@ -673,7 +678,8 @@ export class AiOrchestrator {
       if (!owner?.userId) return;
       const tier = propertyData?.qualityTier;
       // US-PAY-128: AI design and regenerate are priced by tier (Standard 10 · HD 20 · Ultra 40).
-      const credits = creditsFor(action, tier);
+      // US-EDIT-063 AC1: a backdrop is priced `background-image` (Standard only).
+      const credits = generationCredits(action, tier);
       await this.ledger.record({
         userId: owner.userId,
         organizationId: owner.organizationId ?? null,

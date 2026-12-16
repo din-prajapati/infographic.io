@@ -2,6 +2,8 @@
  * US-EDIT-063 — backdrop pricing and charge: `background-image` credits, charged on success only, once per request.
  *
  *   TC-EDIT-063-01   backdrop run → assertCanSpend(background-image), ledger background-image, charge background-image
+ *   TC-EDIT-063-02   failed backdrop run → ledger row with failed outcome, no charge, reservation released
+ *   TC-EDIT-063-03   same requestId twice → one ledger row, one charge
  *   TC-EDIT-063-04   non-backdrop request still priced ai-design by tier (regression)
  *   TC-EDIT-063-05   too few credits → 402 out_of_credits, no provider call, no row
  *   TC-EDIT-063-06   quality hd/ultra with backdrop → 400
@@ -25,6 +27,10 @@ import { CREDIT_COSTS, creditsFor } from '@shared/credits';
 import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
 import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
 import { OutOfCreditsError } from '../../src/modules/usage/credits.service';
+import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
+import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
+import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
+import { LayerExtractionService } from '../../src/modules/ai-generation/services/layer-extraction.service';
 
 const PRICE = CREDIT_COSTS['background-image'];
 const REQUEST_ID = '9b2f6c1e-4d3a-4f2b-8e1c-7a6b5c4d3e2f';
@@ -41,7 +47,30 @@ const body = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 }) as unknown as GenerateFromChatDto;
 
-function build() {
+/** A real orchestrator with the providers mocked and the ledger and charge spied (ids and amounts only). */
+function realOrchestrator(opts: { fail?: boolean } = {}) {
+  process.env.IDEOGRAM_API_KEY = 'test-key-063';
+  delete process.env.DEMO_MODE;
+  const prisma = {
+    infographic: { findUnique: vi.fn().mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' }), update: vi.fn().mockResolvedValue({}) },
+    organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
+    usageRecord: { create: vi.fn().mockResolvedValue({}) },
+  };
+  const ideogram = new IdeogramService() as any;
+  ideogram.generateImage = opts.fail
+    ? vi.fn().mockRejectedValue(new Error('provider down'))
+    : vi.fn().mockResolvedValue('https://cdn.example/x/output.jpg');
+  ideogram.composeWithSourceImage = ideogram.generateImage;
+  const orch = new AiOrchestrator(new OpenAiService(), ideogram, prisma as any, new LayerExtractionService()) as any;
+  const record = vi.fn().mockResolvedValue(true);
+  const charge = vi.fn().mockResolvedValue(true);
+  orch.ledger.record = record;
+  orch.credits.charge = charge;
+  orch.uploadAndFallback = vi.fn(async (url: string) => ({ url, uploadedKey: null }));
+  return { orch, record, charge, ideogram };
+}
+
+function build(orchestrator?: unknown) {
   const prisma = {
     infographic: {
       create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn().mockResolvedValue({}),
@@ -56,7 +85,7 @@ function build() {
     extractPropertyData: vi.fn().mockResolvedValue({ extractedData: { address: '12 Sea Road', price: '₹4.2 Cr', beds: 3 } }),
     getExtraction: vi.fn(),
   };
-  const aiOrchestrator = { generateInfographic: vi.fn().mockResolvedValue(undefined) };
+  const aiOrchestrator = (orchestrator ?? { generateInfographic: vi.fn().mockResolvedValue(undefined) }) as any;
   const usageLimitService = { resolveOrganizationIdForUser: vi.fn().mockResolvedValue('org-1') };
   const release = vi.fn();
   const tierRelease = vi.fn();
@@ -133,3 +162,55 @@ describe('TC-EDIT-063-06 backdrops are Standard only', () => {
   });
 });
 
+
+describe('TC-EDIT-063-01 the ledger row and the charge', () => {
+  it('a completed backdrop writes background-image to the ledger and charges the backdrop price once, keyed by the run', async () => {
+    const { orch, record, charge } = realOrchestrator();
+    const { service } = build(orch);
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    await vi.waitFor(() => expect(charge).toHaveBeenCalled());
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls[0][0]).toMatchObject({
+      source: 'generation', actionId: 'background-image', credits: PRICE, outcome: 'ok', tier: 'standard', idempotencyKey: 'inf-1',
+    });
+    expect(charge).toHaveBeenCalledTimes(1);
+    expect(charge.mock.calls[0][0]).toMatchObject({ organizationId: 'org-1', credits: PRICE, actionId: 'background-image', idempotencyKey: 'inf-1' });
+  });
+
+  it('an AI design run is still ai-design by tier in the ledger (regression)', async () => {
+    const { orch, record, charge } = realOrchestrator();
+    await orch.generateInfographic('inf-1', { address: 'x', price: '1', aiModel: 'ideogram-turbo', qualityTier: 'standard', headline: 'H', agent: {} }, { variations: 1 });
+    expect(record.mock.calls[0][0]).toMatchObject({ actionId: 'ai-design', credits: creditsFor('ai-design', 'standard') });
+    expect(charge.mock.calls[0][0]).toMatchObject({ actionId: 'ai-design', credits: creditsFor('ai-design', 'standard') });
+  });
+});
+
+describe('TC-EDIT-063-02 a failed backdrop costs nothing', () => {
+  it('failed outcome in the ledger, no charge, the reservation released', async () => {
+    const { orch, record, charge } = realOrchestrator({ fail: true });
+    const { service, release, tierRelease, prisma } = build(orch);
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    await vi.waitFor(() => expect(prisma.infographic.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'failed' }) })));
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls[0][0]).toMatchObject({ actionId: 'background-image', outcome: 'failed', providerCalled: false, credits: PRICE });
+    expect(charge).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalled();
+    expect(tierRelease).toHaveBeenCalled();
+  });
+});
+
+describe('TC-EDIT-063-03 once per request', () => {
+  it('two requests with the same requestId → one ledger row, one charge', async () => {
+    const { orch, record, charge } = realOrchestrator();
+    const { service, prisma, credits } = build(orch);
+    prisma.infographic.findFirst.mockResolvedValueOnce(null).mockResolvedValue({ id: 'inf-1', status: 'processing' });
+    const first = await service.generateFromChat(body(), 'user-1', 'org-1');
+    const second = await service.generateFromChat(body(), 'user-1', 'org-1');
+    await vi.waitFor(() => expect(charge).toHaveBeenCalled());
+    await flush();
+    expect(second.id).toBe(first.id);
+    expect(credits.assertCanSpend).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(charge).toHaveBeenCalledTimes(1);
+  });
+});
