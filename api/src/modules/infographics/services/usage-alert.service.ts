@@ -34,6 +34,7 @@ export class UsageAlertService {
       const usageCount = await prisma.usageRecord.count({
         where: {
           organizationId,
+          creditsUsed: { gt: 0 },
           createdAt: {
             gte: new Date(currentYear, currentMonth, 1),
             lt: new Date(currentYear, currentMonth + 1, 1),
@@ -90,6 +91,7 @@ export class UsageAlertService {
       const usageCount = await prisma.usageRecord.count({
         where: {
           organizationId,
+          creditsUsed: { gt: 0 },
           createdAt: {
             gte: new Date(currentYear, currentMonth, 1),
             lt: new Date(currentYear, currentMonth + 1, 1),
