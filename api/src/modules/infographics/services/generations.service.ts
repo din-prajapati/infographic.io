@@ -290,7 +290,9 @@ export class GenerationsService {
       // US-EDIT-062 AC1: the listing photo, staged server-side as an uploaded-photo reference; null → text-free run
       // without a reference (AC2). Staged after the credit check so a refused request reads no photo.
       const backdropPhotoReference = backdropProperty
-        ? await stageListingPhoto(backdropProperty.photoSrc, this.storage, { propertyId: backdropProperty.propertyId })
+        ? await stageListingPhoto(backdropProperty.photoSrc, this.storage, {
+          propertyId: backdropProperty.propertyId, organizationId: resolvedOrgId, userId,
+        })
         : null;
       
       // If extractionId provided, fetch from database

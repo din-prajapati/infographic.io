@@ -42,6 +42,11 @@ export function firstListingPhoto(row: { record?: unknown; photoRefs?: string[] 
   return null;
 }
 
+/** The folder media.controller.ts uploads an owner's media to. */
+export function mediaOwnerFolder(owner: string): string {
+  return owner.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
 /** Where listing photos are uploaded (media.controller.ts). Nothing outside it is staged. */
 const LISTING_MEDIA_PREFIX = 'design-media/';
 
@@ -49,7 +54,7 @@ const LISTING_MEDIA_PREFIX = 'design-media/';
  * The object key of a listing upload served from this app's bucket (`R2_PUBLIC_URL`), or null for any other host or
  * any key outside the listing-media prefix. Dot segments are resolved by the URL parser before this check.
  */
-export function ownStorageKey(src: string, publicBase = process.env.R2_PUBLIC_URL ?? ''): string | null {
+export function ownStorageKey(src: string, publicBase = process.env.R2_PUBLIC_URL ?? '', owners?: readonly string[]): string | null {
   const base = publicBase.replace(/\/+$/, '');
   if (!/^https:\/\//i.test(base)) return null;
   let url: URL;
@@ -62,6 +67,8 @@ export function ownStorageKey(src: string, publicBase = process.env.R2_PUBLIC_UR
   try { key = decodeURIComponent(url.pathname.slice(basePath.length + 1)); } catch { return null; }
   if (!key.startsWith(LISTING_MEDIA_PREFIX)) return null;
   if (key.split('/').some(part => part === '' || part === '.' || part === '..') || key.includes('\\')) return null;
+  // Only the caller's own uploads (media.controller.ts names the folder after the organization, or `user-<id>`).
+  if (owners && !owners.some(owner => owner && key.startsWith(`${LISTING_MEDIA_PREFIX}${mediaOwnerFolder(owner)}/`))) return null;
   return key;
 }
 
@@ -72,10 +79,10 @@ export function ownStorageKey(src: string, publicBase = process.env.R2_PUBLIC_UR
 export async function stageListingPhoto(
   src: string | null,
   store: BackdropPhotoStore | null | undefined,
-  ids: { propertyId: string },
+  ids: { propertyId: string; organizationId: string; userId: string },
 ): Promise<string | null> {
   if (!src || !store) return null;
-  const key = ownStorageKey(src);
+  const key = ownStorageKey(src, undefined, [ids.organizationId, `user-${ids.userId}`]);
   if (!key) {
     console.log(`🖼️ [BackdropPhoto] property=${ids.propertyId} photo=external staged=false`);
     return null;

@@ -165,6 +165,8 @@ describe('TC-EDIT-062-07 request contract', () => {
   });
 });
 
+const IDS = { propertyId: 'prop-1', organizationId: 'org-1', userId: 'user-1' };
+
 describe('listing photo selection and staging', () => {
   it('takes the first durable (https) listing photo, skipping legacy inline data', () => {
     expect(firstListingPhoto(LISTING_ROW)).toBe(LISTING_ROW.record.photos[1].src);
@@ -196,7 +198,7 @@ describe('listing photo selection and staging', () => {
 
   it('stages an own-bucket photo as a UUID .jpg in the upload directory, with a durable copy', async () => {
     const store = { download: vi.fn(async () => testImage()), upload: vi.fn().mockResolvedValue('ok') };
-    const photoId = await stageListingPhoto(`${R2}/design-media/org-1/x.webp`, store, { propertyId: 'prop-1' });
+    const photoId = await stageListingPhoto(`${R2}/design-media/org-1/x.webp`, store, IDS);
     expect(photoId).toMatch(UUID_JPG);
     expect(store.download).toHaveBeenCalledWith('design-media/org-1/x.webp');
     const staged = fs.readFileSync(path.join(PHOTO_UPLOADS_DIR, photoId!));
@@ -205,18 +207,33 @@ describe('listing photo selection and staging', () => {
     fs.unlinkSync(path.join(PHOTO_UPLOADS_DIR, photoId!));
   });
 
+  it.each([
+    [`${R2}/design-media/org-1/a.jpg`, true],
+    [`${R2}/design-media/user-user-1/a.jpg`, true],
+    [`${R2}/design-media/org-2/a.jpg`, false],
+    [`${R2}/design-media/org-10/a.jpg`, false],
+  ])('stages only the caller\'s own uploads: %s → %s', (src, own) => {
+    expect(ownStorageKey(src, R2, ['org-1', 'user-user-1']) !== null).toBe(own);
+  });
+
+  it('never stages another organization\'s upload', async () => {
+    const store = { download: vi.fn(), upload: vi.fn() };
+    expect(await stageListingPhoto(`${R2}/design-media/org-2/a.jpg`, store, IDS)).toBeNull();
+    expect(store.download).not.toHaveBeenCalled();
+  });
+
   it('never fetches a photo from another host', async () => {
     const store = { download: vi.fn(), upload: vi.fn() };
-    expect(await stageListingPhoto('https://evil.example/a.jpg', store, { propertyId: 'prop-1' })).toBeNull();
+    expect(await stageListingPhoto('https://evil.example/a.jpg', store, IDS)).toBeNull();
     expect(store.download).not.toHaveBeenCalled();
   });
 
   it('a photo that cannot be read → null, never throws', async () => {
     const store = { download: vi.fn().mockRejectedValue(new Error('NoSuchKey')), upload: vi.fn() };
-    expect(await stageListingPhoto(`${R2}/design-media/a.jpg`, store, { propertyId: 'prop-1' })).toBeNull();
+    expect(await stageListingPhoto(`${R2}/design-media/org-1/a.jpg`, store, IDS)).toBeNull();
     expect(store.download).toHaveBeenCalled();
     const notAnImage = { download: vi.fn().mockResolvedValue(Buffer.from('not an image')), upload: vi.fn() };
-    expect(await stageListingPhoto(`${R2}/design-media/a.jpg`, notAnImage, { propertyId: 'prop-1' })).toBeNull();
+    expect(await stageListingPhoto(`${R2}/design-media/org-1/a.jpg`, notAnImage, IDS)).toBeNull();
   });
 });
 
