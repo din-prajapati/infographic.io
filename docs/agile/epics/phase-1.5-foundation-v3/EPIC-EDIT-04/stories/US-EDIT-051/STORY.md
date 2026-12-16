@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-051
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, generation, credits]
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # Story Card — US-EDIT-051 — Generate a background: three text-free backdrops, text untouched
 
-> **Status:** 🔲 Not Started — re-scoped into [M-EDIT-13](../../milestones/M-EDIT-13-generate-background.md) on 2026-12-14 (was moved out of M-EDIT-08 by D8 on 2026-12-02 → BL-66)
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16. Open: backdrop labelling (asked the planning session) and TC-07 (paid run, owner approval). Re-scoped into M-EDIT-13 on 2026-12-14.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** M
@@ -43,24 +43,24 @@ The client work and Codex round-1 fixes live on `feat/edit/us-edit-051-generate-
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** The **Generate a background** pill (shows "5 credits") or a routed message such as
+- [x] **AC1 [happy-path]:** The **Generate a background** pill (shows "5 credits") or a routed message such as
   "a Diwali backdrop" runs `generate-background`. The server action turns the user's words into a short `mood`
   (≤200 chars, no listing facts) and returns it; the client starts `POST /infographics/generations` with
   `backdrop: { propertyId, mood, requestId }` and follows `GET /:id/status` (showing `stepLabel` as each step arrives)
   and `GET /:id/variations`. `GENERATE_BACKGROUND_ENABLED` is removed and the pill shows on the panel home.
-- [ ] **AC2 [happy-path]:** Up to three backdrops preview through `ResultCard`, each with a name (e.g. "Warm dusk",
+- [x] **AC2 [happy-path]:** Up to three backdrops preview through `ResultCard`, each with a name (e.g. "Warm dusk",
   "Diya glow"). Each candidate changes only the background layer; the card lists "Changed: Backdrop" and
   "Not touched: photo, wording, facts". Keep goes through `v3AssistantApply` as one undo step.
-- [ ] **AC3 [contract]:** Every text element (linked and free) is byte-identical before and after Keep (TC-03). Contrast
+- [x] **AC3 [contract]:** Every text element (linked and free) is byte-identical before and after Keep (TC-03). Contrast
   is kept by the existing text colours or by a scrim layer the candidate adds directly below the lowest text element.
-- [ ] **AC4 [cost]:** Before anything starts, the paid confirm (US-EDIT-058) shows **5 credits** from
+- [x] **AC4 [cost]:** Before anything starts, the paid confirm (US-EDIT-058) shows **5 credits** from
   `CREDIT_COSTS['background-image']`. One press = one `requestId`; a network retry of that press reuses it, and
   remounting the panel never starts a new run. After the backdrops arrive the card shows
   "5 credits used · N left", with `creditsCharged` from the variations response and N from the usage quota endpoint.
-- [ ] **AC5 [error-path]:** 402 `out_of_credits` → "Not enough credits · See plans", with no preview and no fabricated
+- [x] **AC5 [error-path]:** 402 `out_of_credits` → "Not enough credits · See plans", with no preview and no fabricated
   result. A failed run → "The backdrops didn't finish. Your design is unchanged. No credits were used." (true by
   US-EDIT-063 AC2).
-- [ ] **AC6 [edge-case]:** A design with no saved Property (no `propertyId`) → the card asks the user to save the listing
+- [x] **AC6 [edge-case]:** A design with no saved Property (no `propertyId`) → the card asks the user to save the listing
   first and starts nothing. A Property with no usable photo still runs text-free (US-EDIT-062 AC2); the card says the
   backdrop was made without a photo. No URL or `data:` image is ever sent from the browser.
 
@@ -78,7 +78,7 @@ The client work and Codex round-1 fixes live on `feat/edit/us-edit-051-generate-
 
 ## Engineering / PR
 
-- **Branch:** `feat/edit/us-edit-051-generate-background-v2` (off `feat/edit/m-13-generate-background`; the old branch is reference only) · **PR:** #_____
+- **Branch:** `feat/edit/m-13-generate-background` (milestone branch; the old branch is reference only) · **PR:** #_____
 - **Primary files touched:** see [TASKS.md](./TASKS.md)
 
 ---
@@ -111,20 +111,20 @@ report ≤10 lines. If the server contract differs from the above, STOP and ask.
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-051-01 | Unit | P0 | Action returns a `mood` with no listing price/contact strings; never a photo URL | 🔲 | |
-| TC-EDIT-051-02 | Unit | P0 | Resolver sends `backdrop {propertyId, mood, requestId}`; no `photoReference`, URL or `data:` | 🔲 | |
-| TC-EDIT-051-03 | Unit | P0 | Candidate vs committed: all text elements deep-equal; only the background layer (and optional scrim) differs | 🔲 | |
-| TC-EDIT-051-04 | E2E | P0 | Pill → confirm 5 credits → 3 backdrops (mocked) → Keep → Undo | 🔲 | |
-| TC-EDIT-051-05 | E2E | P1 | 402 → "See plans", no preview | 🔲 | |
-| TC-EDIT-051-06 | Unit | P1 | Retry of the same press reuses `requestId`; remount starts nothing | 🔲 | |
+| TC-EDIT-051-01 | Unit | P0 | Action returns a `mood` with no listing price/contact strings; never a photo URL | ✅ | |
+| TC-EDIT-051-02 | Unit | P0 | Resolver sends `backdrop {propertyId, mood, requestId}`; no `photoReference`, URL or `data:` | ✅ | |
+| TC-EDIT-051-03 | Unit | P0 | Candidate vs committed: all text elements deep-equal; only the background layer (and optional scrim) differs | ✅ | |
+| TC-EDIT-051-04 | E2E | P0 | Pill → confirm 5 credits → 3 backdrops (mocked) → Keep → Undo | ✅ | |
+| TC-EDIT-051-05 | E2E | P1 | 402 → "See plans", no preview | ✅ | |
+| TC-EDIT-051-06 | Unit | P1 | Retry of the same press reuses `requestId`; remount starts nothing | ✅ | |
 | TC-EDIT-051-07 | Manual | P1 | One real paid backdrop run on local dev; balance drops by 5 (owner approves the spend) | 🔲 | |
-| TC-EDIT-051-08 | Unit | P1 | No saved Property → "save the listing first", no request | 🔲 | |
+| TC-EDIT-051-08 | Unit | P1 | No saved Property → "save the listing first", no request | ✅ | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs ✅ · Gate 1 + Assistant e2e · TC-07 done with owner approval
+- [ ] All ACs ✅ · Gate 1 + Assistant e2e ✅ · TC-07 done with owner approval *(pending)*
 - [ ] Reviewed by Codex; squash-merged into `feat/edit/m-13-generate-background`
 
 ---

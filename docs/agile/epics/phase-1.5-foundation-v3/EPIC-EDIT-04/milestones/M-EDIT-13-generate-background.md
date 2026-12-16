@@ -49,7 +49,7 @@ US-EDIT-062 fixes 1–3 and 5, US-EDIT-063 fixes 4, and US-EDIT-051 brings back 
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
 | 1 | [US-EDIT-062](../stories/US-EDIT-062/STORY.md) | Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status | M | — | 🟡 | — |
 | 2 | [US-EDIT-063](../stories/US-EDIT-063/STORY.md) | Backdrop pricing and charge: 5 credits, charged on success, once per request | S | 062 | 🟡 | — |
-| 3 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background in the Assistant: three text-free backdrops, text untouched (re-scoped) | M | 062, 063 | 🔲 | — |
+| 3 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background in the Assistant: three text-free backdrops, text untouched (re-scoped) | M | 062, 063 | 🟡 | — |
 
 Lanes: one lane. 062 and 063 both change `generations.service.ts`; 051 needs both contracts.
 
