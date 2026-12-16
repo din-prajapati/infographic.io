@@ -30,7 +30,7 @@ updated: 2026-12-16
 **Effort:** S
 ### T4 — Verify
 - [x] TC-EDIT-051-01…06, 08 (unit + mocked e2e).
-- [ ] TC-EDIT-051-07 — one real paid run, after the owner approves the spend.
+- [x] TC-EDIT-051-07 — run 2026-12-16 (owner approved): charging correct; text appeared in 1 of 3 images (open finding).
 **Effort:** S
 
 ## Build notes (2026-12-16)
@@ -54,7 +54,16 @@ updated: 2026-12-16
   `e2e/editor/v3-assistant-cost.spec.ts` (contract change: TC-008-01/02 asserted the hidden pill).
 - **Open:** labels. The story is silent; per ADR-007 a backdrop remixed from the listing photo looks like tier 2
   ("Digitally enhanced"), a decorative one tier 3. Asked the planning session (2026-12-16); no label is set until it answers.
-- **Open:** TC-EDIT-051-07, one real paid backdrop run, needs the owner's approval.
+- **TC-EDIT-051-07 (2026-12-16, owner approved one run):** NestJS API on a throwaway local Postgres, real Ideogram call
+  (key as a network secret), no R2 locally, so the no-photo (decorative) path ran and images stayed on provider URLs.
+  Charging is correct: balance 250 → 245; one `UsageLedger` row (`background-image`, 5, ok, Standard); one `charge`
+  entry keyed by the run; status showed step/label/progress; variations carried `creditsCharged: 5`; a repeat with the
+  same `requestId` returned the same id and charged nothing; the API log holds no mood or listing words.
+  **Finding:** 1 of 3 backdrops rendered the words "Diwali REAL ESTATE". The no-photo backdrop goes to the V3 endpoint
+  with `style_type: 'DESIGN'` (set in `ideogram.service.ts`, outside this milestone's map) and the prompt says "for a real
+  estate marketing design"; both invite typography. Proposed fix (not made, needs a decision and a second paid run):
+  drop "real estate marketing design" from `buildBackdropImagePrompt`, and send backdrops with a non-DESIGN style type
+  and/or a negative prompt for text. The photo-remix path was not exercised (needs R2).
 
 ## File → Task Map
 
