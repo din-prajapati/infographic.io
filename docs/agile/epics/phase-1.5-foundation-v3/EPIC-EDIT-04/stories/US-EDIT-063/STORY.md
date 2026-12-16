@@ -2,12 +2,12 @@
 title: Story Card — US-EDIT-063
 type: story
 tags: [orion, story, phase-1.5, ai-assistant, credits, charging]
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # Story Card — US-EDIT-063 — Backdrop pricing and charge: 5 credits, charged on success, once per request
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16 (Codex review pending)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** S
@@ -28,19 +28,19 @@ updated: 2026-12-14
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [price]:** A generation started with `backdrop` (US-EDIT-062) is priced `CREDIT_COSTS['background-image']`
+- [x] **AC1 [price]:** A generation started with `backdrop` (US-EDIT-062) is priced `CREDIT_COSTS['background-image']`
   (5): `assertCanSpend` reserves 5, the usage ledger row records `actionId: 'background-image'` and `credits: 5`, and
   the charge is 5. A request without `backdrop` is still priced `ai-design` by tier (unchanged). No credit number is
   written outside `shared/credits.ts`.
-- [ ] **AC2 [charge on success only]:** A backdrop run that completes is charged once, keyed by the run's
+- [x] **AC2 [charge on success only]:** A backdrop run that completes is charged once, keyed by the run's
   idempotency key. A run that fails or times out writes a ledger row with its failed outcome and charges nothing; the
   reservation is released. (ADR-006 rule 7.)
-- [ ] **AC3 [once per request]:** Two requests with the same `backdrop.requestId` produce exactly one ledger row and
+- [x] **AC3 [once per request]:** Two requests with the same `backdrop.requestId` produce exactly one ledger row and
   one charge (TC-03 asserts both counts).
-- [ ] **AC4 [refused before spend]:** An organization with fewer than 5 credits left gets 402 `out_of_credits` before
+- [x] **AC4 [refused before spend]:** An organization with fewer than 5 credits left gets 402 `out_of_credits` before
   any provider call and before any generation row is created. HD or Ultra `quality` on a backdrop request → 400
   (backdrops are Standard only in this milestone).
-- [ ] **AC5 [receipt data]:** `GET /infographics/generations/:id/variations` for a completed backdrop run returns
+- [x] **AC5 [receipt data]:** `GET /infographics/generations/:id/variations` for a completed backdrop run returns
   `creditsCharged: 5`; `GET /infographics/generations/usage/quota` reflects the new balance on the next read. No
   provider or model name appears in either response (ADR-006 rule 9).
 
@@ -58,7 +58,7 @@ updated: 2026-12-14
 
 ## Engineering / PR
 
-- **Branch:** `feat/edit/us-edit-063-backdrop-charge` (off `feat/edit/m-13-generate-background`) · **PR:** #_____
+- **Branch:** `feat/edit/m-13-generate-background` (milestone branch; no per-story branch) · **PR:** #_____
 - **Primary files touched:** see [TASKS.md](./TASKS.md)
   - `api/src/modules/infographics/services/generations.service.ts`
   - `api/src/modules/ai-generation/services/ai-orchestrator.service.ts`
@@ -90,19 +90,19 @@ Rules: tests first; touch only mapped files; never hard-code 5 — read CREDIT_C
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-063-01 | Unit | P0 | Backdrop run → `assertCanSpend(5)`, ledger `background-image`/5, charge 5 | 🔲 | |
-| TC-EDIT-063-02 | Unit | P0 | Failed backdrop run → ledger row with failed outcome, no charge, reservation released | 🔲 | |
-| TC-EDIT-063-03 | Unit | P0 | Same `requestId` twice → one ledger row, one charge | 🔲 | |
-| TC-EDIT-063-04 | Unit | P0 | Non-backdrop request still priced `ai-design` by tier (regression) | 🔲 | |
-| TC-EDIT-063-05 | Unit | P1 | 4 credits left → 402 `out_of_credits`, no provider call, no row | 🔲 | |
-| TC-EDIT-063-06 | Unit | P1 | `quality: 'hd'` with `backdrop` → 400 | 🔲 | |
-| TC-EDIT-063-07 | Unit | P1 | Variations for a completed backdrop run carry `creditsCharged: 5`, no provider/model fields | 🔲 | |
+| TC-EDIT-063-01 | Unit | P0 | Backdrop run → `assertCanSpend(5)`, ledger `background-image`/5, charge 5 | ✅ | |
+| TC-EDIT-063-02 | Unit | P0 | Failed backdrop run → ledger row with failed outcome, no charge, reservation released | ✅ | |
+| TC-EDIT-063-03 | Unit | P0 | Same `requestId` twice → one ledger row, one charge | ✅ | |
+| TC-EDIT-063-04 | Unit | P0 | Non-backdrop request still priced `ai-design` by tier (regression) | ✅ | |
+| TC-EDIT-063-05 | Unit | P1 | 4 credits left → 402 `out_of_credits`, no provider call, no row | ✅ | |
+| TC-EDIT-063-06 | Unit | P1 | `quality: 'hd'` with `backdrop` → 400 | ✅ | |
+| TC-EDIT-063-07 | Unit | P1 | Variations for a completed backdrop run carry `creditsCharged: 5`, no provider/model fields | ✅ | |
 
 ---
 
 ## Definition of Done
 
-- [ ] All ACs ✅ · Gate 1 (`npm run check`, `npm run test:unit`) · payments unit tests (`npm run test:payments:unit`) green
+- [x] All ACs ✅ · Gate 1 (`npm run check`, `npm run test:unit`) · payments unit tests (`npm run test:payments:unit`) green
 - [ ] Reviewed by Codex; squash-merged into `feat/edit/m-13-generate-background`
 
 ---
