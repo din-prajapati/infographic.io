@@ -30,3 +30,23 @@ Independent review: APPROVE for the scoped repair, subject to the full gate and 
 Package is ready now for M-EDIT-15: branch `hotfix/edit/generated-image-processing` → `feat/edit/m-15-ai-design-without-photo`. Suggested title: `[US-EDIT-073] Bound generated-image processing and preserve provider spend`. Proposed body: “After Ideogram returned three images, image rehosting could hang indefinitely and defer all spend recording. Bound rehosting to 20 seconds with cancellation/provider-URL fallback, record provider spend before rehosting, and charge once only on successful delivery. Partial provider successes retain their costs; zero-use receipts do not consume quota. Validation: type checks, 3,304 unit passes (one existing skip), 85 scoped regressions, real HTTP abort smoke, API health and code review.”
 
 No PR was opened or merged (the earlier no-PR instruction remains). Parent review/merge is the remaining integration step; neither this hotfix nor its mock tests establish that the full paid label/export flow passed. Production deployment is outside this repair. No new paid run was performed; only the two earlier separately authorized attempts exist.
+
+## Integration into M-EDIT-15 (Claude, 2026-12-16)
+
+Followed [M15-CLAUDE-HANDOFF.md](M15-CLAUDE-HANDOFF.md).
+
+- **Integration branch:** `hotfix/edit/m-15-generation-resilience`, cut from `feat/edit/m-15-ai-design-without-photo` at `ec15cbd6` (includes the M-EDIT-15 security review, preserved).
+- **Cherry-picked:** `206dc649` → `dbe8ed64` (runtime + tests), `9b3b0571` → `ba04bee2` (story + evidence), `363c949c` → handoff doc. No conflicts. Neither commit was already on the parent. The source branch is untouched. The EDIT story counter stays at 74.
+- **Review against the parent (not main):** no blocker.
+  - The storage deadline covers fetch, body and upload, aborts on timeout and keeps the provider URL; late uploads are logged as orphans.
+  - Spend is upserted before rehosting with `creditsUsed: 0`; finalization only promotes it to 1 (cost not re-added).
+  - `allSettled` keeps partial spend.
+  - The counters now read 0 as 0 (`?? 1`); no other code path creates a `creditsUsed: 0` row.
+  - Logs carry ids and error names only.
+  - No schema, dependency or frontend change.
+- **Gates, run once on the final tree, sequentially:**
+  - `npm run check` passed.
+  - `npm run test:unit` passed: backend 1,717/1,717 (115 files), client 1,587 + 1 existing skip (121 files).
+  - Targeted diagnostics: 122 passed across 8 files (the 7 listed in the handoff plus `illustrative-property-generation.spec.ts`).
+- **Health, no generation:** local NestJS + Express against a throwaway migrated Postgres, with placeholder provider/OAuth keys. `GET /api/health`, `/api/v1/health` (5000) and `/api/v1/health` (3001) all returned 200 with `db: connected`. Servers stopped.
+- **Not done:** no paid generation, no PR, no merge, no deployment. US-EDIT-073 stays In Review. TC-EDIT-068-09 remains failed/incomplete and needs a separately authorized end-to-end run. The provider-call timeout is a documented follow-up.
