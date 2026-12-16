@@ -30,7 +30,7 @@ updated: 2026-12-16
 **Effort:** S
 ### T4 — Verify
 - [x] TC-EDIT-051-01…06, 08 (unit + mocked e2e).
-- [x] TC-EDIT-051-07 — run 2026-12-16 (owner approved): charging correct; text appeared in 1 of 3 images (open finding).
+- [x] TC-EDIT-051-07 — two owner-approved runs 2026-12-16: charging correct both times; text in run 1 fixed (`5706ebd`), run 2 text-free.
 **Effort:** S
 
 ## Build notes (2026-12-16)
@@ -64,6 +64,12 @@ updated: 2026-12-16
   estate marketing design"; both invite typography. Proposed fix (not made, needs a decision and a second paid run):
   drop "real estate marketing design" from `buildBackdropImagePrompt`, and send backdrops with a non-DESIGN style type
   and/or a negative prompt for text. The photo-remix path was not exercised (needs R2).
+- **Fix and re-run (owner approved, 2026-12-16):** `5706ebd` (US-EDIT-062 T3): the no-photo prompt no longer says real
+  estate, marketing or design; the V3 call sends `style_type: GENERAL` and `negative_prompt` (`BACKDROP_NEGATIVE_PROMPT`)
+  through a new optional `styleOptions` argument on `IdeogramService.generateImage` (`ideogram.service.ts`, outside the
+  map, approved by the owner; every other caller unchanged, test-pinned). Second paid run: 250 → 245, one ledger row, one
+  charge, repeat free, **all three backdrops text-free**. The photo-remix path (V4 remix) is unchanged and still untested
+  for real; its prompt still starts with the US-AI-051 "real estate listing background" line.
 
 ## File → Task Map
 

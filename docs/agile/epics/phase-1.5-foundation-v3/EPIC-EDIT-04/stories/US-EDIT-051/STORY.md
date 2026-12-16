@@ -117,7 +117,7 @@ report ≤10 lines. If the server contract differs from the above, STOP and ask.
 | TC-EDIT-051-04 | E2E | P0 | Pill → confirm 5 credits → 3 backdrops (mocked) → Keep → Undo | ✅ | |
 | TC-EDIT-051-05 | E2E | P1 | 402 → "See plans", no preview | ✅ | |
 | TC-EDIT-051-06 | Unit | P1 | Retry of the same press reuses `requestId`; remount starts nothing | ✅ | |
-| TC-EDIT-051-07 | Manual | P1 | One real paid backdrop run on local dev; balance drops by 5 (owner approves the spend) | ⚠️ | 2026-12-16, owner-approved, no-photo path (no R2 locally): 250 → 245 credits; one ledger row `background-image`/5/ok; one charge; same `requestId` again → same id, no charge. **Fail:** 1 of 3 images had text baked in ("Diwali REAL ESTATE"). See TASKS.md build notes. |
+| TC-EDIT-051-07 | Manual | P1 | One real paid backdrop run on local dev; balance drops by 5 (owner approves the spend) | ✅ | 2026-12-16, owner-approved, no-photo path (no R2 locally). Run 1: charge correct (250 → 245, one ledger row, one charge, repeat `requestId` free) but 1 of 3 images had "Diwali REAL ESTATE" in it. Fixed in `5706ebd`; run 2 (owner-approved): same charge results, all 3 images text-free. Photo-remix path not run (needs R2). |
 | TC-EDIT-051-08 | Unit | P1 | No saved Property → "save the listing first", no request | ✅ | |
 
 ---
