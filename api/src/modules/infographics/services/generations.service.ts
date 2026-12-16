@@ -14,7 +14,9 @@ import type { IllustrativePropertyRequest } from '../../ai-generation/services/i
 import { AiImageAuditService } from '../../ai-image-audit/ai-image-audit.service';
 import { AiComposition, resolveAiComposition } from '../../ai-generation/types/ai-composition.types';
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
-import { GenerateFromChatDto, IllustrativePropertyDto } from '../dto/generate-from-chat.dto';
+import { BackdropRequestDto, GenerateFromChatDto, IllustrativePropertyDto } from '../dto/generate-from-chat.dto';
+import { StorageService } from '../../storage/services/storage.service';
+import { firstListingPhoto, stageListingPhoto } from './backdrop-photo';
 import { availableQualityTiers, DEFAULT_QUALITY_TIER, isQualityTier, type QualityTier } from '@shared/quality';
 import { modelForTier } from '../../../config/quality-tiers.config';
 import { CreditsService } from '../../usage/credits.service';
@@ -83,7 +85,23 @@ export class GenerationsService {
     @Optional() @Inject(CreditsService) private credits: CreditsService = new CreditsService(),
     // US-EDIT-067: optional for the same reason; the app injects the global AiImageAuditModule instance.
     @Optional() @Inject(AiImageAuditService) private audits: AiImageAuditService = new AiImageAuditService(),
+    // US-EDIT-062: where a backdrop's listing photo is read from and staged to (the global StorageModule instance).
+    @Optional() @Inject(StorageService) private storage: StorageService | null = null,
   ) {}
+
+  /**
+   * US-EDIT-062 AC1/AC5 — the Property a backdrop is made for, scoped to the caller's organization (404 otherwise,
+   * before credits and before any row is written). Only its type and photos are read: no listing fact reaches a
+   * backdrop prompt (AC2).
+   */
+  private async loadBackdropProperty(input: BackdropRequestDto, organizationId: string) {
+    const row = await this.prisma.property.findFirst({
+      where: { id: input.propertyId, organizationId },
+      select: { id: true, type: true, record: true, photoRefs: true },
+    }) as { id: string; type: string | null; record: unknown; photoRefs: string[] | null } | null;
+    if (!row) throw new NotFoundException('Property not found');
+    return { propertyId: row.id, propertyType: row.type || 'residential', photoSrc: firstListingPhoto(row) };
+  }
 
   /** US-EDIT-069 — the organization's market policy decides; the client only hides what this refuses. */
   private async assertMarketAllows(organizationId: string, feature: 'generatedPropertyImage' | 'restylePhoto'): Promise<void> {
@@ -155,9 +173,15 @@ export class GenerationsService {
     // US-EDIT-067 AC4 (ADR-007 §3): never invent a house silently. A request with no listing photo and no choice to
     // generate an illustrative image is refused before any credit check or provider call.
     const illustrative = dto.illustrativeProperty;
-    if (!illustrative && !dto.photoReference) throw photoOrChoiceRequired();
+    // US-EDIT-062: a backdrop is made from the listing's own photo (found by the server), or text-free without one.
+    const backdrop = dto.backdrop;
+    if (!illustrative && !dto.photoReference && !backdrop) throw photoOrChoiceRequired();
+    // US-EDIT-062 AC5: `backdrop` is exclusive with `photoReference` (and with `illustrativeProperty`, below).
+    if (backdrop && dto.photoReference) {
+      throw new BadRequestException({ code: 'options_mutually_exclusive', message: 'Choose a listing photo or a backdrop, not both.' });
+    }
     // AC1: the options are mutually exclusive (US-EDIT-062 adds `backdrop` to the same rule).
-    if (illustrative && (dto.photoReference || (dto as { backdrop?: unknown }).backdrop)) {
+    if (illustrative && (dto.photoReference || backdrop)) {
       throw new BadRequestException({ code: 'options_mutually_exclusive', message: 'Choose a listing photo or an illustrative image, not both.' });
     }
     if (illustrative && illustrative.acknowledged !== true) {
@@ -184,6 +208,8 @@ export class GenerationsService {
     // US-EDIT-069 (ADR-007 §4.7): a market that switches the feature off gets 403 before anything is loaded or reserved.
     if (illustrative) await this.assertMarketAllows(resolvedOrgId, 'generatedPropertyImage');
     const illustrativeSource = illustrative ? await this.loadIllustrativeSource(illustrative, resolvedOrgId) : null;
+    // US-EDIT-062 AC5: the Property must be the caller's organization's — 404 before credits, nothing written.
+    const backdropProperty = backdrop ? await this.loadBackdropProperty(backdrop, resolvedOrgId) : null;
     // US-PAY-128: the plan decides the tier (403 tier_not_in_plan, or a trial), and the tier decides the price.
     const access = await this.credits.assertTierAccess(resolvedOrgId, qualityTier);
     let spend: () => void;
@@ -197,10 +223,18 @@ export class GenerationsService {
 
     try {
       let extractedData;
+      // US-EDIT-062 AC1: the listing photo, staged server-side as an uploaded-photo reference; null → text-free run
+      // without a reference (AC2). Staged after the credit check so a refused request reads no photo.
+      const backdropPhotoReference = backdropProperty
+        ? await stageListingPhoto(backdropProperty.photoSrc, this.storage, { propertyId: backdropProperty.propertyId })
+        : null;
       
       // If extractionId provided, fetch from database
       // Otherwise, extract from prompt
-      if (illustrativeSource) {
+      if (backdropProperty) {
+        // US-EDIT-062 AC2: a backdrop carries no listing facts, so none are extracted or loaded.
+        extractedData = { propertyType: backdropProperty.propertyType };
+      } else if (illustrativeSource) {
         // US-EDIT-067: the facts come from the agent's Listing, not from the chat prompt; no extraction call is made.
         extractedData = illustrativeSource.extractedData;
       } else if (dto.extractionId) {
@@ -264,7 +298,7 @@ export class GenerationsService {
       // The fix is to stop making the client infer structure from prose. The
       // message now names only what is actually absent, and the real answer
       // travels beside it in a field the client can read directly.
-      if (!illustrativeSource && (!extractedData.address || !extractedData.price)) {
+      if (!illustrativeSource && !backdropProperty && (!extractedData.address || !extractedData.price)) {
         const missing: string[] = [];
         if (!extractedData.address) missing.push('address');
         if (!extractedData.price) missing.push('price');
@@ -322,13 +356,24 @@ export class GenerationsService {
       // the row exists, so a run that fails or is cancelled would otherwise leave no
       // record of what it attempted (AC3). Same predicate both places, so the value
       // persisted and the prompt actually chosen can never disagree.
-      composition: illustrativeSource ? 'background' : resolveAiComposition(dto.photoReference),
+      // US-EDIT-062 AC2: a backdrop is always text-free, with or without a photo.
+      composition: illustrativeSource || backdropProperty ? 'background' : resolveAiComposition(dto.photoReference),
       // US-EDIT-067 AC3: an illustrative image of the listing, text-free, from the answers and the Listing's specs.
       ...(illustrativeSource ? {
         imageKind: 'illustrative-property',
         name: illustrativeSource.listing.name,
         brandName: illustrativeSource.listing.brandName,
         illustrativeProperty: illustrativeSource.request,
+      } : {}),
+      // US-EDIT-062: a backdrop of the listing. Ids and the agent's mood only; the photo id is a server-side handle.
+      ...(backdropProperty && backdrop ? {
+        imageKind: 'backdrop',
+        backdrop: {
+          propertyId: backdropProperty.propertyId,
+          requestId: backdrop.requestId,
+          hasPhoto: !!backdropPhotoReference,
+          ...(backdrop.mood?.trim() ? { mood: backdrop.mood.trim() } : {}),
+        },
       } : {}),
     };
 
@@ -347,6 +392,7 @@ export class GenerationsService {
         aiModel: tierModel.model,
         status: 'processing',
         ...(illustrativeSource ? { propertyId: illustrativeSource.request.propertyId } : {}),
+        ...(backdropProperty ? { propertyId: backdropProperty.propertyId } : {}),
       },
     });
 
@@ -389,7 +435,8 @@ export class GenerationsService {
               // US-EDIT-009: renderMode is no longer threaded. The orchestrator
               // selects the US-AI-051 text-free prompt from photoReference
               // alone — a fact about the request, not a user preference.
-              photoReference: dto.photoReference,
+              // US-EDIT-062: a backdrop's staged listing photo (never one from the browser).
+              photoReference: backdropProperty ? backdropPhotoReference ?? undefined : dto.photoReference,
             },
             this.progressGateway, // Pass gateway for progress updates
           );

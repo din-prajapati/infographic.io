@@ -2,14 +2,93 @@
  * US-EDIT-062 — the backdrop generation path on the server: the listing's own photo staged server-side, the mood in the
  * text-free prompt, a user-scoped request id, and progress on the status endpoint.
  *
+ *   TC-EDIT-062-01   backdrop with an owned property → generation starts with a staged UUID photoReference and
+ *                    composition 'background'
+ *   TC-EDIT-062-04   property of another organization → 404, no row created, no credit check
+ *   TC-EDIT-062-05   property with no durable photo → text-free run without a reference, composition 'background'
  *   TC-EDIT-062-07   DTO: bad requestId, long mood, backdrop + photoReference → 400
  */
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import * as fs from 'fs';
+import * as path from 'path';
+import sharp from 'sharp';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+
+vi.mock('axios', () => ({ default: { post: vi.fn(), get: vi.fn() } }));
+const { db } = vi.hoisted(() => ({ db: {
+  usageLedger: { createMany: vi.fn() },
+  creditEntry: { createMany: vi.fn(), findFirst: vi.fn(), aggregate: vi.fn(), findMany: vi.fn() },
+  infographic: { findUnique: vi.fn(), update: vi.fn() },
+  organization: { findUnique: vi.fn() },
+  subscription: { findFirst: vi.fn() },
+} }));
+vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 
 import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
+import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
+import {
+  PHOTO_UPLOADS_DIR, firstListingPhoto, ownStorageKey, stageListingPhoto,
+} from '../../src/modules/infographics/services/backdrop-photo';
+
+const R2 = 'https://media.buildographic.test';
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const UUID_JPG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/;
+
+/** A Listing with every kind of fact a backdrop prompt must never carry. */
+const LISTING_ROW = {
+  id: 'prop-1', type: 'residential', photoRefs: [],
+  record: {
+    property: {
+      name: 'Sea Breeze Residency', headline: 'Sunlit Sea Breeze Home', address: '12 Carter Road, Bandra West, Mumbai 400050',
+      description: '', type: 'residential', country: 'IN', currency: 'INR', amount: '42000000', transaction: 'sale',
+      rentalPeriod: 'month', beds: '3', baths: '2', area: '1450', areaUnit: 'sq ft', status: 'active',
+      features: ['Garden', 'Modular kitchen'],
+    },
+    agent: { name: 'Anita Deshmukh', phone: '+91 98200 12345', email: 'anita@skyline.example', agency: 'Skyline Realty', license: 'RERA-1', photo: '' },
+    brand: { name: 'Skyline Realty', logo: '', tagline: '', accent: '' },
+    photos: [
+      { id: 'p0', name: 'Legacy', src: 'data:image/png;base64,iVBORw0KGgo=' },
+      { id: 'p1', name: 'Front', src: `${R2}/design-media/org-1/0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e.webp` },
+      { id: 'p2', name: 'Living', src: `${R2}/design-media/org-1/second.jpg` },
+    ],
+  },
+};
+
+async function testImage(): Promise<Buffer> {
+  return sharp({ create: { width: 64, height: 48, channels: 3, background: { r: 200, g: 120, b: 40 } } }).webp().toBuffer();
+}
+
+function build(opts: { property?: unknown; store?: any } = {}) {
+  const prisma = {
+    infographic: {
+      create: vi.fn().mockResolvedValue({ id: 'inf-1' }), update: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn(), findFirst: vi.fn().mockResolvedValue(null),
+    },
+    property: { findFirst: vi.fn().mockResolvedValue(opts.property === undefined ? LISTING_ROW : opts.property) },
+    organization: { findUnique: vi.fn().mockResolvedValue({ country: 'IN', region: null }) },
+    conversation: { findUnique: vi.fn() },
+  };
+  const extractorService = { extractPropertyData: vi.fn(), getExtraction: vi.fn() };
+  const aiOrchestrator = { generateInfographic: vi.fn().mockResolvedValue(undefined) };
+  const usageLimitService = { resolveOrganizationIdForUser: vi.fn().mockResolvedValue('org-1') };
+  const release = vi.fn();
+  const credits = { assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }), assertCanSpend: vi.fn().mockResolvedValue(release) };
+  const gateway = { emitProgress: vi.fn() };
+  const store = opts.store === undefined
+    ? { download: vi.fn(async () => testImage()), upload: vi.fn().mockResolvedValue('ok') }
+    : opts.store;
+  const service = new GenerationsService(
+    extractorService as any, {} as any, aiOrchestrator as any, { selectBestTemplate: vi.fn().mockResolvedValue('tpl-1') } as any,
+    { checkAndAlert: vi.fn().mockResolvedValue(undefined) } as any, usageLimitService as any, gateway as any,
+    prisma as any, credits as any, { open: vi.fn(), record: vi.fn() } as any, store,
+  );
+  return { service, prisma, extractorService, aiOrchestrator, credits, gateway, store, release };
+}
+
+let logs: string[];
 
 const REQUEST_ID = '9b2f6c1e-4d3a-4f2b-8e1c-7a6b5c4d3e2f';
 const PHOTO = '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg';
@@ -21,7 +100,13 @@ const body = (backdrop: Record<string, unknown> = {}, extra: Record<string, unkn
 }) as unknown as GenerateFromChatDto;
 
 beforeEach(() => {
-  vi.restoreAllMocks();
+  vi.resetAllMocks();
+  process.env.R2_PUBLIC_URL = R2;
+  logs = [];
+  const capture = (...args: unknown[]) => { logs.push(args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')); };
+  vi.spyOn(console, 'log').mockImplementation(capture);
+  vi.spyOn(console, 'warn').mockImplementation(capture);
+  vi.spyOn(console, 'error').mockImplementation(capture);
 });
 
 describe('TC-EDIT-062-07 request contract', () => {
@@ -68,5 +153,131 @@ describe('TC-EDIT-062-07 request contract', () => {
 
   it('a request without backdrop validates as before (regression)', () => {
     expect(errors({ prompt: '3BR in Pune for ₹1.2 Cr', photoReference: PHOTO })).toEqual([]);
+  });
+});
+
+describe('listing photo selection and staging', () => {
+  it('takes the first durable (https) listing photo, skipping legacy inline data', () => {
+    expect(firstListingPhoto(LISTING_ROW)).toBe(LISTING_ROW.record.photos[1].src);
+  });
+
+  it('falls back to legacy photoRefs, skipping generation ids', () => {
+    expect(firstListingPhoto({ record: null, photoRefs: ['gen_123', `${R2}/design-media/b.jpg`] })).toBe(`${R2}/design-media/b.jpg`);
+  });
+
+  it('returns null when nothing is durable', () => {
+    expect(firstListingPhoto({ record: { photos: [] }, photoRefs: [] })).toBeNull();
+    expect(firstListingPhoto({ record: null, photoRefs: ['gen_123', 'http://insecure.example/a.jpg'] })).toBeNull();
+  });
+
+  it.each([
+    [`${R2}/design-media/org-1/a.jpg`, 'design-media/org-1/a.jpg'],
+    [`${R2}/design-media/org%201/a.jpg`, 'design-media/org 1/a.jpg'],
+    ['https://evil.example/design-media/a.jpg', null],
+    [`${R2}.evil.example/a.jpg`, null],
+    [`${R2}/design-media/../../secrets`, null],
+    [`${R2}/design-media/%2e%2e/secrets`, null],
+    [`${R2}/design-media/a.jpg?x=1`, null],
+    [`${R2}/source-photos/a.jpg`, null],
+    [`${R2}/design-media/%2e%2e%2fsecrets`, null],
+    ['http://media.buildographic.test/a.jpg', null],
+  ])('ownStorageKey(%s) → %s', (src, key) => {
+    expect(ownStorageKey(src)).toBe(key);
+  });
+
+  it('stages an own-bucket photo as a UUID .jpg in the upload directory, with a durable copy', async () => {
+    const store = { download: vi.fn(async () => testImage()), upload: vi.fn().mockResolvedValue('ok') };
+    const photoId = await stageListingPhoto(`${R2}/design-media/org-1/x.webp`, store, { propertyId: 'prop-1' });
+    expect(photoId).toMatch(UUID_JPG);
+    expect(store.download).toHaveBeenCalledWith('design-media/org-1/x.webp');
+    const staged = fs.readFileSync(path.join(PHOTO_UPLOADS_DIR, photoId!));
+    expect((await sharp(staged).metadata()).format).toBe('jpeg');
+    expect(store.upload).toHaveBeenCalledWith(expect.any(Buffer), `source-photos/${photoId}`, 'image/jpeg');
+    fs.unlinkSync(path.join(PHOTO_UPLOADS_DIR, photoId!));
+  });
+
+  it('never fetches a photo from another host', async () => {
+    const store = { download: vi.fn(), upload: vi.fn() };
+    expect(await stageListingPhoto('https://evil.example/a.jpg', store, { propertyId: 'prop-1' })).toBeNull();
+    expect(store.download).not.toHaveBeenCalled();
+  });
+
+  it('a photo that cannot be read → null, never throws', async () => {
+    const store = { download: vi.fn().mockRejectedValue(new Error('NoSuchKey')), upload: vi.fn() };
+    expect(await stageListingPhoto(`${R2}/design-media/a.jpg`, store, { propertyId: 'prop-1' })).toBeNull();
+    expect(store.download).toHaveBeenCalled();
+    const notAnImage = { download: vi.fn().mockResolvedValue(Buffer.from('not an image')), upload: vi.fn() };
+    expect(await stageListingPhoto(`${R2}/design-media/a.jpg`, notAnImage, { propertyId: 'prop-1' })).toBeNull();
+  });
+});
+
+describe('TC-EDIT-062-01 backdrop with an owned property', () => {
+  it('stages the listing photo server-side and starts a background run with it', async () => {
+    const { service, prisma, aiOrchestrator, extractorService, store } = build();
+    const res = await service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush();
+    expect(res).toEqual({ id: 'inf-1', status: 'processing', conversationId: undefined });
+    expect(prisma.property.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'prop-1', organizationId: 'org-1' } }));
+    expect(store.download).toHaveBeenCalledWith('design-media/org-1/0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e.webp');
+    const created = prisma.infographic.create.mock.calls[0][0].data;
+    expect(created.propertyId).toBe('prop-1');
+    expect(created.propertyData).toMatchObject({
+      composition: 'background', imageKind: 'backdrop',
+      backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, hasPhoto: true, mood: 'Diwali evening, warm diya glow' },
+    });
+    const [, , options] = aiOrchestrator.generateInfographic.mock.calls[0];
+    expect(options.photoReference).toMatch(UUID_JPG);
+    // No extraction call: the facts are not needed and not sent anywhere.
+    expect(extractorService.extractPropertyData).not.toHaveBeenCalled();
+    fs.rmSync(path.join(PHOTO_UPLOADS_DIR, options.photoReference), { force: true });
+  });
+
+  it('stores no listing facts on the row', async () => {
+    const { service, prisma } = build({ store: null });
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    const stored = JSON.stringify(prisma.infographic.create.mock.calls[0][0].data.propertyData);
+    for (const fact of ['Carter', 'Bandra', '42000000', '98200', 'Anita', 'Skyline', 'Sea Breeze']) expect(stored).not.toContain(fact);
+  });
+
+  it('logs ids and sizes only — never the mood', async () => {
+    const { service, aiOrchestrator } = build();
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush();
+    expect(logs.join('\n')).not.toMatch(/Diwali|diya/);
+    const ref = aiOrchestrator.generateInfographic.mock.calls[0][2].photoReference;
+    if (ref) fs.rmSync(path.join(PHOTO_UPLOADS_DIR, ref), { force: true });
+  });
+
+  it('refuses backdrop + photoReference with 400 before any lookup (service guard)', async () => {
+    const { service, prisma, credits } = build();
+    await expect(service.generateFromChat(body({}, { photoReference: PHOTO }), 'user-1', 'org-1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.property.findFirst).not.toHaveBeenCalled();
+    expect(credits.assertCanSpend).not.toHaveBeenCalled();
+  });
+});
+
+describe('TC-EDIT-062-04 another organization\'s property', () => {
+  it('404, no row, no credit check, no photo read', async () => {
+    const { service, prisma, credits, store, aiOrchestrator } = build({ property: null });
+    await expect(service.generateFromChat(body(), 'user-1', 'org-1')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.infographic.create).not.toHaveBeenCalled();
+    expect(credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(store.download).not.toHaveBeenCalled();
+    expect(aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
+  });
+});
+
+describe('TC-EDIT-062-05 property with no durable photo', () => {
+  it.each([
+    ['no photos', { ...LISTING_ROW, record: { ...LISTING_ROW.record, photos: [] } }],
+    ['a photo on another host', { ...LISTING_ROW, record: { ...LISTING_ROW.record, photos: [{ id: 'x', name: 'x', src: 'https://elsewhere.example/a.jpg' }] } }],
+  ])('%s → text-free run without a reference, composition background', async (_label, property) => {
+    const { service, prisma, aiOrchestrator } = build({ property });
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush();
+    expect(prisma.infographic.create.mock.calls[0][0].data.propertyData).toMatchObject({
+      composition: 'background', imageKind: 'backdrop', backdrop: { hasPhoto: false },
+    });
+    expect(aiOrchestrator.generateInfographic.mock.calls[0][2].photoReference).toBeUndefined();
   });
 });
