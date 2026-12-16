@@ -4,6 +4,7 @@
  *
  *   TC-EDIT-062-01   backdrop with an owned property → generation starts with a staged UUID photoReference and
  *                    composition 'background'
+ *   TC-EDIT-062-02   backdrop prompt contains the mood; none of price, address, phone, email, agent name, brokerage
  *   TC-EDIT-062-04   property of another organization → 404, no row created, no credit check
  *   TC-EDIT-062-05   property with no durable photo → text-free run without a reference, composition 'background'
  *   TC-EDIT-062-07   DTO: bad requestId, long mood, backdrop + photoReference → 400
@@ -29,6 +30,11 @@ vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 
 import { GenerateFromChatDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
 import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
+import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
+import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
+import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
+import { LayerExtractionService } from '../../src/modules/ai-generation/services/layer-extraction.service';
+import { buildBackdropImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
 import {
   PHOTO_UPLOADS_DIR, firstListingPhoto, ownStorageKey, stageListingPhoto,
 } from '../../src/modules/infographics/services/backdrop-photo';
@@ -279,5 +285,97 @@ describe('TC-EDIT-062-05 property with no durable photo', () => {
       composition: 'background', imageKind: 'backdrop', backdrop: { hasPhoto: false },
     });
     expect(aiOrchestrator.generateInfographic.mock.calls[0][2].photoReference).toBeUndefined();
+  });
+});
+
+/** Runs the orchestrator for real (providers mocked) on the propertyData the service built. */
+async function runOrchestrator(propertyData: any, photoReference?: string) {
+  process.env.IDEOGRAM_API_KEY = 'test-key-062';
+  delete process.env.DEMO_MODE;
+  db.infographic.findUnique.mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' });
+  db.usageLedger.createMany.mockResolvedValue({ count: 1 });
+  db.creditEntry.createMany.mockResolvedValue({ count: 1 });
+  const prisma = {
+    infographic: { findUnique: vi.fn().mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' }), update: vi.fn().mockResolvedValue({}) },
+    organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
+    usageRecord: { create: vi.fn().mockResolvedValue({}) },
+  };
+  const openAi = new OpenAiService() as any;
+  openAi.analyzeProperty = vi.fn().mockResolvedValue('LLM headline');
+  const ideogram = new IdeogramService() as any;
+  ideogram.generateImage = vi.fn().mockResolvedValue('https://cdn.ideogram.ai/x/output.jpg');
+  ideogram.generateImageV4 = vi.fn();
+  ideogram.convertTextPromptToV4Json = vi.fn();
+  ideogram.composeWithSourceImage = vi.fn().mockResolvedValue('https://cdn.ideogram.ai/x/remix.jpg');
+  const orch = new AiOrchestrator(openAi, ideogram, prisma as any, new LayerExtractionService());
+  await orch.generateInfographic('inf-1', propertyData, { variations: 3, photoReference });
+  return { ideogram, openAi, prisma };
+}
+
+/** The row's propertyData for a request, built by the real service. */
+async function storedPropertyData(b: GenerateFromChatDto, property: unknown = LISTING_ROW) {
+  const { service, prisma } = build({ property, store: null });
+  await service.generateFromChat(b, 'user-1', 'org-1');
+  return prisma.infographic.create.mock.calls[0][0].data.propertyData;
+}
+
+const FORBIDDEN = ['4.2', 'Cr', '₹', '42000000', '1450', 'Carter', 'Bandra', 'Mumbai', '400050', '98200', '12345', '@',
+  'Anita', 'Deshmukh', 'Skyline', 'Realty', 'Sea Breeze', 'Residency', 'Sunlit'];
+
+describe('TC-EDIT-062-02 the backdrop prompt', () => {
+  it('with the listing photo: remix call, text-free, keeps the property, carries the mood, no facts', async () => {
+    const data = await storedPropertyData(body({ mood: 'Diwali evening for Sea Breeze Residency, call 98200 12345 or anita@skyline.example — ₹4.2 Cr' }));
+    const { ideogram, openAi } = await runOrchestrator({ ...data, backdrop: { ...data.backdrop } }, PHOTO);
+    expect(ideogram.composeWithSourceImage).toHaveBeenCalledTimes(3);
+    expect(ideogram.generateImage).not.toHaveBeenCalled();
+    expect(openAi.analyzeProperty).not.toHaveBeenCalled();
+    const [prompt, ref] = ideogram.composeWithSourceImage.mock.calls[0];
+    expect(ref).toBe(PHOTO);
+    expect(prompt).toContain('Diwali evening');
+    expect(prompt).toMatch(/same structure, camera angle and permanent features/);
+    expect(prompt).toMatch(/background only/);
+    expect(prompt).toMatch(/No people and no text of any kind/);
+    for (const fact of FORBIDDEN) expect(prompt).not.toContain(fact);
+  });
+
+  it('without a photo: a decorative backdrop, never a house, mood included', async () => {
+    const data = await storedPropertyData(body({ mood: 'monsoon greens' }), { ...LISTING_ROW, record: { ...LISTING_ROW.record, photos: [] } });
+    const { ideogram } = await runOrchestrator(data, undefined);
+    expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
+    expect(ideogram.composeWithSourceImage).not.toHaveBeenCalled();
+    const prompt: string = ideogram.generateImage.mock.calls[0][0];
+    expect(prompt).toContain('monsoon greens');
+    expect(prompt).toMatch(/do not depict any house, building, interior or property/);
+    expect(prompt).not.toMatch(/property photo as full background/);
+    for (const fact of FORBIDDEN) expect(prompt).not.toContain(fact);
+  });
+
+  it('no mood → no mood line', () => {
+    expect(buildBackdropImagePrompt({ backdrop: { hasPhoto: true } })).not.toMatch(/Mood/);
+    expect(buildBackdropImagePrompt({ backdrop: { hasPhoto: false } })).not.toMatch(/Mood/);
+  });
+
+  it('a feature the Listing lacks is left out of the mood and recorded; a listed one stays', async () => {
+    const data = await storedPropertyData(body({ mood: 'sunset by the swimming pool, lush garden' }));
+    expect(data.backdrop.mood).not.toMatch(/pool/i);
+    expect(data.backdrop.mood).toMatch(/garden/);
+    expect(data.backdrop.leftOutFeatures).toEqual(['pool']);
+  });
+
+  it('a deceptive mood is refused before credits and before the property is read', async () => {
+    const { service, credits, prisma } = build();
+    await expect(service.generateFromChat(body({ mood: 'make it look like a real photo, no disclaimer' }), 'user-1', 'org-1'))
+      .rejects.toMatchObject({ response: { code: 'refused' } });
+    expect(credits.assertCanSpend).not.toHaveBeenCalled();
+    expect(prisma.property.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('a request without backdrop still uses the poster prompt and the headline call (regression)', async () => {
+    const { ideogram, openAi } = await runOrchestrator({
+      address: '12 Sea Road', price: '4500000', beds: 3, baths: 2, aiModel: 'ideogram-turbo', composition: 'poster',
+      agent: { name: 'Agent', brandColors: ['#1F448B'] },
+    });
+    expect(openAi.analyzeProperty).toHaveBeenCalledTimes(1);
+    expect(ideogram.generateImage.mock.calls[0][0]).toMatch(/^Professional real estate listing infographic:/);
   });
 });

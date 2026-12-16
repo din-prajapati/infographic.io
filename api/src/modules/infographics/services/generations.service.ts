@@ -10,7 +10,7 @@ import { TemplatesService } from '../../templates/services/templates.service';
 import { UsageAlertService } from './usage-alert.service';
 import { UsageLimitService, EditableRequiresUpgradeException } from './usage-limit.service';
 import { composeCacheKey, photoOrChoiceRequired, isIllustrativePropertyRun } from '../../ai-generation/services/ai-orchestrator.service';
-import type { IllustrativePropertyRequest } from '../../ai-generation/services/infographic-prompt.builder';
+import { sanitizeIllustrativeText, type IllustrativePropertyRequest } from '../../ai-generation/services/infographic-prompt.builder';
 import { AiImageAuditService } from '../../ai-image-audit/ai-image-audit.service';
 import { AiComposition, resolveAiComposition } from '../../ai-generation/types/ai-composition.types';
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
@@ -91,16 +91,31 @@ export class GenerationsService {
 
   /**
    * US-EDIT-062 AC1/AC5 — the Property a backdrop is made for, scoped to the caller's organization (404 otherwise,
-   * before credits and before any row is written). Only its type and photos are read: no listing fact reaches a
-   * backdrop prompt (AC2).
+   * before credits and before any row is written). The listing facts are read only to clean the mood: no fact is
+   * stored on the row or reaches the prompt (AC2). A feature the Listing doesn't have is left out of the mood
+   * (ADR-007 hard line 2, as for an illustrative note). Logs carry ids and counts only.
    */
   private async loadBackdropProperty(input: BackdropRequestDto, organizationId: string) {
     const row = await this.prisma.property.findFirst({
       where: { id: input.propertyId, organizationId },
-      select: { id: true, type: true, record: true, photoRefs: true },
-    }) as { id: string; type: string | null; record: unknown; photoRefs: string[] | null } | null;
+      select: { ...ILLUSTRATIVE_PROPERTY_SELECT, photoRefs: true },
+    }) as (IllustrativeSource & { photoRefs: string[] | null }) | null;
     if (!row) throw new NotFoundException('Property not found');
-    return { propertyId: row.id, propertyType: row.type || 'residential', photoSrc: firstListingPhoto(row) };
+    const listing = listingOf(row);
+    const typed = (input.mood ?? '').trim();
+    const { note: withoutUnlisted, leftOut } = removeUnlistedFeatures(typed, listing.features);
+    const mood = sanitizeIllustrativeText(withoutUnlisted, {
+      address: listing.address, name: listing.name, headline: listing.headline, brandName: listing.brandName,
+      agent: { name: listing.agent?.name, brokerage: listing.agent?.agency, email: listing.agent?.email },
+    });
+    console.log(`🧭 [GenerationsService] backdrop property=${row.id} moodChars=${typed.length} leftOut=${leftOut.length}`);
+    return {
+      propertyId: row.id,
+      propertyType: row.type || 'residential',
+      photoSrc: firstListingPhoto(row),
+      mood,
+      leftOutFeatures: leftOut,
+    };
   }
 
   /** US-EDIT-069 — the organization's market policy decides; the client only hides what this refuses. */
@@ -188,7 +203,7 @@ export class GenerationsService {
       throw new BadRequestException({ code: 'acknowledgement_required', message: 'acknowledged must be true' });
     }
     // US-EDIT-069 (ADR-007 §4.4): a request to hide that the image is generated is refused before credits or providers.
-    if ([dto.prompt, dto.headline, illustrative?.note].some(isDeceptiveImageRequest)) {
+    if ([dto.prompt, dto.headline, illustrative?.note, backdrop?.mood].some(isDeceptiveImageRequest)) {
       throw new BadRequestException({ code: 'refused', message: DECEPTION_REFUSAL });
     }
 
@@ -372,7 +387,8 @@ export class GenerationsService {
           propertyId: backdropProperty.propertyId,
           requestId: backdrop.requestId,
           hasPhoto: !!backdropPhotoReference,
-          ...(backdrop.mood?.trim() ? { mood: backdrop.mood.trim() } : {}),
+          ...(backdropProperty.mood ? { mood: backdropProperty.mood } : {}),
+          leftOutFeatures: backdropProperty.leftOutFeatures,
         },
       } : {}),
     };

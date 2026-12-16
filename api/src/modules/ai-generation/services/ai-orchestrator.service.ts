@@ -11,6 +11,7 @@ import {
   buildImagePrompt,
   buildTextFreeImagePrompt,
   buildIllustrativePropertyPrompt,
+  buildBackdropImagePrompt,
   buildExpectedTexts,
   buildPrintedListing,
   verifyAndRepairV4JsonPrompt,
@@ -41,6 +42,11 @@ export function photoOrChoiceRequired(): UnprocessableEntityException {
 /** US-EDIT-067 — an illustrative-property request: the agent chose to generate an image of the listing. */
 export function isIllustrativePropertyRun(propertyData: any): boolean {
   return propertyData?.imageKind === 'illustrative-property' && !!propertyData?.illustrativeProperty?.answers;
+}
+
+/** US-EDIT-062 — a backdrop (Generate a background): text-free, from the listing photo when there is one. */
+export function isBackdropRun(propertyData: any): boolean {
+  return propertyData?.imageKind === 'backdrop' && !!propertyData?.backdrop;
 }
 
 /** US-PAY-118: which paid action a generation is, for the usage ledger. */
@@ -185,6 +191,8 @@ export class AiOrchestrator {
     // US-EDIT-067: the agent chose to generate an illustrative image of the listing (no photo). The refusal for a
     // request with neither a photo nor that choice (AC4) is made in GenerationsService, before credits.
     const isIllustrative = isIllustrativePropertyRun(propertyData);
+    // US-EDIT-062: a backdrop carries no text, so it never calls the headline model and always uses its own prompt.
+    const isBackdrop = !isIllustrative && isBackdropRun(propertyData);
     const isDemoMode = process.env.DEMO_MODE === 'true';
     const imageModel = normalizeImageModel(propertyData.aiModel || 'ideogram-turbo');
     const usageAction: GenerationUsageAction = options?.usageAction ?? 'ai-design';
@@ -252,7 +260,11 @@ export class AiOrchestrator {
         // (FREE/SOLO/TEAM → Gemini 2.5 Flash, BROKERAGE → GPT-4o).
         // ────────────────────────────────────────────────────────────────
         const t1 = Date.now();
-        if (isIllustrative) {
+        if (isBackdrop) {
+          // US-EDIT-062 AC2: no headline call and no listing facts sent to the text model for a backdrop.
+          headline = '';
+          logGen({ generationId: infographicId, event: 'gen:headline:skipped-backdrop' });
+        } else if (isIllustrative) {
           // US-EDIT-067: the illustrative image carries no text, so no headline call is made (and no listing facts are
           // sent to the text model for it). The design's headline stays live text from the Listing.
           headline = typeof propertyData.headline === 'string' ? propertyData.headline : '';
@@ -290,7 +302,33 @@ export class AiOrchestrator {
           const imagePrompt = applyStylePreset(buildImagePrompt(propertyData, headline), style);
           logGen({ generationId: infographicId, event: 'gen:prompt:ok', durationMs: elapsed(t2) });
 
-          if (isIllustrative) {
+          if (isBackdrop) {
+            // ────────────────────────────────────────────────────────────────
+            // BACKDROP PATH — US-EDIT-062 (AC2)
+            // Text-free. With the staged listing photo: the photo path's remix
+            // call, told to keep the property as photographed. Without one: a
+            // decorative backdrop on the V3 text endpoint (magic prompt off),
+            // as the illustrative path does. Prompt size only in the logs.
+            // ────────────────────────────────────────────────────────────────
+            const backdropPrompt = buildBackdropImagePrompt({ ...propertyData, backdrop: { ...propertyData.backdrop, hasPhoto: !!photoReference } });
+            logGen({ generationId: infographicId, event: 'gen:prompt:backdrop:ok', promptChars: backdropPrompt.length, withPhoto: !!photoReference });
+            progressGateway?.emitProgress(infographicId, {
+              status: 'processing',
+              step: 3,
+              stepLabel: `Generating ${variations} image${variations > 1 ? 's' : ''}...`,
+            });
+            const t3 = Date.now();
+            const effectiveModel = photoReference || !isV4 ? imageModel : 'ideogram-3';
+            logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: photoReference ? 'backdrop-remix' : 'backdrop' });
+            imageUrls = await Promise.all(
+              Array.from({ length: variations }, () => (photoReference
+                ? this.ideogramService.composeWithSourceImage(backdropPrompt, photoReference, imageModel, orientation, infographicId)
+                : this.ideogramService.generateImage(backdropPrompt, effectiveModel, orientation, infographicId))),
+            );
+            imagesReceived = true;
+            spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
+            logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel: effectiveModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
+          } else if (isIllustrative) {
             // ────────────────────────────────────────────────────────────────
             // ILLUSTRATIVE PATH — US-EDIT-067 (ADR-007 §3, hard line 3)
             // The agent chose to generate an image of the listing. Text-free

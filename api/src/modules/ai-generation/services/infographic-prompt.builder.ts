@@ -434,6 +434,37 @@ export function buildTextFreeImagePrompt(propertyData: any, headline: string): s
   return lines.join('\n');
 }
 
+/**
+ * US-EDIT-062 AC2 — the text-free prompt for a backdrop (Generate a background). Built on US-AI-051's text-free
+ * prompt when the listing photo is the reference; without a photo it asks for a decorative backdrop and never a house,
+ * building or interior (ADR-007 §3: never fill a missing photo silently). The agent's mood is added after the same
+ * cleaning as an illustrative note (no digits, contact details or identifying words). It never carries a headline,
+ * price, address, phone, email, agent or brokerage name, and asks for no people and no text.
+ */
+export function buildBackdropImagePrompt(propertyData: any): string {
+  const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string };
+  const mood = sanitizeIllustrativeText(typeof backdrop.mood === 'string' ? backdrop.mood : '', propertyData);
+  const colors = derivePromptParts({ agent: { brandColors: propertyData?.agent?.brandColors } }, '').colors;
+  const lines: string[] = [];
+  if (backdrop.hasPhoto === true) {
+    lines.push(buildTextFreeImagePrompt({ agent: { brandColors: propertyData?.agent?.brandColors } }, ''));
+    if (mood) lines.push(`- Mood and setting: ${mood}`);
+    lines.push(
+      `- Keep the property exactly as in the reference photo: the same structure, camera angle and permanent features; change only the sky, light, surroundings and decoration`,
+    );
+  } else {
+    lines.push(`Decorative background for a real estate marketing design:`);
+    if (colors) lines.push(`- Color scheme: use ${colors} as the primary colors`);
+    if (mood) lines.push(`- Mood and setting: ${mood}`);
+    lines.push(
+      `- Decorative scene only: light, colour, texture and seasonal or festive decoration; do not depict any house, building, interior or property`,
+      `- Composition: clean and uncluttered, with calm areas where text can be placed later`,
+    );
+  }
+  lines.push(`- No people and no text of any kind: no letters, numbers, signage, logos, watermarks, captions or labels anywhere in the image`);
+  return lines.join('\n');
+}
+
 /** Per-variation prompt suffix so V2/V3 variations differ visually. */
 export function getVariationModifier(index: number): string {
   const modifiers = [
