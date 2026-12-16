@@ -4,6 +4,7 @@
  *   TC-EDIT-063-01   backdrop run → assertCanSpend(background-image), ledger background-image, charge background-image
  *   TC-EDIT-063-02   failed backdrop run → ledger row with failed outcome, no charge, reservation released
  *   TC-EDIT-063-03   same requestId twice → one ledger row, one charge
+ *   TC-EDIT-063-07   variations for a completed backdrop run carry creditsCharged, no provider/model fields
  *   TC-EDIT-063-04   non-backdrop request still priced ai-design by tier (regression)
  *   TC-EDIT-063-05   too few credits → 402 out_of_credits, no provider call, no row
  *   TC-EDIT-063-06   quality hd/ultra with backdrop → 400
@@ -212,5 +213,53 @@ describe('TC-EDIT-063-03 once per request', () => {
     expect(credits.assertCanSpend).toHaveBeenCalledTimes(1);
     expect(record).toHaveBeenCalledTimes(1);
     expect(charge).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TC-EDIT-063-07 the receipt on variations', () => {
+  const completedRow = (imageKind?: string) => ({
+    id: 'inf-1', organizationId: 'org-1', status: 'completed', imageUrl: 'https://media.example/infographics/inf-1/image-v0.jpg',
+    aiModel: 'ideogram-3',
+    propertyData: {
+      composition: 'background', aiModel: 'ideogram-3', qualityTier: 'standard',
+      ...(imageKind ? { imageKind, backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, hasPhoto: true } } : {}),
+      variations: [0, 1, 2].map(i => ({ id: `inf-1_var_${i + 1}`, imageUrl: `https://media.example/infographics/inf-1/image-v${i}.jpg`, title: `Variation ${i + 1}`, description: 'Modern editorial style' })),
+    },
+  });
+
+  it('a completed backdrop returns creditsCharged from its charge entry, on every variation', async () => {
+    const { service, prisma } = build();
+    prisma.infographic.findUnique.mockResolvedValue(completedRow('backdrop'));
+    prisma.creditEntry.findUnique.mockResolvedValue({ credits: -PRICE });
+    const variations = await service.getVariations('inf-1');
+    expect(variations).toHaveLength(3);
+    for (const v of variations) expect(v).toMatchObject({ creditsCharged: PRICE, composition: 'background' });
+    expect(prisma.creditEntry.findUnique).toHaveBeenCalledWith({
+      where: { organizationId_kind_idempotencyKey: { organizationId: 'org-1', kind: 'charge', idempotencyKey: 'inf-1' } },
+      select: { credits: true },
+    });
+  });
+
+  it('no provider or model name anywhere in the response', async () => {
+    const { service, prisma } = build();
+    prisma.infographic.findUnique.mockResolvedValue(completedRow('backdrop'));
+    prisma.creditEntry.findUnique.mockResolvedValue({ credits: -PRICE });
+    const text = JSON.stringify(await service.getVariations('inf-1'));
+    expect(text).not.toMatch(/ideogram|openai|gpt|gemini|nano|banana|flux|aiModel|model/i);
+  });
+
+  it('a backdrop with no charge entry reports 0', async () => {
+    const { service, prisma } = build();
+    prisma.infographic.findUnique.mockResolvedValue(completedRow('backdrop'));
+    prisma.creditEntry.findUnique.mockResolvedValue(null);
+    expect((await service.getVariations('inf-1'))[0]).toMatchObject({ creditsCharged: 0 });
+  });
+
+  it('other generations carry no creditsCharged and read no charge entry (regression)', async () => {
+    const { service, prisma } = build();
+    prisma.infographic.findUnique.mockResolvedValue(completedRow());
+    const variations = await service.getVariations('inf-1');
+    expect(variations[0]).not.toHaveProperty('creditsCharged');
+    expect(prisma.creditEntry.findUnique).not.toHaveBeenCalled();
   });
 });

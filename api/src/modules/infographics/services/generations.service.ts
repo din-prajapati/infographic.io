@@ -662,6 +662,19 @@ export class GenerationsService {
       });
     }
 
+    // US-EDIT-063 AC5 — the receipt: what this backdrop run was charged, read from its charge entry (keyed by the run).
+    // Absent on every other kind of generation. No provider or model name is added (ADR-006 rule 9).
+    if (propertyData?.imageKind === 'backdrop') {
+      let charged: { credits: number } | null = null;
+      try {
+        charged = await this.prisma.creditEntry.findUnique({
+          where: { organizationId_kind_idempotencyKey: { organizationId: infographic.organizationId, kind: 'charge', idempotencyKey: infographic.id } },
+          select: { credits: true },
+        });
+      } catch { charged = null; }
+      Object.assign(listingField, { creditsCharged: charged ? Math.abs(charged.credits) : 0 });
+    }
+
     if (propertyData?.variations && Array.isArray(propertyData.variations)) {
       return propertyData.variations.map((v: any) => ({
         id: v.id || `${generationId}_var_${Math.random()}`,
