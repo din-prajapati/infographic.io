@@ -10,6 +10,7 @@
  *   TC-EDIT-062-05   property with no durable photo → text-free run without a reference, composition 'background'
  *   TC-EDIT-062-06   status returns step/stepLabel/progress after an emit; absent on an old row
  *   TC-EDIT-062-07   DTO: bad requestId, long mood, backdrop + photoReference → 400
+ *   TC-EDIT-062-08   request without backdrop → unchanged composition, prompt and response (regression)
  */
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -503,5 +504,42 @@ describe('TC-EDIT-062-06 progress on the status endpoint', () => {
     await orch.generateInfographic('inf-1', data, { variations: 3, photoReference: PHOTO }, sink);
     expect(labels.length).toBeGreaterThan(2);
     for (const label of labels) expect(label).not.toMatch(/ideogram|openai|gpt|gemini|nano|banana|flux|sdxl|model/i);
+  });
+});
+
+describe('TC-EDIT-062-08 requests without backdrop are unchanged', () => {
+  it.each([
+    ['with a photo', { photoReference: PHOTO }, 'background'],
+  ])('%s: same composition rule, same response shape, no backdrop fields, extraction as before', async (_label, extra, composition) => {
+    const { service, prisma, extractorService, aiOrchestrator } = build({ store: null });
+    extractorService.extractPropertyData.mockResolvedValue({ extractedData: { address: '12 Sea Road', price: '₹4.2 Cr', beds: 3 } });
+    const res = await service.generateFromChat({ prompt: '3BR in Pune', ...extra } as any, 'user-1', 'org-1');
+    await flush();
+    expect(res).toEqual({ id: 'inf-1', status: 'processing', conversationId: undefined });
+    expect(extractorService.extractPropertyData).toHaveBeenCalledTimes(1);
+    expect(prisma.property.findFirst).not.toHaveBeenCalled();
+    const data = prisma.infographic.create.mock.calls[0][0].data;
+    expect(data.propertyData.composition).toBe(composition);
+    expect(data.propertyData).not.toHaveProperty('backdrop');
+    expect(data.propertyData).not.toHaveProperty('imageKind');
+    expect(data).not.toHaveProperty('propertyId');
+    expect(aiOrchestrator.generateInfographic.mock.calls[0][2].photoReference).toBe(PHOTO);
+  });
+
+  it('no photo, no choice and no backdrop → still 422 photo_or_choice_required (US-EDIT-067 AC4)', async () => {
+    const { service, credits } = build({ store: null });
+    await expect(service.generateFromChat({ prompt: '3BR in Pune' } as any, 'user-1', 'org-1'))
+      .rejects.toMatchObject({ response: { code: 'photo_or_choice_required' } });
+    expect(credits.assertCanSpend).not.toHaveBeenCalled();
+  });
+
+  it('a photo run still uses the US-AI-051 text-free prompt with the remix call', async () => {
+    const { ideogram } = await runOrchestrator({
+      address: '12 Sea Road', price: '4500000', beds: 3, aiModel: 'ideogram-turbo', composition: 'background',
+      agent: { name: 'Agent', brandColors: [] }, headline: 'Bright home',
+    }, PHOTO);
+    const prompt: string = ideogram.composeWithSourceImage.mock.calls[0][0];
+    expect(prompt).toMatch(/^Professional real estate listing background composition:/);
+    expect(prompt).not.toMatch(/Mood and setting|reference photo: the same structure/);
   });
 });
