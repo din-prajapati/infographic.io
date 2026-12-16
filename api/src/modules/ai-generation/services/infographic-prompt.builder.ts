@@ -441,6 +441,13 @@ export function buildTextFreeImagePrompt(propertyData: any, headline: string): s
  * cleaning as an illustrative note (no digits, contact details or identifying words). It never carries a headline,
  * price, address, phone, email, agent or brokerage name, and asks for no people and no text.
  */
+/**
+ * TC-EDIT-051-07 (2026-12-16): a real no-photo backdrop rendered "Diwali REAL ESTATE". Sent as Ideogram's negative
+ * prompt with a general (not design) style, so the model is not invited to add lettering.
+ */
+export const BACKDROP_NEGATIVE_PROMPT =
+  'text, letters, words, typography, numbers, logo, watermark, signage, caption, label, title, headline, banner text';
+
 export function buildBackdropImagePrompt(propertyData: any): string {
   const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string };
   const mood = sanitizeIllustrativeText(typeof backdrop.mood === 'string' ? backdrop.mood : '', propertyData);
@@ -453,12 +460,13 @@ export function buildBackdropImagePrompt(propertyData: any): string {
       `- Keep the property exactly as in the reference photo: the same structure, camera angle and permanent features; change only the sky, light, surroundings and decoration`,
     );
   } else {
-    lines.push(`Decorative background for a real estate marketing design:`);
+    // No "real estate", "marketing" or "design" framing: those words invite the model to add lettering (TC-EDIT-051-07).
+    lines.push(`Decorative background image, a scene with no writing in it:`);
     if (colors) lines.push(`- Color scheme: use ${colors} as the primary colors`);
     if (mood) lines.push(`- Mood and setting: ${mood}`);
     lines.push(
       `- Decorative scene only: light, colour, texture and seasonal or festive decoration; do not depict any house, building, interior or property`,
-      `- Composition: clean and uncluttered, with calm areas where text can be placed later`,
+      `- Composition: clean and uncluttered, with calm empty areas`,
     );
   }
   lines.push(`- No people and no text of any kind: no letters, numbers, signage, logos, watermarks, captions or labels anywhere in the image`);

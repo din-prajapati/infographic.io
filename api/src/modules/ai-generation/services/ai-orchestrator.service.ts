@@ -12,6 +12,7 @@ import {
   buildTextFreeImagePrompt,
   buildIllustrativePropertyPrompt,
   buildBackdropImagePrompt,
+  BACKDROP_NEGATIVE_PROMPT,
   buildExpectedTexts,
   buildPrintedListing,
   verifyAndRepairV4JsonPrompt,
@@ -328,7 +329,9 @@ export class AiOrchestrator {
             imageUrls = await Promise.all(
               Array.from({ length: variations }, () => (photoReference
                 ? this.ideogramService.composeWithSourceImage(backdropPrompt, photoReference, imageModel, orientation, infographicId)
-                : this.ideogramService.generateImage(backdropPrompt, effectiveModel, orientation, infographicId))),
+                // TC-EDIT-051-07: a general style and a negative prompt, so no lettering is invited.
+                : this.ideogramService.generateImage(backdropPrompt, effectiveModel, orientation, infographicId, undefined,
+                  { styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT }))),
             );
             imagesReceived = true;
             spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);

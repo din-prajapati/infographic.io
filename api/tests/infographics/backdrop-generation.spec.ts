@@ -37,7 +37,7 @@ import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orch
 import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
 import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
 import { LayerExtractionService } from '../../src/modules/ai-generation/services/layer-extraction.service';
-import { buildBackdropImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
+import { BACKDROP_NEGATIVE_PROMPT, buildBackdropImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
 import {
   PHOTO_UPLOADS_DIR, firstListingPhoto, ownStorageKey, stageListingPhoto,
 } from '../../src/modules/infographics/services/backdrop-photo';
@@ -558,5 +558,41 @@ describe('TC-EDIT-062-08 requests without backdrop are unchanged', () => {
     const prompt: string = ideogram.composeWithSourceImage.mock.calls[0][0];
     expect(prompt).toMatch(/^Professional real estate listing background composition:/);
     expect(prompt).not.toMatch(/Mood and setting|reference photo: the same structure/);
+  });
+});
+
+/**
+ * TC-EDIT-051-07 finding (2026-12-16): a real no-photo backdrop rendered "Diwali REAL ESTATE". The prompt called it a
+ * "real estate marketing design" and the V3 call used style_type DESIGN; both invite typography.
+ */
+describe('TC-EDIT-062-02b no lettering invited on the no-photo backdrop', () => {
+  it('the no-photo prompt never frames the image as a marketing design or real estate', () => {
+    const prompt = buildBackdropImagePrompt({ backdrop: { hasPhoto: false, mood: 'Diwali evening' } });
+    expect(prompt).not.toMatch(/marketing|design|real estate|listing|poster|flyer|advert/i);
+    expect(prompt).toMatch(/No people and no text of any kind/);
+    expect(prompt).toMatch(/Diwali evening/);
+  });
+
+  it('the negative prompt names text, letters, words, numbers, logos and watermarks', () => {
+    for (const word of ['text', 'letters', 'words', 'typography', 'numbers', 'logo', 'watermark', 'signage']) {
+      expect(BACKDROP_NEGATIVE_PROMPT).toContain(word);
+    }
+  });
+
+  it('the no-photo backdrop call asks for a general (not design) style and sends the negative prompt', async () => {
+    const data = await storedPropertyData(body({ mood: 'Diwali evening' }), { ...LISTING_ROW, record: { ...LISTING_ROW.record, photos: [] } });
+    const { ideogram } = await runOrchestrator(data, undefined);
+    expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
+    for (const call of ideogram.generateImage.mock.calls) {
+      expect(call[4]).toBeUndefined();
+      expect(call[5]).toEqual({ styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT });
+    }
+  });
+
+  it('other generateImage callers keep their arguments (no style options)', async () => {
+    const { ideogram } = await runOrchestrator({
+      address: '12 Sea Road', price: '4500000', beds: 3, aiModel: 'ideogram-turbo', composition: 'poster', agent: { name: 'Agent' },
+    });
+    expect(ideogram.generateImage.mock.calls[0]).toHaveLength(5);
   });
 });
