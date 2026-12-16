@@ -33,7 +33,7 @@ updated: 2026-12-15
 **Effort:** S
 ### T5 — Verify
 - [x] TC-EDIT-068-01…08 (unit + e2e)
-- [x] TC-EDIT-068-09 executed once on local dev with owner-approved spend — ❌ Ideogram socket hang up; no retry, no charge. [Evidence](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md).
+- [x] TC-EDIT-068-09 executed on local dev — ❌ [first attempt](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md) socket hang up; separately [owner-authorized second attempt](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-2.md) generated 3 images but stalled before preview. One click each; no third generation; provider cost of attempt two unverified.
 **Effort:** S
 
 ## File → Task Map

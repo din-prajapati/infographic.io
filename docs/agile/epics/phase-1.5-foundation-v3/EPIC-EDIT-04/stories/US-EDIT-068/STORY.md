@@ -8,7 +8,7 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
 
 # Story Card — US-EDIT-068 — "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-15; TC-09 executed once 2026-12-16, failed (Ideogram socket hang up); no retry
+> **Status:** 🟡 In Review — TC-09 failed 2026-12-16: first attempt socket hang up; separately owner-authorized second attempt generated three images but stalled before previews. No third generation.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M
@@ -110,7 +110,7 @@ Rules: tests first; touch only mapped files; the acknowledgement line text is ex
 | TC-EDIT-068-06 | Unit | P1 | Skip sends defaults | 🔲 | |
 | TC-EDIT-068-07 | Unit | P1 | Replace with real photo removes the label | 🔲 | |
 | TC-EDIT-068-08 | E2E | P1 | 402 → See plans, no preview | 🔲 | |
-| TC-EDIT-068-09 | Manual | P1 | One real paid run on local dev (owner approves the spend) | ❌ | 2026-12-16: one click/POST; Ideogram socket hang up, no images, no charge; stopped without retry. [Evidence](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md) |
+| TC-EDIT-068-09 | Manual | P1 | One real paid run on local dev (owner approves the spend) | ❌ | 2026-12-16: [first attempt](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md) socket hang up; [owner-authorized additional attempt](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-2.md) generated 3 images but stalled before previews; no third generation. |
 
 ---
 
