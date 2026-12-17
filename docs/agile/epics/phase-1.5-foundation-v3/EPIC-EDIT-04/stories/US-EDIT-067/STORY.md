@@ -69,6 +69,15 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
   organization returns 404 (the same as a missing id) before any check, credit or audit write. The new row and its
   audit record carry the **caller's** `userId`, not the original creator's, so the `acknowledged` event names the
   person who pressed regenerate. Credits come from the caller's organization (which is the row's organization).
+- [x] **AC9 [read ownership]:** (Owner decision 2026-12-17.) `GET /infographics/generations/:id/status`,
+  `GET /:id/variations` and `POST /:id/compose` take the JWT caller and load the row with
+  `findFirst { id, organizationId: caller's organization }`, the same as AC8. Outside the caller's organization → 404,
+  the same as a missing id, before any tier, credit, audit or compose work. Same organization → unchanged.
+- [x] **AC10 [no text in illustrative images]:** (Owner decision 2026-12-17, ADR-007 §3.) An illustrative-property run
+  calls `IdeogramService.generateImage` with `styleOptions` `{ styleType: 'REALISTIC', negativePrompt }` (text,
+  letters, numbers, signage, watermarks and similar), and its prompt carries no "real estate", "marketing" or "design"
+  framing. `styleOptions` is ported unchanged from M-EDIT-13 commit `5706ebd` (`ideogram.service.ts` and
+  `ideogram-style-options.spec.ts`, owner-approved outside the map). Every other caller is unchanged.
 - **Accepted test change (owner decision 2026-12-15):** existing fixtures that generated or regenerated with no photo
   and no choice now carry a photo or an illustrative choice, marked "Contract change (US-EDIT-067 AC4)".
 
@@ -130,6 +139,10 @@ Rules: tests first; touch only mapped files; never log prompt text or listing fa
 | TC-EDIT-067-10 | Unit | P0 | Regenerate an illustrative row without `acknowledged: true` → 400 before credits; with it → new audit has its own `acknowledged` event | ✅ | 7e75e19 / 7a1082a |
 | TC-EDIT-067-11 | Unit | P0 | Regenerate another organization's generation → 404; no credit check, row or audit | ✅ | 404 via findFirst {id, caller org}; nothing touched |
 | TC-EDIT-067-12 | Unit | P0 | Regenerate by a second member of the same organization → new row and audit carry the caller's userId | ✅ | row + audit userId = caller; credits org-1 |
+| TC-EDIT-067-13 | Unit | P0 | Status, variations and compose for another organization's generation → 404; nothing else runs | ✅ | 11e33da9 / bc43d10e |
+| TC-EDIT-067-14 | Unit | P0 | Same organization → status, variations and compose unchanged | ✅ | 11e33da9 / bc43d10e |
+| TC-EDIT-067-15 | Unit | P0 | Illustrative run → REALISTIC style + negative prompt against text; no real estate/marketing/design framing | ✅ | 08f4ef9d / f7646e63 |
+| TC-EDIT-067-16 | Unit | P1 | Other generateImage callers send no style options (unchanged) | ✅ | 08f4ef9d |
 
 ---
 
