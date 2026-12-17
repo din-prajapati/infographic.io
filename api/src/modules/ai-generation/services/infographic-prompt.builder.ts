@@ -435,29 +435,32 @@ export function buildTextFreeImagePrompt(propertyData: any, headline: string): s
 }
 
 /**
- * US-EDIT-062 AC2 — the text-free prompt for a backdrop (Generate a background). Built on US-AI-051's text-free
- * prompt when the listing photo is the reference; without a photo it asks for a decorative backdrop and never a house,
- * building or interior (ADR-007 §3: never fill a missing photo silently). The agent's mood is added after the same
- * cleaning as an illustrative note (no digits, contact details or identifying words). It never carries a headline,
- * price, address, phone, email, agent or brokerage name, and asks for no people and no text.
- */
-/**
  * TC-EDIT-051-07 (2026-12-16): a real no-photo backdrop rendered "Diwali REAL ESTATE". Sent as Ideogram's negative
  * prompt with a general (not design) style, so the model is not invited to add lettering.
  */
 export const BACKDROP_NEGATIVE_PROMPT =
   'text, letters, words, typography, numbers, logo, watermark, signage, caption, label, title, headline, banner text';
 
+/**
+ * US-EDIT-062 AC2 — the text-free prompt for a backdrop (Generate a background). With the listing photo it is sent as a
+ * style reference (ADR-007 §2a: a new image modelled on the photo); without a photo it asks for a decorative backdrop and never a house,
+ * building or interior (ADR-007 §3: never fill a missing photo silently). The agent's mood is added after the same
+ * cleaning as an illustrative note (no digits, contact details or identifying words). It never carries a headline,
+ * price, address, phone, email, agent or brokerage name, and asks for no people and no text.
+ */
 export function buildBackdropImagePrompt(propertyData: any): string {
   const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string };
   const mood = sanitizeIllustrativeText(typeof backdrop.mood === 'string' ? backdrop.mood : '', propertyData);
   const colors = derivePromptParts({ agent: { brandColors: propertyData?.agent?.brandColors } }, '').colors;
   const lines: string[] = [];
   if (backdrop.hasPhoto === true) {
-    lines.push(buildTextFreeImagePrompt({ agent: { brandColors: propertyData?.agent?.brandColors } }, ''));
+    // Owner decision 2026-12-17: no US-AI-051 "real estate listing background" framing here — it invites lettering.
+    lines.push(`Background image in the style, colours and light of the reference photo, a scene with no writing in it:`);
+    if (colors) lines.push(`- Color scheme: use ${colors} as the primary colors`);
     if (mood) lines.push(`- Mood and setting: ${mood}`);
     lines.push(
-      `- Keep the property exactly as in the reference photo: the same structure, camera angle and permanent features; change only the sky, light, surroundings and decoration`,
+      `- If a home appears, give it no features the reference photo does not show: no added pool, floor, garden or view`,
+      `- Composition: clean and uncluttered, with calm empty areas`,
     );
   } else {
     // No "real estate", "marketing" or "design" framing: those words invite the model to add lettering (TC-EDIT-051-07).

@@ -324,14 +324,16 @@ export class AiOrchestrator {
               stepLabel: `Generating ${variations} image${variations > 1 ? 's' : ''}...`,
             });
             const t3 = Date.now();
-            const effectiveModel = photoReference || !isV4 ? imageModel : 'ideogram-3';
-            logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: photoReference ? 'backdrop-remix' : 'backdrop' });
+            // ADR-007 §2a (owner decision 2026-12-17): the listing photo is a style reference on the V3 generate call — a new
+            // image modelled on the photo, labelled Illustrative — never a remix of it. Both kinds get a general style and a
+            // negative prompt against text (TC-EDIT-051-07).
+            const effectiveModel = isV4 ? 'ideogram-3' : imageModel;
+            logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: photoReference ? 'backdrop-style-reference' : 'backdrop' });
             imageUrls = await Promise.all(
-              Array.from({ length: variations }, () => (photoReference
-                ? this.ideogramService.composeWithSourceImage(backdropPrompt, photoReference, imageModel, orientation, infographicId)
-                // TC-EDIT-051-07: a general style and a negative prompt, so no lettering is invited.
-                : this.ideogramService.generateImage(backdropPrompt, effectiveModel, orientation, infographicId, undefined,
-                  { styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT }))),
+              Array.from({ length: variations }, () => this.ideogramService.generateImage(
+                backdropPrompt, effectiveModel, orientation, infographicId, photoReference || undefined,
+                { styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT },
+              )),
             );
             imagesReceived = true;
             spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);

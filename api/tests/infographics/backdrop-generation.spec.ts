@@ -86,15 +86,16 @@ function build(opts: { property?: unknown; store?: any } = {}) {
   const release = vi.fn();
   const credits = { assertTierAccess: vi.fn().mockResolvedValue({ trial: false, release: vi.fn() }), assertCanSpend: vi.fn().mockResolvedValue(release) };
   const gateway = { emitProgress: vi.fn() };
+  const audits = { open: vi.fn().mockResolvedValue({ id: 'audit-bg-1' }), record: vi.fn().mockResolvedValue(true) };
   const store = opts.store === undefined
     ? { download: vi.fn(async () => testImage()), upload: vi.fn().mockResolvedValue('ok') }
     : opts.store;
   const service = new GenerationsService(
     extractorService as any, {} as any, aiOrchestrator as any, { selectBestTemplate: vi.fn().mockResolvedValue('tpl-1') } as any,
     { checkAndAlert: vi.fn().mockResolvedValue(undefined) } as any, usageLimitService as any, gateway as any,
-    prisma as any, credits as any, { open: vi.fn(), record: vi.fn() } as any, store,
+    prisma as any, credits as any, audits as any, store,
   );
-  return { service, prisma, extractorService, aiOrchestrator, credits, gateway, store, release };
+  return { service, prisma, extractorService, aiOrchestrator, credits, gateway, store, release, audits };
 }
 
 let logs: string[];
@@ -343,18 +344,23 @@ const FORBIDDEN = ['4.2', 'Cr', '₹', '42000000', '1450', 'Carter', 'Bandra', '
   'Anita', 'Deshmukh', 'Skyline', 'Realty', 'Sea Breeze', 'Residency', 'Sunlit'];
 
 describe('TC-EDIT-062-02 the backdrop prompt', () => {
-  it('with the listing photo: remix call, text-free, keeps the property, carries the mood, no facts', async () => {
+  // Contract change (owner decision 2026-12-17, ADR-007 §2a): the listing photo is a STYLE REFERENCE on the V3 generate
+  // call (a new image modelled on the photo), not a V4 remix of it; it gets the same no-text treatment as the no-photo path.
+  it('with the listing photo: V3 style reference, no-text settings, carries the mood, no facts', async () => {
     const data = await storedPropertyData(body({ mood: 'Diwali evening for Sea Breeze Residency, call 98200 12345 or anita@skyline.example — ₹4.2 Cr' }));
     const { ideogram, openAi } = await runOrchestrator({ ...data, backdrop: { ...data.backdrop } }, PHOTO);
-    expect(ideogram.composeWithSourceImage).toHaveBeenCalledTimes(3);
-    expect(ideogram.generateImage).not.toHaveBeenCalled();
+    expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
+    expect(ideogram.composeWithSourceImage).not.toHaveBeenCalled();
     expect(openAi.analyzeProperty).not.toHaveBeenCalled();
-    const [prompt, ref] = ideogram.composeWithSourceImage.mock.calls[0];
-    expect(ref).toBe(PHOTO);
+    for (const call of ideogram.generateImage.mock.calls) {
+      expect(call[4]).toBe(PHOTO);
+      expect(call[5]).toEqual({ styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT });
+    }
+    const prompt: string = ideogram.generateImage.mock.calls[0][0];
     expect(prompt).toContain('Diwali evening');
-    expect(prompt).toMatch(/same structure, camera angle and permanent features/);
-    expect(prompt).toMatch(/background only/);
+    expect(prompt).toMatch(/style, colours and light of the reference photo/);
     expect(prompt).toMatch(/No people and no text of any kind/);
+    expect(prompt).not.toMatch(/marketing|design|real estate|listing|poster|flyer|advert/i);
     for (const fact of FORBIDDEN) expect(prompt).not.toContain(fact);
   });
 
@@ -512,6 +518,8 @@ describe('TC-EDIT-062-06 progress on the status endpoint', () => {
     process.env.IDEOGRAM_API_KEY = 'test-key-062';
     db.infographic.findUnique.mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' });
     const ideogram = new IdeogramService() as any;
+    // The photo-based backdrop uses the V3 generate call with a style reference (owner decision 2026-12-17).
+    ideogram.generateImage = vi.fn().mockResolvedValue('https://cdn.ideogram.ai/x/output.jpg');
     ideogram.composeWithSourceImage = vi.fn().mockResolvedValue('https://cdn.ideogram.ai/x/remix.jpg');
     const orch = new AiOrchestrator(new OpenAiService(), ideogram, {
       infographic: { findUnique: vi.fn().mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', userId: 'user-1' }), update: vi.fn().mockResolvedValue({}) },
@@ -594,5 +602,76 @@ describe('TC-EDIT-062-02b no lettering invited on the no-photo backdrop', () => 
       address: '12 Sea Road', price: '4500000', beds: 3, aiModel: 'ideogram-turbo', composition: 'poster', agent: { name: 'Agent' },
     });
     expect(ideogram.generateImage.mock.calls[0]).toHaveLength(5);
+  });
+});
+
+/**
+ * Owner decision 2026-12-17 (ADR-007 §2a): a background made with the listing photo as a style reference is an
+ * Illustrative image (tier 2) with an audit record per run; one made without a photo is decorative (tier 3, no label).
+ * The server reports which it was.
+ *
+ *   TC-EDIT-062-09   photo-based run opens a `background` audit before any provider call; a failed audit write stops the run
+ *   TC-EDIT-062-10   variations return backdropUsedPhoto (from the run) and, for a photo-based run, its auditId
+ */
+describe('TC-EDIT-062-09 audit record for a photo-based backdrop', () => {
+  it('opens a background audit with structured answers only (no mood, no facts), before the provider call', async () => {
+    const { service, audits, aiOrchestrator } = build();
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush();
+    expect(audits.open).toHaveBeenCalledTimes(1);
+    const [run, answers, note] = audits.open.mock.calls[0];
+    expect(run).toEqual({ userId: 'user-1', organizationId: 'org-1', runId: 'inf-1', kind: 'background', propertyId: 'prop-1' });
+    expect(answers).toEqual({ usedListingPhoto: true, leftOutFeatures: [] });
+    expect(note ?? null).toBeNull();
+    expect(JSON.stringify(audits.open.mock.calls)).not.toMatch(/Diwali|diya/);
+    expect(Math.min(...aiOrchestrator.generateInfographic.mock.invocationCallOrder)).toBeGreaterThan(audits.open.mock.invocationCallOrder[0]);
+    const ref = aiOrchestrator.generateInfographic.mock.calls[0][2].photoReference;
+    if (ref) fs.rmSync(path.join(PHOTO_UPLOADS_DIR, ref), { force: true });
+  });
+
+  it('no photo → no audit', async () => {
+    const { service, audits } = build({ property: { ...LISTING_ROW, record: { ...LISTING_ROW.record, photos: [] } } });
+    await service.generateFromChat(body(), 'user-1', 'org-1');
+    expect(audits.open).not.toHaveBeenCalled();
+  });
+
+  it('a failed audit write stops the run: row failed, reservation released, no provider call, 400 generation_not_started', async () => {
+    const { service, audits, aiOrchestrator, prisma, release } = build();
+    audits.open.mockRejectedValue(new Error('db down'));
+    await expect(service.generateFromChat(body(), 'user-1', 'org-1')).rejects.toMatchObject({ response: { code: 'generation_not_started' } });
+    expect(aiOrchestrator.generateInfographic).not.toHaveBeenCalled();
+    expect(prisma.infographic.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'inf-1' }, data: expect.objectContaining({ status: 'failed' }) }));
+    expect(release).toHaveBeenCalled();
+  });
+});
+
+describe('TC-EDIT-062-10 the variations say whether the photo was used', () => {
+  const row = (hasPhoto: boolean) => ({
+    id: 'inf-1', organizationId: 'org-1', status: 'completed', imageUrl: 'https://media.example/a.jpg',
+    propertyData: {
+      composition: 'background', imageKind: 'backdrop', backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, hasPhoto },
+      variations: [{ id: 'inf-1_var_1', imageUrl: 'https://media.example/a.jpg', title: 'Variation 1', description: '' }],
+    },
+  });
+  const withAudit = (b: ReturnType<typeof build>, audit: { id: string } | null) => {
+    (b.prisma as any).aiImageAudit = { findUnique: vi.fn().mockResolvedValue(audit) };
+    (b.prisma as any).creditEntry = { findUnique: vi.fn().mockResolvedValue({ credits: -5 }) };
+  };
+
+  it('photo-based → backdropUsedPhoto true and its auditId', async () => {
+    const b = build(); withAudit(b, { id: 'audit-bg-1' });
+    b.prisma.infographic.findUnique.mockResolvedValue(row(true));
+    const [v] = await b.service.getVariations('inf-1');
+    expect(v).toMatchObject({ backdropUsedPhoto: true, auditId: 'audit-bg-1', creditsCharged: 5 });
+    expect((b.prisma as any).aiImageAudit.findUnique).toHaveBeenCalledWith({ where: { runId_kind: { runId: 'inf-1', kind: 'background' } }, select: { id: true } });
+  });
+
+  it('no photo → backdropUsedPhoto false, no auditId, no audit lookup', async () => {
+    const b = build(); withAudit(b, null);
+    b.prisma.infographic.findUnique.mockResolvedValue(row(false));
+    const [v] = await b.service.getVariations('inf-1');
+    expect(v.backdropUsedPhoto).toBe(false);
+    expect(v).not.toHaveProperty('auditId');
+    expect((b.prisma as any).aiImageAudit.findUnique).not.toHaveBeenCalled();
   });
 });

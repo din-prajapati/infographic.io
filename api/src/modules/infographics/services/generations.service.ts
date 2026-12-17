@@ -496,6 +496,22 @@ export class GenerationsService {
         }
       }
 
+      // ADR-007 §2a (owner decision 2026-12-17): a backdrop made with the listing photo is an Illustrative image; its
+      // audit record (label changes and exports are recorded against it) opens before any provider call. Structured
+      // answers only — never the mood or a listing fact. A run whose audit could not be written does not start.
+      if (backdropProperty && backdropPhotoReference) {
+        try {
+          await this.audits.open(
+            { userId, organizationId: resolvedOrgId, runId: infographic.id, kind: 'background', propertyId: backdropProperty.propertyId },
+            { usedListingPhoto: true, leftOutFeatures: backdropProperty.leftOutFeatures },
+          );
+        } catch (auditErr: any) {
+          console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}: ${auditErr?.name ?? 'Error'}`);
+          await this.prisma.infographic.update({ where: { id: infographic.id }, data: { status: 'failed', errorMessage: 'Generation could not start — please try again.' } }).catch(() => undefined);
+          throw new BadRequestException({ code: 'generation_not_started', message: 'Generation could not start — please try again.' });
+        }
+      }
+
       // Emit initial progress
       const progress = this.progressFor(infographic.id);
       progress.emitProgress(infographic.id, {
@@ -672,7 +688,22 @@ export class GenerationsService {
           select: { credits: true },
         });
       } catch { charged = null; }
-      Object.assign(listingField, { creditsCharged: charged ? Math.abs(charged.credits) : 0 });
+      // ADR-007 §2a: whether this backdrop used the listing photo, from the run (the client never guesses). A photo-based
+      // backdrop carries its audit id for the Illustrative label.
+      const usedPhoto = propertyData?.backdrop?.hasPhoto === true;
+      let audit: { id: string } | null = null;
+      if (usedPhoto) {
+        try {
+          audit = await this.prisma.aiImageAudit.findUnique({
+            where: { runId_kind: { runId: infographic.id, kind: 'background' } }, select: { id: true },
+          });
+        } catch { audit = null; }
+      }
+      Object.assign(listingField, {
+        creditsCharged: charged ? Math.abs(charged.credits) : 0,
+        backdropUsedPhoto: usedPhoto,
+        ...(audit?.id ? { auditId: audit.id } : {}),
+      });
     }
 
     if (propertyData?.variations && Array.isArray(propertyData.variations)) {
