@@ -406,6 +406,27 @@ describe('US-EDIT-067 prompt (AC3)', () => {
     expect(openAi.analyzeProperty).not.toHaveBeenCalled();
   });
 
+  // US-EDIT-067 AC10 (owner decision 2026-12-17, ADR-007 §3): text-free requests use a non-design style, a negative
+  // prompt against lettering, and no "real estate", "marketing" or "design" framing (TC-EDIT-051-07 printed text).
+  it('TC-EDIT-067-15 an illustrative run asks for a realistic style and a negative prompt against text, with no design framing', async () => {
+    const propertyData = await servicePropertyData();
+    const { prompt, ideogram } = await promptFor(propertyData);
+    expect(prompt).not.toMatch(/real\s*estate|marketing|design/i);
+    expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
+    for (const call of ideogram.generateImage.mock.calls) {
+      expect(call[4]).toBeUndefined(); // no photo reference
+      expect(call[5]).toMatchObject({ styleType: 'REALISTIC' });
+      for (const word of ['text', 'letters', 'numbers', 'signage', 'watermark']) expect(call[5].negativePrompt).toContain(word);
+    }
+  });
+
+  it('TC-EDIT-067-16 every other caller of generateImage is unchanged (no style options)', async () => {
+    // The no-photo poster path on a V3 model (the only other generateImage caller in the orchestrator).
+    const { ideogram } = await promptFor({ headline: 'Lake View', address: '1 Lake Road', price: '₹1 Cr', aiModel: 'ideogram-3', qualityTier: 'standard', composition: 'poster' });
+    expect(ideogram.generateImage).toHaveBeenCalled();
+    for (const call of ideogram.generateImage.mock.calls) expect(call[5]).toBeUndefined();
+  });
+
   it('TC-EDIT-067-02 the prompt contains no price, area, address, locality, phone, email, agent, brokerage or digit', async () => {
     const note = 'Golden hour at 12 Carter Road in Bandra, call Anita on +91 98200 12345 or anita@skyline.example, Skyline Realty, ₹4.2 Cr, 1450 sq ft';
     const propertyData = await servicePropertyData({ note, answers: { ...ANSWERS, homeType: 'apartment', floor: 14, features: ['Garden', 'Covered parking'] } });
