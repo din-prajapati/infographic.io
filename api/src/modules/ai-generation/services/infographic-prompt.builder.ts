@@ -440,7 +440,9 @@ export function buildTextFreeImagePrompt(propertyData: any, headline: string): s
  * prompt with a general (not design) style, so the model is not invited to add lettering.
  */
 export const BACKDROP_NEGATIVE_PROMPT =
-  'text, letters, words, typography, numbers, logo, watermark, signage, caption, label, title, headline, banner text';
+  'text, letters, words, typography, numbers, logo, watermark, signage, caption, label, title, headline, banner text, '
+  // Owner decision 2026-12-17 (TC-EDIT-068-09 attempt 3): cars' number plates came back with letter-like marks.
+  + 'number plates, license plates, vehicle registration';
 
 /**
  * US-EDIT-062 AC2 — the text-free prompt for a backdrop (Generate a background). With the listing photo it is sent as a

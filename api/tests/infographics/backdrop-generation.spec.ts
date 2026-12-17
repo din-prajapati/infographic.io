@@ -587,6 +587,8 @@ describe('TC-EDIT-062-02b no lettering invited on the no-photo backdrop', () => 
     for (const word of ['text', 'letters', 'words', 'typography', 'numbers', 'logo', 'watermark', 'signage']) {
       expect(BACKDROP_NEGATIVE_PROMPT).toContain(word);
     }
+    // Owner decision 2026-12-17 (TC-EDIT-068-09 attempt 3): number plates came back with letter-like marks.
+    for (const term of ['number plates', 'license plates', 'vehicle registration']) expect(BACKDROP_NEGATIVE_PROMPT).toContain(term);
   });
 
   it('the no-photo backdrop call asks for a general (not design) style and sends the negative prompt', async () => {
