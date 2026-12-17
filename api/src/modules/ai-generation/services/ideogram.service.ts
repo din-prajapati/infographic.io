@@ -98,6 +98,8 @@ export class IdeogramService {
     orientation?: string,
     generationId?: string,
     photoReferencePath?: string,
+    /** US-EDIT-062 / TC-EDIT-051-07: a text-free backdrop asks for a general style and a negative prompt (V3 only). */
+    styleOptions?: { styleType?: 'AUTO' | 'GENERAL' | 'REALISTIC' | 'DESIGN'; negativePrompt?: string },
   ): Promise<string> {
     const t0 = Date.now();
     const resolvedModel = normalizeImageModel(model);
@@ -135,7 +137,8 @@ export class IdeogramService {
         form.append('prompt', prompt);
         form.append('magic_prompt', 'OFF');
         form.append('aspect_ratio', aspectRatio);
-        form.append('style_type', 'DESIGN');
+        form.append('style_type', styleOptions?.styleType ?? 'DESIGN');
+        if (styleOptions?.negativePrompt) form.append('negative_prompt', styleOptions.negativePrompt);
         form.append('rendering_speed', renderingSpeed);
 
         // Attach property photo as Ideogram style reference if provided.
