@@ -420,6 +420,29 @@ describe('US-EDIT-067 prompt (AC3)', () => {
     }
   });
 
+  // US-EDIT-067 AC10 (owner decision 2026-12-17, TC-EDIT-068-09 attempt 3 finding): parking is shown empty, with no
+  // vehicles, and number plates are in the negative prompt.
+  it('TC-EDIT-067-17 a parking feature is described as an empty parking area with no vehicles', async () => {
+    for (const feature of ['Covered parking', 'Parking', 'Garage', 'car park']) {
+      const prompt = buildIllustrativePropertyPrompt({ beds: 3, illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Garden', feature] } } });
+      expect(prompt, feature).toMatch(/empty .*parking area with no vehicles/);
+      expect(prompt, feature).toContain('Garden');
+      expect(prompt).not.toMatch(new RegExp(`Shows:.*\\b${feature}\\b`, 'i'));
+    }
+    const covered = buildIllustrativePropertyPrompt({ illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Covered parking'] } } });
+    expect(covered).toContain('an empty covered parking area with no vehicles');
+    const none = buildIllustrativePropertyPrompt({ illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Garden'] } } });
+    expect(none).not.toMatch(/parking|vehicle/i);
+  });
+
+  it('TC-EDIT-067-18 the illustrative negative prompt names number plates, license plates and vehicle registration', async () => {
+    const propertyData = await servicePropertyData();
+    const { ideogram } = await promptFor(propertyData);
+    for (const call of ideogram.generateImage.mock.calls) {
+      for (const term of ['number plates', 'license plates', 'vehicle registration']) expect(call[5].negativePrompt).toContain(term);
+    }
+  });
+
   it('TC-EDIT-067-16 every other caller of generateImage is unchanged (no style options)', async () => {
     // The no-photo poster path on a V3 model (the only other generateImage caller in the orchestrator).
     const { ideogram } = await promptFor({ headline: 'Lake View', address: '1 Lake Road', price: '₹1 Cr', aiModel: 'ideogram-3', qualityTier: 'standard', composition: 'poster' });
