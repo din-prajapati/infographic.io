@@ -12,27 +12,27 @@ updated: 2026-12-15
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — ADR-007 §1, §4.2; STORY.md ACs; mockup screens Result, Photo-Action, Review-Export.
-- [ ] **Muscle** — US-EDIT-065 merged; V3 editor runs locally.
-- [ ] **Map** — `canvasTypes.ts`, V3 document save path, `canvasExport.ts`, `V3ExportReview.tsx`, audit service API.
-- [ ] **Env** — `npm run dev`.
+- [x] **Brain** — ADR-007 §1, §4.2; STORY.md ACs; mockup screens Result, Photo-Action, Review-Export.
+- [x] **Muscle** — US-EDIT-065 merged; V3 editor runs locally.
+- [x] **Map** — `canvasTypes.ts`, V3 document save path, `canvasExport.ts`, `V3ExportReview.tsx`, audit service API.
+- [x] **Env** — `npm run dev`.
 
 ## Tasks
 
 ### T1 — Type and persistence
-- [ ] `aiLabel` on image elements; save, reload, autosave.
+- [x] `aiLabel` on image elements; save, reload, autosave.
 **Effort:** S
 ### T2 — Chip in editor and export
-- [ ] Shared `AiImageLabel` chip; same drawing in `exportCanvasToImage`.
+- [x] Shared `AiImageLabel` chip; same drawing in `exportCanvasToImage`.
 **Effort:** M
 ### T3 — Remove / restore with confirm
-- [ ] Confirm dialog; audit events via a small client API + server endpoint (or the 065 service through an existing route).
+- [x] Confirm dialog; audit events via a small client API + server endpoint (or the 065 service through an existing route).
 **Effort:** S
 ### T4 — Review & export
-- [ ] "AI in this design" section, reminder, Turn label on; `exported` events.
+- [x] "AI in this design" section, reminder, Turn label on; `exported` events.
 **Effort:** S
 ### T5 — Verify
-- [ ] TC-EDIT-066-01…07.
+- [x] TC-EDIT-066-01…07.
 **Effort:** S
 
 ## File → Task Map

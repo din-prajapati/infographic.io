@@ -16,7 +16,7 @@ const { ledgerDb } = vi.hoisted(() => ({ ledgerDb: {
   usageLedger: { createMany: vi.fn() },
   infographic: { findUnique: vi.fn(), update: vi.fn() },
   organization: { findUnique: vi.fn() },
-  usageRecord: { create: vi.fn() },
+  usageRecord: { upsert: vi.fn() },
 } }));
 vi.mock('../../src/database/prisma.client', () => ({ prisma: ledgerDb }));
 
@@ -40,7 +40,7 @@ function build() {
       update: vi.fn().mockResolvedValue({ id: 'inf-1' }),
     },
     organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
-    usageRecord: { create: vi.fn().mockResolvedValue({ id: 'usage-1' }), update: vi.fn().mockResolvedValue({}) },
+    usageRecord: { upsert: vi.fn().mockResolvedValue({ id: 'usage-1' }), update: vi.fn().mockResolvedValue({}) },
   };
   const openAi = new OpenAiService() as any;
   openAi.analyzeProperty = vi.fn().mockResolvedValue(PROP.headline);
@@ -107,7 +107,14 @@ describe('US-PAY-118 generations → usage ledger', () => {
     const { orch, prisma } = build();
     ledgerDb.usageLedger.createMany.mockRejectedValue(new Error('db down'));
     await expect(orch.generateInfographic('inf-1', { ...PROP }, { variations: 3 })).resolves.toBeUndefined();
-    expect(prisma.usageRecord.create).toHaveBeenCalledTimes(1);
+    // US-EDIT-073: one idempotent provider-spend receipt and one delivery promotion replace a late create.
+    expect(prisma.usageRecord.upsert).toHaveBeenCalledTimes(2);
+    expect(prisma.usageRecord.upsert).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      where: { infographicId: 'inf-1' }, create: expect.objectContaining({ creditsUsed: 0, costUsd: getTotalCost('ideogram-4', 3) }),
+    }));
+    expect(prisma.usageRecord.upsert).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: { infographicId: 'inf-1' }, update: { creditsUsed: 1 },
+    }));
   });
 
   it('AC8 no ledger row contains the headline, address or price', async () => {
@@ -146,10 +153,10 @@ describe('US-PAY-118 queue path → usage ledger', () => {
   it('AC2 a generation run by the queue processor writes the same one row', async () => {
     ledgerDb.infographic.findUnique
       .mockResolvedValueOnce({ organizationId: 'org-1' })
-      .mockResolvedValueOnce({ userId: 'user-2', organizationId: 'org-1' });
+      .mockResolvedValue({ userId: 'user-2', organizationId: 'org-1' });
     ledgerDb.organization.findUnique.mockResolvedValue({ planTier: 'solo' });
     ledgerDb.infographic.update.mockResolvedValue({});
-    ledgerDb.usageRecord.create.mockResolvedValue({ id: 'usage-q' });
+    ledgerDb.usageRecord.upsert.mockResolvedValue({ id: 'usage-q' });
     const processor = new InfographicProcessor(
       { analyzeProperty: vi.fn().mockResolvedValue('Headline') } as any,
       { generateImage: vi.fn().mockResolvedValue(IMAGE) } as any,
@@ -159,6 +166,9 @@ describe('US-PAY-118 queue path → usage ledger', () => {
       userId: 'user-2', organizationId: 'org-1', source: 'generation', actionId: 'ai-design', tier: 'standard',
       model: 'ideogram-4', outcome: 'ok', providerCalled: true, providerCostUsd: getTotalCost('ideogram-4'), infographicId: 'inf-q', idempotencyKey: 'inf-q',
     })]);
-    expect(ledgerDb.usageRecord.create).toHaveBeenCalledTimes(1);
+    expect(ledgerDb.usageRecord.upsert).toHaveBeenCalledTimes(2);
+    expect(ledgerDb.usageRecord.upsert).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: { infographicId: 'inf-q' }, update: { creditsUsed: 1 },
+    }));
   });
 });

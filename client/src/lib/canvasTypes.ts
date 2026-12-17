@@ -103,6 +103,16 @@ export interface ShapeElement extends BaseElement {
   };
 }
 
+/** US-EDIT-066 — which disclosure an AI image carries. The visible text is AI_LABEL_TEXT in AiImageLabel.tsx. */
+export type AiImageLabelKind = 'illustrative' | 'illustrative-property' | 'digitally-enhanced' | 'virtually-staged';
+export interface AiImageLabelState {
+  kind: AiImageLabelKind;
+  on: boolean;
+  /** The AiImageAudit row (US-EDIT-065) that label changes and exports are recorded against. */
+  auditId: string;
+  note?: string;
+}
+
 export interface ImageElement extends BaseElement {
   type: 'image';
   /** Curated self-contained SVG artwork; absent for ordinary photos and legacy images. */
@@ -138,6 +148,12 @@ export interface ImageElement extends BaseElement {
    * retain-everything behaviour), never as `'poster'`.
    */
   aiComposition?: AiComposition;
+  /**
+   * US-EDIT-066 (ADR-007 §1 tier 2, §4.2) — the disclosure label on an AI-generated or AI-altered image. Set by the
+   * feature that made the image; `on` by default. Removing it is the agent's recorded act (audit `label-removed`).
+   * Absent on ordinary photos and on images made before this shipped.
+   */
+  aiLabel?: AiImageLabelState;
   cornerRadius: number;
   flipHorizontal: boolean;
   flipVertical: boolean;

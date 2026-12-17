@@ -8,7 +8,7 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
 
 # Story Card — US-EDIT-068 — "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — TC-09 ✅ PASS on attempt 3 (2026-12-17) with one open finding (letter-like marks on car number plates; US-EDIT-067 AC10). Attempts 1–2 failed 2026-12-16 (socket hang up; stall fixed by US-EDIT-073).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M
@@ -110,7 +110,7 @@ Rules: tests first; touch only mapped files; the acknowledgement line text is ex
 | TC-EDIT-068-06 | Unit | P1 | Skip sends defaults | 🔲 | |
 | TC-EDIT-068-07 | Unit | P1 | Replace with real photo removes the label | 🔲 | |
 | TC-EDIT-068-08 | E2E | P1 | 402 → See plans, no preview | 🔲 | |
-| TC-EDIT-068-09 | Manual | P1 | One real paid run on local dev (owner approves the spend) | 🔲 | |
+| TC-EDIT-068-09 | Manual | P1 | One real paid run on local dev (owner approves the spend) | ✅ PASS (attempt 3, 2026-12-17) | 3 labelled options in 9.4 s; 10 credits once, ledger + provider cost $0.184; audit + acknowledged + Terms 2026-07-08; Keep/Undo/Redo; export XMP; no text in logs. Finding: letter-like marks on car number plates (see 067 AC10 note). [Evidence](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-3.md). Earlier: attempt 1 ([socket hang up](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md)) and attempt 2 ([stall before preview](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-2.md), fixed by US-EDIT-073) failed 2026-12-16. |
 
 ---
 

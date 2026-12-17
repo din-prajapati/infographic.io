@@ -18,7 +18,97 @@
  * Nothing here may import a payment field (STORY.md D2, enforced by a guard test).
  */
 
-export type LocaleId = 'en-US' | 'en-IN';
+export type LocaleId = 'en-US' | 'en-IN' | 'en-GB' | 'en-CA' | 'en-AE' | 'en-EU';
+
+export type MarketId = 'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU';
+export type PhotoSetId = 'us' | 'in' | 'eu' | 'gb' | 'ae';
+
+export interface MarketProfile {
+  id: MarketId;
+  locale: LocaleId;
+  label: string;
+  photoSet: PhotoSetId;
+  compliance: { idLabel: string; required: boolean };
+  listingWords: { sale: string; rent: string; rentPeriod: string };
+}
+
+// Photo fallbacks: GB uses eu; AE and CA use us. Only us/in/eu folders
+// exist today; gb/ae assets are tracked by US-TPL-004 AC10.
+export const MARKETS: Record<MarketId, MarketProfile> = {
+  IN: {
+    id: 'IN', locale: 'en-IN', label: 'India', photoSet: 'in',
+    compliance: { idLabel: 'RERA', required: true },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+  US: {
+    id: 'US', locale: 'en-US', label: 'United States', photoSet: 'us',
+    compliance: { idLabel: 'Lic. #', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+  GB: {
+    id: 'GB', locale: 'en-GB', label: 'United Kingdom', photoSet: 'gb',
+    compliance: { idLabel: '', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'TO LET', rentPeriod: 'pcm' },
+  },
+  CA: {
+    id: 'CA', locale: 'en-CA', label: 'Canada', photoSet: 'us',
+    compliance: { idLabel: '', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+  AE: {
+    id: 'AE', locale: 'en-AE', label: 'UAE', photoSet: 'ae',
+    compliance: { idLabel: 'DLD Permit', required: true },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ year' },
+  },
+  EU: {
+    id: 'EU', locale: 'en-EU', label: 'Europe', photoSet: 'eu',
+    compliance: { idLabel: '', required: false },
+    listingWords: { sale: 'FOR SALE', rent: 'FOR RENT', rentPeriod: '/ month' },
+  },
+};
+
+/** A missing or unknown locale never implies a market. */
+export function marketForLocale(id: LocaleId | null | undefined): MarketId | null {
+  return Object.values(MARKETS).find((market) => market.locale === id)?.id ?? null;
+}
+
+/** A missing or unknown market keeps locale resolution unresolved. */
+export function localeForMarket(id: MarketId | null | undefined): LocaleId | null {
+  return Object.values(MARKETS).find((market) => market.id === id)?.locale ?? null;
+}
+
+/** Map only supported property country codes; an unknown country stays unresolved. */
+export function marketForCountry(country: string | null | undefined): MarketId | null {
+  const code = country?.trim().toUpperCase();
+  switch (code) {
+    case 'IN':
+    case 'US':
+    case 'GB':
+    case 'CA':
+    case 'AE':
+      return code;
+    case 'DE':
+    case 'FR':
+    case 'ES':
+    case 'IT':
+    case 'NL':
+    case 'IE':
+    case 'PT':
+    case 'BE':
+    case 'AT':
+      return 'EU';
+    default:
+      return null;
+  }
+}
+
+/** Resolve a design from its property country, then an explicit caller fallback. */
+export function designMarket(
+  listing: { property: { country?: string | null } } | null | undefined,
+  fallback?: MarketId | null,
+): MarketId | null {
+  return marketForCountry(listing?.property.country) ?? fallback ?? null;
+}
 
 export interface Abbreviation {
   /** Apply when the value is >= this. */
@@ -26,12 +116,16 @@ export interface Abbreviation {
   suffix: string;
 }
 
+export type DigitGrouping = 'western' | 'indian' | 'european';
+
 export interface LocaleConventions {
   currencySymbol: string;
   symbolPosition: 'before' | 'after';
+  /** Whether to separate the currency symbol from the amount with a space. */
+  symbolSpace: boolean;
   /** Largest threshold first — the first match wins. */
   abbreviations: Abbreviation[];
-  digitGrouping: 'western' | 'indian';
+  digitGrouping: DigitGrouping;
   areaUnit: string;
   /** Rendered room description, e.g. "3 BHK | 2 BATH". */
   formatRooms: (beds?: number, baths?: number) => string;
@@ -59,6 +153,7 @@ export const LOCALES: Record<LocaleId, LocaleConventions> = {
   'en-US': {
     currencySymbol: '$',
     symbolPosition: 'before',
+    symbolSpace: false,
     abbreviations: [
       { threshold: 1_000_000, suffix: 'M' },
       { threshold: 1_000, suffix: 'K' },
@@ -70,6 +165,7 @@ export const LOCALES: Record<LocaleId, LocaleConventions> = {
   'en-IN': {
     currencySymbol: '₹',
     symbolPosition: 'before',
+    symbolSpace: false,
     // 1 crore = 10^7, 1 lakh = 10^5 — not a scaled variant of K/M.
     abbreviations: [
       { threshold: 10_000_000, suffix: 'Cr' },
@@ -78,6 +174,54 @@ export const LOCALES: Record<LocaleId, LocaleConventions> = {
     digitGrouping: 'indian',
     areaUnit: 'SQ FT',
     formatRooms: indianRooms,
+  },
+  'en-GB': {
+    currencySymbol: '£',
+    symbolPosition: 'before',
+    symbolSpace: false,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'western',
+    areaUnit: 'SQ FT',
+    formatRooms: westernRooms,
+  },
+  'en-CA': {
+    currencySymbol: 'C$',
+    symbolPosition: 'before',
+    symbolSpace: false,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'western',
+    areaUnit: 'SQ FT',
+    formatRooms: westernRooms,
+  },
+  'en-AE': {
+    currencySymbol: 'AED',
+    symbolPosition: 'before',
+    symbolSpace: true,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'western',
+    areaUnit: 'SQ FT',
+    formatRooms: westernRooms,
+  },
+  'en-EU': {
+    currencySymbol: '€',
+    symbolPosition: 'before',
+    symbolSpace: false,
+    abbreviations: [
+      { threshold: 1_000_000, suffix: 'M' },
+      { threshold: 1_000, suffix: 'K' },
+    ],
+    digitGrouping: 'european',
+    areaUnit: 'm²',
+    formatRooms: westernRooms,
   },
 };
 
@@ -89,6 +233,14 @@ const SYMBOL_TO_LOCALE: Array<{ symbol: string; locale: LocaleId }> = [
   { symbol: 'INR', locale: 'en-IN' },
   { symbol: '$', locale: 'en-US' },
   { symbol: 'USD', locale: 'en-US' },
+  { symbol: '£', locale: 'en-GB' },
+  { symbol: 'GBP', locale: 'en-GB' },
+  { symbol: 'C$', locale: 'en-CA' },
+  { symbol: 'CAD', locale: 'en-CA' },
+  { symbol: 'AED', locale: 'en-AE' },
+  { symbol: 'د.إ', locale: 'en-AE' },
+  { symbol: '€', locale: 'en-EU' },
+  { symbol: 'EUR', locale: 'en-EU' },
 ];
 
 /**
@@ -102,8 +254,9 @@ export function extractCurrencyToken(raw?: string | null): string | null {
   const text = String(raw).trim();
   if (!text) return null;
 
-  const symbolMatch = text.match(/[₹$£€¥]/);
-  if (symbolMatch) return symbolMatch[0];
+  // Match Canadian dollar prefixes before the bare dollar alternative.
+  const symbolMatch = text.match(/\bCA?\$|د\.إ|[₹$£€¥]/i);
+  if (symbolMatch) return /^CA?\$$/i.test(symbolMatch[0]) ? 'C$' : symbolMatch[0];
 
   // Alphabetic codes/prefixes: "AED 1,200,000", "Rs. 85,00,000", "1200000 SAR"
   const codeMatch = text.match(/\b([A-Za-z]{2,4})\.?\b/);
@@ -191,7 +344,12 @@ export function groupDigitsIndian(value: number): string {
   return frac ? `${out}.${frac}` : out;
 }
 
-export function groupDigits(value: number, grouping: 'western' | 'indian'): string {
+export function groupDigits(value: number, grouping: DigitGrouping): string {
+  if (grouping === 'european') {
+    const [whole, fraction] = String(value).split('.');
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return fraction ? `${grouped},${fraction}` : grouped;
+  }
   return grouping === 'indian'
     ? groupDigitsIndian(value)
     : value.toLocaleString('en-US');
@@ -202,9 +360,15 @@ function trimDecimal(n: number): string {
   return n % 1 === 0 ? String(n) : String(Number(n.toFixed(1)));
 }
 
-function applySymbol(amount: string, symbol: string, position: 'before' | 'after'): string {
+function applySymbol(
+  amount: string,
+  symbol: string,
+  position: 'before' | 'after',
+  symbolSpace: boolean,
+): string {
   if (!symbol) return amount;
-  return position === 'after' ? `${amount} ${symbol}` : `${symbol}${amount}`;
+  const separator = symbolSpace ? ' ' : '';
+  return position === 'after' ? `${amount}${separator}${symbol}` : `${symbol}${separator}${amount}`;
 }
 
 /**
@@ -244,7 +408,7 @@ export function formatPriceForLocale(
   }
 
   if (conventions) {
-    return applySymbol(amount, conventions.currencySymbol, conventions.symbolPosition);
+    return applySymbol(amount, conventions.currencySymbol, conventions.symbolPosition, conventions.symbolSpace);
   }
 
   // Passthrough: echo what they typed, or print no symbol at all. Never invent one.

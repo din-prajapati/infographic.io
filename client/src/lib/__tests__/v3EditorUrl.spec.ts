@@ -107,3 +107,107 @@ describe('hasTemplateLayout', () => {
     expect(hasTemplateLayout({ ...layout, elements: [{ ...layout.elements[0], type: 'video' }] })).toBe(false);
   });
 });
+
+describe('US-TPL-004 D12 template URL market transport', () => {
+  const id = 'cmwfas257000dgpocxe3avn7h';
+  const markets = ['IN', 'US', 'GB', 'CA', 'AE', 'EU'] as const;
+  const fetched = () => ({
+    ...template(), version: 7, sourceTemplateId: 'original-source', sourceTemplateVersion: 4,
+    market: 'IN', thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+    canvasData: { canvasWidth: 1080, canvasHeight: 1920, elements: [
+      { id: 'ps-hero', type: 'image', src: '/template-assets/in/luxury-portrait-alt.jpg', x: 0, y: 0, width: 1080, height: 1152 },
+    ] },
+  });
+
+  it.each(markets)('D12d builds and parses the exact template URL for market %s', (market) => {
+    const url = buildV3EditorUrl({ templateId: id, market });
+
+    expect(url).toBe(`/editor?templateId=${id}&market=${market}`);
+    expect(parseV3EditorParams(url.slice('/editor'.length))).toStrictEqual({
+      designId: undefined, templateId: id, canvasSize: undefined, market,
+    });
+  });
+
+  it.each(markets)('D12d URL market %s reaches getOne as the second argument and preserves the fetched object', async (market) => {
+    const response = { ...fetched(), market };
+    const before = structuredClone(response);
+    const getOne = vi.fn().mockResolvedValue(response);
+    const params = parseV3EditorParams(`?templateId=${id}&market=${market}`);
+
+    const result = await resolveUrlTemplate(params.templateId!, getOne, params.market);
+
+    expect(getOne).toHaveBeenCalledTimes(1);
+    expect(getOne).toHaveBeenCalledWith(id, market);
+    expect(result).toStrictEqual({ ok: true, template: before });
+    expect(response).toStrictEqual(before);
+  });
+
+  it.each([
+    '', '&market=', '&market=XX', '&market=constructor', '&market=__proto__',
+    '&market=toString', '&market=IN%2CUS', '&market=%00',
+  ])('D12d absent/invalid URL suffix %j preserves the old params shape and one-argument getOne call', async (suffix) => {
+    const params = parseV3EditorParams(`?templateId=${id}${suffix}`);
+    const response = template();
+    const getOne = vi.fn().mockResolvedValue(response);
+
+    const result = await resolveUrlTemplate(params.templateId!, getOne, params.market);
+
+    expect(params).toStrictEqual({ designId: undefined, templateId: id, canvasSize: undefined });
+    expect(getOne.mock.calls).toEqual([[id]]);
+    expect(result).toStrictEqual({ ok: true, template: response });
+  });
+
+  it('D12d omitted market keeps old URLs and property/template precedence without adding a market field', () => {
+    expect(buildV3EditorUrl({ templateId: id, market: undefined })).toBe(`/editor?templateId=${id}`);
+    expect(buildV3EditorUrl({ templateId: id, propertyId: 'p1', market: 'IN' }))
+      .toBe(`/editor?templateId=${id}&propertyId=p1&market=IN`);
+    expect(parseV3EditorParams(`?templateId=${id}&propertyId=p1&market=IN`)).toStrictEqual({
+      designId: undefined, templateId: id, canvasSize: undefined, propertyId: 'p1', market: 'IN',
+    });
+    expect(buildV3EditorUrl({ designId: 'd1', templateId: id, market: 'IN' })).toBe('/editor?designId=d1');
+    expect(parseV3EditorParams(`?designId=d1&templateId=${id}&market=IN`)).toStrictEqual({
+      designId: 'd1', templateId: undefined, canvasSize: undefined,
+    });
+  });
+
+  it('D12d a refused IN fetch keeps the existing neutral unavailable response', async () => {
+    const getOne = vi.fn().mockRejectedValue(new Error('403 not shared'));
+
+    const result = await resolveUrlTemplate(id, getOne, 'IN');
+
+    expect(result).toEqual({ ok: false, error: TEMPLATE_UNAVAILABLE });
+    expect(getOne).toHaveBeenCalledWith(id, 'IN');
+  });
+
+  it.each([
+    { label: 'different ID', response: { ...fetched(), id: 'different-template' } },
+    { label: 'unusable canvas', response: { ...fetched(), canvasData: { elements: [] } } },
+  ])('D12d IN fetch with $label still refuses the template', async ({ response }) => {
+    const getOne = vi.fn().mockResolvedValue(response);
+
+    expect(await resolveUrlTemplate(id, getOne, 'IN')).toEqual({ ok: false, error: TEMPLATE_UNAVAILABLE });
+    expect(getOne).toHaveBeenCalledWith(id, 'IN');
+  });
+
+  it('D12d a starter template still uses its catalog layout without fetching when market is IN', async () => {
+    const starter = { id: 'starter-horizon', name: 'Horizon starter', canvasData: layout } as unknown as ReturnType<typeof catalog.getGalleryCanvasTemplateById>;
+    const spy = vi.spyOn(catalog, 'getGalleryCanvasTemplateById').mockReturnValue(starter);
+    const getOne = vi.fn();
+    try {
+      expect(await resolveUrlTemplate('starter-horizon', getOne, 'IN')).toMatchObject({
+        ok: true, template: { id: 'starter-horizon', name: 'Horizon starter', type: 'template', canvasData: layout },
+      });
+      expect(getOne).not.toHaveBeenCalled();
+    } finally { spy.mockRestore(); }
+  });
+
+  it('D12d market does not bypass malformed-ID or AI-variation rejection', async () => {
+    const getOne = vi.fn();
+
+    expect(await resolveUrlTemplate('../designs/x', getOne, 'IN')).toEqual({ ok: false, error: TEMPLATE_UNAVAILABLE });
+    expect(await resolveUrlTemplate('cmabc_var_2', getOne, 'IN')).toEqual({
+      ok: false, error: 'AI designs open from the AI Assistant, not from a template link.',
+    });
+    expect(getOne).not.toHaveBeenCalled();
+  });
+});

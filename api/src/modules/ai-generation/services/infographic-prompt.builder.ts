@@ -22,6 +22,7 @@ import {
   formatAreaForLocale,
   formatRoomsForLocale,
 } from '@shared/locale';
+import { matchPropertyFeatures } from '@shared/property-features';
 
 const COLOR_NAMES: Record<string, string> = {
   '#1F1F1F': 'charcoal black', '#D4AF37': 'gold', '#FFFFFF': 'white', '#ffffff': 'white',
@@ -444,4 +445,169 @@ export function getVariationModifier(index: number): string {
     'alternative composition',
   ];
   return modifiers[index % modifiers.length];
+}
+
+// ── US-EDIT-067 (ADR-007 §3, hard line 3) — illustrative property image, no photo ──────────────────────────────
+
+/** What `propertyData.illustrativeProperty` holds on an illustrative-property generation row. */
+export interface IllustrativePropertyRequest {
+  propertyId: string;
+  answers: {
+    view: 'exterior' | 'living-room' | 'bedroom' | 'balcony-view' | 'amenities';
+    homeType: 'apartment' | 'villa' | 'independent-house' | 'row-house' | 'penthouse' | 'studio';
+    style: 'modern' | 'classic' | 'traditional-indian' | 'minimal';
+    storeys?: number;
+    floor?: number;
+    features: string[];
+  };
+  /** The note with unlisted features already removed (the audit keeps it as typed). */
+  note?: string;
+  leftOutFeatures?: string[];
+}
+
+const VIEW_PHRASE: Record<IllustrativePropertyRequest['answers']['view'], string> = {
+  exterior: 'the exterior of the home, seen from outside',
+  'living-room': 'the living room inside the home',
+  bedroom: 'a bedroom inside the home',
+  'balcony-view': 'the view from the balcony of the home',
+  amenities: "the residential building's shared amenities",
+};
+const HOME_TYPE_PHRASE: Record<IllustrativePropertyRequest['answers']['homeType'], string> = {
+  apartment: 'apartment',
+  villa: 'villa',
+  'independent-house': 'independent house',
+  'row-house': 'row house',
+  penthouse: 'penthouse',
+  studio: 'studio apartment',
+};
+const STYLE_PHRASE: Record<IllustrativePropertyRequest['answers']['style'], string> = {
+  modern: 'modern',
+  classic: 'classic',
+  'traditional-indian': 'traditional Indian',
+  minimal: 'minimal',
+};
+const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** Counts as words, so no digit reaches the image model (it may render digits as text). Above ten: "large". */
+function countWord(n: number): string {
+  return Number.isInteger(n) && n > 0 && n < COUNT_WORDS.length ? COUNT_WORDS[n] : 'large';
+}
+
+function floorPhrase(floor: number): string {
+  if (floor <= 0) return 'on the ground floor';
+  if (floor <= 3) return 'on a low floor';
+  if (floor <= 10) return 'on a middle floor';
+  return 'on a high floor';
+}
+
+/**
+ * Words that identify this listing or its people: address and locality, name, headline, agent and brokerage. Any
+ * free text (the note, a listed feature) that carries one is cleaned before it reaches the prompt, because the image
+ * model may write it into the pixels.
+ */
+function identifyingWords(propertyData: any): Set<string> {
+  const sources = [
+    propertyData?.address, propertyData?.locale, propertyData?.locality, propertyData?.name, propertyData?.headline,
+    propertyData?.agent?.name, propertyData?.agent?.brokerage, propertyData?.agent?.email, propertyData?.brandName,
+  ];
+  const words = new Set<string>();
+  for (const source of sources) {
+    if (typeof source !== 'string') continue;
+    for (const w of source.toLowerCase().split(/[^\p{L}]+/u)) if (w.length >= 3) words.add(w);
+  }
+  return words;
+}
+
+/**
+ * Strips emails, links, phone numbers, every digit and every identifying word; what remains is mood and detail
+ * ("morning light, warm tones"). Never throws.
+ */
+/** Money and area words that only make sense next to a figure ("₹4.2 Cr", "1450 sq ft"); dropped with the figure. */
+const FIGURE_WORDS = new Set([
+  'cr', 'crore', 'crores', 'lakh', 'lakhs', 'lac', 'lacs', 'k', 'mn', 'million', 'millions', 'bn', 'billion', 'rs', 'inr',
+  'usd', 'gbp', 'cad', 'aed', 'dollars', 'rupees', 'sq', 'ft', 'sqft', 'sqm', 'sqyd', 'feet', 'foot', 'metre', 'metres',
+  'meter', 'meters', 'acre', 'acres', 'bhk', 'rk', 'yards', 'gaj', 'guntha', 'cents', 'hectare', 'hectares',
+]);
+
+export function sanitizeIllustrativeText(text: string, propertyData: any): string {
+  if (!text) return '';
+  const banned = identifyingWords(propertyData);
+  for (const w of FIGURE_WORDS) banned.add(w);
+  const cleaned = text
+    .replace(/\S+@\S+/g, ' ')
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, ' ')
+    .replace(/[\d₹$€£+²³%#]+/g, ' ')
+    .split(/(\s+)/)
+    .filter((token) => {
+      const bare = token.toLowerCase().replace(/[^\p{L}]/gu, '');
+      return !bare || !banned.has(bare);
+    })
+    .join('')
+    .replace(/["“”'‘’`]/g, '')
+    .replace(/\s+([,.;!?])/g, '$1')
+    .replace(/([,.;])\1+/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .replace(/^[,.;\s]+|[,;\s]+$/g, '');
+  return cleaned;
+}
+
+/**
+ * The text-free prompt for an illustrative image of the listing when there is no photo (US-AI-051's text-free rule,
+ * extended with the agent's answers and the Listing's safe specs). It never carries price, area figures, address,
+ * locality, phone, email, agent or brokerage name, and contains no digits; it asks for no text, signage or numbers.
+ * The caller has already removed unlisted features from the note (AC2a) and checked chips against the Listing (AC2).
+ */
+/**
+ * US-EDIT-067 AC10 — what an illustrative image is asked NOT to contain, sent as Ideogram's negative prompt together
+ * with a realistic (non-design) style. Only illustrative-property runs send it; every other request is unchanged.
+ */
+export const ILLUSTRATIVE_NEGATIVE_PROMPT =
+  'text, letters, words, numbers, digits, typography, signage, signs, billboards, logos, watermarks, captions, labels, price tags, '
+  // Owner decision 2026-12-17 (TC-EDIT-068-09 attempt 3): cars' number plates came back with letter-like marks.
+  + 'number plates, license plates, vehicle registration';
+export const ILLUSTRATIVE_STYLE_OPTIONS = { styleType: 'REALISTIC' as const, negativePrompt: ILLUSTRATIVE_NEGATIVE_PROMPT };
+
+export function buildIllustrativePropertyPrompt(propertyData: any): string {
+  const req = propertyData?.illustrativeProperty as IllustrativePropertyRequest;
+  const a = req.answers;
+  const home: string[] = [];
+  const beds = Number(propertyData?.beds);
+  if (a.homeType === 'studio') home.push('a studio apartment');
+  else home.push(`a ${beds > 0 ? `${countWord(beds)}-bedroom ` : ''}${HOME_TYPE_PHRASE[a.homeType]}`);
+  if (a.storeys && a.homeType !== 'apartment' && a.homeType !== 'studio') {
+    home.push(a.storeys > 1 ? `${countWord(a.storeys)} storeys` : 'single storey');
+  }
+  if (typeof a.floor === 'number' && (a.homeType === 'apartment' || a.homeType === 'penthouse' || a.homeType === 'studio')) {
+    home.push(floorPhrase(a.floor));
+  }
+
+  // Owner decision 2026-12-17 (US-EDIT-067 AC10): parking is shown EMPTY, with no vehicles — cars bring number
+  // plates, which the model fills with letter-like marks.
+  const chosen = a.features ?? [];
+  const isParking = (f: string) => matchPropertyFeatures(f).includes('parking');
+  const parking = chosen.filter(isParking);
+  const features = chosen
+    .filter((f) => !isParking(f))
+    .map((f) => sanitizeIllustrativeText(f, propertyData))
+    .filter((f) => f.length > 0);
+  const note = sanitizeIllustrativeText(req.note ?? '', propertyData);
+
+  // US-EDIT-067 AC10 (ADR-007 §3): no "real estate", "marketing" or "design" framing — those words invite lettering.
+  const lines = [`Photorealistic image of a home:`];
+  lines.push(`- Scene: ${VIEW_PHRASE[a.view]}`);
+  lines.push(`- Home: ${home.join(', ')}`);
+  lines.push(`- Architecture and interior style: ${STYLE_PHRASE[a.style]}`);
+  if (features.length > 0) lines.push(`- Shows: ${features.join(', ')}`);
+  if (parking.length > 0) {
+    const covered = parking.some((f) => /\b(covered|garage|carport|stilt)\b/i.test(f));
+    lines.push(`- Parking: an empty ${covered ? 'covered ' : ''}parking area with no vehicles`);
+  }
+  if (note) lines.push(`- Mood and details: ${note}`);
+  lines.push(
+    `- Show only the features listed here and add no others`,
+    `- Composition: clean and uncluttered, with calm, open areas of sky, wall or garden`,
+    `- No text of any kind: no letters, numbers, signage, logos, watermarks, captions or labels anywhere in the image`,
+  );
+  return lines.join('\n');
 }

@@ -6,7 +6,9 @@ import {
   createEmptyListing,
   isListingMedia,
   LISTING_COUNTRIES,
+  LISTING_COUNTRY_LABELS as countries,
   LISTING_CURRENCIES,
+  LISTING_DEFAULT_CURRENCY,
   LISTING_AREA_UNITS,
   validateListingRecord,
   formatListingPrice,
@@ -18,6 +20,7 @@ import {
   type ListingTextReview,
   type ReviewedFact,
 } from "@shared/listingWorkflow";
+import { designMarket, MARKETS } from "@shared/locale";
 import { useV3ListingWorkflow } from "../../../hooks/useV3ListingWorkflow";
 import { propertiesApi, listingProfilesApi } from "../../../lib/listingApi";
 import { useCanvasStore } from "../../../hooks/useCanvasStore";
@@ -34,12 +37,6 @@ export interface V3ListingPanelProps {
   onClose: () => void;
   stayInDetails?: boolean;
 }
-const countries: Record<string, string> = {
-  IN: "India",
-  US: "United States",
-  GB: "United Kingdom",
-  CA: "Canada",
-};
 const scrollPositions = new Map<string, number>();
 // Recommended display lengths from the approved port-4180 Property/Contact reference. These are layout guidance only:
 // the authoritative storage limits stay in shared/listingWorkflow.ts (2,000 characters; description 20,000).
@@ -159,6 +156,11 @@ export function V3ListingPanel({
 }: V3ListingPanelProps) {
   const workflow = useV3ListingWorkflow();
   const { pending } = workflow;
+  const market = designMarket(pending);
+  const registrationMarket = market ? MARKETS[market] : undefined;
+  const registrationLabel = registrationMarket?.compliance.idLabel
+    ? `Registration / licence — ${registrationMarket.label} · ${registrationMarket.compliance.idLabel}`
+    : 'Registration / licence (optional)';
   const latestPending = useRef(pending); latestPending.current = pending;
   const [screen, setScreen] = useState<"welcome" | "overview" | "property" | "review">(
     () =>
@@ -253,7 +255,12 @@ export function V3ListingPanel({
         };
     setDraft((current) => ({
       ...current,
-      property: { ...current.property, ...patch },
+      property: {
+        ...current.property, ...patch,
+        ...(key === "country" && current.property.amount === null
+          ? { currency: LISTING_DEFAULT_CURRENCY[value] }
+          : {}),
+      },
     }));
   };
   const openProperty = () => {
@@ -588,7 +595,7 @@ export function V3ListingPanel({
               ...pending.property,
               country: e.target.value,
               amount: null,
-              currency: ({ IN: "INR", US: "USD", GB: "GBP", CA: "CAD" } as Record<string, string>)[e.target.value],
+              currency: LISTING_DEFAULT_CURRENCY[e.target.value],
             },
           });
         }}
@@ -599,6 +606,7 @@ export function V3ListingPanel({
           </option>
         ))}
       </select>
+      <span className="v3-lp-help">Templates, price format and licence label follow this country.</span>
     </label>
   );
   const heading =
@@ -745,7 +753,7 @@ export function V3ListingPanel({
                   <TextField id="agent-agency" label="Agency" value={draft.agent.agency} recommended={RECOMMENDED_LENGTH.agency} onChange={(value) => setAgent("agency", value)} />
                   <TextField id="agent-phone" label="Phone" type="tel" value={draft.agent.phone} recommended={RECOMMENDED_LENGTH.phone} onChange={(value) => setAgent("phone", value)} />
                   <TextField id="agent-email" label="Email" type="email" value={draft.agent.email} onChange={(value) => setAgent("email", value)} />
-                  <TextField id="agent-license" label="Registration / licence" optional value={draft.agent.license} recommended={RECOMMENDED_LENGTH.registration} help="Adding a number does not verify it." onChange={(value) => setAgent("license", value)} />
+                  <TextField id="agent-license" label={registrationLabel} optional={!!registrationMarket?.compliance.idLabel} value={draft.agent.license} recommended={RECOMMENDED_LENGTH.registration} help="Adding a number does not verify it." onChange={(value) => setAgent("license", value)} />
                   <p className="v3-lp-hint">Saves your agent profile and assigns it to the pending listing. It does not update the canvas yet.</p>
                   <div className="v3-lp-actions">
                     <button type="button" className="v3-lp-primary" disabled={saving} onClick={saveProfile}>
@@ -898,6 +906,7 @@ export function V3ListingPanel({
               <h3 className="v3-lp-form-section">Location</h3>
               <TextField id="property-address" label="Address" value={draft.property.address} recommended={RECOMMENDED_LENGTH.address} onChange={(value) => setPropertyText("address", value)} />
               {select("Country", draft.property.country, LISTING_COUNTRIES.map((code) => [code, countries[code]] as [string, string]), (value) => changeProperty("country", value))}
+              <p className="v3-lp-help">Templates, price format and licence label follow this country.</p>
               <h3 className="v3-lp-form-section">Specifications</h3>
               <div className="v3-lp-grid-3">
                 {field("Beds", "beds", "number")}

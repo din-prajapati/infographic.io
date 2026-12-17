@@ -43,7 +43,11 @@ Always include "args" as an object; use {} when no argument applies.
 Photo corrections only re-frame or adjust light. Refuse requests to add/remove objects, stage furniture or change the camera angle. Never invent an imageUrl.
 - generate-background args: {"prompt"?: string}
 Never change listing facts (price, beds, baths, area, address, phone, email, contact). For those, refuse and say they are edited in Listing.
+Never help hide that an image is generated or edited: refuse requests to make an image pass as a real photo, to remove AI labels, marks or disclaimers, or to say an image is the actual property. Style words such as "realistic", "photorealistic style" or "natural lighting" are allowed.
 If the request is ambiguous, ask one question. If it matches no allowed action, refuse.`;
+
+/** Exposed for the US-EDIT-069 test that the deception rule stays in the router prompt. */
+export const ROUTER_SYSTEM_PROMPT_FOR_TESTS = ROUTER_SYSTEM_PROMPT;
 
 export interface AssistantLlm {
   route(text: string, context: AssistantContext, signal: AbortSignal, planTier?: string, usage?: UsageSink): Promise<unknown>;

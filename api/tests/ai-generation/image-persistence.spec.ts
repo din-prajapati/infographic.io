@@ -18,6 +18,7 @@ const OWNED = 'https://assets.buildographic.com';
 
 function makeStorage(overrides: Partial<{ upload: any }> = {}) {
   return {
+    isConfigured: vi.fn(() => true),
     upload: vi.fn(async (_buf: Buffer, key: string) => `${OWNED}/${key}`),
     getPublicUrl: vi.fn((key: string) => `${OWNED}/${key}`),
     ...overrides,
@@ -30,7 +31,7 @@ function makePrisma() {
       update: vi.fn().mockResolvedValue({}),
       findUnique: vi.fn().mockResolvedValue({ id: 'inf-1', userId: 'u1', organizationId: 'o1' }),
     },
-    usageRecord: { create: vi.fn().mockResolvedValue({}) },
+    usageRecord: { upsert: vi.fn().mockResolvedValue({}) },
     organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
   };
 }
@@ -109,6 +110,7 @@ describe('US-INFRA-002 — provider images are re-hosted in R2', () => {
         expect.any(Buffer),
         'infographics/inf-1/image-v0.jpg',
         'image/jpeg',
+        expect.any(AbortSignal),
       );
     });
   });

@@ -37,6 +37,9 @@ import {
   clearDesignPreviewOnUnmount, discardPreview, pickVariant, startPreview, syncPreviewDesignId, useV3DesignPreview,
 } from '../../../../hooks/useV3DesignPreview';
 import { useV3ListingStore } from '../../../../hooks/useV3ListingWorkflow';
+import { DesignFromListingCard } from './DesignFromListingCard';
+import { useAiImagePolicySync } from '../AiImageLabel';
+import { AI_DESIGN_COST_LABEL } from './resolvers/designFromListing';
 import { keepCandidate } from '../../../../lib/v3AssistantApply';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from './quickEditEvents';
 import { useFairUse, notifyDailyLimit, notifyBurstLimit } from './useFairUse';
@@ -559,6 +562,11 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
   const home = view === 'chat' && thread.messages.length === 0;
+  // US-EDIT-068 — "Design from my listing" (AI design, 10 credits) runs in its own card over the home.
+  const [designFromListing, setDesignFromListing] = useState(false);
+  // US-EDIT-069 — the organization's market policy (labels locked, features off) for the AI image features here.
+  useAiImagePolicySync();
+  const appliedPropertyId = useV3ListingStore(state => state.snapshot.appliedListingId);
   const activeTitle = conversations.find(conversation => conversation.id === activeId)?.title ?? '';
   useEffect(() => { setAssistantActivity(thread.isRunning, activeTitle); }, [thread.isRunning, activeTitle]);
   useEffect(() => () => setAssistantActivity(false, ''), []);
@@ -1038,7 +1046,9 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
         <QuickEditsHistory designId={designId ?? null} onChat={(elementId, text) => void chatAbout(elementId, text)} />
       </section>}
       </div>
-    </nav> : home ? <section className="v3-assistant-home" aria-label="Start">
+    </nav> : home && designFromListing ? <DesignFromListingCard propertyId={appliedPropertyId} onClose={() => setDesignFromListing(false)}
+      onOpenListing={() => { setDesignFromListing(false); actions['open-listing'](); }} />
+    : home ? <section className="v3-assistant-home" aria-label="Start">
       <div className="v3-assistant-intro">
         <h3>What do you want to make?</h3>
         <p>{listingName ? 'I work from your listing and this design.' : 'Apply a listing so I can use its facts.'}</p>
@@ -1053,7 +1063,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       <p className="v3-assistant-section">Suggested</p>
       <div className="v3-assistant-cards">
         {emptyCanvas ? <>
-          {card({ label: 'Design from my listing', actionId: 'design-ideas' }, 'Layouts built from your listing facts', LayoutGrid)}
+          {<button type="button" className="v3-assistant-card" onClick={() => setDesignFromListing(true)} disabled={outOfCredits}>
+            <span className="v3-assistant-card-icon" aria-hidden="true"><Sparkles /></span>
+            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Design from my listing</span><span className="v3-assistant-card-desc">An AI design from your photo, or an illustrative image</span></span>
+            <span className="v3-assistant-cost">{AI_DESIGN_COST_LABEL}</span>
+          </button>}
+          {card({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, 'Layouts built from your listing facts', LayoutGrid)}
           {GENERATE_BACKGROUND_ENABLED && card({ label: 'Generate a background', actionId: 'generate-background' }, 'A new backdrop; your text stays', Sparkles)}
         </> : <>
           <div className="v3-assistant-card v3-assistant-card-group">
@@ -1064,6 +1079,11 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
               </span>
             </span>
           </div>
+          {<button type="button" className="v3-assistant-card" onClick={() => setDesignFromListing(true)} disabled={outOfCredits}>
+            <span className="v3-assistant-card-icon" aria-hidden="true"><Sparkles /></span>
+            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Design from my listing</span><span className="v3-assistant-card-desc">An AI design from your photo, or an illustrative image</span></span>
+            <span className="v3-assistant-cost">{AI_DESIGN_COST_LABEL}</span>
+          </button>}
           {card({ label: 'Design ideas from my listing', actionId: 'design-ideas' }, 'Fresh layouts using your facts', LayoutGrid)}
           {headlineId && <button type="button" className="v3-assistant-card" onClick={rewriteHeadline}>
             <span className="v3-assistant-card-icon" aria-hidden="true"><Type /></span>

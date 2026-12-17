@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-069 — Deception refusals and per-market control of labels and features
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-16; market values await BL-72
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M

@@ -42,8 +42,10 @@ function build() {
   return { service, prisma, extractorService, aiOrchestrator, usageLimitService, credits };
 }
 
+// Contract change (US-EDIT-067 AC4): a request with no listing photo and no illustrative choice is refused with 422,
+// so these tier checks send a listing photo.
 const dto = (extra: Record<string, unknown> = {}) =>
-  ({ prompt: 'Just listed: 3 BHK, 12 Sea Road, Bandra West, ₹4.2 Cr', ...extra }) as GenerateFromChatDto;
+  ({ prompt: 'Just listed: 3 BHK, 12 Sea Road, Bandra West, ₹4.2 Cr', photoReference: '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg', ...extra }) as GenerateFromChatDto;
 
 let ctx: ReturnType<typeof build>;
 beforeEach(() => {

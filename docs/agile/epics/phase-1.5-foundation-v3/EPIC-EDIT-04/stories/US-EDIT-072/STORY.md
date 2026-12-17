@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-072 — "Made with AI" metadata in exported PNGs (unsigned)
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-15
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** S
@@ -28,18 +28,18 @@ updated: 2026-12-15
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [metadata written]:** A PNG export (Review & export and the plain Export button) of a design with any
+- [x] **AC1 [metadata written]:** A PNG export (Review & export and the plain Export button) of a design with any
   visible image that has an `aiLabel`, **label on or off**, carries one XMP packet (`iTXt` chunk
   `XML:com.adobe.xmp`, right after `IHDR`) with:
   `Iptc4xmpExt:DigitalSourceType` = `http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia`,
   `xmp:CreatorTool` = `Buildographic`, and a plain-language `dc:description` per label kind (exact strings in
   TASKS.md T1; the illustrative-property one is "Contains an illustrative image made with AI. It is not a photo of the
   actual property."). `exiftool -G1 -XMP:all` reads all three.
-- [ ] **AC2 [nothing private, nothing extra]:** No provider or model name, user, organization, audit id, listing value,
+- [x] **AC2 [nothing private, nothing extra]:** No provider or model name, user, organization, audit id, listing value,
   address or price is written. A design with no AI image gets no XMP packet. Thumbnails never get one.
-- [ ] **AC3 [file still works]:** The PNG still decodes in Chromium and with an image library; the packet adds less
+- [x] **AC3 [file still works]:** The PNG still decodes in Chromium and with an image library; the packet adds less
   than 2 KB; the existing export e2e checks stay green.
-- [ ] **AC4 [recorded]:** The `exported` audit event (US-EDIT-066) records `provenance: 'xmp'` in `meta` when the packet
+- [x] **AC4 [recorded]:** The `exported` audit event (US-EDIT-066) records `provenance: 'xmp'` in `meta` when the packet
   was written.
 
 ---
@@ -82,12 +82,12 @@ Rules: tests first; touch only mapped files; no provider/model/user/listing data
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-072-01 | Unit | P0 | Chunk writer inserts one valid `iTXt` after `IHDR`; CRC correct; PNG decodes | 🔲 | |
-| TC-EDIT-072-02 | Unit | P0 | Design with an AI image, label **off** → packet still written | 🔲 | |
-| TC-EDIT-072-03 | Unit | P0 | Design with no AI image, and any thumbnail → no packet | 🔲 | |
-| TC-EDIT-072-04 | Unit | P0 | Packet text contains no provider/model names and no ids, address or price | 🔲 | |
-| TC-EDIT-072-05 | E2E | P1 | Review & export download → XMP read back with the three fields | 🔲 | |
-| TC-EDIT-072-06 | Unit | P1 | `exported` event carries `provenance: 'xmp'` | 🔲 | |
+| TC-EDIT-072-01 | Unit | P0 | Chunk writer inserts one valid `iTXt` after `IHDR`; CRC correct; PNG decodes | ✅ | IHDR·iTXt·IDAT·IEND, all CRCs ok, +<2 KB |
+| TC-EDIT-072-02 | Unit | P0 | Design with an AI image, label **off** → packet still written | ✅ | label off → packet written |
+| TC-EDIT-072-03 | Unit | P0 | Design with no AI image, and any thumbnail → no packet | ✅ | no AI / hidden / thumbnail / JPG → unchanged |
+| TC-EDIT-072-04 | Unit | P0 | Packet text contains no provider/model names and no ids, address or price | ✅ | no provider, ids, address, price |
+| TC-EDIT-072-05 | E2E | P1 | Review & export download → XMP read back with the three fields | ✅ | e2e reads XMP from the download; exiftool 12.76 reads all three |
+| TC-EDIT-072-06 | Unit | P1 | `exported` event carries `provenance: 'xmp'` | ✅ | meta.provenance='xmp' (server accepts only 'xmp') |
 
 ---
 

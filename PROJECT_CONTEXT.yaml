@@ -40,6 +40,8 @@ domains:
     scope: "Test infrastructure, coverage, QA automation"
   - prefix: "MOBILE"
     scope: "React Native / PWA mobile app"
+  - prefix: "TPL"
+    scope: "Curated template library, sample photos, market-aware templates (locales, default market, wording)"
   - prefix: "KIT"
     scope: "Multi-format kits, lifecycle, recurring content, compliance"
   - prefix: "PROP"
@@ -67,7 +69,7 @@ counters:
   DESIGN: { epic: 5, feature: 3, story: 13 }
   PAY: { epic: 7, feature: 5, story: 133 }  # 2026-12-09: US-PAY-125..132 (M-PAY-07). 2026-12-08: EPIC-PAY-06 + US-PAY-117..123 (M-PAY-06), spike US-PAY-124 (M-PAY-07); 115/116 reserved in the international-billing PRD. EPIC-PAY-05 (Pricing Relaunch) consumed epic 5, feature 1-4, story 102-113
   AUTH: { epic: 2, feature: 1, story: 5 }
-  EDIT: { epic: 5, feature: 1, story: 73 }  # 2026-12-15: US-EDIT-065..072 added (M-EDIT-15, ADR-007); US-EDIT-064 reserved for M-EDIT-13 typed background requests (not yet written).  # 2026-12-14: US-EDIT-062/063 added (M-EDIT-13 Generate a background); counter caught up from 054 (055-061 were used by M-EDIT-12).  # 2026-12-01: US-EDIT-045..052 added (M-EDIT-08 AI Assistant re-plan).  # 2026-10-29: EPIC-EDIT-04 + US-EDIT-020..027 (ADR-003 + amendment).  # US-EDIT-018/019 added 2026-10-26 (M-EDIT-05 Gate 2 findings); M-EDIT-05 + US-EDIT-014..017 added 2026-10-25 (one source of truth for listing facts); EPIC-EDIT-03 (Editable Design Discoverability) consumed epic 3, story 5; M-EDIT-02 (brand layers) added 2026-08-26 consuming stories 6-7; US-EDIT-008 added 2026-08-26 (US-EDIT-005 AC4 descoped) US-EDIT-009 + M-EDIT-03 added 2026-09-01 (remove the pre-placement Flat/Editable toggle); M-EDIT-04 + US-EDIT-011/012/013 added 2026-10-24 (BL-27 — AI composition over a template; story 10 was never consumed, 011-013 continue the sequence)
+  EDIT: { epic: 5, feature: 1, story: 74 }  # 2026-12-15: US-EDIT-065..072 added (M-EDIT-15, ADR-007); US-EDIT-064 reserved for M-EDIT-13 typed background requests (not yet written).  # 2026-12-14: US-EDIT-062/063 added (M-EDIT-13 Generate a background); counter caught up from 054 (055-061 were used by M-EDIT-12).  # 2026-12-01: US-EDIT-045..052 added (M-EDIT-08 AI Assistant re-plan).  # 2026-10-29: EPIC-EDIT-04 + US-EDIT-020..027 (ADR-003 + amendment).  # US-EDIT-018/019 added 2026-10-26 (M-EDIT-05 Gate 2 findings); M-EDIT-05 + US-EDIT-014..017 added 2026-10-25 (one source of truth for listing facts); EPIC-EDIT-03 (Editable Design Discoverability) consumed epic 3, story 5; M-EDIT-02 (brand layers) added 2026-08-26 consuming stories 6-7; US-EDIT-008 added 2026-08-26 (US-EDIT-005 AC4 descoped) US-EDIT-009 + M-EDIT-03 added 2026-09-01 (remove the pre-placement Flat/Editable toggle); M-EDIT-04 + US-EDIT-011/012/013 added 2026-10-24 (BL-27 — AI composition over a template; story 10 was never consumed, 011-013 continue the sequence)
   AI: { epic: 9, feature: 35, story: 53 } # reconciled 2026-08-14: US-AI-044 (LLM layout planner) + US-AI-045 (pipeline integration) merged from a long-orphaned branch — both now real story cards under EPIC-AI-06. Counter already accounted for their slots (043-051 all reserved 2026-08-12/13); no change needed. EPIC-AI-08 created 2026-07-30 (quality tiers + Campaign Mode UI, deferred from EPIC-AI-02 to Phase 4 Backlog, revenue-gated); US-AI-036/037/038 added 2026-07-29, replacing superseded US-AI-011; US-AI-039 added 2026-07-31 (Format Picker Canva-style reorg, F-AI-02-07); US-AI-040/041 added 2026-07-31 (Templates UX gaps split into two stories: US-AI-040 preview modal + tag filters, new F-AI-02-08; US-AI-041 device-mockup format previews, extends F-AI-02-07, depends on US-AI-039 merging first — US-AI-042 added 2026-08-02 (real canvas thumbnails on save, new F-AI-02-09); feature counter unchanged, both use EPIC-AI-02's epic-scoped F-AI-02-NN sub-numbering, not the global F-AI-NN sequence)
   USAGE: { epic: 2, feature: 1, story: 1 }
   INFRA: { epic: 4, feature: 1, story: 3 }
@@ -75,6 +77,7 @@ counters:
   API: { epic: 3, feature: 1, story: 1 }
   TEST: { epic: 2, feature: 1, story: 1 }
   MOBILE: { epic: 2, feature: 1, story: 1 }
+  TPL: { epic: 2, feature: 6, story: 11 } # 2026-12-09: F-TPL-05 + US-TPL-007..010 (market model + cross-market compliance). 2026-12-08: EPIC-TPL-01, F-TPL-01..04, US-TPL-001..006
   KIT: { epic: 2, feature: 5, story: 7 }
   PROP: { epic: 2, feature: 1, story: 8 } # 2026-10-30: EPIC-PROP-01, US-PROP-001..007 (006 split from 001 by /new-story; 007 split from 002 after the Opus review)
   GEN: { epic: 2, feature: 3, story: 3 }
@@ -283,6 +286,9 @@ ac_coverage:
     # KIT — multi-format kits, recurring content. Content generation; no money, no
     # permissions, no multi-step writes to get half-done.
     KIT: []
+    # TPL — template content + locale data; one migration (Organization.defaultMarket) and one
+    # org-scoped PATCH. Security matters on that endpoint (org id from req.user).
+    TPL: [security, null-input]
     # GEN — image-generation pipeline quality, prompt engineering, cost control. Output
     # quality is judged by eye and by cost assertions, not by a typed risk category.
     GEN: []

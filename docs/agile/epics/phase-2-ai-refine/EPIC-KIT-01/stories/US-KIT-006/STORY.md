@@ -1,5 +1,8 @@
 # US-KIT-006 — Compliance Layer
 
+> ⚠️ **2026-12-09:** licence numbers per market, the registration label and the Export/Assistant compliance checks are now built in [EPIC-TPL-01](../../../EPIC-TPL-01/EPIC.md) (US-TPL-005, 008, 009, 010). Re-scope this story to disclaimer text and brokerage marks only, reusing `licenses` and `reviewV3Compliance()`.
+> ✅ **2026-12-14:** built in [US-TPL-005](../../../EPIC-TPL-01/stories/US-TPL-005/STORY.md) — the `agent.rera` slot takes its label from the listing's market (`{label}` format, e.g. RERA / DLD Permit), the Listing panel labels the field by country, and `reviewV3Advisories` gives a non-blocking Export note when IN/AE listings have no number.
+
 > **Epic:** [EPIC-KIT-01](../../EPIC.md) · **Milestone:** [M-KIT-02](../../milestones/M-KIT-02-retention-content.md)
 > **Size:** M · **Status:** 🔲 Not Started
 

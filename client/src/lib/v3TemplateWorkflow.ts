@@ -1,4 +1,5 @@
 import { createEmptyListing, type ListingRecord } from '@shared/listingWorkflow';
+import { isBuiltInPropertySamplePhoto } from './v3TemplatePhotos';
 import type { CanvasElement } from './canvasTypes';
 import { applyListingSnapshot, createListingSnapshot, V3_SLOT_CATALOG, type V3ListingSnapshot } from './v3ListingWorkflow';
 
@@ -35,7 +36,15 @@ export function createReusableTemplate(source: ListingCanvasDocument): ListingCa
 /** Always creates an independent payload; saving it must use a fresh design ID. */
 export function createDesignFromTemplate(source: ListingCanvasDocument, record: ListingRecord, listingId?: string, version?: number): ListingCanvasDocument {
   const doc = createReusableTemplate(source);
-  const cleanElements = doc.elements.map(element => element.type === 'image' && doc.v3Template?.bindings[element.id] ? { ...element, src: '' } : element);
+  // Reusable-template saving still clears private photos. Only creating a design
+  // restores built-in property samples from the independent source payload.
+  const sourceImages = new Map(source.elements.filter(element => element.type === 'image').map(element => [element.id, element]));
+  const cleanElements = doc.elements.map(element => {
+    const slot = doc.v3Template?.bindings[element.id]?.slot;
+    if (element.type !== 'image' || !slot) return element;
+    const original = sourceImages.get(element.id);
+    return { ...element, src: original?.type === 'image' && isBuiltInPropertySamplePhoto(slot, original.src) ? original.src : '' };
+  });
   const snapshot = createListingSnapshot(record, cleanElements, listingId);
   snapshot.selectedListingVersion = version;
   snapshot.bindings = structuredClone(doc.v3Template!.bindings);

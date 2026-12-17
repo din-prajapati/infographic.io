@@ -8,7 +8,7 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
 
 # Story Card — US-EDIT-067 — No-photo generation on the server: text-free image from listing specs and answers
 
-> **Status:** 🔲 Not Started
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-15; awaiting Codex review
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M
@@ -60,15 +60,30 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
   agent typed it, `leftOutFeatures`, Terms version) and records `acknowledged`, via US-EDIT-065's service. Price is unchanged: `ai-design` by tier,
   charged on success (ADR-006).
 
-- [ ] **AC7 [regenerate needs a new acknowledgement]:** (Owner decision 2026-12-15.) Regenerating an
+- [x] **AC7 [regenerate needs a new acknowledgement]:** (Owner decision 2026-12-15.) Regenerating an
   illustrative-property row requires `acknowledged: true` in the regenerate request (400 otherwise, before credits).
   The new audit record (with `regeneratedFrom`) records its own `acknowledged` event with the Terms version. Poster
   and real-photo rows keep returning 422 on regenerate (the photo is not stored on the row; BL-75).
-- [ ] **AC8 [regenerate ownership]:** (Owner decision 2026-12-15; pre-existing bug made worse by the audit record.)
+- [x] **AC8 [regenerate ownership]:** (Owner decision 2026-12-15; pre-existing bug made worse by the audit record.)
   `POST /infographics/generations/:id/regenerate` takes the caller from the JWT. A generation outside the caller's
   organization returns 404 (the same as a missing id) before any check, credit or audit write. The new row and its
   audit record carry the **caller's** `userId`, not the original creator's, so the `acknowledged` event names the
   person who pressed regenerate. Credits come from the caller's organization (which is the row's organization).
+- [x] **AC9 [read ownership]:** (Owner decision 2026-12-17.) `GET /infographics/generations/:id/status`,
+  `GET /:id/variations` and `POST /:id/compose` take the JWT caller and load the row with
+  `findFirst { id, organizationId: caller's organization }`, the same as AC8. Outside the caller's organization → 404,
+  the same as a missing id, before any tier, credit, audit or compose work. Same organization → unchanged.
+- [x] **AC10 [no text in illustrative images]:** (Owner decision 2026-12-17, ADR-007 §3.) An illustrative-property run
+  calls `IdeogramService.generateImage` with `styleOptions` `{ styleType: 'REALISTIC', negativePrompt }` (text,
+  letters, numbers, signage, watermarks and similar), and its prompt carries no "real estate", "marketing" or "design"
+  framing. `styleOptions` is ported unchanged from M-EDIT-13 commit `5706ebd` (`ideogram.service.ts` and
+  `ideogram-style-options.spec.ts`, owner-approved outside the map). Every other caller is unchanged.
+  - **Open note (TC-EDIT-068-09 attempt 3, 2026-12-17):** all 6 car number plates in the three images show small,
+    blurry, letter-like marks; no readable text. Strictly read, AC10 holds for readable text but not for these marks.
+    Follow-up options: number plates in the negative prompt, or no vehicles.
+    **Closed (owner decision 2026-12-17):** a parking feature is shown as an empty parking area with no vehicles, and
+    "number plates, license plates, vehicle registration" are in the illustrative negative prompt (TC-EDIT-067-17/18).
+    To be verified in the next paid run (the M-EDIT-13 listing-photo test). No new paid run made.
 - **Accepted test change (owner decision 2026-12-15):** existing fixtures that generated or regenerated with no photo
   and no choice now carry a photo or an illustrative choice, marked "Contract change (US-EDIT-067 AC4)".
 
@@ -127,9 +142,15 @@ Rules: tests first; touch only mapped files; never log prompt text or listing fa
 | TC-EDIT-067-07 | Unit | P1 | Audit opened with answers and `acknowledged` event | 🔲 | |
 | TC-EDIT-067-08 | Unit | P1 | Requests with `photoReference` unchanged (regression) | 🔲 | |
 | TC-EDIT-067-09 | Manual | P1 | Legacy editor shows the 422 message cleanly | ⏭️ Waived | Owner decision 2026-12-15: the legacy editor will be retired. AC5's code trace stands. |
-| TC-EDIT-067-11 | Unit | P0 | Regenerate another organization's generation → 404; no credit check, row or audit | 🔲 | |
-| TC-EDIT-067-12 | Unit | P0 | Regenerate by a second member of the same organization → new row and audit carry the caller's userId | 🔲 | |
-| TC-EDIT-067-10 | Unit | P0 | Regenerate an illustrative row without `acknowledged: true` → 400 before credits; with it → new audit has its own `acknowledged` event | 🔲 | |
+| TC-EDIT-067-10 | Unit | P0 | Regenerate an illustrative row without `acknowledged: true` → 400 before credits; with it → new audit has its own `acknowledged` event | ✅ | 7e75e19 / 7a1082a |
+| TC-EDIT-067-11 | Unit | P0 | Regenerate another organization's generation → 404; no credit check, row or audit | ✅ | 404 via findFirst {id, caller org}; nothing touched |
+| TC-EDIT-067-12 | Unit | P0 | Regenerate by a second member of the same organization → new row and audit carry the caller's userId | ✅ | row + audit userId = caller; credits org-1 |
+| TC-EDIT-067-13 | Unit | P0 | Status, variations and compose for another organization's generation → 404; nothing else runs | ✅ | 11e33da9 / bc43d10e |
+| TC-EDIT-067-14 | Unit | P0 | Same organization → status, variations and compose unchanged | ✅ | 11e33da9 / bc43d10e |
+| TC-EDIT-067-15 | Unit | P0 | Illustrative run → REALISTIC style + negative prompt against text; no real estate/marketing/design framing | ✅ | 08f4ef9d / f7646e63 |
+| TC-EDIT-067-16 | Unit | P1 | Other generateImage callers send no style options (unchanged) | ✅ | 08f4ef9d |
+| TC-EDIT-067-17 | Unit | P0 | A parking feature (covered parking, parking, garage, car park) → "an empty … parking area with no vehicles" | ✅ | a3a265da / ce0933be |
+| TC-EDIT-067-18 | Unit | P0 | The illustrative negative prompt names number plates, license plates and vehicle registration | ✅ | a3a265da / ce0933be |
 
 ---
 

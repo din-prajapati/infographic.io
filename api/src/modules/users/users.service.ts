@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PlanTier, SubscriptionStatus } from '@prisma/client';
 import { PLAN_CONFIG, type PlanTier as SharedPlanTier } from '@shared/schema';
 import { prisma } from '../../database/prisma.client';
+import { aiImagePolicyFor, isCountryCode, isRegionCode, MARKET_COUNTRIES, type AiImagePolicy } from '@shared/ai-image-policy';
 
 export interface UserLimitConfig {
   userLimit: number;
@@ -37,6 +38,32 @@ export const PLAN_USER_LIMITS: Record<string, UserLimitConfig> = Object.fromEntr
 
 @Injectable()
 export class UsersService {
+  /**
+   * US-EDIT-069 (ADR-007 §4.7) — the organization's market and the AI image policy it gets. An account with no
+   * organization reads the default market and cannot change it.
+   */
+  async getMarket(organizationId: string | null): Promise<{ country: string; region: string | null; policy: AiImagePolicy; editable: boolean }> {
+    const org = organizationId
+      ? await prisma.organization.findUnique({ where: { id: organizationId }, select: { country: true, region: true } })
+      : null;
+    const country = org?.country ?? 'IN';
+    const region = org?.region ?? null;
+    return { country, region, policy: aiImagePolicyFor(country, region), editable: !!org };
+  }
+
+  /** US-EDIT-069 — sets the market. Country from MARKET_COUNTRIES; region optional (1–3 letters or digits). */
+  async setMarket(organizationId: string | null, body: unknown) {
+    if (!organizationId) throw new BadRequestException('User not part of an organization');
+    const b = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+    if (Object.keys(b).some(key => key !== 'country' && key !== 'region')) throw new BadRequestException('Unknown field');
+    const country = typeof b.country === 'string' ? b.country.toUpperCase() : '';
+    if (!isCountryCode(country) || !MARKET_COUNTRIES.some(c => c.code === country)) throw new BadRequestException('Choose a supported country');
+    const rawRegion = b.region === undefined || b.region === null || b.region === '' ? null : String(b.region).toUpperCase();
+    if (rawRegion !== null && !isRegionCode(rawRegion)) throw new BadRequestException('Region must be a short code, e.g. CA');
+    await prisma.organization.update({ where: { id: organizationId }, data: { country, region: rawRegion } });
+    return this.getMarket(organizationId);
+  }
+
   /**
    * Get current user count for organization
    */

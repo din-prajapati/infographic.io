@@ -12,31 +12,32 @@ updated: 2026-12-15
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — ADR-007 §3; STORY.md ACs.
-- [ ] **Muscle** — generation start works locally with image generation mocked; one Property with features.
-- [ ] **Map** — `generate-from-chat.dto.ts`, `generations.service.ts` (generateFromChat, regenerate), `ai-orchestrator.service.ts` (~286), `infographic-prompt.builder.ts` (~177, ~407), legacy callers.
-- [ ] **Env** — `npm run dev`; legacy editor via `?editor=legacy`.
+- [x] **Brain** — ADR-007 §3; STORY.md ACs.
+- [x] **Muscle** — generation start works locally with image generation mocked; one Property with features.
+- [x] **Map** — `generate-from-chat.dto.ts`, `generations.service.ts` (generateFromChat, regenerate), `ai-orchestrator.service.ts` (~286), `infographic-prompt.builder.ts` (~177, ~407), legacy callers.
+- [x] **Env** — `npm run dev`; legacy editor via `?editor=legacy`.
 
 ## Tasks
 
 ### T1 — DTO
-- [ ] `IllustrativePropertyDto` with enums and limits; mutual exclusion with `photoReference` and `backdrop`.
+- [x] `IllustrativePropertyDto` with enums and limits; mutual exclusion with `photoReference` and `backdrop`.
 **Effort:** S
 ### T2 — Ownership and storage
-- [ ] Organization-scoped Property load; `answers.features` subset check (400); `imageKind`, `leftOutFeatures` on the row and in variations.
+- [x] Organization-scoped Property load; `answers.features` subset check (400); `imageKind`, `leftOutFeatures` on the row and in variations.
 **Effort:** S
 ### T3 — Prompt
-- [ ] `shared/property-features.ts` vocabulary + matcher; remove unlisted features from the note before the prompt.
-- [ ] Extend the text-free builder with answers and safe specs; never facts or names.
+- [x] `shared/property-features.ts` vocabulary + matcher; remove unlisted features from the note before the prompt.
+- [x] Extend the text-free builder with answers and safe specs; never facts or names.
 **Effort:** M
 ### T4 — No silent invention
-- [ ] 422 `photo_or_choice_required` for requests with no photo or choice (start and regenerate), before credits.
+- [x] 422 `photo_or_choice_required` for requests with no photo or choice (start and regenerate), before credits.
 **Effort:** S
 ### T5 — Audit and legacy
-- [ ] Open audit + `acknowledged`; check legacy error display.
+- [x] Open audit + `acknowledged`; check legacy error display.
 **Effort:** S
 ### T6 — Verify
-- [ ] TC-EDIT-067-01…09 (incl. 06b, 06c); `/security-review`.
+- [x] TC-EDIT-067-01…08 (incl. 06b, 06c) unit; `/security-review` clean (2026-12-15)
+- [x] TC-EDIT-067-09 waived (owner decision 2026-12-15: the legacy editor will be retired; AC5 code trace stands)
 **Effort:** S
 
 ## File → Task Map
@@ -51,6 +52,15 @@ updated: 2026-12-15
 | `client/src/components/editor/legacy/RightSidebar.tsx` | T5 | edit only if the 422 breaks it |
 | `client/src/components/ai-chat/AIChatBox.tsx` | T5 | edit only if the 422 breaks it |
 | `api/tests/infographics/illustrative-property-generation.spec.ts` | T6 | new |
+| `api/src/modules/infographics/controllers/generations.controller.ts` | AC7, AC8, AC9 | edit (caller and acknowledgement passed to regenerate, status, variations, compose; owner decisions 2026-12-15/17) |
+| `api/src/modules/ai-generation/services/ideogram.service.ts` | AC10 | edit (`styleOptions`, ported unchanged from M-EDIT-13 `5706ebd`; owner-approved 2026-12-17) |
+| `api/tests/ai-generation/ideogram-style-options.spec.ts` | AC10 | new (ported unchanged from `5706ebd`) |
+| `api/tests/infographics/generation-ownership.spec.ts` | AC9 | new |
+| `api/tests/ai-generation/printed-listing.spec.ts` | AC9 | fixture update only, "Contract change (US-EDIT-067 AC9)" |
+| `api/tests/infographics/editable-gating.spec.ts` | AC9 | fixture update only, "Contract change (US-EDIT-067 AC9)" |
+| `api/tests/infographics/quality-tiers.spec.ts` | AC4 | fixture update only, "Contract change (US-EDIT-067 AC4)" (accepted 2026-12-15) |
+| `api/tests/usage/credits.generation.spec.ts` | AC4, AC7, AC8 | fixture update only, marked "Contract change (US-EDIT-067 …)" (accepted 2026-12-15) |
+| `api/tests/usage/tier-trials.spec.ts` | AC4 | fixture update only, "Contract change (US-EDIT-067 AC4)" (accepted 2026-12-15) |
 
 ## Test Commands
 

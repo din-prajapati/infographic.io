@@ -1,6 +1,7 @@
-import { IsString, IsOptional, IsEnum, IsIn, IsNumber, Min, Max, IsArray, ValidateNested, Matches } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsIn, IsNumber, IsInt, Min, Max, IsArray, ValidateNested, Matches, Equals, MaxLength, ArrayMaxSize, IsDefined } from 'class-validator';
 import { Type } from 'class-transformer';
 import { QUALITY_TIERS, type QualityTier } from '@shared/quality';
+import { LOCALES, type LocaleId } from '@shared/locale';
 
 class AgentDto {
   @IsString()
@@ -25,6 +26,67 @@ class AgentDto {
   brandColors?: string[];
 }
 import { ApiProperty } from '@nestjs/swagger';
+
+/** US-EDIT-067 (ADR-007 §3) — the three quick answers, as structured choices. */
+export const ILLUSTRATIVE_VIEWS = ['exterior', 'living-room', 'bedroom', 'balcony-view', 'amenities'] as const;
+export const ILLUSTRATIVE_HOME_TYPES = ['apartment', 'villa', 'independent-house', 'row-house', 'penthouse', 'studio'] as const;
+export const ILLUSTRATIVE_STYLES = ['modern', 'classic', 'traditional-indian', 'minimal'] as const;
+export const ILLUSTRATIVE_NOTE_MAX = 300;
+
+export class IllustrativeAnswersDto {
+  @IsIn(ILLUSTRATIVE_VIEWS)
+  view: (typeof ILLUSTRATIVE_VIEWS)[number];
+
+  @IsIn(ILLUSTRATIVE_HOME_TYPES)
+  homeType: (typeof ILLUSTRATIVE_HOME_TYPES)[number];
+
+  @IsIn(ILLUSTRATIVE_STYLES)
+  style: (typeof ILLUSTRATIVE_STYLES)[number];
+
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  @IsOptional()
+  storeys?: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(200)
+  @IsOptional()
+  floor?: number;
+
+  /** Listed features only — the server checks them against the Property (400 feature_not_in_listing). */
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  features: string[];
+}
+
+/**
+ * US-EDIT-067 AC1 — the agent chose "Generate an image instead" for a listing with no photo. Cannot be combined with
+ * `photoReference` (or US-EDIT-062's `backdrop`); the service answers 400 when it is.
+ */
+export class IllustrativePropertyDto {
+  @IsString()
+  @MaxLength(64)
+  propertyId: string;
+
+  /** The per-run acknowledgement on the Generate card. Must be exactly `true`. */
+  @IsDefined()
+  @Equals(true, { message: 'acknowledged must be true' })
+  acknowledged: true;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => IllustrativeAnswersDto)
+  answers: IllustrativeAnswersDto;
+
+  @IsString()
+  @MaxLength(ILLUSTRATIVE_NOTE_MAX)
+  @IsOptional()
+  note?: string;
+}
 
 export class GenerateFromChatDto {
   @ApiProperty({ 
@@ -143,11 +205,11 @@ export class GenerateFromChatDto {
       'Resolved client-side because the currency symbol the user typed does not survive extraction. ' +
       'Omit for passthrough. Unrelated to billing currency.',
     required: false,
-    enum: ['en-US', 'en-IN'],
+    enum: Object.keys(LOCALES),
   })
-  @IsEnum(['en-US', 'en-IN'])
+  @IsEnum(Object.keys(LOCALES))
   @IsOptional()
-  locale?: 'en-US' | 'en-IN';
+  locale?: LocaleId;
 
   @ApiProperty({
     example: 'AED',
@@ -184,6 +246,16 @@ export class GenerateFromChatDto {
    */
   @IsOptional()
   renderMode?: unknown;
+
+  @ApiProperty({
+    description: 'US-EDIT-067: generate an illustrative image of the listing from its specs and three answers, when there is no photo. ' +
+      'Requires acknowledged: true; cannot be combined with photoReference.',
+    required: false,
+  })
+  @ValidateNested()
+  @Type(() => IllustrativePropertyDto)
+  @IsOptional()
+  illustrativeProperty?: IllustrativePropertyDto;
 }
 
 export class RegenerateDto {
@@ -203,5 +275,14 @@ export class RegenerateDto {
   @IsString()
   @IsOptional()
   style?: string;
+
+  /**
+   * US-EDIT-067 AC7 — regenerating an illustrative image of the listing is a new run and needs its own
+   * acknowledgement (the agent pressed the button that states it). Ignored for other rows.
+   */
+  @ApiProperty({ required: false, description: 'Required (true) to regenerate an illustrative property image.' })
+  @Equals(true, { message: 'acknowledged must be true' })
+  @IsOptional()
+  acknowledged?: true;
 }
 

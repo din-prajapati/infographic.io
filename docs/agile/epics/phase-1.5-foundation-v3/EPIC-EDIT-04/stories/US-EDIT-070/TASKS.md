@@ -12,21 +12,21 @@ updated: 2026-12-15
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — ADR-007 §4.3; STORY.md ACs.
-- [ ] **Muscle** — US-EDIT-066 merged (or a hand-set `aiLabel` in a test design).
-- [ ] **Map** — `canvasExport.ts` export pipeline.
-- [ ] **Env** — `exiftool` installed locally.
+- [x] **Brain** — ADR-007 §4.3; STORY.md ACs.
+- [x] **Muscle** — US-EDIT-066 merged (or a hand-set `aiLabel` in a test design).
+- [x] **Map** — `canvasExport.ts` export pipeline.
+- [x] **Env** — `exiftool` installed locally.
 
 ## Tasks
 
 ### T1 — Research
-- [ ] Options (a) unsigned IPTC/XMP, (b) signed C2PA on the server, (c) browser vs server export.
+- [x] Options (a) unsigned IPTC/XMP, (b) signed C2PA on the server, (c) browser vs server export.
 **Effort:** S
 ### T2 — Proof
-- [ ] PNG export with `DigitalSourceType` metadata; read it back with `exiftool`.
+- [x] PNG export with `DigitalSourceType` metadata; read it back with `exiftool`.
 **Effort:** S
 ### T3 — Findings and decision
-- [ ] FINDINGS.md, recommendation, follow-up stub.
+- [x] FINDINGS.md, recommendation, follow-up stub.
 **Effort:** XS
 
 ## File → Task Map

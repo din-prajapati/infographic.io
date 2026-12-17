@@ -118,7 +118,7 @@ export class UsageLimitService {
       },
       select: { creditsUsed: true },
     });
-    return records.reduce((sum, r) => sum + (r.creditsUsed || 1), 0);
+    return records.reduce((sum, r) => sum + (r.creditsUsed ?? 1), 0);
   }
 
   /**
@@ -137,7 +137,7 @@ export class UsageLimitService {
       },
       select: { creditsUsed: true },
     });
-    return records.reduce((sum, r) => sum + (r.creditsUsed || 1), 0);
+    return records.reduce((sum, r) => sum + (r.creditsUsed ?? 1), 0);
   }
 
   /**

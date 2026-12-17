@@ -21,6 +21,7 @@ import {
   updateTextSlot,
 } from "../../lib/templateSlots";
 import { type SlotId } from "../../lib/slotIds";
+import { isTemplateSampleImage } from "../../lib/templateSampleImage";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -95,7 +96,7 @@ export function SlotControl({
 
   /* Image upload */
   if (field.control === "image") {
-    const hasUserImage = value && !value.startsWith("data:image/svg");
+    const hasUserImage = value && !isTemplateSampleImage(value);
     return (
       <div className="space-y-1.5">
         <Label className="text-xs">{field.label}</Label>

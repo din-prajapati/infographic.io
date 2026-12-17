@@ -1,6 +1,7 @@
 import { isValidLineElement } from './lineGeometry';
 import { getGalleryCanvasTemplateById, isAiGenerationId } from './galleryTemplateCatalog';
 import type { DesignMetadata } from './storage';
+import { MARKETS, type MarketId } from '@shared/locale';
 
 /**
  * URL contract for the default (V3) editor (`/editor?…`). `editor=v3` is still accepted for older links but is no
@@ -10,10 +11,11 @@ import type { DesignMetadata } from './storage';
  *                                a built-in starter template (client catalog). AI variation ids are not templates.
  *   width=<px>&height=<px>       start a blank design at this canvas size (Format Picker hand-off)
  *   propertyId=<id>             stage this saved Property in the Listing panel (with templateId, a size, or alone)
+ *   market=<MarketId>           request regional sample photos when opening a template
  * designId wins over templateId; templateId wins over width/height. A saved design restores its own listing snapshot,
- * so propertyId is ignored whenever designId is present.
+ * so propertyId and market are ignored whenever designId is present.
  */
-export interface V3EditorParams { designId?: string; templateId?: string; canvasSize?: { width: number; height: number }; propertyId?: string }
+export interface V3EditorParams { designId?: string; templateId?: string; canvasSize?: { width: number; height: number }; propertyId?: string; market?: MarketId }
 
 export const V3_CANVAS_SIZE_LIMITS = { min: 64, max: 8000 } as const;
 const TEMPLATE_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -25,17 +27,25 @@ function readSize(value: string | null): number | undefined {
   return size >= V3_CANVAS_SIZE_LIMITS.min && size <= V3_CANVAS_SIZE_LIMITS.max ? size : undefined;
 }
 
+function readMarket(value: unknown): MarketId | undefined {
+  if (typeof value !== 'string') return undefined;
+  const market = value.trim().toUpperCase();
+  return Object.prototype.hasOwnProperty.call(MARKETS, market) ? market as MarketId : undefined;
+}
+
 export function parseV3EditorParams(search: string): V3EditorParams {
   const params = new URLSearchParams(search);
   const designId = params.get('designId')?.trim() || undefined;
   const rawTemplate = params.get('templateId')?.trim() || undefined;
   const width = readSize(params.get('width')), height = readSize(params.get('height'));
   const rawProperty = params.get('propertyId')?.trim();
+  const market = readMarket(params.get('market'));
   return {
     designId,
     templateId: designId ? undefined : rawTemplate,
     canvasSize: designId || rawTemplate || width === undefined || height === undefined ? undefined : { width, height },
     ...(!designId && rawProperty && PROPERTY_ID.test(rawProperty) ? { propertyId: rawProperty } : {}),
+    ...(!designId && rawTemplate && market ? { market } : {}),
   };
 }
 
@@ -46,6 +56,8 @@ export function buildV3EditorUrl(params: V3EditorParams = {}): string {
   else if (params.templateId) query.set('templateId', params.templateId);
   else if (params.canvasSize) { query.set('width', String(params.canvasSize.width)); query.set('height', String(params.canvasSize.height)); }
   if (params.propertyId && !params.designId) query.set('propertyId', params.propertyId);
+  const market = readMarket(params.market);
+  if (params.templateId && !params.designId && market) query.set('market', market);
   const search = query.toString();
   return search ? `/editor?${search}` : '/editor';
 }
@@ -88,7 +100,11 @@ export type ResolvedUrlTemplate = { ok: true; template: DesignMetadata } | { ok:
  * fetched from the canvas-templates API, which enforces ownership (personal) or visibility (curated). The server's
  * reason for a refusal is not shown: "missing" and "not yours" read the same to the user.
  */
-export async function resolveUrlTemplate(templateId: string, getOne: (id: string) => Promise<DesignMetadata>): Promise<ResolvedUrlTemplate> {
+export async function resolveUrlTemplate(
+  templateId: string,
+  getOne: (id: string, market?: MarketId | null) => Promise<DesignMetadata>,
+  market?: MarketId | null,
+): Promise<ResolvedUrlTemplate> {
   if (!TEMPLATE_ID.test(templateId)) return { ok: false, error: TEMPLATE_UNAVAILABLE };
   if (isAiGenerationId(templateId)) return { ok: false, error: 'AI designs open from the AI Assistant, not from a template link.' };
   const starter = getGalleryCanvasTemplateById(templateId);
@@ -98,7 +114,8 @@ export async function resolveUrlTemplate(templateId: string, getOne: (id: string
     return hasTemplateLayout(template.canvasData) ? { ok: true, template } : { ok: false, error: TEMPLATE_UNAVAILABLE };
   }
   try {
-    const template = await getOne(templateId);
+    const resolvedMarket = readMarket(market);
+    const template = await (resolvedMarket ? getOne(templateId, resolvedMarket) : getOne(templateId));
     if (!template || template.id !== templateId || !hasTemplateLayout(template.canvasData)) return { ok: false, error: TEMPLATE_UNAVAILABLE };
     return { ok: true, template };
   } catch {

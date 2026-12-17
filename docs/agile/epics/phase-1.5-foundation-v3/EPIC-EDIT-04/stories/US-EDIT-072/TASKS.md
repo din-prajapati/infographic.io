@@ -12,15 +12,15 @@ updated: 2026-12-15
 
 ## Four-Pillars Pre-flight
 
-- [ ] **Brain** — US-EDIT-070 FINDINGS §2, §5, §6; STORY.md ACs.
-- [ ] **Muscle** — editor export e2e runs locally; `exiftool` available for the manual read-back.
-- [ ] **Map** — `canvasExport.ts` (`exportCanvasToImage`), `V3ExportReview.tsx` / `downloadCanvas`, `AiImageLabel.tsx` (exported event meta), spike patch.
-- [ ] **Env** — `npm run dev`; no server change.
+- [x] **Brain** — US-EDIT-070 FINDINGS §2, §5, §6; STORY.md ACs.
+- [x] **Muscle** — editor export e2e runs locally; `exiftool` available for the manual read-back.
+- [x] **Map** — `canvasExport.ts` (`exportCanvasToImage`), `V3ExportReview.tsx` / `downloadCanvas`, `AiImageLabel.tsx` (exported event meta), spike patch.
+- [x] **Env** — `npm run dev`; no server change.
 
 ## Tasks
 
 ### T1 — Chunk writer and descriptions
-- [ ] `exportProvenance.ts` from the spike: CRC-32, `iTXt` insert after `IHDR`, XMP template. One description per label kind:
+- [x] `exportProvenance.ts` from the spike: CRC-32, `iTXt` insert after `IHDR`, XMP template. One description per label kind:
   - `illustrative-property`: "Contains an illustrative image made with AI. It is not a photo of the actual property."
   - `illustrative`: "Contains an illustrative image made with AI."
   - `digitally-enhanced`: "Contains a photo that was digitally enhanced with AI."
@@ -28,13 +28,13 @@ updated: 2026-12-15
   - Several kinds in one design: join the sentences in the order above.
 **Effort:** S
 ### T2 — Export hook
-- [ ] After `toDataURL` in `exportCanvasToImage`: write the packet when any visible image has an `aiLabel` (on or off); never for thumbnails.
+- [x] After `toDataURL` in `exportCanvasToImage`: write the packet when any visible image has an `aiLabel` (on or off); never for thumbnails.
 **Effort:** XS
 ### T3 — Record
-- [ ] `exported` event `meta.provenance = 'xmp'` when written.
+- [x] `exported` event `meta.provenance = 'xmp'` when written.
 **Effort:** XS
 ### T4 — Verify
-- [ ] TC-EDIT-072-01…06; one manual `exiftool` read-back noted in the PR.
+- [x] TC-EDIT-072-01…06; one manual `exiftool` read-back noted in the PR.
 **Effort:** S
 
 ## File → Task Map
