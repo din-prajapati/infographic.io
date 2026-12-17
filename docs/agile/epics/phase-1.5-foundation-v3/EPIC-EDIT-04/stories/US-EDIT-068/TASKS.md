@@ -15,7 +15,7 @@ updated: 2026-12-15
 - [x] **Brain** — ADR-007 §3; STORY.md ACs; mockup screen for this flow.
 - [x] **Muscle** — US-EDIT-066 and 067 merged; generation mocked locally.
 - [x] **Map** — `V3AssistantPanel.tsx`, `ResultCard.tsx`, `resolvers/`, `useAssistantQuota.ts`, `V3ListingPanel.tsx`, `api.ts` generate, `loadAiVariationToCanvas`.
-- [ ] **Env** — `npm run dev`; `IDEOGRAM_API_KEY` only for TC-09 (not run: owner approval pending)
+- [x] **Env** — `npm run dev`; API Prisma generated; both health checks passed on approved Neon `tc-068-09`; TC-09 executed once 2026-12-16 (failed; see report).
 
 ## Tasks
 
@@ -33,7 +33,7 @@ updated: 2026-12-15
 **Effort:** S
 ### T5 — Verify
 - [x] TC-EDIT-068-01…08 (unit + e2e)
-- [ ] TC-EDIT-068-09 one real paid run on local dev — waits for the owner's approval of the spend
+- [x] TC-EDIT-068-09 executed on local dev — ❌ [first attempt](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md) socket hang up; separately [owner-authorized second attempt](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-2.md) generated 3 images but stalled before preview. One click each; no third generation; provider cost of attempt two unverified.
 **Effort:** S
 
 ## File → Task Map

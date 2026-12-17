@@ -35,6 +35,8 @@ import { LayerExtractionService } from '../../src/modules/ai-generation/services
 
 const PRICE = CREDIT_COSTS['background-image'];
 const REQUEST_ID = '9b2f6c1e-4d3a-4f2b-8e1c-7a6b5c4d3e2f';
+// US-EDIT-067 AC9 (merged from M-EDIT-15): status and variations take the JWT caller and are scoped to their organization.
+const CALLER = { id: 'user-1' };
 const PHOTO = '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg';
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -229,9 +231,9 @@ describe('TC-EDIT-063-07 the receipt on variations', () => {
 
   it('a completed backdrop returns creditsCharged from its charge entry, on every variation', async () => {
     const { service, prisma } = build();
-    prisma.infographic.findUnique.mockResolvedValue(completedRow('backdrop'));
+    prisma.infographic.findFirst.mockResolvedValue(completedRow('backdrop'));
     prisma.creditEntry.findUnique.mockResolvedValue({ credits: -PRICE });
-    const variations = await service.getVariations('inf-1');
+    const variations = await service.getVariations(CALLER, 'inf-1');
     expect(variations).toHaveLength(3);
     for (const v of variations) expect(v).toMatchObject({ creditsCharged: PRICE, composition: 'background' });
     expect(prisma.creditEntry.findUnique).toHaveBeenCalledWith({
@@ -242,23 +244,23 @@ describe('TC-EDIT-063-07 the receipt on variations', () => {
 
   it('no provider or model name anywhere in the response', async () => {
     const { service, prisma } = build();
-    prisma.infographic.findUnique.mockResolvedValue(completedRow('backdrop'));
+    prisma.infographic.findFirst.mockResolvedValue(completedRow('backdrop'));
     prisma.creditEntry.findUnique.mockResolvedValue({ credits: -PRICE });
-    const text = JSON.stringify(await service.getVariations('inf-1'));
+    const text = JSON.stringify(await service.getVariations(CALLER, 'inf-1'));
     expect(text).not.toMatch(/ideogram|openai|gpt|gemini|nano|banana|flux|aiModel|model/i);
   });
 
   it('a backdrop with no charge entry reports 0', async () => {
     const { service, prisma } = build();
-    prisma.infographic.findUnique.mockResolvedValue(completedRow('backdrop'));
+    prisma.infographic.findFirst.mockResolvedValue(completedRow('backdrop'));
     prisma.creditEntry.findUnique.mockResolvedValue(null);
-    expect((await service.getVariations('inf-1'))[0]).toMatchObject({ creditsCharged: 0 });
+    expect((await service.getVariations(CALLER, 'inf-1'))[0]).toMatchObject({ creditsCharged: 0 });
   });
 
   it('other generations carry no creditsCharged and read no charge entry (regression)', async () => {
     const { service, prisma } = build();
-    prisma.infographic.findUnique.mockResolvedValue(completedRow());
-    const variations = await service.getVariations('inf-1');
+    prisma.infographic.findFirst.mockResolvedValue(completedRow());
+    const variations = await service.getVariations(CALLER, 'inf-1');
     expect(variations[0]).not.toHaveProperty('creditsCharged');
     expect(prisma.creditEntry.findUnique).not.toHaveBeenCalled();
   });

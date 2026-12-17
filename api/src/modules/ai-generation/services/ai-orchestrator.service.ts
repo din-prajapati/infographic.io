@@ -13,6 +13,7 @@ import {
   buildIllustrativePropertyPrompt,
   buildBackdropImagePrompt,
   BACKDROP_NEGATIVE_PROMPT,
+  ILLUSTRATIVE_STYLE_OPTIONS,
   buildExpectedTexts,
   buildPrintedListing,
   verifyAndRepairV4JsonPrompt,
@@ -27,6 +28,7 @@ import { mapBlocksToFields } from './text-block.mapper';
 import { UsageLedgerService } from '../../usage/usage-ledger.service';
 import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS, creditsFor } from '@shared/credits';
+import { storeGeneratedImage } from './generated-image-storage';
 
 /**
  * US-EDIT-067 AC4 (ADR-007 §3) — the refusal for a generation that has no listing photo and no choice to generate an
@@ -145,33 +147,31 @@ export class AiOrchestrator {
     storageKey: string,
     generationId: string,
   ): Promise<{ url: string; uploadedKey: string | null }> {
-    if (!this.storageService || !sourceUrl) {
-      return { url: sourceUrl, uploadedKey: null };
-    }
-
-    try {
-      const res = await fetch(sourceUrl);
-      if (!res.ok) throw new Error(`fetch ${res.status} from provider CDN`);
-      const buffer = Buffer.from(await res.arrayBuffer());
-
-      // Ideogram serves JPEG by default; only trust an explicit .png in the URL path.
-      const contentType = /\.png(\?|$)/i.test(sourceUrl) ? 'image/png' : 'image/jpeg';
-
-      const url = await this.storageService.upload(buffer, storageKey, contentType);
-      return { url, uploadedKey: storageKey };
-    } catch (err: any) {
-      // AC4: emitted BEFORE the caller's DB write, so the warning and the row it explains are
-      // adjacent in the log rather than separated by whatever the write does.
+    return storeGeneratedImage(this.storageService, sourceUrl, storageKey, (err: unknown) => {
       logGen(
         {
           generationId,
           event: 'storage:upload:warn',
           storageKey,
-          error: err?.message,
+          error: err instanceof Error ? err.message : 'Storage failed',
         },
         'warn',
       );
-      return { url: sourceUrl, uploadedKey: null };
+    }, key => this.reportOrphans([key], generationId));
+  }
+
+  private async recordProviderSpend(infographicId: string, imageModel: string, costUsd: number, creditsUsed: 0 | 1): Promise<void> {
+    try {
+      const owner = await this.prisma.infographic.findUnique({ where: { id: infographicId }, select: { userId: true, organizationId: true } });
+      if (!owner?.userId) return;
+      await this.prisma.usageRecord.upsert({
+        where: { infographicId },
+        create: { userId: owner.userId, organizationId: owner.organizationId, infographicId, aiModel: imageModel, costUsd, creditsUsed },
+        // Early receipts must never undo a prior delivered generation; finalization never adds the spend again.
+        update: creditsUsed === 1 ? { creditsUsed: 1 } : { costUsd },
+      });
+    } catch (error) {
+      logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel, costUsd, error: error instanceof Error ? error.name : 'Error' }, 'error');
     }
   }
 
@@ -205,6 +205,17 @@ export class AiOrchestrator {
     // US-PAY-118: what the provider has already been paid for, so a failure after images arrived still records its cost.
     let imagesReceived = false;
     let spentUsd = 0;
+    const settleImages = async (calls: Promise<string>[]): Promise<string[]> => {
+      // Promise.all would lose the paid siblings when the first provider call rejects.
+      const results = await Promise.allSettled(calls);
+      const received = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+      imagesReceived = received.length > 0;
+      spentUsd = isDemoMode || !received.length ? 0 : getTotalCost(imageModel, received.length);
+      if (imagesReceived) await this.recordProviderSpend(infographicId, imageModel, spentUsd, 0);
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure?.status === 'rejected') throw failure.reason;
+      return received;
+    };
 
     // Look up plan tier for LLM routing (must happen before gen:start log so textModel is accurate)
     let planTier = '';
@@ -357,9 +368,10 @@ export class AiOrchestrator {
             const effectiveModel = isV4 ? 'ideogram-3' : imageModel;
             const t3 = Date.now();
             logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: 'illustrative' });
-            imageUrls = await Promise.all(
+            imageUrls = await settleImages(
               Array.from({ length: variations }, () =>
-                this.ideogramService.generateImage(illustrativePrompt, effectiveModel, orientation, infographicId),
+                // US-EDIT-067 AC10 — realistic style + negative prompt against lettering (not the DESIGN default).
+                this.ideogramService.generateImage(illustrativePrompt, effectiveModel, orientation, infographicId, undefined, ILLUSTRATIVE_STYLE_OPTIONS),
               ),
             );
             imagesReceived = true;
@@ -432,7 +444,7 @@ export class AiOrchestrator {
                 remixPrompt, photoReference, imageModel, orientation, infographicId,
               ),
             );
-            imageUrls = await Promise.all(remixPromises);
+            imageUrls = await settleImages(remixPromises);
             imagesReceived = true;
             spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
             logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
@@ -513,7 +525,7 @@ export class AiOrchestrator {
               }
             }
 
-            imageUrls = await Promise.all(generationPromises);
+            imageUrls = await settleImages(generationPromises);
             imagesReceived = true;
             spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
             logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
@@ -597,29 +609,8 @@ export class AiOrchestrator {
         }
       }
 
-      // Step 4 — Usage record
-      const createUsageRecord = async () => {
-        const infographic = await this.prisma.infographic.findUnique({ where: { id: infographicId } });
-        await this.prisma.usageRecord.create({
-          data: { userId: infographic.userId, organizationId: infographic.organizationId, infographicId, aiModel: imageModel, costUsd, creditsUsed: 1 },
-        });
-      };
-
-      try {
-        await createUsageRecord();
-        logGen({ generationId: infographicId, event: 'gen:usage:ok', imageModel, costUsd });
-      } catch (usageErr: any) {
-        logGen({ generationId: infographicId, event: 'gen:usage:retry', error: usageErr?.message }, 'warn');
-        try {
-          await new Promise(resolve => setTimeout(resolve, 500));
-          await createUsageRecord();
-          logGen({ generationId: infographicId, event: 'gen:usage:retry:ok', imageModel, costUsd });
-        } catch (retryErr: any) {
-          // BILLING: generation succeeded but usage not recorded — quota not decremented.
-          logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel, costUsd, error: retryErr?.message }, 'error');
-        }
-      }
-      // US-PAY-118: one ledger row per generation, keyed on the infographic id, so the retry above can't double it.
+      await this.recordProviderSpend(infographicId, imageModel, costUsd, 1);
+      // US-PAY-118: one terminal ledger row per generation; the earlier spend receipt does not charge credits.
       await this.recordGenerationUsage(infographicId, propertyData, usageAction, {
         outcome: 'ok', providerCalled: !isDemoMode, costUsd, imageModel, latencyMs: elapsed(t0),
       });

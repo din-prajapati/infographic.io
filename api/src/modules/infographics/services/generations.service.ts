@@ -609,14 +609,22 @@ export class GenerationsService {
     }
   }
 
-  async getStatus(generationId: string): Promise<GenerationStatus> {
-    const infographic = await this.prisma.infographic.findUnique({
-      where: { id: generationId },
+  /**
+   * US-EDIT-067 AC8/AC9 — one lookup for every read or action on a generation: the row must be in the caller's
+   * organization. Another organization's generation reads exactly like a missing one (404), before any other work.
+   */
+  private async findOwnGeneration<S extends Record<string, boolean>>(caller: { id: string }, generationId: string, select?: S) {
+    const organizationId = await this.usageLimitService.resolveOrganizationIdForUser(caller.id);
+    const row = await this.prisma.infographic.findFirst({
+      where: { id: generationId, organizationId },
+      ...(select ? { select } : {}),
     });
+    if (!row) throw new NotFoundException(`Generation ${generationId} not found`);
+    return row as any;
+  }
 
-    if (!infographic) {
-      throw new NotFoundException(`Generation ${generationId} not found`);
-    }
+  async getStatus(caller: { id: string }, generationId: string): Promise<GenerationStatus> {
+    const infographic = await this.findOwnGeneration(caller, generationId);
 
     // US-EDIT-062 AC4: additive, and only when the run recorded a step (never on older rows).
     const saved = storedProgress(((infographic as { progress?: unknown }).progress ?? {}) as ProgressPayload);
@@ -628,14 +636,8 @@ export class GenerationsService {
     };
   }
 
-  async getVariations(generationId: string): Promise<ResultVariation[]> {
-    const infographic = await this.prisma.infographic.findUnique({
-      where: { id: generationId },
-    });
-
-    if (!infographic) {
-      throw new NotFoundException(`Generation ${generationId} not found`);
-    }
+  async getVariations(caller: { id: string }, generationId: string): Promise<ResultVariation[]> {
+    const infographic = await this.findOwnGeneration(caller, generationId);
 
     if (infographic.status !== 'completed') {
       return [];
@@ -749,17 +751,13 @@ export class GenerationsService {
    * @param variationImageUrl  The flat composition URL chosen by the user
    */
   async getComposedDesign(
+    /** US-EDIT-067 AC9 — the JWT caller; the generation must be in their organization. */
+    caller: { id: string },
     infographicId: string,
     variationImageUrl: string,
   ): Promise<ComposedDesign> {
-    const infographic = await this.prisma.infographic.findUnique({
-      where: { id: infographicId },
-      select: { id: true, propertyData: true, status: true, organizationId: true, composedDesigns: true },
-    });
-
-    if (!infographic) {
-      throw new NotFoundException(`Generation ${infographicId} not found`);
-    }
+    const infographic = await this.findOwnGeneration(caller, infographicId,
+      { id: true, propertyData: true, status: true, organizationId: true, composedDesigns: true });
 
     const existingCache = (infographic.composedDesigns as unknown as Record<string, ComposedDesign> | null) ?? {};
     const cacheKey = composeCacheKey(variationImageUrl);

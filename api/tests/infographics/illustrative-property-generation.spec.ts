@@ -245,7 +245,9 @@ describe('US-EDIT-067 start', () => {
       propertyData: { ...propertyData, variations: [{ id: 'v1', imageUrl: 'u' }] },
     });
     (ctx.prisma as any).aiImageAudit = { findUnique: vi.fn().mockResolvedValue({ id: 'audit-1' }) };
-    const [variation] = await ctx.service.getVariations('inf-1');
+    // Contract change (US-EDIT-067 AC9): reads take the caller and find the row within the caller's organization.
+    ctx.prisma.infographic.findFirst.mockResolvedValue(await ctx.prisma.infographic.findUnique());
+    const [variation] = await ctx.service.getVariations({ id: 'user-1' }, 'inf-1');
     expect(variation).toMatchObject({ composition: 'background', imageKind: 'illustrative-property', leftOutFeatures: ['pool'], auditId: 'audit-1' });
     expect((ctx.prisma as any).aiImageAudit.findUnique.mock.calls[0][0].where).toEqual({ runId_kind: { runId: 'inf-1', kind: 'generated-property' } });
   });
@@ -402,6 +404,27 @@ describe('US-EDIT-067 prompt (AC3)', () => {
     expect(ideogram.generateImageV4).not.toHaveBeenCalled();
     // No headline call: the image has no text, and listing facts are not sent to the text model for it.
     expect(openAi.analyzeProperty).not.toHaveBeenCalled();
+  });
+
+  // US-EDIT-067 AC10 (owner decision 2026-12-17, ADR-007 §3): text-free requests use a non-design style, a negative
+  // prompt against lettering, and no "real estate", "marketing" or "design" framing (TC-EDIT-051-07 printed text).
+  it('TC-EDIT-067-15 an illustrative run asks for a realistic style and a negative prompt against text, with no design framing', async () => {
+    const propertyData = await servicePropertyData();
+    const { prompt, ideogram } = await promptFor(propertyData);
+    expect(prompt).not.toMatch(/real\s*estate|marketing|design/i);
+    expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
+    for (const call of ideogram.generateImage.mock.calls) {
+      expect(call[4]).toBeUndefined(); // no photo reference
+      expect(call[5]).toMatchObject({ styleType: 'REALISTIC' });
+      for (const word of ['text', 'letters', 'numbers', 'signage', 'watermark']) expect(call[5].negativePrompt).toContain(word);
+    }
+  });
+
+  it('TC-EDIT-067-16 every other caller of generateImage is unchanged (no style options)', async () => {
+    // The no-photo poster path on a V3 model (the only other generateImage caller in the orchestrator).
+    const { ideogram } = await promptFor({ headline: 'Lake View', address: '1 Lake Road', price: '₹1 Cr', aiModel: 'ideogram-3', qualityTier: 'standard', composition: 'poster' });
+    expect(ideogram.generateImage).toHaveBeenCalled();
+    for (const call of ideogram.generateImage.mock.calls) expect(call[5]).toBeUndefined();
   });
 
   it('TC-EDIT-067-02 the prompt contains no price, area, address, locality, phone, email, agent, brokerage or digit', async () => {

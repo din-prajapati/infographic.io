@@ -42,7 +42,7 @@ const { db, store, impl } = vi.hoisted(() => {
     usageLedger: { createMany: vi.fn(), findUnique: vi.fn() },
     infographic: { findUnique: vi.fn(), update: vi.fn() },
     organization: { findUnique: vi.fn() },
-    usageRecord: { create: vi.fn() },
+    usageRecord: { upsert: vi.fn() },
     creditEntry: { aggregate: vi.fn(), groupBy: vi.fn(), findUnique: vi.fn(), createMany: vi.fn() },
   };
   return { db, store, impl };
@@ -77,7 +77,7 @@ function orchestrator() {
       update: vi.fn().mockResolvedValue({ id: 'inf-1' }),
     },
     organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
-    usageRecord: { create: vi.fn().mockResolvedValue({ id: 'usage-1' }), update: vi.fn().mockResolvedValue({}) },
+    usageRecord: { upsert: vi.fn().mockResolvedValue({ id: 'usage-1' }), update: vi.fn().mockResolvedValue({}) },
   };
   const openAi = new OpenAiService() as any;
   openAi.analyzeProperty = vi.fn().mockResolvedValue(PROP.headline);
@@ -185,7 +185,7 @@ describe('US-PAY-127 AI design and regenerate', () => {
   it('AC1/AC5 the queue path charges once per generation id, even when the job runs twice', async () => {
     db.organization.findUnique.mockResolvedValue({ planTier: 'solo' });
     db.infographic.update.mockResolvedValue({});
-    db.usageRecord.create.mockResolvedValue({ id: 'usage-q' });
+    db.usageRecord.upsert.mockResolvedValue({ id: 'usage-q' });
     db.infographic.findUnique.mockImplementation(async () => ({ userId: 'user-2', organizationId: 'org-1' }));
     const processor = new InfographicProcessor(
       { analyzeProperty: vi.fn().mockResolvedValue('Headline') } as any,

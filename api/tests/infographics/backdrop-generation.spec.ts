@@ -101,6 +101,8 @@ function build(opts: { property?: unknown; store?: any } = {}) {
 let logs: string[];
 
 const REQUEST_ID = '9b2f6c1e-4d3a-4f2b-8e1c-7a6b5c4d3e2f';
+// US-EDIT-067 AC9 (merged from M-EDIT-15): status and variations take the JWT caller and are scoped to their organization.
+const CALLER = { id: 'user-1' };
 const PHOTO = '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg';
 
 const body = (backdrop: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
@@ -489,18 +491,18 @@ describe('TC-EDIT-062-06 progress on the status endpoint', () => {
 
   it('status returns the saved step, label and progress', async () => {
     const { service, prisma } = build();
-    prisma.infographic.findUnique.mockResolvedValue({
+    prisma.infographic.findFirst.mockResolvedValue({
       id: 'inf-1', status: 'processing', errorMessage: null, progress: { step: 3, stepLabel: 'Generating 3 images...', progress: 60 },
     });
-    expect(await service.getStatus('inf-1')).toEqual({
+    expect(await service.getStatus(CALLER, 'inf-1')).toEqual({
       id: 'inf-1', status: 'processing', errorMessage: undefined, step: 3, stepLabel: 'Generating 3 images...', progress: 60,
     });
   });
 
   it('an old row with no saved progress returns exactly what it did before', async () => {
     const { service, prisma } = build();
-    prisma.infographic.findUnique.mockResolvedValue({ id: 'inf-old', status: 'completed', errorMessage: null, progress: null });
-    const status = await service.getStatus('inf-old');
+    prisma.infographic.findFirst.mockResolvedValue({ id: 'inf-old', status: 'completed', errorMessage: null, progress: null });
+    const status = await service.getStatus(CALLER, 'inf-old');
     expect(status).toEqual({ id: 'inf-old', status: 'completed', errorMessage: undefined });
     expect(Object.keys(status)).not.toEqual(expect.arrayContaining(['step']));
   });
@@ -660,18 +662,28 @@ describe('TC-EDIT-062-10 the variations say whether the photo was used', () => {
 
   it('photo-based → backdropUsedPhoto true and its auditId', async () => {
     const b = build(); withAudit(b, { id: 'audit-bg-1' });
-    b.prisma.infographic.findUnique.mockResolvedValue(row(true));
-    const [v] = await b.service.getVariations('inf-1');
+    b.prisma.infographic.findFirst.mockResolvedValue(row(true));
+    const [v] = await b.service.getVariations(CALLER, 'inf-1');
     expect(v).toMatchObject({ backdropUsedPhoto: true, auditId: 'audit-bg-1', creditsCharged: 5 });
     expect((b.prisma as any).aiImageAudit.findUnique).toHaveBeenCalledWith({ where: { runId_kind: { runId: 'inf-1', kind: 'background' } }, select: { id: true } });
   });
 
   it('no photo → backdropUsedPhoto false, no auditId, no audit lookup', async () => {
     const b = build(); withAudit(b, null);
-    b.prisma.infographic.findUnique.mockResolvedValue(row(false));
-    const [v] = await b.service.getVariations('inf-1');
+    b.prisma.infographic.findFirst.mockResolvedValue(row(false));
+    const [v] = await b.service.getVariations(CALLER, 'inf-1');
     expect(v.backdropUsedPhoto).toBe(false);
     expect(v).not.toHaveProperty('auditId');
     expect((b.prisma as any).aiImageAudit.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+// US-EDIT-067 AC9 (merged from M-EDIT-15 17fa0ad): a backdrop run inherits the organization scope on status and variations.
+describe('backdrop runs are scoped to the caller\'s organization', () => {
+  it.each(['getStatus', 'getVariations'] as const)('%s of another organization\'s backdrop → 404, scoped lookup', async (method) => {
+    const { service, prisma } = build();
+    prisma.infographic.findFirst.mockResolvedValue(null);
+    await expect(service[method](CALLER, 'inf-other')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.infographic.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'inf-other', organizationId: 'org-1' } }));
   });
 });
