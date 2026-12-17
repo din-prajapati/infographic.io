@@ -41,6 +41,7 @@ updated: 2026-12-16
 ### T7 — Labels and no-text on the photo path (owner decisions 2026-12-17)
 - [x] Photo backdrop → V3 generate with the photo as `style_reference_images`, `GENERAL` style, `BACKDROP_NEGATIVE_PROMPT`; prompt without the US-AI-051 framing.
 - [x] `background` audit opened before the provider call (fails closed); `backdropUsedPhoto` + `auditId` on variations.
+- [x] Number plates in `BACKDROP_NEGATIVE_PROMPT` ("number plates, license plates, vehicle registration"), owner decision 2026-12-17 after TC-EDIT-068-09 attempt 3; same terms as M-EDIT-15's illustrative prompt (merged `688ec64`). A plate check belongs to the listing-photo paid run, when approved.
 **Effort:** S
 
 ## Build notes (2026-12-16)
