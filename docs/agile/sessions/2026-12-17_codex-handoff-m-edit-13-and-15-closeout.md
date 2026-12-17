@@ -11,6 +11,13 @@ Written by the planning session. Read [CLAUDE.md](../../../CLAUDE.md) first: its
 no AI/tool attribution lines in commits or PR bodies, and the commit format is
 `{type}({scope}): T{n} {summary} — {US-ID}`.
 
+> **UPDATE 2026-12-17 (later):** M-EDIT-13 is now MERGED to `main` too: PR #126, merge commit `27b4af8`.
+> All checks were green. It includes main, M-EDIT-15 and the ADR-007 option-A note.
+> So in Task B, skip steps 1 and 4 (the merge and the PR). Do the review (step 2) and the ONE paid run (step 3)
+> on `main`, on a branch `test/edit/m-13-paid-run`. Then close out M-EDIT-13 the same way as Task A
+> (US-EDIT-062, 063 and 051 set to Done; the milestone; the EPIC; TEAM_STATUS; ROADMAP). Any fix found goes to a
+> `hotfix/edit/<slug>` branch and PR.
+
 ## Where things stand
 
 - **M-EDIT-15 (AI design without a photo) is MERGED to `main`:** PR #125, merge commit `cedfc7e`, 2026-12-17.
