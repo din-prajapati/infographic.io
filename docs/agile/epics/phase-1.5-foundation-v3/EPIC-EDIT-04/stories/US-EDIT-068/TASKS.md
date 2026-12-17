@@ -48,6 +48,7 @@ updated: 2026-12-15
 | `client/src/components/editor/v3/V3ElementToolbar.tsx` | T4 | edit |
 | `client/src/components/editor/v3/assistant/__tests__/designFromListing.spec.tsx` | T5 | new |
 | `e2e/editor/v3-design-from-listing.spec.ts` | T5 | new |
+| `client/src/components/editor/v3/assistant/v3-design-from-listing.css` | T2 | new (card styles; reported 2026-12-15) |
 
 ## Test Commands
 

@@ -52,6 +52,15 @@ updated: 2026-12-15
 | `client/src/components/editor/legacy/RightSidebar.tsx` | T5 | edit only if the 422 breaks it |
 | `client/src/components/ai-chat/AIChatBox.tsx` | T5 | edit only if the 422 breaks it |
 | `api/tests/infographics/illustrative-property-generation.spec.ts` | T6 | new |
+| `api/src/modules/infographics/controllers/generations.controller.ts` | AC7, AC8, AC9 | edit (caller and acknowledgement passed to regenerate, status, variations, compose; owner decisions 2026-12-15/17) |
+| `api/src/modules/ai-generation/services/ideogram.service.ts` | AC10 | edit (`styleOptions`, ported unchanged from M-EDIT-13 `5706ebd`; owner-approved 2026-12-17) |
+| `api/tests/ai-generation/ideogram-style-options.spec.ts` | AC10 | new (ported unchanged from `5706ebd`) |
+| `api/tests/infographics/generation-ownership.spec.ts` | AC9 | new |
+| `api/tests/ai-generation/printed-listing.spec.ts` | AC9 | fixture update only, "Contract change (US-EDIT-067 AC9)" |
+| `api/tests/infographics/editable-gating.spec.ts` | AC9 | fixture update only, "Contract change (US-EDIT-067 AC9)" |
+| `api/tests/infographics/quality-tiers.spec.ts` | AC4 | fixture update only, "Contract change (US-EDIT-067 AC4)" (accepted 2026-12-15) |
+| `api/tests/usage/credits.generation.spec.ts` | AC4, AC7, AC8 | fixture update only, marked "Contract change (US-EDIT-067 …)" (accepted 2026-12-15) |
+| `api/tests/usage/tier-trials.spec.ts` | AC4 | fixture update only, "Contract change (US-EDIT-067 AC4)" (accepted 2026-12-15) |
 
 ## Test Commands
 
