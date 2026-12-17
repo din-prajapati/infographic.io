@@ -54,6 +54,19 @@ that responsibility visible and provable.
    have (pool, sea view, extra floor, garden). Décor and mood may be added (tier 2). A feature the listing does list may
    be shown, labelled. The request is offered another route: an illustrative background, or adding the feature to Listing.
 3. **No listing facts in the pixels.** Price, area, rooms, address and contact are always live text linked to Listing.
+   *Owner decision 2026-12-17:* every generated image that must be text-free (backgrounds, illustrative property
+   images, real-photo backgrounds) is requested with a non-design image style and a negative prompt against text,
+   letters, numbers, signage and watermarks, and its prompt carries no "real estate", "marketing" or "design" framing.
+   Found by the M-EDIT-13 paid run (TC-EDIT-051-07): the design style printed "Diwali REAL ESTATE" into a background.
+
+### 2a. Generated backgrounds (owner decision 2026-12-17)
+
+- A background generated **with the listing photo as a style reference** is a new image modelled on the photo, not an
+  edit of it, and may show a house that resembles the property → tier 2, **Illustrative image** label, on by default,
+  with an audit record per run (needed to record label removal).
+- A background generated **without a listing photo** is decorative and never shows a house → tier 3, no label.
+- The server, not the browser, reports which of the two a result is.
+- Editing the real photo itself (dusk, sky, décor) is **Digitally enhanced** and belongs to M-EDIT-14.
 
 ### 3. Generated property image when there is no photo (owner decision 2026-12-15)
 
