@@ -67,6 +67,9 @@ that responsibility visible and provable.
 - A background generated **without a listing photo** is decorative and never shows a house → tier 3, no label.
 - The server, not the browser, reports which of the two a result is.
 - Editing the real photo itself (dusk, sky, décor) is **Digitally enhanced** and belongs to M-EDIT-14.
+- *Owner decision 2026-12-17 (option A):* Generate a background makes a new image with the listing photo as a style
+  reference. It replaced the earlier remix of the real photo on purpose. Agents who want their real house with a new
+  mood use M-EDIT-14 Restyle photo, where hard line 2 gets its checks.
 
 ### 3. Generated property image when there is no photo (owner decision 2026-12-15)
 
