@@ -82,9 +82,10 @@ export class GenerationsController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get generation status' })
-  async getStatus(@Param('id') id: string) {
+  async getStatus(@Param('id') id: string, @Req() req: any) {
     try {
-      return await this.generationsService.getStatus(id);
+      // US-EDIT-067 AC9 — scoped to the caller's organization (404 otherwise).
+      return await this.generationsService.getStatus({ id: req.user.id }, id);
     } catch (error: any) {
       console.error(`❌ [GenerationsController] Status check failed:`, error?.message || error);
       throw error;
@@ -95,9 +96,10 @@ export class GenerationsController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get generated variations' })
-  async getVariations(@Param('id') id: string) {
+  async getVariations(@Param('id') id: string, @Req() req: any) {
     try {
-      return await this.generationsService.getVariations(id);
+      // US-EDIT-067 AC9 — scoped to the caller's organization (404 otherwise).
+      return await this.generationsService.getVariations({ id: req.user.id }, id);
     } catch (error: any) {
       console.error(`❌ [GenerationsController] Get variations failed:`, error?.message || error);
       throw error;
@@ -109,9 +111,10 @@ export class GenerationsController {
   @UseGuards(AuthGuard('jwt'), EmailVerifiedGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Regenerate infographic with modifications' })
-  async regenerate(@Param('id') id: string, @ValidatedBody(RegenerateDto) dto: RegenerateDto) {
+  async regenerate(@Param('id') id: string, @ValidatedBody(RegenerateDto) dto: RegenerateDto, @Req() req: any) {
     try {
-      return await this.generationsService.regenerate(id, dto.modifications || [], dto.style);
+      // US-EDIT-067 AC8 — the caller comes from the JWT; the service scopes the generation to their organization.
+      return await this.generationsService.regenerate({ id: req.user.id }, id, dto.modifications || [], dto.style, dto.acknowledged === true);
     } catch (error: any) {
       console.error(`❌ [GenerationsController] Regenerate failed:`, error?.message || error);
       throw error;
@@ -142,9 +145,11 @@ export class GenerationsController {
   async composeDesign(
     @Param('id') id: string,
     @Body() body: { imageUrl: string },
+    @Req() req: any,
   ) {
     try {
-      return await this.generationsService.getComposedDesign(id, body.imageUrl);
+      // US-EDIT-067 AC9 — scoped to the caller's organization (404 otherwise).
+      return await this.generationsService.getComposedDesign({ id: req.user.id }, id, body.imageUrl);
     } catch (error: any) {
       console.error(`❌ [GenerationsController] Compose failed:`, error?.message || error);
       throw error;

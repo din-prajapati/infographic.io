@@ -29,7 +29,7 @@ const { mockPrisma } = vi.hoisted(() => {
   const mockPrisma = {
     infographic: { findUnique: vi.fn(), update: vi.fn() },
     organization: { findUnique: vi.fn() },
-    usageRecord: { create: vi.fn(), findMany: vi.fn() },
+    usageRecord: { upsert: vi.fn(), findMany: vi.fn() },
     subscription: { findFirst: vi.fn() },
     user: { findUnique: vi.fn() },
   };
@@ -111,15 +111,15 @@ describe('Metering Policy — 1 generation = 1 credit (US-LAUNCH-008)', () => {
           findUnique: vi.fn()
             // Call 1: plan-tier lookup (select: { organizationId: true })
             .mockResolvedValueOnce({ organizationId: 'org-1' })
-            // Call 2: usage step (select all — needs userId + organizationId)
-            .mockResolvedValueOnce({ userId: 'user-1', organizationId: 'org-1' }),
+            // US-EDIT-073: early cost receipt and final delivery use the same persisted owner.
+            .mockResolvedValue({ userId: 'user-1', organizationId: 'org-1' }),
           update: vi.fn().mockResolvedValue({}),
         },
         organization: {
           findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }),
         },
         usageRecord: {
-          create: vi.fn().mockResolvedValue({ id: 'usage-orch-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'usage-orch-1' }),
         },
       };
 
@@ -133,10 +133,13 @@ describe('Metering Policy — 1 generation = 1 credit (US-LAUNCH-008)', () => {
     it('TC-LAUNCH-008-01a: writes creditsUsed: 1 per generation (AC2)', async () => {
       await orchestrator.generateInfographic('inf-1', PROPERTY_DATA_ORCHESTRATOR);
 
-      expect(orchestratorPrisma.usageRecord.create).toHaveBeenCalledTimes(1);
-      expect(orchestratorPrisma.usageRecord.create).toHaveBeenCalledWith(
+      expect(orchestratorPrisma.usageRecord.upsert).toHaveBeenCalledTimes(2);
+      expect(orchestratorPrisma.usageRecord.upsert).toHaveBeenNthCalledWith(1,
+        expect.objectContaining({ where: { infographicId: 'inf-1' }, create: expect.objectContaining({ creditsUsed: 0 }) }),
+      );
+      expect(orchestratorPrisma.usageRecord.upsert).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ creditsUsed: 1 }),
+          where: { infographicId: 'inf-1' }, update: { creditsUsed: 1 },
         }),
       );
     });
@@ -147,9 +150,9 @@ describe('Metering Policy — 1 generation = 1 credit (US-LAUNCH-008)', () => {
       // imageModel = normalizeImageModel('ideogram-3') = 'ideogram-3', variations = 1
       const expectedCost = getTotalCost('ideogram-3', 1);
 
-      expect(orchestratorPrisma.usageRecord.create).toHaveBeenCalledWith(
+      expect(orchestratorPrisma.usageRecord.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ costUsd: expectedCost }),
+          create: expect.objectContaining({ costUsd: expectedCost }),
         }),
       );
     });
@@ -171,11 +174,11 @@ describe('Metering Policy — 1 generation = 1 credit (US-LAUNCH-008)', () => {
       mockPrisma.infographic.findUnique
         // Call 1: plan-tier lookup (select: { organizationId: true })
         .mockResolvedValueOnce({ organizationId: 'org-1' })
-        // Call 2: usage step — full record (no select)
-        .mockResolvedValueOnce({ userId: 'user-2', organizationId: 'org-1' });
+        // US-EDIT-073: early cost receipt and final delivery use the same persisted owner.
+        .mockResolvedValue({ userId: 'user-2', organizationId: 'org-1' });
       mockPrisma.organization.findUnique.mockResolvedValue({ planTier: 'solo' });
       mockPrisma.infographic.update.mockResolvedValue({});
-      mockPrisma.usageRecord.create.mockResolvedValue({ id: 'usage-proc-1' });
+      mockPrisma.usageRecord.upsert.mockResolvedValue({ id: 'usage-proc-1' });
     });
 
     it('TC-LAUNCH-008-02a: writes creditsUsed: 1 per generation (AC2)', async () => {
@@ -185,10 +188,13 @@ describe('Metering Policy — 1 generation = 1 credit (US-LAUNCH-008)', () => {
 
       await processor.handleInfographicGeneration(job);
 
-      expect(mockPrisma.usageRecord.create).toHaveBeenCalledTimes(1);
-      expect(mockPrisma.usageRecord.create).toHaveBeenCalledWith(
+      expect(mockPrisma.usageRecord.upsert).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.usageRecord.upsert).toHaveBeenNthCalledWith(1,
+        expect.objectContaining({ where: { infographicId: 'inf-2' }, create: expect.objectContaining({ creditsUsed: 0 }) }),
+      );
+      expect(mockPrisma.usageRecord.upsert).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ creditsUsed: 1 }),
+          where: { infographicId: 'inf-2' }, update: { creditsUsed: 1 },
         }),
       );
     });
@@ -204,9 +210,9 @@ describe('Metering Policy — 1 generation = 1 credit (US-LAUNCH-008)', () => {
       //   aiModel = 'ideogram-turbo', getTotalCost('ideogram-turbo') = 0.05 + 0.004 = 0.054
       const expectedCost = getTotalCost('ideogram-turbo');
 
-      expect(mockPrisma.usageRecord.create).toHaveBeenCalledWith(
+      expect(mockPrisma.usageRecord.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ costUsd: expectedCost }),
+          create: expect.objectContaining({ costUsd: expectedCost }),
         }),
       );
     });

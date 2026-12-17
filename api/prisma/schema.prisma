@@ -48,6 +48,7 @@ model User {
   usageLedger             UsageLedger[]
   assistantFeedback       AssistantFeedback[]
   assistantConversations  AssistantConversation[]
+  aiImageAudits           AiImageAudit[]
 
   @@index([email])
   @@index([organizationId])
@@ -66,6 +67,10 @@ model Organization {
   activeSubscriptionId String?
   brandColors          String[]       @default([])
   logoUrl              String?
+  /// US-EDIT-069 (ADR-007 §4.7) — the market AI image rules follow (shared/ai-image-policy.ts). ISO 3166-1 alpha-2.
+  country              String         @default("IN")
+  /// US-EDIT-069 — optional region within the country (e.g. "CA" for US-CA), for region rules.
+  region               String?
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
   users                User[]
@@ -77,6 +82,7 @@ model Organization {
   assistantRuns        AssistantRun[]
   usageLedger          UsageLedger[]
   creditEntries        CreditEntry[]
+  aiImageAudits        AiImageAudit[]
 
   @@index([planTier])
   @@index([activeSubscriptionId])
@@ -625,4 +631,47 @@ model AssistantMessage {
   @@id([conversationId, id])
   @@index([conversationId, createdAt])
   @@index([conversationId, parentId])
+}
+
+/// US-EDIT-065 (ADR-007 §4.1, §4.5) — one row per AI image run: what the agent chose, acknowledged and disclosed.
+/// Kept apart from UsageLedger (ADR-006 rule 5: no prompt or note text there). Append-only from application code: only
+/// the retention job (AI_IMAGE_AUDIT_RETENTION_DAYS) and the user-delete cascade remove rows. `note` is free text the
+/// agent typed and is never logged.
+model AiImageAudit {
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  designId       String?
+  propertyId     String?
+  /// The generation (Infographic) id or Assistant run id this audit belongs to.
+  runId          String
+  kind           String // generated-property | background | photo-action | restyle
+  /// Structured choices only (enums, canonical feature names), never prompt text.
+  answers        Json
+  note           String?             @db.VarChar(300)
+  termsVersion   String
+  createdAt      DateTime            @default(now())
+  events         AiImageAuditEvent[]
+
+  @@unique([runId, kind])
+  @@index([organizationId, createdAt])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+/// US-EDIT-065 — append-only events on one AI image audit. Idempotent on (auditId, type, clientEventId).
+model AiImageAuditEvent {
+  id            String       @id @default(cuid())
+  auditId       String
+  audit         AiImageAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  type          String // acknowledged | label-removed | label-restored | exported
+  labelOn       Boolean
+  meta          Json?
+  clientEventId String
+  createdAt     DateTime     @default(now())
+
+  @@unique([auditId, type, clientEventId])
+  @@index([auditId, createdAt])
 }

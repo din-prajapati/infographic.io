@@ -24,6 +24,9 @@ function buildService(overrides: {
   credits?: any;
 }) {
   const prisma = overrides.prisma ?? {};
+  // Contract change (US-EDIT-067 AC9): reads take the caller and find the row within the caller's organization.
+  // The per-test row mocks keep their findUnique; the scoped lookup reads the same row.
+  if (prisma.infographic?.findUnique && !prisma.infographic.findFirst) prisma.infographic.findFirst = prisma.infographic.findUnique;
   const aiOrchestrator = overrides.aiOrchestrator ?? {
     composeDesignForEdit: vi.fn().mockResolvedValue({
       backgroundUrl: 'https://cdn/bg.jpg',
@@ -36,6 +39,8 @@ function buildService(overrides: {
     hasUsedEditableTrial: vi.fn().mockResolvedValue(false),
     assertCanGenerate: vi.fn().mockResolvedValue(undefined),
   };
+
+  if (!usageLimitService.resolveOrganizationIdForUser) usageLimitService.resolveOrganizationIdForUser = vi.fn().mockResolvedValue('org-1');
 
   // Contract change (US-PAY-127): every new editable version is checked against the credit balance (make-editable for
   // the first, extra-editable for each further one) instead of the monthly design count; the release runs afterwards.
@@ -89,7 +94,7 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       };
       const { service, aiOrchestrator } = buildService({ prisma, usageLimitService });
 
-      await service.getComposedDesign('inf-1', IMAGE_URL);
+      await service.getComposedDesign({ id: 'u-1' }, 'inf-1', IMAGE_URL);
 
       expect(usageLimitService.hasUsedEditableTrial).toHaveBeenCalledWith('org-1');
       expect(aiOrchestrator.composeDesignForEdit).toHaveBeenCalledWith(
@@ -119,7 +124,7 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       };
       const { service, aiOrchestrator } = buildService({ prisma, usageLimitService });
 
-      await expect(service.getComposedDesign('inf-2', IMAGE_URL)).rejects.toBeInstanceOf(
+      await expect(service.getComposedDesign({ id: 'u-1' }, 'inf-2', IMAGE_URL)).rejects.toBeInstanceOf(
         EditableRequiresUpgradeException,
       );
       expect(aiOrchestrator.composeDesignForEdit).not.toHaveBeenCalled();
@@ -145,7 +150,7 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       };
       const { service } = buildService({ prisma, usageLimitService });
 
-      await service.getComposedDesign('inf-1', IMAGE_URL);
+      await service.getComposedDesign({ id: 'u-1' }, 'inf-1', IMAGE_URL);
 
       expect(usageLimitService.getEffectiveTier).not.toHaveBeenCalled();
       expect(usageLimitService.hasUsedEditableTrial).not.toHaveBeenCalled();
@@ -176,7 +181,7 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       };
       const { service, aiOrchestrator, credits, release } = buildService({ prisma, usageLimitService });
 
-      await service.getComposedDesign('inf-1', IMAGE_URL);
+      await service.getComposedDesign({ id: 'u-1' }, 'inf-1', IMAGE_URL);
 
       expect(usageLimitService.assertCanGenerate).not.toHaveBeenCalled();
       expect(credits.assertCanSpend).toHaveBeenCalledWith('org-1', CREDIT_COSTS['make-editable']);
@@ -211,7 +216,7 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       };
       const { service, aiOrchestrator, credits } = buildService({ prisma, usageLimitService });
 
-      await service.getComposedDesign('inf-1', IMAGE_URL);
+      await service.getComposedDesign({ id: 'u-1' }, 'inf-1', IMAGE_URL);
 
       expect(usageLimitService.assertCanGenerate).not.toHaveBeenCalled();
       expect(credits.assertCanSpend).toHaveBeenCalledWith('org-1', CREDIT_COSTS['extra-editable']);
@@ -245,7 +250,7 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       };
       const { service, aiOrchestrator, credits } = buildService({ prisma, usageLimitService });
 
-      await service.getComposedDesign('inf-1', IMAGE_URL);
+      await service.getComposedDesign({ id: 'u-1' }, 'inf-1', IMAGE_URL);
 
       expect(usageLimitService.assertCanGenerate).not.toHaveBeenCalled();
       expect(credits.assertCanSpend).not.toHaveBeenCalled();
@@ -283,7 +288,7 @@ describe('GenerationsService.getComposedDesign — US-LAUNCH-015', () => {
       const credits = { assertCanSpend: vi.fn().mockRejectedValue(new OutOfCreditsError({ remaining: 4, needed: 6, resetsAt: '2026-12-31T18:30:00.000Z' })) };
       const { service, aiOrchestrator } = buildService({ prisma, usageLimitService, credits });
 
-      await expect(service.getComposedDesign('inf-1', IMAGE_URL)).rejects.toBeInstanceOf(OutOfCreditsError);
+      await expect(service.getComposedDesign({ id: 'u-1' }, 'inf-1', IMAGE_URL)).rejects.toBeInstanceOf(OutOfCreditsError);
       expect(aiOrchestrator.composeDesignForEdit).not.toHaveBeenCalled();
     });
   });

@@ -1,0 +1,128 @@
+---
+title: Story Card — US-EDIT-062
+type: story
+tags: [orion, story, phase-1.5, ai-assistant, generation, backdrop]
+updated: 2026-12-14
+---
+
+# Story Card — US-EDIT-062 — Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status
+
+> **Status:** 🔲 Not Started
+> **Epic:** [EPIC-EDIT-04](../../EPIC.md)
+> **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
+> **Size:** M
+> **Depends on:** — (first story of the milestone)
+> **Author / reviewer:** Claude Opus (touches the paid generation start, ADR-004) / Codex
+> **Created:** 2026-12-14 | **Closed:** —
+> **Source:** [BL-66](../../../../../BACKLOG.md) items 1–3 · [BL-63](../../../../../BACKLOG.md) (backdrop path only) · [US-EDIT-051](../US-EDIT-051/STORY.md) review round 1 (2026-12-02)
+
+---
+
+## Story
+
+*As* an agent pressing **Generate a background** on a saved listing
+*I want* the server to start a text-free backdrop from my listing's own photo and the mood I asked for
+*So that* the Assistant can show real backdrops without my browser uploading or exposing photo URLs, and a network retry never starts a second paid generation
+
+---
+
+## Acceptance Criteria
+
+- [ ] **AC1 [happy-path, listing photo]:** `POST /infographics/generations` accepts an optional `backdrop` object
+  `{ propertyId: string, mood?: string (≤200 chars), requestId: string (UUID v4) }`. With it, the server loads the
+  property (owned by the caller's organization), takes its first durable listing photo (the same `isListingMedia`
+  filter `properties.service.ts` uses), stages it as an uploaded-photo reference, and starts the generation with
+  `composition: 'background'` stored on the row. The browser sends no photo URL, `data:` URL or `photoReference`.
+- [ ] **AC2 [contract, text-free]:** A backdrop run always uses the text-free background prompt
+  (`infographic-prompt.builder.ts`, US-AI-051) and stores `composition: 'background'`, even when the property has no
+  usable photo. The prompt includes `mood` when given and never includes the listing's price, address, phone, email,
+  agent name or brokerage (unit test asserts each string is absent).
+- [ ] **AC3 [idempotency]:** A second request from the same user with the same `backdrop.requestId` returns the first
+  request's generation `id` with HTTP 200/201 and starts no second provider call and no second credit check. The key is
+  stored on the infographic row (or a unique index on `(userId, requestId)`) and survives an API restart.
+- [ ] **AC4 [progress on status]:** `GET /infographics/generations/:id/status` returns the last progress the run
+  reached as additive fields `step`, `stepLabel`, `progress` (0–100), persisted where `emitProgress` is called today.
+  Fields are absent for rows created before this change. Labels contain no provider or model names (ADR-006 rule 9).
+- [ ] **AC5 [error-path]:** A `propertyId` the caller's organization does not own → 404 with no generation row created.
+  A `mood` over 200 characters or a `requestId` that is not a UUID → 400 from DTO validation. A `backdrop` request that
+  also sends `photoReference` → 400 (`photoReference` and `backdrop` are mutually exclusive).
+- [ ] **AC6 [regression]:** A request without `backdrop` behaves exactly as before: same composition rule
+  (`resolveAiComposition`), same prompt, same pricing, same response shape (existing generation specs stay green
+  unchanged).
+
+---
+
+## Out of Scope
+
+- The backdrop **price** and charge (5 credits): US-EDIT-063. This story keeps whatever the start charges today.
+- The Assistant action, client resolver, canvas preview and pill: US-EDIT-051
+- Idempotency for the poster path (requests without `backdrop`): BL-63 stays open for it
+- Moving uploaded photos from the temp directory to R2 / the storage module
+- Choosing a photo other than the first one, or several photos per backdrop
+- HD or Ultra backdrops
+
+---
+
+## Engineering / PR
+
+- **Branch:** `feat/edit/us-edit-062-backdrop-server-path` (off `feat/edit/m-13-generate-background`) · **PR:** #_____
+- **Primary files touched:** see [TASKS.md](./TASKS.md)
+  - `api/src/modules/infographics/dto/generate-from-chat.dto.ts`
+  - `api/src/modules/infographics/services/generations.service.ts`
+  - `api/src/modules/ai-generation/services/ai-orchestrator.service.ts`
+  - `api/src/modules/ai-generation/services/infographic-prompt.builder.ts`
+  - `api/prisma/schema.prisma` + a migration (only if the request id gets its own column; TBC)
+
+---
+
+## AI Implementation Prompt
+
+```
+Story: US-EDIT-062 — Backdrop generation path on the server (M-EDIT-13)
+Read STORY.md then TASKS.md in docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-062/.
+VERIFIED CONTEXT (2026-12-14, main @ 50700e8):
+- Start: POST /infographics/generations → generations.controller.ts generateFromChat (JWT + EmailVerifiedGuard)
+  → generations.service.ts generateFromChat. Credits are checked there with assertCanSpend(creditsFor('ai-design')).
+- photoReference must match a UUID filename (.jpg/.jpeg/.png) in os.tmpdir()/ai-infographic-uploads
+  (generate-from-chat.dto.ts @Matches; written by infographics.controller.ts POST upload-photo; read by
+  ideogram.service.ts). A listing photo must be staged into that directory server-side, never sent from the browser.
+- Property photos: Property.photoRefs (schema.prisma), filtered with isListingMedia in properties.service.ts
+  (legacy refs can be generation ids — skip them).
+- Composition: resolveAiComposition(photoReference) in ai-generation/types/ai-composition.types.ts; the text-free
+  prompt is built in infographic-prompt.builder.ts (~line 407) and chosen in ai-orchestrator.service.ts (~line 286).
+  A backdrop run must force 'background' even with no photo.
+- Progress: emitProgress(...) in generations.service.ts and ai-orchestrator.service.ts sends {step, stepLabel,
+  progress} on the socket only; getStatus returns {id, status, errorMessage}. Persist the last progress and return it.
+- Idempotency today: the only key is the infographic id the server creates (ledger + charge use it). Add a
+  user-scoped requestId for backdrop runs.
+Rules: tests first; touch only mapped files; a schema change needs a migration (CI checks it); never log prompt
+text or listing facts (ids and sizes only); /security-review required (new ownership check on propertyId).
+Report ≤10 lines. If staging a listing photo needs network access the API does not have, STOP and ask.
+```
+
+---
+
+## Test Cases
+
+| TC ID | Type | Priority | Scenario | Status | Finding |
+|-------|------|:--------:|----------|:------:|---------|
+| TC-EDIT-062-01 | Unit | P0 | `backdrop` with an owned property → generation starts with a staged UUID `photoReference` and `composition: 'background'` | 🔲 | |
+| TC-EDIT-062-02 | Unit | P0 | Backdrop prompt contains `mood`; contains none of price, address, phone, email, agent name, brokerage | 🔲 | |
+| TC-EDIT-062-03 | Unit | P0 | Same user + same `requestId` twice → same id returned, provider and credit check called once | 🔲 | |
+| TC-EDIT-062-04 | Unit | P0 | Property of another organization → 404, no row created | 🔲 | |
+| TC-EDIT-062-05 | Unit | P1 | Property with no durable photo → text-free run without a reference, `composition: 'background'` | 🔲 | |
+| TC-EDIT-062-06 | Unit | P1 | Status returns `step`/`stepLabel`/`progress` after an emit; absent on an old row | 🔲 | |
+| TC-EDIT-062-07 | Unit | P1 | DTO: bad `requestId`, long `mood`, `backdrop` + `photoReference` → 400 | 🔲 | |
+| TC-EDIT-062-08 | Unit | P1 | Request without `backdrop` → unchanged composition, prompt and response (regression) | 🔲 | |
+
+---
+
+## Definition of Done
+
+- [ ] All ACs ✅ · Gate 1 (`npm run check`, `npm run test:unit`) · `/security-review` · migration check if the schema changed
+- [ ] Reviewed by Codex; squash-merged into `feat/edit/m-13-generate-background`
+- [ ] BL-63 note updated: backdrop path de-duplicated by `requestId`; poster path still open
+
+---
+
+*Story created: 2026-12-14*

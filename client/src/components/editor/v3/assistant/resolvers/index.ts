@@ -45,3 +45,6 @@ export function resolveResult(actionId: string, data: unknown): ResolvedResult |
     return value instanceof Promise ? value.catch(unavailableResult) : value;
   } catch { return unavailableResult(); }
 }
+
+/** US-EDIT-068 — "Design from my listing" is started by its own card, not by an Assistant run, so it is not keyed here. */
+export { resolveDesignFromListing } from './designFromListing';

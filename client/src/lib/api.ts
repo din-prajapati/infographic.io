@@ -93,6 +93,18 @@ export interface AgentInput {
   brandColors?: string[];
 }
 
+/** US-EDIT-067 — the three quick answers, as structured choices the server validates. */
+export type IllustrativeView = 'exterior' | 'living-room' | 'bedroom' | 'balcony-view' | 'amenities';
+export type IllustrativeHomeType = 'apartment' | 'villa' | 'independent-house' | 'row-house' | 'penthouse' | 'studio';
+export type IllustrativeStyle = 'modern' | 'classic' | 'traditional-indian' | 'minimal';
+export interface IllustrativePropertyInput {
+  propertyId: string;
+  /** The Generate button is the act; always true when sent. */
+  acknowledged: true;
+  answers: { view: IllustrativeView; homeType: IllustrativeHomeType; style: IllustrativeStyle; storeys?: number; floor?: number; features: string[] };
+  note?: string;
+}
+
 export interface GenerateFromChatInput {
   prompt: string;
   extractionId?: string;
@@ -116,6 +128,8 @@ export interface GenerateFromChatInput {
   locale?: LocaleId;
   /** The currency token the user typed, echoed verbatim when `locale` is unresolved. */
   currencyToken?: string;
+  /** US-EDIT-067/068 — the agent chose to generate an illustrative image of the listing (no photo). */
+  illustrativeProperty?: IllustrativePropertyInput;
   // US-EDIT-009 removed `renderMode` from this request. Generation is always
   // flat; whether text becomes editable is decided later, on the canvas.
 }
@@ -205,6 +219,12 @@ export interface ResultVariation {
    * for generations made before US-EDIT-018.
    */
   listing?: PrintedListing;
+  /** US-EDIT-067 — present on an illustrative image of the listing generated without a photo. */
+  imageKind?: 'illustrative-property';
+  /** US-EDIT-067 — canonical feature names removed from the note because the Listing lacks them. */
+  leftOutFeatures?: string[];
+  /** US-EDIT-068 — the audit record label changes and exports are recorded against (US-EDIT-066). */
+  auditId?: string;
 }
 
 // Payments API
@@ -803,6 +823,12 @@ export const usersApi = {
   getOrganizationInfo: () =>
     apiRequest<{ data: OrganizationInfo | null }>(getApiUrl('/users/organization')),
 
+  /** US-EDIT-069 — the organization's market and the AI image policy it gets. */
+  getMarket: () =>
+    apiRequest<{ data: OrganizationMarket }>(getApiUrl('/users/organization/market')),
+  setMarket: (country: string, region?: string | null) =>
+    apiRequest<{ data: OrganizationMarket }>(getApiUrl('/users/organization/market'), { method: 'PATCH', body: JSON.stringify({ country, region: region || null }) }),
+
   getOrganizationMembers: () =>
     apiRequest<{ data: OrganizationMember[] }>(getApiUrl('/users/organization/members')),
 
@@ -826,5 +852,28 @@ export const usersApi = {
     apiRequest<{ success: boolean; message: string }>(getApiUrl('/users/organization/members/invite'), {
       method: 'POST',
       body: JSON.stringify({ email }),
+    }),
+};
+
+/** US-EDIT-069 — GET/PATCH /users/organization/market. */
+export interface OrganizationMarket {
+  country: string;
+  region: string | null;
+  policy: { labelLocked: boolean; generatedPropertyImage: boolean; restylePhoto: boolean };
+  /** False for an account with no organization: it reads the default market and cannot change it. */
+  editable: boolean;
+}
+
+/** US-EDIT-066 — events on an AI image audit record (US-EDIT-065). Ids, enums and the export format only. */
+export type AiImageAuditClientEvent =
+  | { type: 'label-removed'; labelOn: false; clientEventId: string }
+  | { type: 'label-restored'; labelOn: true; clientEventId: string }
+  | { type: 'exported'; labelOn: boolean; clientEventId: string; format: 'png' | 'jpg' | 'pdf'; provenance?: 'xmp' };
+
+export const aiImageAuditsApi = {
+  recordEvent: (auditId: string, event: AiImageAuditClientEvent) =>
+    apiRequest<{ stored: boolean }>(getApiUrl(`/ai-image-audits/${encodeURIComponent(auditId)}/events`), {
+      method: 'POST',
+      body: JSON.stringify(event),
     }),
 };

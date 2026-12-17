@@ -22,6 +22,7 @@ import { validate } from './config/env.validation';
 import { PropertiesModule } from './modules/properties/properties.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { UsageModule } from './modules/usage/usage.module';
+import { AiImageAuditModule } from './modules/ai-image-audit/ai-image-audit.module';
 
 
 @Module({
@@ -56,6 +57,7 @@ import { UsageModule } from './modules/usage/usage.module';
     PropertiesModule,
     AssistantModule,
     UsageModule,
+    AiImageAuditModule,
     ConversationsModule,
     PaymentsModule,
     UsersModule,

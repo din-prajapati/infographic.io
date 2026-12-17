@@ -1,0 +1,24 @@
+/* US-EDIT-068 — "Design from my listing" card. Uses the panel's V3 tokens, so both themes follow. */
+.v3-dfl{display:flex;flex-direction:column;gap:12px;padding:12px 16px;overflow-y:auto;color:var(--v3-ink)}
+.v3-dfl-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.v3-dfl-head h3{margin:0;font-size:14px;font-weight:600}
+.v3-dfl-head button{border:0;background:transparent;color:var(--v3-muted);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px;cursor:pointer}
+.v3-dfl-head button:hover{background:var(--v3-hover);color:var(--v3-ink)}
+.v3-dfl-questions{display:flex;flex-direction:column;gap:14px}
+.v3-dfl-questions fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.v3-dfl-questions legend{font-size:13px;font-weight:600;margin-bottom:8px;padding:0}
+.v3-dfl-questions .v3-assistant-chips{display:flex;flex-wrap:wrap;gap:6px}
+.v3-dfl-chip{border:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}
+.v3-dfl-chip:hover{background:var(--v3-hover)}
+.v3-dfl-chip-on{background:var(--v3-selected);border-color:var(--v3-accent);color:var(--v3-accent);font-weight:600}
+.v3-dfl-questions label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--v3-muted)}
+.v3-dfl-questions select{border:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink);border-radius:6px;padding:4px 6px;font-size:12px}
+.v3-dfl-questions .v3-dfl-note{flex-direction:column;align-items:stretch;gap:4px}
+.v3-dfl-note textarea{width:100%;box-sizing:border-box;border:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink);border-radius:8px;padding:8px;font:inherit;font-size:13px;resize:vertical}
+.v3-dfl-hint,.v3-dfl-unlisted{margin:0;font-size:12px;color:var(--v3-muted)}
+.v3-dfl-unlisted button,.v3-dfl ~ * .v3-dfl-add{border:0;background:transparent;color:var(--v3-accent);font-weight:600;font-size:12px;padding:0;cursor:pointer;text-decoration:underline}
+.v3-dfl-ack{margin:0;font-size:12px;line-height:1.45;color:var(--v3-ink);background:var(--v3-tint);border:1px solid var(--v3-tint-border);border-radius:8px;padding:8px 10px}
+.v3-dfl-actions{display:flex;gap:8px;align-items:center}
+.v3-dfl-actions button{border:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer}
+.v3-dfl-actions .v3-result-keep{background:var(--v3-accent);border-color:var(--v3-accent);color:var(--v3-on-accent);font-weight:600}
+.v3-dfl > .v3-assistant-reply button{border:0;background:transparent;color:var(--v3-accent);font-weight:600;padding:0 0 0 6px;cursor:pointer;text-decoration:underline}

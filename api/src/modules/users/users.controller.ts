@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Req, UseGuards, BadRequestException, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Post, Patch, Delete, Param, Req, UseGuards, BadRequestException, Inject } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service';
@@ -38,6 +38,24 @@ export class UsersController {
     }
     const info = await this.usersService.getUserOrganizationInfo(userId);
     return { data: info };
+  }
+
+  /** US-EDIT-069 — the organization's market and its AI image policy (read by the editor and Settings). */
+  @Get('organization/market')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get the organization's market (country) and AI image policy" })
+  async getMarket(@Req() req: any) {
+    return { data: await this.usersService.getMarket(req.user.organizationId ?? null) };
+  }
+
+  /** US-EDIT-069 — Settings › Organization: set the market. Any member, like the other organization settings (no roles exist). */
+  @Patch('organization/market')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Set the organization's market (country, optional region)" })
+  async setMarket(@Req() req: any, @Body() body: unknown) {
+    return { data: await this.usersService.setMarket(req.user.organizationId ?? null, body) };
   }
 
   @Get('organization/members')
