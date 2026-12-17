@@ -22,6 +22,7 @@ import {
   formatAreaForLocale,
   formatRoomsForLocale,
 } from '@shared/locale';
+import { matchPropertyFeatures } from '@shared/property-features';
 
 const COLOR_NAMES: Record<string, string> = {
   '#1F1F1F': 'charcoal black', '#D4AF37': 'gold', '#FFFFFF': 'white', '#ffffff': 'white',
@@ -562,7 +563,9 @@ export function sanitizeIllustrativeText(text: string, propertyData: any): strin
  * with a realistic (non-design) style. Only illustrative-property runs send it; every other request is unchanged.
  */
 export const ILLUSTRATIVE_NEGATIVE_PROMPT =
-  'text, letters, words, numbers, digits, typography, signage, signs, billboards, logos, watermarks, captions, labels, price tags';
+  'text, letters, words, numbers, digits, typography, signage, signs, billboards, logos, watermarks, captions, labels, price tags, '
+  // Owner decision 2026-12-17 (TC-EDIT-068-09 attempt 3): cars' number plates came back with letter-like marks.
+  + 'number plates, license plates, vehicle registration';
 export const ILLUSTRATIVE_STYLE_OPTIONS = { styleType: 'REALISTIC' as const, negativePrompt: ILLUSTRATIVE_NEGATIVE_PROMPT };
 
 export function buildIllustrativePropertyPrompt(propertyData: any): string {
@@ -579,7 +582,13 @@ export function buildIllustrativePropertyPrompt(propertyData: any): string {
     home.push(floorPhrase(a.floor));
   }
 
-  const features = (a.features ?? [])
+  // Owner decision 2026-12-17 (US-EDIT-067 AC10): parking is shown EMPTY, with no vehicles — cars bring number
+  // plates, which the model fills with letter-like marks.
+  const chosen = a.features ?? [];
+  const isParking = (f: string) => matchPropertyFeatures(f).includes('parking');
+  const parking = chosen.filter(isParking);
+  const features = chosen
+    .filter((f) => !isParking(f))
     .map((f) => sanitizeIllustrativeText(f, propertyData))
     .filter((f) => f.length > 0);
   const note = sanitizeIllustrativeText(req.note ?? '', propertyData);
@@ -590,6 +599,10 @@ export function buildIllustrativePropertyPrompt(propertyData: any): string {
   lines.push(`- Home: ${home.join(', ')}`);
   lines.push(`- Architecture and interior style: ${STYLE_PHRASE[a.style]}`);
   if (features.length > 0) lines.push(`- Shows: ${features.join(', ')}`);
+  if (parking.length > 0) {
+    const covered = parking.some((f) => /\b(covered|garage|carport|stilt)\b/i.test(f));
+    lines.push(`- Parking: an empty ${covered ? 'covered ' : ''}parking area with no vehicles`);
+  }
   if (note) lines.push(`- Mood and details: ${note}`);
   lines.push(
     `- Show only the features listed here and add no others`,
