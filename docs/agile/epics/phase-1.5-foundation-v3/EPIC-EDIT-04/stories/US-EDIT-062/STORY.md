@@ -59,6 +59,17 @@ updated: 2026-12-16
   style (`GENERAL`) and a negative prompt against text, and its prompt carries no "real estate", "marketing" or "design"
   framing. Other callers of `generateImage` are unchanged.
 
+
+**Owner decision 2026-12-17 — accepted as built (no code change):**
+1. Only photos in this app's storage under `design-media/<caller org or user-id>/` are staged; anything else runs
+   text-free without a photo.
+2. No photo → a decorative prompt, never a house.
+3. Mood: the deception check runs before credits; features the Listing lacks are removed and returned as
+   `backdrop.leftOutFeatures`; digits, contact details and names are stripped.
+4. (Merged from M-EDIT-15 `17fa0ad`, US-EDIT-067 AC9) status, variations and compose are scoped to the caller's
+   organization; backdrop runs inherit the 404 (tested in `backdrop-generation.spec.ts`), and the bounded image copy
+   (US-EDIT-073) re-hosts backdrop images too.
+
 ---
 
 ## Out of Scope
