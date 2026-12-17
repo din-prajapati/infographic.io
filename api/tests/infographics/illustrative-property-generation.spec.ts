@@ -245,7 +245,9 @@ describe('US-EDIT-067 start', () => {
       propertyData: { ...propertyData, variations: [{ id: 'v1', imageUrl: 'u' }] },
     });
     (ctx.prisma as any).aiImageAudit = { findUnique: vi.fn().mockResolvedValue({ id: 'audit-1' }) };
-    const [variation] = await ctx.service.getVariations('inf-1');
+    // Contract change (US-EDIT-067 AC9): reads take the caller and find the row within the caller's organization.
+    ctx.prisma.infographic.findFirst.mockResolvedValue(await ctx.prisma.infographic.findUnique());
+    const [variation] = await ctx.service.getVariations({ id: 'user-1' }, 'inf-1');
     expect(variation).toMatchObject({ composition: 'background', imageKind: 'illustrative-property', leftOutFeatures: ['pool'], auditId: 'audit-1' });
     expect((ctx.prisma as any).aiImageAudit.findUnique.mock.calls[0][0].where).toEqual({ runId_kind: { runId: 'inf-1', kind: 'generated-property' } });
   });

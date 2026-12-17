@@ -38,11 +38,13 @@ describe('buildPrintedListing', () => {
 function serviceWith(propertyData: unknown) {
   const prisma = {
     infographic: {
-      findUnique: async () => ({ id: 'g1', status: 'completed', imageUrl: 'https://cdn.test/a.png', propertyData }),
+      // Contract change (US-EDIT-067 AC9): reads take the caller and find the row within the caller's organization.
+      findFirst: async () => ({ id: 'g1', status: 'completed', imageUrl: 'https://cdn.test/a.png', propertyData }),
     },
   };
   const none = undefined as never;
-  return new GenerationsService(none, none, none, none, none, none, none, prisma as never);
+  const usageLimitService = { resolveOrganizationIdForUser: async () => 'org-1' };
+  return new GenerationsService(none, none, none, none, none, usageLimitService as never, none, prisma as never);
 }
 
 describe('GET /generations/:id/variations carries the printed listing', () => {
@@ -50,19 +52,19 @@ describe('GET /generations/:id/variations carries the printed listing', () => {
 
   it('returns it on every variation when the generation stored one', async () => {
     const printedListing = { headline: 'Sea-View Living', price: '₹4.2 Cr' };
-    const result = await serviceWith({ composition: 'poster', variations, printedListing }).getVariations('g1');
+    const result = await serviceWith({ composition: 'poster', variations, printedListing }).getVariations({ id: 'u-1' }, 'g1');
     expect(result[0]).toMatchObject({ composition: 'poster', listing: printedListing });
   });
 
   it('leaves the key absent for a background or a generation made before US-EDIT-018 (AC6)', async () => {
-    const result = await serviceWith({ composition: 'background', variations }).getVariations('g1');
+    const result = await serviceWith({ composition: 'background', variations }).getVariations({ id: 'u-1' }, 'g1');
     expect('listing' in result[0]).toBe(false);
-    const legacy = await serviceWith({ variations }).getVariations('g1');
+    const legacy = await serviceWith({ variations }).getVariations({ id: 'u-1' }, 'g1');
     expect('listing' in legacy[0]).toBe(false);
   });
 
   it('carries it on the single-variation fallback too', async () => {
-    const result = await serviceWith({ composition: 'poster', printedListing: { price: '₹1 Cr' } }).getVariations('g1');
+    const result = await serviceWith({ composition: 'poster', printedListing: { price: '₹1 Cr' } }).getVariations({ id: 'u-1' }, 'g1');
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ listing: { price: '₹1 Cr' } });
   });
