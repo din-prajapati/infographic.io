@@ -124,6 +124,146 @@ async function change(label: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+describe.each([
+  ['AE', 'Registration / licence — UAE · DLD Permit', true],
+  ['IN', 'Registration / licence — India · RERA', true],
+  ['GB', 'Registration / licence (optional)', false],
+  ['US', 'Registration / licence — United States · Lic. #', true],
+  ['CA', 'Registration / licence (optional)', false],
+  ['DE', 'Registration / licence (optional)', false],
+] as const)('US-TPL-005 T11 — %s registration field', (country, expectedLabel, optionalBadge) => {
+  beforeEach(() => {
+    const pending = createEmptyListing();
+    pending.property.country = country;
+    pending.agent.name = 'Listing Agent';
+    pending.agent.license = 'LIC-12345';
+    fixtures.pending = pending;
+    const saved = createEmptyListing();
+    saved.agent.name = 'Saved Profile Agent';
+    saved.agent.license = 'RERA-PROFILE-999';
+    fixtures.getProfile.mockResolvedValue({
+      version: 4, record: { agent: saved.agent, brand: saved.brand },
+    });
+  });
+
+  async function registrationInput() {
+    await render('Agent');
+    await vi.waitFor(() => expect(host.querySelector('#agent-license')).toBeTruthy());
+    return host.querySelector<HTMLInputElement>('#agent-license')!;
+  }
+
+  it('TC-TPL-005-T11-01 [P0] visible label and accessible input name use the pending listing country', async () => {
+    const input = await registrationInput();
+
+    expect(host.querySelector('label[for="agent-license"]')?.textContent).toBe(expectedLabel);
+    expect(input.getAttribute('aria-label')).toBe(expectedLabel);
+    expect(input.value).toBe('LIC-12345');
+  });
+
+  it('TC-TPL-005-T11-02 [P1] the licence field has exactly one optional indicator', async () => {
+    const input = await registrationInput();
+    const field = input.closest('.v3-lp-field')!;
+    const label = field.querySelector('label')?.textContent ?? '';
+    const badges = field.querySelectorAll('.v3-lp-optional');
+
+    expect(badges).toHaveLength(optionalBadge ? 1 : 0);
+    expect([...badges].map(badge => badge.textContent)).toEqual(optionalBadge ? ['Optional'] : []);
+    expect((label.match(/\(optional\)/g)?.length ?? 0) + badges.length).toBe(1);
+  });
+
+  it('TC-TPL-005-T11-03 [P1] licence help and editable listing value survive a differing saved profile', async () => {
+    const input = await registrationInput();
+
+    expect(input.value).toBe('LIC-12345');
+    expect(host.querySelector('#agent-license-help')?.textContent).toBe('Adding a number does not verify it.');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual(['agent-license-help', 'agent-license-count']);
+    await change(input.getAttribute('aria-label')!, 'LIC-98765');
+    expect(input.value).toBe('LIC-98765');
+    expect(host.querySelector('#agent-license-help')?.textContent).toBe('Adding a number does not verify it.');
+    expect(fixtures.setPending).toHaveBeenCalledTimes(0);
+    expect(fixtures.saveProfile).toHaveBeenCalledTimes(0);
+  });
+});
+
+describe("US-TPL-007 AC3 — Country controls and currency defaults", () => {
+  const expectedCountries = [
+    ["IN", "India"], ["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"],
+    ["AE", "United Arab Emirates"], ["DE", "Germany"], ["FR", "France"], ["ES", "Spain"],
+    ["IT", "Italy"], ["NL", "Netherlands"], ["IE", "Ireland"], ["PT", "Portugal"],
+    ["BE", "Belgium"], ["AT", "Austria"],
+  ];
+  const helpText = "Templates, price format and licence label follow this country.";
+  const countryControl = (label: string) => {
+    const control = host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`);
+    if (!control) throw Error(`Missing country select ${label}`);
+    return control;
+  };
+  const chooseCountry = async (label: string, country: string) => {
+    const control = countryControl(label);
+    // Select only real rendered options, so missing countries cannot silently
+    // dispatch an empty value or be hidden by a test-injected option.
+    expect([...control.options].map(option => option.value)).toContain(country);
+    await act(async () => {
+      control.value = country;
+      control.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+
+  describe.each([
+    ["Listing", "Listing country"], ["Property", "Country"],
+  ] as const)("%s screen", (section, label) => {
+    it("renders all 14 country codes and labels in the exact specified order", async () => {
+      await render(section);
+      expect([...countryControl(label).options].map(option => [option.value, option.textContent])).toEqual(expectedCountries);
+    });
+
+    it("shows the exact helper line below its Country select using existing help styling", async () => {
+      await render(section);
+      const control = countryControl(label);
+      const field = control.closest("label")!;
+      // Both an in-label help span and the form's immediately following help
+      // paragraph place the copy under this specific select.
+      const help = field.querySelector(".v3-lp-help")
+        ?? (field.nextElementSibling?.matches(".v3-lp-help") ? field.nextElementSibling : null);
+      expect(help?.textContent).toBe(helpText);
+      expect(control.compareDocumentPosition(help!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+  });
+
+  it.each([["AE", "AED"], ["DE", "EUR"]])("find-listing country %s stages currency %s and clears amount", async (country, currency) => {
+    const record = createEmptyListing();
+    fixtures.pending = record;
+    await render();
+    await chooseCountry("Listing country", country);
+    expect(fixtures.setPending).toHaveBeenLastCalledWith({
+      ...record, property: { ...record.property, country, currency, amount: null },
+    });
+  });
+
+  it.each([["AE", "AED"], ["DE", "EUR"]])("form country %s defaults an empty amount to currency %s", async (country, currency) => {
+    await render("Property");
+    await chooseCountry("Country", country);
+    expect(countryControl("Country").value).toBe(country);
+    expect(host.querySelector<HTMLSelectElement>('select[aria-label="Currency"]')?.value).toBe(currency);
+    expect(host.querySelector<HTMLInputElement>('input[aria-label="Asking price"]')?.value).toBe("");
+    expect(fixtures.setPending).not.toHaveBeenCalled();
+  });
+
+  describe.each(["AE", "DE"])("form country %s with a typed amount", country => {
+    it.each(["500000", "0"])("retains INR and amount %s when the country changes", async amount => {
+      const record = createEmptyListing();
+      record.property.amount = amount;
+      fixtures.pending = record;
+      await render("Property");
+      await chooseCountry("Country", country);
+      expect(countryControl("Country").value).toBe(country);
+      expect(host.querySelector<HTMLSelectElement>('select[aria-label="Currency"]')?.value).toBe("INR");
+      expect(host.querySelector<HTMLInputElement>('input[aria-label="Asking price"]')?.value).toBe(amount);
+      expect(fixtures.setPending).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe("Listing panel contracts", () => {
   // Contract: the initial Listing source screen presents all three real intake choices and explicitly unavailable provider lookup.
   it("offers reviewed paste, saved catalogue and manual entry", async () => {
@@ -354,7 +494,7 @@ describe("Listing panel contracts", () => {
     await render("Agent");
     await vi.waitFor(() => expect(host.querySelector('input[aria-label="Full name"]')).toBeTruthy());
     const order = [...host.querySelectorAll<HTMLInputElement>("input[id^=agent-]")].map((input) => input.getAttribute("aria-label"));
-    expect(order).toEqual(["Full name", "Agency", "Phone", "Email", "Registration / licence"]);
+    expect(order).toEqual(["Full name", "Agency", "Phone", "Email", "Registration / licence — India · RERA"]);
     expect(host.querySelector("#agent-license")?.closest("details")).toBeNull();
     expect(host.querySelector("select")).toBeNull();
     const actions = [...host.querySelectorAll(".v3-lp-actions button")].map((button) => button.textContent);

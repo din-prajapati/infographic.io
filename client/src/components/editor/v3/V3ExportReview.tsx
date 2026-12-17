@@ -5,12 +5,13 @@ import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { useV3ListingStore } from '../../../hooks/useV3ListingWorkflow';
 import { captureCanvasData } from '../../../lib/canvasState';
 import { exportCanvasToImage } from '../../../lib/canvasExport';
-import { exportRevision, overflowingV3TextIds, prepareReviewedPng, reviewV3Export } from '../../../lib/v3ExportReview';
+import { exportRevision, overflowingV3TextIds, prepareReviewedPng, reviewV3Advisories, reviewV3SamplePhotoAdvisories, reviewV3Export } from '../../../lib/v3ExportReview';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { ASSISTANT_QUOTA_KEY } from '../../../hooks/useAssistantQuota';
 import { generationsApi } from '../../../lib/api';
 import { AI_LABEL_REMINDER, AI_LABEL_TEXT, recordAiLabelExport, setAiLabelOn, useAiLabelPolicy } from './AiImageLabel';
 import type { ImageElement } from '../../../lib/canvasTypes';
+import { designMarket } from '@shared/locale';
 import './v3-export-review.css';
 
 export function V3ExportReview({ title, onClose }: { title: string; onClose: () => void }) {
@@ -34,6 +35,7 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
   const doc = captureCanvasData();
   const revision = exportRevision(doc);
   const findings = reviewV3Export(doc, overflowingV3TextIds());
+  const advisories = [...(listing ? reviewV3Advisories(listing.pending, designMarket(listing.pending)) : []), ...reviewV3SamplePhotoAdvisories(doc)];
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -93,6 +95,10 @@ export function V3ExportReview({ title, onClose }: { title: string; onClose: () 
             </li>)}</ul>
             {aiImages.some(image => !image.aiLabel!.on) && <p className="v3-review-meta" role="note">{AI_LABEL_REMINDER}</p>}
             {labelLocked && <p className="v3-review-meta">Labels are required in your market and stay on.</p>}
+          </section>}
+          {advisories.length > 0 && <section aria-label="Export advisories" style={{ margin: '14px 0', padding: 12, borderRadius: 6, background: 'var(--v3-warn-bg)', color: 'var(--v3-warn-ink)' }}>
+            <ul style={{ listStyle: 'disc', paddingLeft: 17, marginTop: 8, display: 'grid', gap: 4, fontSize: 11, lineHeight: 1.6 }}>{advisories.map(advisory => <li key={advisory.code}>{advisory.message}</li>)}</ul>
+            {advisories.some(advisory => advisory.code === 'missing-registration') && <button type="button" style={{ marginTop: 8, fontSize: 11, textDecoration: 'underline' }} onClick={() => { window.dispatchEvent(new Event('v3:open-listing')); onClose(); }}>Add in Listing panel</button>}
           </section>}
           <label className="v3-review-check"><input type="checkbox" checked={accepted} disabled={busy || !!findings.length} onChange={event => setAccepted(event.target.checked)} />I reviewed the facts, photos and any custom values.</label>
           <p className="v3-review-meta">{accepted ? 'Reviewed. Ready to download.' : 'Awaiting review.'}</p>

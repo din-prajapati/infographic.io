@@ -45,6 +45,8 @@ updated: 2026-12-15
 | `client/src/components/editor/v3/AiImageLabel.tsx` | T3 | edit |
 | `api/tests/assistant/deception-refusals.spec.ts` | T4 | new |
 | `api/tests/infographics/ai-image-policy.spec.ts` | T4 | new |
+| `api/src/modules/users/users.controller.ts` | T2 | edit (`GET`/`PATCH /users/organization/market`; reported 2026-12-16) |
+| `api/src/modules/users/users.service.ts` | T2 | edit (market read and set) |
 
 ## Test Commands
 

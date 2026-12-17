@@ -317,7 +317,7 @@ describe('splitElementsForAiBackground — US-EDIT-012 composition branch', () =
  * placeholder, and kept once the user has put their own picture there.
  */
 describe('splitElementsForAiBackground — BL-43 hero placeholder', () => {
-  // The shape premium-templates.data.ts produces: an inline SVG data URI.
+  // Legacy inline SVG shape kept for designs saved before US-TPL-001.
   const SVG_PLACEHOLDER = 'data:image/svg+xml;utf8,%0A%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E';
 
   function heroImage(src: string, slot = 'property.heroImage'): ImageElement {
@@ -337,6 +337,49 @@ describe('splitElementsForAiBackground — BL-43 hero placeholder', () => {
     expect(retained.map((el) => el.id)).toEqual(['tpl-price', 'template-logo']);
     expect(replacedHeroPlaceholder).toBe(true);
     // Not a fact-layer discard — the poster toast must not fire for this.
+    expect(discardedSlots).toEqual([]);
+  });
+
+  it('background: drops a hero that still shows a template sample photo', () => {
+    const { retained, replacedHeroPlaceholder, discardedSlots } = splitElementsForAiBackground(
+      canvasWith(heroImage('/template-assets/us/ps-hero.jpg')), 'background',
+    );
+
+    expect(retained.map((el) => el.id)).toEqual(['tpl-price', 'template-logo']);
+    expect(replacedHeroPlaceholder).toBe(true);
+    expect(discardedSlots).toEqual([]);
+  });
+
+  it('background: drops a hero that still shows a regional template sample photo', () => {
+    const { retained, replacedHeroPlaceholder, discardedSlots } = splitElementsForAiBackground(
+      canvasWith(heroImage('/template-assets/in/luxury-portrait-alt.jpg')), 'background',
+    );
+
+    expect(retained.map((el) => el.id)).toEqual(['tpl-price', 'template-logo']);
+    expect(replacedHeroPlaceholder).toBe(true);
+    expect(discardedSlots).toEqual([]);
+  });
+
+  it('background: keeps a hosted hero whose URL only contains the template-assets path', () => {
+    const { retained, replacedHeroPlaceholder } = splitElementsForAiBackground(
+      canvasWith(heroImage('https://cdn.example.com/template-assets/x.jpg')), 'background',
+    );
+
+    expect(retained.map((el) => el.id)).toEqual(['ps-hero', 'tpl-price', 'template-logo']);
+    expect(replacedHeroPlaceholder).toBe(false);
+  });
+
+  it('background: other template sample photos are left alone (gallery, logo, agent photo)', () => {
+    const others: CanvasElement[] = [
+      heroImage('/template-assets/ml-gallery.jpg', 'property.galleryImage'),
+      { ...heroImage('/template-assets/logo-placeholder.svg', 'brand.logo'), id: 'tpl-logo' } as ImageElement,
+      { ...heroImage('/template-assets/agent-1.jpg', 'agent.photo'), id: 'tpl-agent' } as ImageElement,
+    ];
+    const { retained, replacedHeroPlaceholder, discardedSlots } =
+      splitElementsForAiBackground(others, 'background');
+
+    expect(retained.map((el) => el.id)).toEqual(['ps-hero', 'tpl-logo', 'tpl-agent']);
+    expect(replacedHeroPlaceholder).toBe(false);
     expect(discardedSlots).toEqual([]);
   });
 

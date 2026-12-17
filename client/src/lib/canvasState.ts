@@ -6,6 +6,7 @@
 import { exportCanvasToImage } from './canvasExport';
 import { isValidPaint, isValidElementPaints } from './paint';
 import { isValidLineElement } from './lineGeometry';
+import { isTemplateSampleImage } from './templateSampleImage';
 import { useCanvasStore } from '../hooks/useCanvasStore';
 import type { CanvasElement, ImageElement, TextElement, TextAlign } from './canvasTypes';
 import type { AiComposition, ComposedDesign, ComposedTextElementGeometry } from './api';
@@ -494,7 +495,7 @@ export function splitElementsForAiBackground(
     el.type === 'image' &&
     el.slot?.trim() === 'property.heroImage' &&
     typeof (el as ImageElement).src === 'string' &&
-    (el as ImageElement).src.startsWith('data:image/svg+xml');
+    isTemplateSampleImage((el as ImageElement).src);
 
   return {
     priorAiImage: elements.find(isAiBackground),

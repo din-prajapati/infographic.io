@@ -130,3 +130,19 @@ describe('premium template seed data — no fabricated identity', () => {
     expect(joined).toContain('MARKET REPORT');
   });
 });
+
+// Contract: Tower Story uses exactly the existing identity placeholders, with
+// FOR SALE/empty status as the approved listing badge defaults.
+describe('India Tower Story safe bound sample copy', () => {
+  it('pins every bound text default without inventing an identity', () => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === 'premium-in-tower-story')!;
+    expect(Object.fromEntries(template.canvasData.elements
+      .filter(e => e.type === 'text' && e.slot).map(e => [e.id, e.content])))
+      .toEqual({
+        'its-name': '[Property name]', 'its-locality': '[Location]',
+        'its-agentrera': 'RERA [Your RERA number]', 'its-intent': 'FOR SALE',
+        'its-status': '', 'its-headline': '[Property name]',
+        'its-location': '[Location]', 'its-agentphone': '[Your phone]',
+      });
+  });
+});

@@ -19,6 +19,10 @@ import {
 import { GalleryThumbnail } from "./GalleryThumbnail";
 import { loadDesigns, deleteDesign, DesignMetadata } from "../../lib/storage";
 import { toast } from "sonner";
+import { CountryTag } from "../templates/CountryTag";
+import { LISTING_COUNTRY_LABELS } from "@shared/listingWorkflow";
+
+type CountryDesignMetadata = DesignMetadata & { country?: string };
 
 interface MyDesignsPageProps {
   onOpenEditor?: (designId?: string) => void;
@@ -31,7 +35,7 @@ export function MyDesignsPage({ onOpenEditor }: MyDesignsPageProps) {
   const [filterTab, setFilterTab] = useState<"all" | "recent" | "favorites" | "archived">("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const [savedDesigns, setSavedDesigns] = useState<DesignMetadata[]>([]);
+  const [savedDesigns, setSavedDesigns] = useState<CountryDesignMetadata[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Load designs on mount
@@ -233,7 +237,10 @@ export function MyDesignsPage({ onOpenEditor }: MyDesignsPageProps) {
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <GalleryThumbnail src={design.thumbnail} title={design.name} />
                 </div>
-                <div className="ws-gallery-badges"><Badge variant="secondary">Saved</Badge></div>
+                <div className="ws-gallery-badges">
+                  <Badge variant="secondary">Saved</Badge>
+                  {design.country && <CountryTag code={design.country} label={LISTING_COUNTRY_LABELS[design.country] ?? design.country} />}
+                </div>
 
                 {/* Design Info */}
                 <div className="p-4">

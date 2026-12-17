@@ -1,5 +1,144 @@
 import { describe, expect, it } from 'vitest';
+import * as listingWorkflow from '../../../shared/listingWorkflow';
 import { applyReviewedFacts, createEmptyListing, formatListingPrice, parseListingPrice, pricingPatch, reviewListingText, validateListingRecord } from '../../../shared/listingWorkflow';
+
+describe('US-TPL-007 AC1 — listing countries, currencies and price input', () => {
+  // Contracts read the public exports/results directly, with no mocked parsing or validation.
+  it('exports the 14 supported countries in the existing-four-first order', () => {
+    expect(listingWorkflow.LISTING_COUNTRIES).toEqual(['IN', 'US', 'GB', 'CA', 'AE', 'DE', 'FR', 'ES', 'IT', 'NL', 'IE', 'PT', 'BE', 'AT']);
+  });
+
+  it('exports the six supported currencies in order', () => {
+    expect(listingWorkflow.LISTING_CURRENCIES).toEqual(['INR', 'USD', 'GBP', 'CAD', 'AED', 'EUR']);
+  });
+
+  it('exports one default-currency map covering every supported country', () => {
+    // Read the named export through the namespace so its absence fails this test,
+    // while the rest of the existing suite can still execute before T10 adds it.
+    expect(listingWorkflow).toHaveProperty('LISTING_DEFAULT_CURRENCY', {
+      IN: 'INR', US: 'USD', GB: 'GBP', CA: 'CAD', AE: 'AED',
+      DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', IE: 'EUR', PT: 'EUR', BE: 'EUR', AT: 'EUR',
+    });
+  });
+
+  it.each([
+    ['IN', 'INR'], ['US', 'USD'], ['GB', 'GBP'], ['CA', 'CAD'], ['AE', 'AED'],
+    ['DE', 'EUR'], ['FR', 'EUR'], ['ES', 'EUR'], ['IT', 'EUR'], ['NL', 'EUR'],
+    ['IE', 'EUR'], ['PT', 'EUR'], ['BE', 'EUR'], ['AT', 'EUR'],
+  ])('defaults a bare 450000 in %s to %s', (country, currency) => {
+    expect(parseListingPrice('450000', country)).toEqual({ amount: '450000', currency });
+  });
+
+  it.each([
+    ['AED 2,400,000', 'AE', '2400000', 'AED'],
+    ['د.إ 2,400,000', 'AE', '2400000', 'AED'],
+    ['aed 2,400,000', 'AE', '2400000', 'AED'],
+    ['aEd 2,400,000', 'AE', '2400000', 'AED'],
+    ['€450,000', 'DE', '450000', 'EUR'],
+    ['EUR 450000', 'FR', '450000', 'EUR'],
+    ['eur 450000', 'FR', '450000', 'EUR'],
+    ['eUr 450000', 'FR', '450000', 'EUR'],
+    ['2,400,000', 'AE', '2400000', 'AED'],
+  ])('TC-TPL-007-03 parses %s in %s as amount %s and currency %s', (raw, country, amount, currency) => {
+    expect(parseListingPrice(raw, country)).toEqual({ amount, currency });
+  });
+
+  it.each(['AE', 'DE', 'FR', 'ES', 'IT', 'NL', 'IE', 'PT', 'BE', 'AT'])('does not guess a currency for $500 in %s', country => {
+    expect(parseListingPrice('$500', country)).toBeNull();
+  });
+
+  it.each([['US', 'USD'], ['CA', 'CAD']])('retains the bare dollar meaning in %s as %s', (country, currency) => {
+    expect(parseListingPrice('$500', country)).toEqual({ amount: '500', currency });
+  });
+
+  it('parses AED monthly rent with exact intent and rental period', () => {
+    expect(parseListingPrice('AED 12,000 / month', 'AE')).toEqual({ amount: '12000', currency: 'AED', transaction: 'rent', rentalPeriod: 'month' });
+  });
+
+  it('patches a bare AE price using its AED currency', () => {
+    const property = { ...createEmptyListing().property, country: 'AE', currency: 'AED' };
+    expect(pricingPatch(property, 'price', '2400000')).toEqual({ amount: '2400000', currency: 'AED' });
+  });
+
+  it.each([
+    ['AED 2,400,000', 'AE', 'AED', '2400000'],
+    ['د.إ 2,400,000', 'AE', 'AED', '2400000'],
+    ['aed 2,400,000', 'AE', 'AED', '2400000'],
+    ['€450,000', 'DE', 'EUR', '450000'],
+    ['EUR 450000', 'FR', 'EUR', '450000'],
+    ['eur 450000', 'FR', 'EUR', '450000'],
+  ])('patches explicitly typed %s without prefixing the old currency', (raw, country, currency, amount) => {
+    const property = { ...createEmptyListing().property, country, currency: 'INR' };
+    expect(pricingPatch(property, 'price', raw)).toEqual({ amount, currency });
+  });
+
+  it.each([['AE', 'AED'], ['DE', 'EUR']])('validates a %s listing with %s currency', (country, currency) => {
+    const record = createEmptyListing();
+    record.property = { ...record.property, country, currency, amount: '450000' };
+    expect(validateListingRecord(record)).toEqual([]);
+  });
+
+  it('rejects ZZ with the exact supported-country message', () => {
+    const record = createEmptyListing();
+    record.property.country = 'ZZ';
+    expect(validateListingRecord(record)).toEqual(['property.country: choose IN, US, GB, CA, AE, DE, FR, ES, IT, NL, IE, PT, BE, AT']);
+  });
+
+  it('rejects SAR with the exact supported-currency message', () => {
+    const record = createEmptyListing();
+    record.property.currency = 'SAR';
+    expect(validateListingRecord(record)).toEqual(['property.currency: choose INR, USD, GBP, CAD, AED, EUR']);
+  });
+
+  it('extracts exactly one amount and one currency fact from Price: AED 2,400,000', () => {
+    const baseline = createEmptyListing();
+    baseline.property = { ...baseline.property, country: 'AE', currency: 'AED' };
+    const review = reviewListingText('Price: AED 2,400,000', baseline);
+    expect(review.rejected).toBe(false);
+    expect(review.facts.filter(fact => fact.path === 'property.amount').map(fact => fact.value)).toEqual(['2400000']);
+    expect(review.facts.filter(fact => fact.path === 'property.currency').map(fact => fact.value)).toEqual(['AED']);
+  });
+
+  it.each([
+    ['AED', 'AE', 'AED'], ['د.إ', 'AE', 'AED'], ['aed', 'AE', 'AED'],
+    ['€', 'DE', 'EUR'], ['EUR', 'FR', 'EUR'], ['eur', 'FR', 'EUR'],
+  ])('extracts %s in unlabeled prose as a single currency fact, including Indian-scale exclusion', (token, country, currency) => {
+    const baseline = createEmptyListing();
+    baseline.property.country = country;
+    for (const [rawAmount, amount] of [['450,000', '450000'], ['2 Cr', '20000000'], ['80 Lakh', '8000000']]) {
+      const review = reviewListingText(`Available home, ${token} ${rawAmount}`, baseline);
+      expect(review.rejected).toBe(false);
+      expect(review.facts.filter(fact => fact.path === 'property.amount').map(fact => fact.value), `${token} ${rawAmount}`).toEqual([amount]);
+      expect(review.facts.filter(fact => fact.path === 'property.currency').map(fact => fact.value), `${token} ${rawAmount}`).toEqual([currency]);
+    }
+  });
+});
+
+describe('US-TPL-007 AC5 — exact listing price display', () => {
+  // Expected strings are literal contracts: new currencies are compact;
+  // existing currencies retain their saved-design display byte for byte.
+  it.each([
+    ['AE', 'AED', '2400000', 'AED 2.4M'],
+    ['DE', 'EUR', '450000', '€450K'],
+    ['AE', 'AED', '950', 'AED 950'],
+    ['IN', 'INR', '8500000', '₹85 Lakh'],
+    ['US', 'USD', '500000', 'US$500,000'],
+    ['GB', 'GBP', '750000', '£750,000'],
+    ['CA', 'CAD', '500000', 'CA$500,000'],
+  ])('formats a %s sale of %s %s as exactly %s', (country, currency, amount, expected) => {
+    const property = { ...createEmptyListing().property, country, currency, amount };
+    expect(formatListingPrice(property)).toBe(expected);
+  });
+
+  it('formats AE annual rent as exactly AED 120K / year', () => {
+    const property = {
+      ...createEmptyListing().property,
+      country: 'AE', currency: 'AED', amount: '120000',
+      transaction: 'rent' as const, rentalPeriod: 'year' as const,
+    };
+    expect(formatListingPrice(property)).toBe('AED 120K / year');
+  });
+});
 
 describe('structured listing contract', () => {
   it('retains zero and exact INR magnitudes, and distinguishes Canadian dollars', () => {
