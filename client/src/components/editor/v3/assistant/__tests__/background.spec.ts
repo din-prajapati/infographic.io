@@ -26,7 +26,7 @@ const api = generationsApi as unknown as Record<'generate' | 'getStatus' | 'getV
 
 const REQUEST_ID = '9b2f6c1e-4d3a-4f2b-8e1c-7a6b5c4d3e2f';
 const SERVER = (extra: object = {}) => ({ kind: 'background', propertyId: 'prop-1', mood: 'a Diwali evening', requestId: REQUEST_ID, names: ['Diya glow', 'Rangoli warmth', 'Lantern evening'], ...extra });
-const variations = (n = 3, extra: object = { creditsCharged: 5 }) => Array.from({ length: n }, (_, i) => ({
+const variations = (n = 3, extra: object = { creditsCharged: 5, backdropUsedPhoto: true, auditId: 'audit-bg-1' }) => Array.from({ length: n }, (_, i) => ({
   id: `v${i}`, imageUrl: `https://media.example.com/infographics/gen1/image-v${i}.jpg`, title: `t${i}`, description: '', composition: 'background', ...extra,
 }));
 const bgImage = (extra: object = {}) => ({ ...createTextElement(0, 0, ''), type: 'image', id: 'bg', name: 'Background', src: 'data:image/png;base64,OLD', isAiImport: true,
@@ -238,15 +238,18 @@ describe('TC-EDIT-051-08 / AC6 the listing', () => {
     expect(api.generate).not.toHaveBeenCalled();
   });
 
-  it('a Property with no durable photo still runs, and the card says it was made without a photo', async () => {
-    setPhotos(['data:image/png;base64,AAAA']);
+  // Contract change (owner decision 2026-12-17): the server says whether the photo was used (backdropUsedPhoto); the
+  // browser no longer guesses from the applied listing.
+  it('the server says no photo was used → the card says so, even if the applied listing shows one', async () => {
+    api.getVariations.mockResolvedValue(variations(3, { creditsCharged: 5, backdropUsedPhoto: false }));
     const r = await run(SERVER());
     expect(api.generate).toHaveBeenCalledTimes(1);
     expect(r.status).toBe('ready');
     expect(r.note).toBe(BACKDROPS_NO_PHOTO_NOTE);
   });
 
-  it('with a listing photo there is no such note', async () => {
+  it('the server says the photo was used → no such note, even if the applied listing shows none', async () => {
+    setPhotos(['data:image/png;base64,AAAA']);
     expect((await run(SERVER())).note).toBeUndefined();
   });
 
@@ -263,5 +266,46 @@ describe('preview ownership', () => {
     startPreview([{ kind: 'design', elements: [] }]);
     expect(r.onKeep()).toEqual({ kept: false, skipped: [] });
     expect(useV3DesignPreview.getState().variants).toHaveLength(1);
+  });
+});
+
+// Owner decision 2026-12-17 (ADR-007 §2a): a backdrop made with the listing photo as a style reference is an
+// Illustrative image — labelled, on by default, recorded against the run's audit. A decorative one has no label.
+//   TC-EDIT-051-09   photo-based → aiLabel { kind: 'illustrative', on: true, auditId } on the backdrop only
+//   TC-EDIT-051-10   no photo → no label (and a previous backdrop's label is not carried over)
+describe('TC-EDIT-051-09/10 the Illustrative label', () => {
+  const labelOf = (c: any) => c.elements.find((e: any) => e.aiComposition === 'background')?.aiLabel;
+
+  it('photo-based: every candidate backdrop carries the Illustrative label with the run\'s audit id; nothing else is labelled', async () => {
+    const r = await run(SERVER());
+    for (const c of r.candidates) {
+      expect(labelOf(c)).toEqual({ kind: 'illustrative', on: true, auditId: 'audit-bg-1' });
+      expect(c.elements.filter((e: any) => e.aiLabel).map((e: any) => e.id)).toEqual(['bg']);
+    }
+  });
+
+  it('photo-based, added backdrop (design had none) is labelled too', async () => {
+    seed([photo(), ...texts()]);
+    const r = await run(SERVER());
+    for (const c of r.candidates) expect(labelOf(c)).toEqual({ kind: 'illustrative', on: true, auditId: 'audit-bg-1' });
+  });
+
+  it('decorative (no photo): no label, and an old label on the replaced backdrop is dropped', async () => {
+    seed([bgImage({ aiLabel: { kind: 'illustrative', on: true, auditId: 'old-audit' } }), photo(), ...texts()]);
+    api.getVariations.mockResolvedValue(variations(3, { creditsCharged: 5, backdropUsedPhoto: false }));
+    const r = await run(SERVER());
+    for (const c of r.candidates) expect(labelOf(c)).toBeUndefined();
+  });
+
+  it('photo-based but no audit id → the failure message, never an unlabelled photo-based image', async () => {
+    api.getVariations.mockResolvedValue(variations(3, { creditsCharged: 5, backdropUsedPhoto: true }));
+    expect((await run(SERVER())).message).toBe(BACKDROPS_FAILED);
+  });
+
+  it('Keep commits the labelled backdrop', async () => {
+    const r = await run(SERVER());
+    startPreview(r.candidates);
+    expect(r.onKeep().kept).toBe(true);
+    expect((useCanvasStore.getState().elements.find(e => e.id === 'bg') as any).aiLabel).toEqual({ kind: 'illustrative', on: true, auditId: 'audit-bg-1' });
   });
 });

@@ -234,6 +234,8 @@ export interface ResultVariation {
   auditId?: string;
   /** US-EDIT-063 — credits this backdrop run was charged (present on backdrop runs only). */
   creditsCharged?: number;
+  /** ADR-007 §2a — whether this backdrop used the listing photo (present on backdrop runs only); then `auditId` is set. */
+  backdropUsedPhoto?: boolean;
 }
 
 // Payments API

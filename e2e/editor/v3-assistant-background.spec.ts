@@ -14,7 +14,7 @@ const bg = { ...base, id: 'bg', type: 'image', name: 'Background', x: 0, y: 0, w
 const TEXTS = [text('headline', 'LAKE VIEW VILLA', 60), text('price', '₹4.2 Cr', 140)];
 const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
 
-async function setup(page: Page, { outOfCredits = false, fail = false } = {}) {
+async function setup(page: Page, { outOfCredits = false, fail = false, usedPhoto = false } = {}) {
   await page.addInitScript(() => { localStorage.setItem('auth_token', 'assistant-test'); localStorage.setItem('auth_user', JSON.stringify({ id: 'assistant', name: 'Tester', email: 'assistant@example.test', plan: 'SOLO' })); });
   const document = { id, name: 'Original', type: 'design', category: 'real-estate', tags: [], canvasData: { canvasWidth: 800, canvasHeight: 600, backgroundColor: '#FFFFFF', elements: [bg, ...TEXTS] } };
   const starts: any[] = [];
@@ -43,7 +43,8 @@ async function setup(page: Page, { outOfCredits = false, fail = false } = {}) {
     ? { id: 'gen1', status: 'failed', errorMessage: 'Image generation failed — please try again.' }
     : { id: 'gen1', status: 'completed', step: 5, stepLabel: 'Generation complete!', progress: 100 } }));
   await page.route('**/api/v1/infographics/generations/gen1/variations', route => route.fulfill({
-    json: COLORS.map((c, i) => ({ id: `v${i}`, imageUrl: `${MEDIA}/image-v${i}-${c}.svg`, title: `Variation ${i + 1}`, description: '', composition: 'background', creditsCharged: 5 })),
+    json: COLORS.map((c, i) => ({ id: `v${i}`, imageUrl: `${MEDIA}/image-v${i}-${c}.svg`, title: `Variation ${i + 1}`, description: '', composition: 'background', creditsCharged: 5,
+      backdropUsedPhoto: usedPhoto, ...(usedPhoto ? { auditId: 'audit-bg-1' } : {}) })),
   }));
   await page.route('**/api/v1/assistant/runs', route => {
     const data = { kind: 'background', propertyId: 'prop-1', mood: 'a Diwali evening', requestId: REQUEST_ID, names: ['Diya glow', 'Rangoli warmth', 'Lantern evening'] };
@@ -96,4 +97,20 @@ test('a failed run → "didn\'t finish … No credits were used.", no options', 
   await expect(panel.getByText("The backdrops didn't finish. Your design is unchanged. No credits were used.")).toBeVisible();
   await expect(panel.getByRole('group', { name: 'Result options' })).toHaveCount(0);
   await expect(canvas(page)).toContainText('LAKE VIEW VILLA');
+});
+
+// ADR-007 §2a (owner decision 2026-12-17): TC-EDIT-051-09/10 in the browser.
+test('TC-EDIT-051-09 a photo-based backdrop is kept with the "Illustrative image" label', async ({ page }) => {
+  const { panel } = await setup(page, { usedPhoto: true });
+  await panel.getByRole('group', { name: 'Result options' }).getByRole('button', { name: 'Diya glow' }).click();
+  await panel.getByRole('button', { name: 'Keep', exact: true }).click();
+  await expect(canvas(page).getByText('Illustrative image', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/Made without a listing photo/)).toHaveCount(0);
+});
+
+test('TC-EDIT-051-10 a decorative backdrop (no photo) carries no label and says it was made without a photo', async ({ page }) => {
+  const { panel } = await setup(page);
+  await expect(panel.getByText(/Made without a listing photo/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Keep', exact: true }).click();
+  await expect(canvas(page).getByText('Illustrative image', { exact: true })).toHaveCount(0);
 });

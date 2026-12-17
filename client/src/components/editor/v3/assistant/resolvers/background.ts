@@ -3,10 +3,9 @@ import { generationsApi } from '../../../../../lib/api';
 import { ApiError } from '../../../../../lib/queryClient';
 import { createImageElement } from '../../../../../lib/canvasUtils';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
-import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 import { useV3DesignPreview, type AssistantCandidate } from '../../../../../hooks/useV3DesignPreview';
 import { keepCandidate } from '../../../../../lib/v3AssistantApply';
-import type { CanvasElement, ImageElement } from '../../../../../lib/canvasTypes';
+import type { AiImageLabelState, CanvasElement, ImageElement } from '../../../../../lib/canvasTypes';
 
 /**
  * US-EDIT-051 — Generate a background. The server action prepared `{ propertyId, mood, requestId, names }`; this
@@ -36,12 +35,6 @@ const needsListing = (): ResolvedResult => ({ status: 'notice', message: BACKDRO
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** A start worth retrying with the same requestId: no response, or a server error. Never a 4xx (incl. 402). */
 const retryable = (error: unknown) => !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
-
-/** Whether the applied listing has a durable photo the server can use (the server makes the final call). */
-function listingHasPhoto(): boolean {
-  const photos = useV3ListingStore.getState().snapshot?.applied?.photos ?? [];
-  return photos.some(photo => typeof photo?.src === 'string' && /^https:\/\//i.test(photo.src));
-}
 
 async function start(body: Parameters<typeof generationsApi.generate>[0]): Promise<string> {
   for (let attempt = 0; ; attempt++) {
@@ -75,11 +68,19 @@ async function follow(id: string, onStep: (label: string) => void): Promise<bool
   return false;
 }
 
-/** Swap only the backdrop layer; every other element (text, photo) is the committed object as-is (AC3). */
-export function withBackdrop(elements: CanvasElement[], url: string, name: string): CanvasElement[] {
+/**
+ * Swap only the backdrop layer; every other element (text, photo) is the committed object as-is (AC3).
+ * ADR-007 §2a: a photo-based backdrop carries the Illustrative label; a decorative one carries none (an old label on the
+ * replaced backdrop is dropped, since it described a different image).
+ */
+export function withBackdrop(elements: CanvasElement[], url: string, name: string, label?: AiImageLabelState): CanvasElement[] {
+  const labelled = (el: ImageElement): ImageElement => {
+    const { aiLabel: _previous, ...rest } = el;
+    return label ? { ...rest, aiLabel: { ...label } } : rest;
+  };
   const index = elements.findIndex(el => el.type === 'image' && (el as ImageElement).aiComposition === 'background');
   if (index >= 0) {
-    return elements.map((el, i) => (i === index ? { ...(el as ImageElement), src: url, aiSourceUrl: url } : el));
+    return elements.map((el, i) => (i === index ? labelled({ ...(el as ImageElement), src: url, aiSourceUrl: url }) : el));
   }
   const { canvasWidth, canvasHeight } = useCanvasStore.getState();
   const lowest = elements.reduce((min, el) => Math.min(min, el.zIndex ?? 0), 0);
@@ -87,7 +88,7 @@ export function withBackdrop(elements: CanvasElement[], url: string, name: strin
     ...createImageElement(url, 0, 0, canvasWidth, canvasHeight), name: `Backdrop · ${name}`,
     zIndex: lowest - 1, objectFit: 'cover', isAiImport: true, aiSourceUrl: url, aiComposition: 'background',
   };
-  return [backdrop, ...elements];
+  return [labelled(backdrop), ...elements];
 }
 
 async function creditsLine(charged: number): Promise<string> {
@@ -126,16 +127,22 @@ async function runBackdrop(payload: { propertyId: string; mood: string; requestI
     .slice(0, MAX_CANDIDATES);
   if (!list.length) return failed();
   const charged = list.find(v => typeof v.creditsCharged === 'number')?.creditsCharged ?? 0;
+  // ADR-007 §2a: the server says whether the listing photo was used. Photo-based → Illustrative label against the run's
+  // audit; without an audit id it is not shown at all (never an unlabelled photo-based image).
+  const usedPhoto = list[0].backdropUsedPhoto === true;
+  const auditId = list.find(v => typeof v.auditId === 'string' && v.auditId)?.auditId;
+  if (usedPhoto && !auditId) return failed();
+  const label: AiImageLabelState | undefined = usedPhoto && auditId ? { kind: 'illustrative', on: true, auditId } : undefined;
   const costLabel = await creditsLine(charged);
 
   const committed = useCanvasStore.getState().elements;
   const variantNames = list.map((_, i) => payload.names[i]?.trim() || `Backdrop ${i + 1}`);
-  const candidates: AssistantCandidate[] = list.map((v, i) => ({ kind: 'design', elements: withBackdrop(committed, v.imageUrl, variantNames[i]) }));
+  const candidates: AssistantCandidate[] = list.map((v, i) => ({ kind: 'design', elements: withBackdrop(committed, v.imageUrl, variantNames[i], label) }));
   return {
     status: 'ready', title: 'New backdrops', candidates,
     variants: variantNames.map(name => ({ name })),
     changed: ['Backdrop'], notTouched: ['photo', 'wording', 'facts'], costLabel,
-    ...(listingHasPhoto() ? {} : { note: BACKDROPS_NO_PHOTO_NOTE }),
+    ...(usedPhoto ? {} : { note: BACKDROPS_NO_PHOTO_NOTE }),
     onKeep: () => {
       // An old card must never keep another result's proposal.
       if (JSON.stringify(useV3DesignPreview.getState().variants) !== JSON.stringify(candidates)) return { kept: false, skipped: [] };
