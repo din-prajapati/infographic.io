@@ -78,6 +78,9 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
   letters, numbers, signage, watermarks and similar), and its prompt carries no "real estate", "marketing" or "design"
   framing. `styleOptions` is ported unchanged from M-EDIT-13 commit `5706ebd` (`ideogram.service.ts` and
   `ideogram-style-options.spec.ts`, owner-approved outside the map). Every other caller is unchanged.
+  - **Open note (TC-EDIT-068-09 attempt 3, 2026-12-17):** all 6 car number plates in the three images show small,
+    blurry, letter-like marks; no readable text. Strictly read, AC10 holds for readable text but not for these marks.
+    Follow-up options: number plates in the negative prompt, or no vehicles. **Owner decision pending.**
 - **Accepted test change (owner decision 2026-12-15):** existing fixtures that generated or regenerated with no photo
   and no choice now carry a photo or an illustrative choice, marked "Contract change (US-EDIT-067 AC4)".
 
