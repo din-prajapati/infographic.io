@@ -2,9 +2,11 @@
  * US-EDIT-014 — one binding contract for listing facts (M-EDIT-05 Foundation).
  * Real stores, no mocks: the contract is "what the stores and the canvas hold".
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { createEmptyListing } from '@shared/listingWorkflow';
+import { applyListingSnapshot, createListingSnapshot } from '../v3ListingWorkflow';
 import {
   FIELD_TO_SLOT,
   FIELD_TO_SLOTS,
@@ -16,10 +18,14 @@ import {
   writeFieldToCanvas,
   applySavedListing,
   fillStoresFromPrintedListing,
+  resolveSlotFormat,
+  applySlotFormat,
+  stripSlotFormat,
 } from '../listingBindings';
 import { useCanvasStore } from '../../hooks/useCanvasStore';
 import { usePropertyStore } from '../../hooks/usePropertyStore';
 import { useAgentStore } from '../../hooks/useAgentStore';
+import { useV3ListingStore } from '../../hooks/useV3ListingWorkflow';
 import type { CanvasElement } from '../canvasTypes';
 
 const text = (id: string, slot: string | undefined, content: string, extra: Record<string, unknown> = {}) =>
@@ -339,6 +345,187 @@ describe('slotFormat keeps a fixed label around the value', () => {
   });
 });
 
+describe('US-TPL-005 T1 — market registration format contracts', () => {
+  let previousWorkspace: ReturnType<typeof useV3ListingStore.getState>;
+
+  beforeEach(() => {
+    previousWorkspace = useV3ListingStore.getState();
+    useV3ListingStore.setState({ active: false });
+  });
+
+  afterEach(() => {
+    useV3ListingStore.setState(previousWorkspace);
+  });
+
+  it.each([
+    ['IN', 'RERA {}'],
+    ['US', 'Lic. # {}'],
+    ['GB', ''],
+    ['AE', 'DLD Permit {}'],
+  ] as const)('TC-TPL-005-T1-01 [P0] resolver returns %s format %s', (market, expected) => {
+    expect(resolveSlotFormat('{label} {}', market)).toBe(expected);
+  });
+
+  it.each([
+    ['IN', 'RERA 12345'],
+    ['US', 'Lic. # 12345'],
+    ['GB', ''],
+    ['AE', 'DLD Permit 12345'],
+  ] as const)('TC-TPL-005-T1-02 [P0] applySlotFormat in %s returns %s', (market, expected) => {
+    expect(applySlotFormat('{label} {}', '12345', market)).toBe(expected);
+  });
+
+  it('TC-TPL-005-T1-03 [P0] IN colon format resolves to RERA: 12345', () => {
+    expect(resolveSlotFormat('{label}: {}', 'IN')).toBe('RERA: {}');
+    expect(applySlotFormat('{label}: {}', '12345', 'IN')).toBe('RERA: 12345');
+  });
+
+  it('TC-TPL-005-T1-04 [P0] literal RERA format remains RERA 12345 in GB', () => {
+    expect(resolveSlotFormat('RERA {}', 'GB')).toBe('RERA {}');
+    expect(applySlotFormat('RERA {}', '12345', 'GB')).toBe('RERA 12345');
+  });
+
+  it('TC-TPL-005-T1-05 [P0] GB reverse parser preserves the hidden empty line', () => {
+    expect(stripSlotFormat('{label} {}', '', 'GB')).toBe('');
+  });
+
+  it('TC-TPL-005-T1-06 [P0] legacy en-US field write projects Lic. # 12345 onto agent.rera', () => {
+    usePropertyStore.getState().setProperty({ locale: 'en-US' });
+    setCanvas([text('registration', 'agent.rera', 'RERA [Your RERA number]', { slotFormat: '{label} {}' })]);
+
+    expect(writeFieldToCanvas('agentLicense', '12345')).toBe(true);
+    expect(contentOf('registration')).toBe('Lic. # 12345');
+  });
+
+  it('TC-TPL-005-T1-07 [P0] legacy en-US canvas edit stores bare licence 98765', () => {
+    usePropertyStore.getState().setProperty({ locale: 'en-US' });
+
+    expect(writeCanvasToField('agent.rera', 'Lic. # 98765', '{label} {}')).toBe(true);
+    expect(useAgentStore.getState().agent.license).toBe('98765');
+  });
+
+  it('TC-TPL-005-T1-08 [P0] legacy en-US hydration stores bare licence 98765 and preserves canvas text', () => {
+    usePropertyStore.getState().setProperty({ locale: 'en-US' });
+    setCanvas([text('registration', 'agent.rera', 'Lic. # 98765', { slotFormat: '{label} {}' })]);
+
+    expect(hydrateStoresFromCanvas()).toBe(true);
+    expect(useAgentStore.getState().agent.license).toBe('98765');
+    expect(contentOf('registration')).toBe('Lic. # 98765');
+  });
+});
+
+describe('US-TPL-005 T2 — empty registration line contracts', () => {
+  it.each(['CA', 'EU'] as const)(
+    'TC-TPL-005-T2-01 [P0] %s hides tokenized registration with a nonempty licence',
+    (market) => {
+      expect(applySlotFormat('{label} {}', '12345', market)).toBe('');
+      expect(applySlotFormat('{label}: {}', '12345', market)).toBe('');
+    },
+  );
+
+  it.each(['IN', 'US', 'GB', 'CA', 'AE', 'EU'] as const)(
+    'TC-TPL-005-T2-02 [P0] %s empty licence leaves no tokenized or literal label',
+    (market) => {
+      expect(applySlotFormat('{label} {}', '', market)).toBe('');
+      expect(applySlotFormat('{label}: {}', '', market)).toBe('');
+      expect(applySlotFormat('RERA {}', '', market)).toBe('');
+    },
+  );
+
+  it.each([
+    ['IN', '{label} {}', 'RERA 12345\nRERA 98765'],
+    ['CA', '• {}', '• 12345\n• 98765'],
+    ['EU', 'RERA {}', 'RERA 12345\nRERA 98765'],
+  ] as const)(
+    'TC-TPL-005-T2-03 [P1] %s multiline format %s preserves each value on forward/reverse formatting',
+    (market, format, expected) => {
+      expect(applySlotFormat(format, '12345\n98765', market)).toBe(expected);
+      expect(stripSlotFormat(format, expected, market)).toBe('12345\n98765');
+      expect(applySlotFormat(undefined, '12345\n98765', market)).toBe('12345\n98765');
+    },
+  );
+
+  it.each([null, undefined])(
+    'TC-TPL-005-T2-04 [P0] unresolved market %s hides the tokenized registration without inventing a label',
+    (market) => {
+      expect(applySlotFormat('{label} {}', '12345', market)).toBe('');
+      expect(applySlotFormat('{label}: {}', '12345', market)).toBe('');
+      expect(applySlotFormat('RERA {}', '12345', market)).toBe('RERA 12345');
+    },
+  );
+});
+
+describe('US-TPL-005 T7 — saved registration text changes only on explicit Apply', () => {
+  let previousWorkspace: ReturnType<typeof useV3ListingStore.getState>;
+
+  beforeEach(() => {
+    previousWorkspace = useV3ListingStore.getState();
+    useV3ListingStore.setState({ active: true });
+  });
+
+  afterEach(() => {
+    useV3ListingStore.setState(previousWorkspace);
+  });
+
+  async function openSavedDesign() {
+    const { restoreCanvasData } = await import('../canvasState');
+    const record = createEmptyListing();
+    record.property.country = 'GB';
+    record.agent.license = '12345';
+    const artwork = [
+      text('legacy-registration', 'agent.rera', 'RERA 12345', { slotFormat: 'RERA {}' }),
+      text('token-registration', 'agent.rera', 'RERA 12345', { slotFormat: '{label} {}' }),
+    ];
+    const snapshot = createListingSnapshot(record, artwork);
+    snapshot.pending.agent.license = '98765';
+    const saved = JSON.parse(JSON.stringify({ elements: artwork, v3Listing: snapshot }));
+
+    expect(restoreCanvasData(saved)).toBe(true);
+    return {
+      snapshot: useV3ListingStore.getState().snapshot,
+      artwork: useCanvasStore.getState().elements,
+    };
+  }
+
+  it('TC-TPL-005-T7-01 [P0] opening a saved GB design preserves RERA 12345 and both saved formats exactly', async () => {
+    const opened = await openSavedDesign();
+
+    expect(contentOf('legacy-registration')).toBe('RERA 12345');
+    expect(contentOf('token-registration')).toBe('RERA 12345');
+    expect(opened.artwork).toMatchObject([
+      { id: 'legacy-registration', slotFormat: 'RERA {}', content: 'RERA 12345' },
+      { id: 'token-registration', slotFormat: '{label} {}', content: 'RERA 12345' },
+    ]);
+    expect(opened.snapshot.pending.property.country).toBe('GB');
+    expect(opened.snapshot.pending.agent.license).toBe('98765');
+    expect(opened.snapshot.applied.agent.license).toBe('12345');
+  });
+
+  it('TC-TPL-005-T7-02 [P0] explicit GB Apply updates the literal saved line to RERA 98765', async () => {
+    const opened = await openSavedDesign();
+
+    const result = applyListingSnapshot(opened.snapshot, opened.artwork);
+
+    expect(result.elements.find(element => element.id === 'legacy-registration')).toMatchObject({
+      slotFormat: 'RERA {}', content: 'RERA 98765',
+    });
+    expect(result.snapshot.applied.agent.license).toBe('98765');
+    expect(contentOf('legacy-registration')).toBe('RERA 12345');
+  });
+
+  it('TC-TPL-005-T7-03 [P0] explicit GB Apply hides the tokenized sibling', async () => {
+    const opened = await openSavedDesign();
+
+    const result = applyListingSnapshot(opened.snapshot, opened.artwork);
+
+    expect(result.elements.find(element => element.id === 'token-registration')).toMatchObject({
+      slotFormat: '{label} {}', content: '',
+    });
+    expect(result.snapshot.applied.agent.license).toBe('98765');
+    expect(contentOf('token-registration')).toBe('RERA 12345');
+  });
+});
+
 /* ── US-EDIT-018 — listing facts persist with the design ──────────────────── */
 describe('the listing is saved with the design and restored on reopen', () => {
   // TC-EDIT-018-01
@@ -416,4 +603,35 @@ describe('a placed poster fills the fields with what it printed', () => {
     expect(fillStoresFromPrintedListing({})).toBe(false);
     expect(usePropertyStore.getState().property.price).toBe('₹85,00,000');
   });
+});
+
+// Contract: D20 changes only tokenized labels; saved literal MLS# text retains its format.
+it('T30 literal saved MLS# format stays verbatim for US and GB', () => {
+  for (const market of ['US', 'GB'] as const) {
+    expect(resolveSlotFormat('MLS# {}', market)).toBe('MLS# {}');
+    expect(applySlotFormat('MLS# {}', '12345', market)).toBe('MLS# 12345');
+    expect(stripSlotFormat('MLS# {}', 'MLS# 12345', market)).toBe('12345');
+  }
+});
+
+// Contract: reopening saved V3 artwork never fills an empty slot from a sample.
+it('R6 saved V3 design with an empty property image reopens byte-for-byte unchanged', async () => {
+  const { restoreCanvasData } = await import('../canvasState');
+  const previousCanvas = useCanvasStore.getState();
+  const previousWorkspace = useV3ListingStore.getState();
+  const image = { id: 'saved-empty', type: 'image' as const, slot: 'property.heroImage', src: '',
+    x: 0, y: 0, width: 100, height: 100, visible: true };
+  const snapshot = createListingSnapshot(createEmptyListing(), [image as any]);
+  const saved = { elements: [image], canvasWidth: 800, canvasHeight: 600, v3Listing: snapshot };
+  const before = structuredClone(saved);
+  try {
+    useV3ListingStore.setState({ active: true });
+    expect(restoreCanvasData(saved)).toBe(true);
+    expect(useCanvasStore.getState().elements).toEqual([image]);
+    expect(useV3ListingStore.getState().snapshot).toEqual(snapshot);
+    expect(saved).toEqual(before);
+  } finally {
+    useCanvasStore.setState(previousCanvas);
+    useV3ListingStore.setState(previousWorkspace);
+  }
 });

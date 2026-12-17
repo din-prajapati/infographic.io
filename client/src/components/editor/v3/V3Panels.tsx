@@ -17,6 +17,11 @@ import { AgentInfoForm } from '../AgentInfoForm';
 import { TemplateSection, PROPERTY_SLOT_FIELDS, AGENT_SLOT_FIELDS, BRAND_SLOT_FIELDS } from '../TemplateSlotSection';
 import { BrandPaletteDialog, type BrandPalette } from '../BrandPaletteDialog';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogCancel } from '../../ui/alert-dialog';
+import { useV3ListingStore } from '../../../hooks/useV3ListingWorkflow';
+import { timezoneDesignMarket } from '../../../lib/v3ListingWorkflow';
+import { createEmptyListing } from '@shared/listingWorkflow';
+import { designMarket, MARKETS, type MarketId } from '@shared/locale';
+import { CountryTag } from '../../templates/CountryTag';
 
 export type V3Panel = 'Templates' | 'Text' | 'Uploads' | 'Brand' | 'Details' | 'Property' | 'Listing' | 'Agent' | 'Elements' | 'Template Fields';
 
@@ -77,6 +82,14 @@ function readRecent(userId: string): string[] {
 }
 
 function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: (template: DesignMetadata) => Promise<void | boolean> }) {
+  const snapshot = useV3ListingStore(state => state.snapshot);
+  const fromListing = !!(snapshot.selectedListingId ?? snapshot.appliedListingId)
+    || snapshot.pending.property.country !== createEmptyListing().property.country;
+  const market = fromListing ? designMarket(snapshot.pending) : timezoneDesignMarket();
+  const marketMessage = market
+    ? fromListing ? `This listing is in ${MARKETS[market].label}`
+      : `Showing ${MARKETS[market].label} photos (from your time zone)`
+    : null;
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [search, setSearch] = useState('');
@@ -85,7 +98,7 @@ function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: 
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const own = useQuery({ queryKey: ['v3-templates', userId, 'personal'], queryFn: () => canvasTemplatesApi.getAll(), enabled: !!userId });
-  const curated = useQuery({ queryKey: ['v3-templates', userId, 'curated'], queryFn: () => canvasTemplatesApi.getAdminCurated(), enabled: !!userId });
+  const curated = useQuery({ queryKey: ['v3-templates', userId, 'curated', market ?? 'none'], queryFn: () => canvasTemplatesApi.getAdminCurated(market), enabled: !!userId });
   const templates = Array.from(new Map([...(curated.data ?? []), ...(own.data ?? [])].map(template => [template.id, template])).values());
   const matching = templates.filter(template => `${template.name} ${template.category ?? ''} ${(template.tags ?? []).join(' ')}`.toLowerCase().includes(search.toLowerCase()));
   const recentlyUsed = recent.flatMap(id => matching.filter(template => template.id === id));
@@ -97,7 +110,7 @@ function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: 
     setError(null);
     try {
       // Fetch again at the trust boundary: cached gallery membership is not authorization.
-      const fresh = await canvasTemplatesApi.getOne(template.id);
+      const fresh = await canvasTemplatesApi.getOne(template.id, market);
       if (!mounted.current || window.location.href !== sourceUrl || useCanvasStore.getState().elements !== sourceCanvas) return;
       const data: unknown = fresh.canvasData;
       if (!hasTemplateLayout(data)) throw new Error('This template has no usable canvas layout.');
@@ -117,9 +130,10 @@ function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: 
     if (useCanvasStore.getState().elements.length) setReplacement(template);
     else void apply(template);
   };
-  const cards = (items: DesignMetadata[]) => <div className="v3-template-grid">{items.map(template => <button type="button" key={template.id} className="v3-template-card" disabled={applying} onClick={() => choose(template)}>
+  const cards = (items: (DesignMetadata & { market?: MarketId })[]) => <div className="v3-template-grid">{items.map(template => <button type="button" key={template.id} className="v3-template-card" disabled={applying} onClick={() => choose(template)}>
     {template.thumbnail ? <img src={template.thumbnail} alt="" loading="lazy" width={120} height={150} /> : <span className="v3-template-no-thumbnail">No preview available</span>}
     <span>{template.name}</span>
+    {template.market && <CountryTag code={template.market} label={MARKETS[template.market].label} />}
   </button>)}</div>;
   const loading = own.isLoading || curated.isLoading;
   return <div className="space-y-4">
@@ -127,6 +141,7 @@ function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: 
     {loading && <p role="status">Loading templates…</p>}
     {(own.isError || curated.isError) && <div role="alert" className="v3-panel-status"><p>{templates.length ? 'Some templates could not be loaded.' : 'Templates could not be loaded.'}</p><button type="button" onClick={() => { void own.refetch(); void curated.refetch(); }}>Retry templates</button></div>}
     {!loading && matching.length === 0 && <p>No templates found.</p>}
+    {marketMessage && <p className="text-sm text-muted-foreground">{marketMessage}</p>}
     <section aria-label="Recently used"><h3>Recently used</h3>{recentlyUsed.length ? cards(recentlyUsed) : <p>No recently used templates.</p>}</section>
     <section aria-label="More templates"><h3>More templates</h3>{cards(others)}</section>
     {error && <div role="alert"><p>{error}</p>{replacement && <button type="button" disabled={applying} onClick={() => void apply(replacement)}>Retry template</button>}</div>}

@@ -1,6 +1,10 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { prisma } from '../../../database/prisma.client';
 import { CreateDesignDto } from '../dto/create-design.dto';
+import type { MarketId, PhotoSetId } from '@shared/locale';
+import { resolveTemplateForMarket } from './template-market';
+import { LISTING_COUNTRIES } from '@shared/listingWorkflow';
+import { legacyListingCountry } from '../../properties/properties.service';
 
 @Injectable()
 export class DesignsService {
@@ -145,11 +149,17 @@ export class DesignsService {
         aiModel: 'canvas-editor',
       },
       orderBy: { createdAt: 'desc' },
+      include: { property: { select: { record: true, locale: true, currency: true } } },
     });
 
     const designs = infographics.map(inf => {
       const canvasDesign = (inf.propertyData as any)?.canvasDesign;
       if (!canvasDesign) return null;
+      const recordCountry = (inf.property?.record as { property?: { country?: unknown } } | null)?.property?.country;
+      const country = inf.property
+        ? typeof recordCountry === 'string' && (LISTING_COUNTRIES as readonly string[]).includes(recordCountry)
+          ? recordCountry : legacyListingCountry(inf.property)
+        : undefined;
 
       return {
         id: inf.id,
@@ -164,6 +174,7 @@ export class DesignsService {
         proven: canvasDesign.proven,
         sourceTemplateId: canvasDesign.sourceTemplateId,
         sourceTemplateVersion: canvasDesign.sourceTemplateVersion,
+        ...(inf.property ? { country } : {}),
         createdAt: inf.createdAt instanceof Date ? inf.createdAt.toISOString() : String(inf.createdAt),
         updatedAt: inf.updatedAt instanceof Date ? inf.updatedAt.toISOString() : String(inf.updatedAt),
       };
@@ -177,7 +188,7 @@ export class DesignsService {
    * These are created exclusively by the seed-premium-templates migration script
    * and are visible to all authenticated users.
    */
-  async findAdminCuratedTemplates() {
+  async findAdminCuratedTemplates(market?: MarketId) {
     const infographics = await prisma.infographic.findMany({
       where: { aiModel: 'canvas-template' },
       orderBy: { createdAt: 'asc' },
@@ -186,8 +197,10 @@ export class DesignsService {
     return infographics.map(inf => {
       const canvasDesign = (inf.propertyData as any)?.canvasDesign;
       if (!canvasDesign) return null;
+      // Rows predating market metadata remain available in every market.
+      if (market && Array.isArray(canvasDesign.markets) && !canvasDesign.markets.includes(market)) return null;
 
-      return {
+      return resolveTemplateForMarket({
         id: inf.id,
         name: canvasDesign.name,
         type: (canvasDesign.type || 'template') as string,
@@ -200,9 +213,11 @@ export class DesignsService {
         proven: canvasDesign.proven ?? false,
         description: canvasDesign.description as string | undefined,
         badge: canvasDesign.badge as string | undefined,
+        markets: canvasDesign.markets as MarketId[] | undefined,
+        photoSets: canvasDesign.photoSets as Partial<Record<PhotoSetId, Record<string, string>>> | undefined,
         createdAt: inf.createdAt instanceof Date ? inf.createdAt.toISOString() : String(inf.createdAt),
         updatedAt: inf.updatedAt instanceof Date ? inf.updatedAt.toISOString() : String(inf.updatedAt),
-      };
+      }, market);
     }).filter(Boolean);
   }
 
@@ -211,7 +226,7 @@ export class DesignsService {
    * Checks the user's own canvas-editor records first; falls back to
    * admin_curated canvas-template rows (visible to all authenticated users).
    */
-  async findOne(id: string, userId: string) {
+  async findOne(id: string, userId: string, market?: MarketId) {
     const infographic = await prisma.infographic.findFirst({
       where: {
         id,
@@ -233,7 +248,7 @@ export class DesignsService {
       throw new NotFoundException(`Design ${id} has no canvas data`);
     }
 
-    return {
+    const template = {
       id: infographic.id,
       name: canvasDesign.name,
       type: canvasDesign.type || 'design',
@@ -251,6 +266,12 @@ export class DesignsService {
       createdAt: infographic.createdAt instanceof Date ? infographic.createdAt.toISOString() : String(infographic.createdAt),
       updatedAt: infographic.updatedAt instanceof Date ? infographic.updatedAt.toISOString() : String(infographic.updatedAt),
     };
+    if (infographic.aiModel !== 'canvas-template') return template;
+    return resolveTemplateForMarket({
+      ...template,
+      markets: canvasDesign.markets as MarketId[] | undefined,
+      photoSets: canvasDesign.photoSets as Partial<Record<PhotoSetId, Record<string, string>>> | undefined,
+    }, market);
   }
 
   /**

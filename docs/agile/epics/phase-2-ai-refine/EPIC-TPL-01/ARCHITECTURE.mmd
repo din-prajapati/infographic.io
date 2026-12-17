@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph Seed["Operator (one command)"]
+    S["api/scripts/seed-premium-templates.ts\n(--refresh) — real photos built in"]:::new
+  end
+  subgraph Assets["Static assets"]
+    P["client/public/template-assets/\nus/ · in/ · eu/ · ae/ · gb/"]:::good
+  end
+  subgraph Shared["shared/"]
+    L["locale.ts — LocaleId + MarketProfile\n(IN · US · GB · AE · EU)"]:::new
+  end
+  subgraph API["NestJS"]
+    D["designs.service.ts\nfindAdminCuratedTemplates() → markets[]"]:::new
+    O["Organization.defaultMarket\n(properties / users settings)"]:::new
+  end
+  subgraph Client["V3 editor + gallery"]
+    G["TemplatesPage.tsx · v3/V3Panels.tsx\nfilter + photo set by market"]:::new
+    E["listingBindings.ts\nmarket wording + compliance line"]:::new
+  end
+  S --> D
+  P --> S
+  L --> D
+  L --> G
+  O --> G
+  D --> G --> E
+  classDef good fill:#0b3b2e,stroke:#14532d,color:#ecfdf5;
+  classDef new  fill:#1e3a5f,stroke:#2563eb,color:#eff6ff;

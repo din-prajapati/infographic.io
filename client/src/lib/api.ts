@@ -1,4 +1,5 @@
 import type { PrintedListing } from './listingBindings';
+import type { LocaleId, MarketId, PhotoSetId } from '@shared/locale';
 import { apiRequest } from './queryClient';
 import type { RegisterInput, LoginInput, GenerateInfographicInput, AuthResponse, Template, Infographic, PlanTier } from '@shared/schema';
 import type { DesignMetadata } from './storage';
@@ -124,7 +125,7 @@ export interface GenerateFromChatInput {
    * server-side because the currency symbol the user typed is destroyed by extraction.
    * Omit for passthrough. Nothing to do with billing currency.
    */
-  locale?: 'en-US' | 'en-IN';
+  locale?: LocaleId;
   /** The currency token the user typed, echoed verbatim when `locale` is unresolved. */
   currencyToken?: string;
   /** US-EDIT-067/068 — the agent chose to generate an illustrative image of the listing (no photo). */
@@ -685,6 +686,9 @@ export interface AdminCuratedTemplate extends DesignMetadata {
   visibility: 'admin_curated';
   description?: string;
   badge?: string;
+  markets?: MarketId[];
+  photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
+  market?: MarketId;
 }
 
 // Template API - for saving/loading canvas templates
@@ -731,16 +735,16 @@ export const canvasTemplatesApi = {
   },
 
   // Get admin-curated (premium) templates from the database
-  getAdminCurated: async (): Promise<AdminCuratedTemplate[]> => {
+  getAdminCurated: async (market?: MarketId | null): Promise<AdminCuratedTemplate[]> => {
     return await apiRequest<AdminCuratedTemplate[]>(
-      getApiUrl('/canvas-templates?visibility=admin_curated'),
+      getApiUrl(`/canvas-templates?visibility=admin_curated${market ? `&market=${market}` : ''}`),
     );
   },
 
   // Get a specific template by ID
-  getOne: async (id: string): Promise<DesignMetadata> => {
+  getOne: async (id: string, market?: MarketId | null): Promise<DesignMetadata> => {
     try {
-      return await apiRequest<DesignMetadata>(getApiUrl(`/canvas-templates/${id}`));
+      return await apiRequest<DesignMetadata>(getApiUrl(`/canvas-templates/${id}${market ? `?market=${market}` : ''}`));
     } catch (error) {
       throw error;
     }

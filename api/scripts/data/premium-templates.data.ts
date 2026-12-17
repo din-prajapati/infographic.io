@@ -1,7 +1,7 @@
 /**
- * Premium canvas template seed data — the 5 format-correct designs that make up
+ * Premium canvas template seed data — the 8 format-correct designs that make up
  * the admin-curated gallery (Story, Square, A4 Print Flyer, Email Header,
- * MLS Listing Sheet).
+ * MLS Listing Sheet, WhatsApp Post/Status and India Tower Story).
  *
  * WHY THIS FILE EXISTS HERE, AND NOT IN `client/`
  * -----------------------------------------------
@@ -22,7 +22,7 @@
  * Recovered verbatim from `216c3ef^:client/src/lib/premiumTemplates.ts`. The
  * only edits are structural, not content:
  *   - `import type { StarterCanvasTemplate }` (a client-side, type-only import)
- *     is inlined below, so this module has no imports at all and cannot be
+ *     is inlined below, so this module has no client imports and cannot be
  *     broken by a client refactor or deletion again.
  *   - The unused `PREMIUM_BY_ID` lookup and `getPremiumCanvasTemplateById()`
  *     helper are dropped — the seed script only ever consumed the array.
@@ -30,10 +30,10 @@
  * The seed script now imports this **statically**. If this file ever goes
  * missing the script fails to start, loudly, instead of seeding nothing.
  *
- * Thumbnails here are inline SVG data-URLs. `update-template-images.ts` swaps
- * them for real photography after seeding; that script is the second half of
- * the procedure, not an alternative to it.
+ * The data carries real `/template-assets/` paths, which the seed validates before writing.
  */
+
+import type { PhotoSetId } from '../../../shared/locale';
 
 export type StarterTemplateCategory =
   | "project-launch"
@@ -50,6 +50,9 @@ export interface StarterCanvasTemplate {
   description: string;
   category: StarterTemplateCategory;
   image: string;
+  // Market keys match shared/locale.ts; photo-set IDs use its canonical type.
+  markets?: Array<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>;
+  photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
   badge: string;
   premium?: boolean;
   platformTag?: string;
@@ -67,48 +70,6 @@ export interface StarterCanvasTemplate {
 /* ------------------------------------------------------------------ */
 /* Element helpers                                                     */
 /* ------------------------------------------------------------------ */
-
-function svgThumbnail(svg: string): string {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
-function placeholderImage(svg: string): string {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
-const HERO_PLACEHOLDER = placeholderImage(`
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
-  <defs>
-    <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e3a8a"/>
-      <stop offset="1" stop-color="#0f172a"/>
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="900" fill="url(#hg)"/>
-  <g fill="#ffffff" opacity="0.18">
-    <rect x="120" y="520" width="220" height="300" rx="8"/>
-    <rect x="380" y="430" width="260" height="390" rx="8"/>
-    <rect x="680" y="360" width="300" height="460" rx="8"/>
-  </g>
-  <circle cx="980" cy="180" r="70" fill="#fde68a" opacity="0.8"/>
-  <text x="600" y="860" text-anchor="middle" font-family="Inter, sans-serif" font-size="34" fill="#ffffff" opacity="0.5">Replace hero image</text>
-</svg>
-`);
-
-const LOGO_PLACEHOLDER = placeholderImage(`
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80" viewBox="0 0 240 80">
-  <rect width="240" height="80" rx="12" fill="#ffffff" opacity="0.14"/>
-  <text x="120" y="48" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="26" fill="#ffffff">LOGO</text>
-</svg>
-`);
-
-const PHOTO_PLACEHOLDER = placeholderImage(`
-<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
-  <rect width="200" height="200" rx="100" fill="#e2e8f0"/>
-  <circle cx="100" cy="78" r="34" fill="#94a3b8"/>
-  <rect x="56" y="120" width="88" height="80" rx="44" fill="#94a3b8"/>
-</svg>
-`);
 
 interface BoxOpts {
   slot?: string;
@@ -263,98 +224,34 @@ function img(
 /* 1. Premium Listing — Instagram / WhatsApp Story (1080 × 1920)       */
 /* ------------------------------------------------------------------ */
 
-const THUMB_STORY = svgThumbnail(`
-<svg xmlns="http://www.w3.org/2000/svg" width="270" height="480" viewBox="0 0 270 480">
-  <rect width="270" height="480" fill="#0f172a"/>
-  <rect x="0" y="0" width="270" height="300" fill="#1e3a8a"/>
-  <rect x="0" y="220" width="270" height="120" fill="url(#sg)" opacity="0.6"/>
-  <defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f172a" stop-opacity="0"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs>
-  <rect x="14" y="18" width="60" height="20" rx="6" fill="#ffffff" opacity="0.18"/>
-  <rect x="20" y="250" width="200" height="22" rx="4" fill="#ffffff"/>
-  <rect x="20" y="280" width="120" height="14" rx="4" fill="#fde68a"/>
-  <rect x="20" y="320" width="70" height="22" rx="11" fill="#ffffff" opacity="0.22"/>
-  <rect x="100" y="320" width="70" height="22" rx="11" fill="#ffffff" opacity="0.22"/>
-  <rect x="180" y="320" width="70" height="22" rx="11" fill="#ffffff" opacity="0.22"/>
-  <rect x="0" y="430" width="270" height="50" fill="#0ca0eb"/>
-</svg>
-`);
-
 /* ------------------------------------------------------------------ */
 /* 2. Luxury Home Showcase — Square Post (1080 × 1080)                 */
 /* ------------------------------------------------------------------ */
-
-const THUMB_SQUARE = svgThumbnail(`
-<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
-  <rect width="300" height="300" fill="#ffffff"/>
-  <rect x="0" y="0" width="165" height="300" fill="#1e3a8a"/>
-  <rect x="180" y="24" width="100" height="14" rx="6" fill="#0f172a"/>
-  <rect x="180" y="50" width="105" height="20" rx="4" fill="#0f172a"/>
-  <rect x="180" y="82" width="80" height="16" rx="4" fill="#fde68a"/>
-  <rect x="180" y="116" width="105" height="10" rx="3" fill="#475569"/>
-  <rect x="180" y="134" width="95" height="10" rx="3" fill="#475569"/>
-  <rect x="180" y="152" width="100" height="10" rx="3" fill="#475569"/>
-  <rect x="180" y="170" width="80" height="10" rx="3" fill="#475569"/>
-  <rect x="180" y="220" width="105" height="64" rx="8" fill="#f1f5f9"/>
-  <circle cx="200" cy="252" r="14" fill="#cbd5e1"/>
-</svg>
-`);
 
 /* ------------------------------------------------------------------ */
 /* 3. Open House Flyer — A4 Print (2480 × 3508, 300 DPI)               */
 /* ------------------------------------------------------------------ */
 
-const THUMB_FLYER = svgThumbnail(`
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="339" viewBox="0 0 240 339">
-  <rect width="240" height="339" fill="#ffffff"/>
-  <rect x="0" y="0" width="240" height="46" fill="#14532d"/>
-  <rect x="16" y="14" width="120" height="14" rx="3" fill="#ffffff"/>
-  <rect x="180" y="12" width="44" height="18" rx="9" fill="#fde68a"/>
-  <rect x="16" y="62" width="208" height="120" rx="6" fill="#1e3a8a"/>
-  <rect x="16" y="194" width="150" height="20" rx="3" fill="#0f172a"/>
-  <rect x="16" y="222" width="90" height="16" rx="3" fill="#0ca0eb"/>
-  <rect x="16" y="252" width="98" height="30" rx="4" fill="#f1f5f9"/>
-  <rect x="122" y="252" width="98" height="30" rx="4" fill="#f1f5f9"/>
-  <rect x="16" y="290" width="98" height="30" rx="4" fill="#f1f5f9"/>
-  <rect x="122" y="290" width="98" height="30" rx="4" fill="#f1f5f9"/>
-  <rect x="0" y="326" width="240" height="13" fill="#0f172a"/>
-</svg>
-`);
-
 /* ------------------------------------------------------------------ */
 /* 4. Market Report — Email / LinkedIn Header (1200 × 400)             */
 /* ------------------------------------------------------------------ */
-
-const THUMB_HEADER = svgThumbnail(`
-<svg xmlns="http://www.w3.org/2000/svg" width="320" height="107" viewBox="0 0 320 107">
-  <rect width="320" height="107" fill="#0f172a"/>
-  <rect x="0" y="0" width="200" height="107" fill="#1e3a8a"/>
-  <rect x="20" y="20" width="60" height="14" rx="6" fill="#ffffff" opacity="0.2"/>
-  <rect x="20" y="42" width="160" height="18" rx="3" fill="#ffffff"/>
-  <rect x="20" y="74" width="40" height="20" rx="3" fill="#fde68a"/>
-  <rect x="68" y="74" width="40" height="20" rx="3" fill="#ffffff" opacity="0.6"/>
-  <rect x="116" y="74" width="40" height="20" rx="3" fill="#ffffff" opacity="0.6"/>
-  <rect x="250" y="30" width="60" height="48" rx="6" fill="#0ca0eb"/>
-</svg>
-`);
 
 /* ------------------------------------------------------------------ */
 /* 5. MLS Listing Sheet — Landscape (1280 × 960)                       */
 /* ------------------------------------------------------------------ */
 
-const THUMB_MLS = svgThumbnail(`
-<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">
-  <rect width="320" height="240" fill="#ffffff"/>
-  <rect x="0" y="0" width="320" height="34" fill="#0f172a"/>
-  <rect x="14" y="10" width="60" height="14" rx="6" fill="#ffffff" opacity="0.25"/>
-  <rect x="14" y="48" width="180" height="120" rx="6" fill="#1e3a8a"/>
-  <rect x="202" y="48" width="104" height="58" rx="6" fill="#3b82f6"/>
-  <rect x="202" y="110" width="104" height="58" rx="6" fill="#93c5fd"/>
-  <rect x="14" y="178" width="120" height="12" rx="3" fill="#0f172a"/>
-  <rect x="14" y="198" width="292" height="10" rx="3" fill="#94a3b8"/>
-  <rect x="14" y="214" width="240" height="10" rx="3" fill="#94a3b8"/>
-  <rect x="14" y="230" width="120" height="6" rx="3" fill="#0ca0eb"/>
-</svg>
-`);
+/** Uniform plate-to-story scale; centre the slightly narrower plate on 1080px. */
+function towerStoryElement(element: Record<string, unknown>): Record<string, unknown> {
+  const scale = 1920 / 1376;
+  const scaled = { ...element };
+  for (const key of ['x', 'y', 'width', 'height', 'fontSize', 'strokeWidth', 'cornerRadius']) {
+    if (typeof element[key] === 'number') scaled[key] = element[key] * scale;
+  }
+  scaled.x = (scaled.x as number) + (1080 - 768 * scale) / 2;
+  // Full-bleed surfaces fill the tiny side gutters; other layers stay proportional.
+  if (element.width === 768) { scaled.x = 0; scaled.width = 1080; }
+  return scaled;
+}
 
 /* ------------------------------------------------------------------ */
 /* Template definitions                                                 */
@@ -369,7 +266,30 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     name: "Premium Listing — Story",
     description: "Vertical 9:16 social story with hero, price chip, key facts, and CTA",
     category: "project-launch",
-    image: THUMB_STORY,
+    image: "/template-assets/us/ps-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/ps-hero.jpg',
+        'ps-hero': '/template-assets/us/ps-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/in/luxury-portrait-alt.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/gb/luxury-portrait-alt.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/ae/luxury-portrait-alt.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
+        'ps-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
+      },
+    },
     badge: "9:16",
     premium: true,
     canvasData: {
@@ -379,10 +299,10 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
       backgroundColor: "#0f172a",
       zoom: 1,
       elements: [
-        img("ps-hero", "Hero Image", HERO_PLACEHOLDER, 0, 0, 1080, 1152, { slot: "property.heroImage", zIndex: 0 }),
+        img("ps-hero", "Hero Image", "/template-assets/us/ps-hero.jpg", 0, 0, 1080, 1152, { slot: "property.heroImage", zIndex: 0 }),
         box("ps-scrim", "Hero Scrim", 0, 720, 1080, 432, { frameOf: "property.headline", fill: "#0f172a", zIndex: 1, opacity: 0.55 }),
         box("ps-brandbar", "Brand Bar", 0, 0, 1080, 96, { frameOf: "brand.logo", fill: "#0f172a", zIndex: 2, opacity: 0.55 }),
-        img("ps-logo", "Brand Logo", LOGO_PLACEHOLDER, 40, 24, 200, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 3 }),
+        img("ps-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 40, 24, 200, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 3 }),
         box("ps-accent", "Accent Strip", 0, 1536, 1080, 8, { fill: "#0ca0eb", slot: "brand.accentColor", zIndex: 2 }),
         text("ps-headline", "Headline", "[Property name]", 56, 880, 968, 220, 64, "#ffffff", { slot: "property.headline", weight: 800, lineHeight: 1.1, zIndex: 3 }),
         text("ps-sub", "Subtitle", "[Property description]", 56, 1100, 968, 60, 30, "#dbeafe", { slot: "property.location", weight: 500, zIndex: 3 }),
@@ -396,7 +316,7 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         // US-EDIT-019 — one fact per element: name, phone and RERA share the line in thirds.
         text("ps-agent", "Agent Name", "[Your name]", 56, 1856, 322, 40, 22, "#e0f2fe", { slot: "agent.name", weight: 600, align: "center", zIndex: 3 }),
         text("ps-agentphone", "Agent Phone", "[Your phone]", 378, 1856, 322, 40, 22, "#e0f2fe", { slot: "agent.phone", weight: 600, align: "center", zIndex: 3 }),
-        text("ps-agentrera", "Agent RERA", "RERA [Your RERA number]", 700, 1856, 324, 40, 22, "#e0f2fe", { slot: "agent.rera", slotFormat: "RERA {}", weight: 600, align: "center", zIndex: 3 }),
+        text("ps-agentrera", "Agent RERA", "RERA [Your RERA number]", 700, 1856, 324, 40, 22, "#e0f2fe", { slot: "agent.rera", slotFormat: "{label} {}", weight: 600, align: "center", zIndex: 3 }),
       ],
     },
   },
@@ -409,7 +329,30 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     name: "Luxury Home Showcase",
     description: "1:1 social post — hero left, brand + price + features right",
     category: "project-launch",
-    image: THUMB_SQUARE,
+    image: "/template-assets/us/sq-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/sq-hero.jpg',
+        'sq-hero': '/template-assets/us/sq-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/in/warm-daytime-square.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/gb/warm-daytime-square.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/ae/warm-daytime-square.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
+        'sq-hero': '/template-assets/eu/warm-daytime-square.jpg',
+      },
+    },
     badge: "1:1",
     premium: true,
     canvasData: {
@@ -419,9 +362,9 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
       backgroundColor: "#ffffff",
       zoom: 1,
       elements: [
-        img("sq-hero", "Hero Image", HERO_PLACEHOLDER, 0, 0, 594, 1080, { slot: "property.heroImage", zIndex: 0 }),
+        img("sq-hero", "Hero Image", "/template-assets/us/sq-hero.jpg", 0, 0, 594, 1080, { slot: "property.heroImage", zIndex: 0 }),
         box("sq-panel", "Info Panel", 594, 0, 486, 1080, { frameOf: "property.headline", fill: "#ffffff", zIndex: 1 }),
-        img("sq-logo", "Brand Logo", LOGO_PLACEHOLDER, 624, 48, 240, 64, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        img("sq-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 624, 48, 240, 64, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
         text("sq-brand", "Brand Name", "[YOUR BRAND]", 624, 120, 432, 28, 20, "#0ca0eb", { slot: "brand.name", weight: 700, zIndex: 2 }),
         box("sq-accent", "Accent", 624, 168, 80, 6, { fill: "#0ca0eb", slot: "brand.accentColor", zIndex: 2 }),
         text("sq-headline", "Headline", "[Property\nname]", 624, 200, 432, 200, 44, "#0f172a", { slot: "property.headline", weight: 800, lineHeight: 1.05, zIndex: 2 }),
@@ -431,10 +374,10 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         box("sq-agentcard", "Agent Card", 624, 824, 432, 200, { frameOf: "agent.name", fill: "#f1f5f9", cornerRadius: 16, zIndex: 2 }),
         text("sq-intent", "Sale / Rent", "FOR SALE", 624, 736, 168, 32, 20, "#0369a1", { slot: "property.intent", weight: 800, zIndex: 2 }),
         text("sq-status", "Listing Status", "", 624, 772, 432, 48, 20, "#0f172a", { slot: "property.status", weight: 700, align: "right", zIndex: 2 }),
-        img("sq-photo", "Agent Photo", PHOTO_PLACEHOLDER, 656, 856, 136, 136, { slot: "agent.photo", objectFit: "cover", cornerRadius: 68, zIndex: 3 }),
+        img("sq-photo", "Agent Photo", "/template-assets/agent-3.jpg", 656, 856, 136, 136, { slot: "agent.photo", objectFit: "cover", cornerRadius: 68, zIndex: 3 }),
         text("sq-agentname", "Agent Name", "[Your name]", 816, 872, 220, 32, 24, "#0f172a", { slot: "agent.name", weight: 700, zIndex: 3 }),
         text("sq-agentphone", "Agent Phone", "[Your phone]", 816, 908, 220, 26, 18, "#475569", { slot: "agent.phone", weight: 500, zIndex: 3 }),
-        text("sq-agentrera", "Agent RERA", "RERA [Your RERA number]", 816, 940, 220, 24, 16, "#0ca0eb", { slot: "agent.rera", slotFormat: "RERA {}", weight: 600, zIndex: 3 }),
+        text("sq-agentrera", "Agent RERA", "RERA [Your RERA number]", 816, 940, 220, 24, 16, "#0ca0eb", { slot: "agent.rera", slotFormat: "{label} {}", weight: 600, zIndex: 3 }),
       ],
     },
   },
@@ -447,7 +390,30 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     name: "Open House Flyer — Print Ready",
     description: "A4 portrait at 300 DPI — print-ready, with bleed-safe layout",
     category: "project-launch",
-    image: THUMB_FLYER,
+    image: "/template-assets/us/oh-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/oh-hero.jpg',
+        'oh-hero': '/template-assets/us/oh-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/in/twilight-cover-landscape.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/gb/twilight-cover-landscape.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/ae/twilight-cover-landscape.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
+        'oh-hero': '/template-assets/eu/twilight-cover-landscape.jpg',
+      },
+    },
     badge: "A4 · 300dpi",
     premium: true,
     canvasData: {
@@ -462,8 +428,8 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         text("oh-intent", "Sale / Rent", "FOR SALE", 120, 276, 600, 56, 40, "#fde68a", { slot: "property.intent", weight: 800, zIndex: 2 }),
         box("oh-datechip", "Date Chip", 1960, 88, 400, 184, { frameOf: "openHouse.date", fill: "#fde68a", cornerRadius: 24, zIndex: 2 }),
         text("oh-date", "Date", "[DAY DATE]\n[START – END]", 1992, 112, 336, 140, 34, "#1f2937", { slot: "openHouse.date", weight: 800, align: "center", lineHeight: 1.3, zIndex: 3 }),
-        img("oh-hero", "Hero Image", HERO_PLACEHOLDER, 120, 440, 2240, 1280, { slot: "property.heroImage", zIndex: 1, cornerRadius: 16 }),
-        img("oh-logo", "Brand Logo", LOGO_PLACEHOLDER, 120, 1800, 360, 120, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        img("oh-hero", "Hero Image", "/template-assets/us/oh-hero.jpg", 120, 440, 2240, 1280, { slot: "property.heroImage", zIndex: 1, cornerRadius: 16 }),
+        img("oh-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 120, 1800, 360, 120, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
         text("oh-headline", "Headline", "[Property name]", 540, 1812, 1820, 120, 72, "#0f172a", { slot: "property.headline", weight: 800, zIndex: 2 }),
         box("oh-accent", "Accent", 540, 1948, 120, 8, { fill: "#0ca0eb", slot: "brand.accentColor", zIndex: 2 }),
         text("oh-price", "Price", "[Price]", 540, 1980, 1820, 64, 44, "#0ca0eb", { slot: "property.price", weight: 800, zIndex: 2 }),
@@ -488,11 +454,11 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         box("oh-locstrip", "Location Strip", 120, 2700, 2240, 120, { frameOf: "property.location", fill: "#ecfeff", cornerRadius: 16, zIndex: 2 }),
         text("oh-location", "Location", "[Location]", 160, 2732, 2160, 56, 32, "#0f766e", { slot: "property.location", weight: 600, zIndex: 3 }),
         // Agent footer
-        img("oh-photo", "Agent Photo", PHOTO_PLACEHOLDER, 120, 2880, 200, 200, { slot: "agent.photo", objectFit: "cover", cornerRadius: 100, zIndex: 2 }),
+        img("oh-photo", "Agent Photo", "/template-assets/agent-1.jpg", 120, 2880, 200, 200, { slot: "agent.photo", objectFit: "cover", cornerRadius: 100, zIndex: 2 }),
         text("oh-agentname", "Agent Name", "[Your name]", 360, 2900, 1200, 56, 44, "#0f172a", { slot: "agent.name", weight: 800, zIndex: 2 }),
         text("oh-agentphone", "Agent Phone", "[Your phone]", 360, 2960, 860, 44, 30, "#475569", { slot: "agent.phone", weight: 500, zIndex: 2 }),
         text("oh-agentemail", "Agent Email", "[Your email]", 1240, 2960, 920, 44, 30, "#475569", { slot: "agent.email", weight: 500, zIndex: 2 }),
-        text("oh-agentrera", "Agent RERA", "RERA: [Your RERA number]", 360, 3012, 860, 40, 26, "#0ca0eb", { slot: "agent.rera", slotFormat: "RERA: {}", weight: 600, zIndex: 2 }),
+        text("oh-agentrera", "Agent RERA", "RERA: [Your RERA number]", 360, 3012, 860, 40, 26, "#0ca0eb", { slot: "agent.rera", slotFormat: "{label}: {}", weight: 600, zIndex: 2 }),
         text("oh-brand", "Brand Name", "[Your brand]", 1240, 3012, 920, 40, 26, "#0ca0eb", { slot: "brand.name", weight: 600, zIndex: 2 }),
         box("oh-footbar", "Footer Bar", 0, 3380, 2480, 128, { fill: "#0f172a", zIndex: 1 }),
         text("oh-disclaim", "Disclaimer", "Prices are indicative and exclusive of taxes & registration. Images are artistic impressions. T&C apply.", 120, 3416, 2240, 48, 24, "#94a3b8", { weight: 500, zIndex: 2 }),
@@ -508,7 +474,15 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     name: "Market Report — Email Header",
     description: "3:1 email / LinkedIn header with KPI row and CTA",
     category: "progress-trust",
-    image: THUMB_HEADER,
+    image: "/template-assets/us/professional-market-square.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: { thumbnail: '/template-assets/us/professional-market-square.jpg' },
+      in: { thumbnail: '/template-assets/in/professional-market-square.jpg' },
+      gb: { thumbnail: '/template-assets/gb/professional-market-square.jpg' },
+      ae: { thumbnail: '/template-assets/ae/professional-market-square.jpg' },
+      eu: { thumbnail: '/template-assets/eu/professional-market-square.jpg' },
+    },
     badge: "3:1",
     premium: true,
     canvasData: {
@@ -519,7 +493,7 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
       zoom: 1,
       elements: [
         box("mr-left", "Left Panel", 0, 0, 720, 400, { frameOf: "report.headline", fill: "#1e3a8a", zIndex: 0 }),
-        img("mr-logo", "Brand Logo", LOGO_PLACEHOLDER, 48, 40, 180, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        img("mr-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 48, 40, 180, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
         text("mr-period", "Period", "[PERIOD] MARKET REPORT", 48, 108, 620, 28, 20, "#fde68a", { slot: "report.period", weight: 700, zIndex: 2 }),
         text("mr-headline", "Headline", "[Market headline]", 48, 146, 640, 96, 40, "#ffffff", { slot: "report.headline", weight: 800, lineHeight: 1.1, zIndex: 2 }),
         text("mr-kpis", "KPIs", "[Metric]\n[Metric]\n[Metric]", 48, 244, 620, 120, 26, "#dbeafe", { slot: "report.kpis", weight: 700, lineHeight: 1.5, zIndex: 2 }),
@@ -540,7 +514,35 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     name: "MLS Listing Sheet",
     description: "Landscape MLS-ready sheet — 2-up images, specs table, agent footer",
     category: "project-launch",
-    image: THUMB_MLS,
+    image: "/template-assets/us/ml-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/ml-hero.jpg',
+        'ml-hero': '/template-assets/us/ml-hero.jpg',
+        'ml-gallery': '/template-assets/ml-gallery.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/in/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/in/bright-living-room.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/gb/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/gb/bright-living-room.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/ae/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/ae/bright-living-room.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/twilight-cover-landscape.jpg',
+        'ml-hero': '/template-assets/eu/twilight-cover-landscape.jpg',
+        'ml-gallery': '/template-assets/eu/bright-living-room.jpg',
+      },
+    },
     badge: "MLS",
     premium: true,
     canvasData: {
@@ -551,11 +553,11 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
       zoom: 1,
       elements: [
         box("ml-header", "Header", 0, 0, 1280, 96, { frameOf: "brand.name", fill: "#0f172a", zIndex: 1 }),
-        img("ml-logo", "Brand Logo", LOGO_PLACEHOLDER, 32, 24, 200, 48, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        img("ml-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 32, 24, 200, 48, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
         text("ml-brand", "Brand Name", "[YOUR BRAND]", 248, 32, 600, 32, 24, "#ffffff", { slot: "brand.name", weight: 700, zIndex: 2 }),
         text("ml-listing", "Listing Label", "LISTING SHEET", 1010, 32, 240, 32, 22, "#fde68a", { slot: "report.period", weight: 700, align: "right", zIndex: 2 }),
-        img("ml-hero", "Hero Image", HERO_PLACEHOLDER, 32, 128, 720, 480, { slot: "property.heroImage", zIndex: 1, cornerRadius: 12 }),
-        img("ml-gallery", "Secondary Image", HERO_PLACEHOLDER, 784, 128, 464, 232, { slot: "property.galleryImage", zIndex: 1, cornerRadius: 12 }),
+        img("ml-hero", "Hero Image", "/template-assets/us/ml-hero.jpg", 32, 128, 720, 480, { slot: "property.heroImage", zIndex: 1, cornerRadius: 12 }),
+        img("ml-gallery", "Secondary Image", "/template-assets/ml-gallery.jpg", 784, 128, 464, 232, { slot: "property.galleryImage", zIndex: 1, cornerRadius: 12 }),
         box("ml-specbg2", "Spec Card 2 bg", 784, 376, 464, 232, { frameOf: "property.specs", fill: "#f1f5f9", cornerRadius: 12, zIndex: 1 }),
         // US-EDIT-019 — the specs line and the price are separate facts.
         text("ml-specs", "Specs", "[Beds · Baths · Area]", 816, 408, 400, 84, 28, "#0f172a", { slot: "property.specs", weight: 700, lineHeight: 1.5, zIndex: 2 }),
@@ -566,12 +568,190 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
         box("ml-accent", "Accent", 32, 688, 96, 6, { fill: "#0ca0eb", slot: "brand.accentColor", zIndex: 2 }),
         text("ml-desc", "Description", "[Describe the property — what makes this home worth a viewing.]", 32, 712, 1216, 112, 24, "#475569", { slot: "property.description", weight: 500, lineHeight: 1.5, zIndex: 2 }),
         box("ml-footbar", "Footer Bar", 0, 832, 1280, 128, { frameOf: "agent.name", fill: "#0f172a", zIndex: 1 }),
-        img("ml-photo", "Agent Photo", PHOTO_PLACEHOLDER, 32, 852, 96, 96, { slot: "agent.photo", objectFit: "cover", cornerRadius: 48, zIndex: 2 }),
+        img("ml-photo", "Agent Photo", "/template-assets/agent-2.jpg", 32, 852, 96, 96, { slot: "agent.photo", objectFit: "cover", cornerRadius: 48, zIndex: 2 }),
         text("ml-agentname", "Agent Name", "[Your name]", 156, 858, 700, 36, 28, "#ffffff", { slot: "agent.name", weight: 800, zIndex: 2 }),
         text("ml-agentphone", "Agent Phone", "[Your phone]", 156, 896, 380, 28, 20, "#cbd5e1", { slot: "agent.phone", weight: 500, zIndex: 2 }),
         text("ml-agentemail", "Agent Email", "[Your email]", 540, 896, 390, 28, 20, "#cbd5e1", { slot: "agent.email", weight: 500, zIndex: 2 }),
-        text("ml-agentrera", "Agent RERA", "RERA: [Your RERA number]", 940, 888, 308, 28, 20, "#fde68a", { slot: "agent.rera", slotFormat: "RERA: {}", weight: 700, align: "right", zIndex: 2 }),
+        text("ml-agentrera", "Agent RERA", "RERA: [Your RERA number]", 940, 888, 308, 28, 20, "#fde68a", { slot: "agent.rera", slotFormat: "{label}: {}", weight: 700, align: "right", zIndex: 2 }),
       ],
+    },
+  },
+  /* 6 — WhatsApp Listing Post ---------------------------------------- */
+  {
+    id: "premium-whatsapp-listing-post",
+    version: 1,
+    proven: true,
+    name: "WhatsApp Listing Post",
+    description: "A bright listing card with a hero photo, key facts and agent contact details",
+    category: "project-launch",
+    image: "/template-assets/us/warm-daytime-square.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/us/warm-daytime-square.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/in/warm-daytime-square.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/gb/warm-daytime-square.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/ae/warm-daytime-square.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/warm-daytime-square.jpg',
+        'wp-hero': '/template-assets/eu/warm-daytime-square.jpg',
+      },
+    },
+    badge: "WhatsApp Post",
+    premium: true,
+    canvasData: {
+      version: "1.0",
+      canvasWidth: 1080,
+      canvasHeight: 1080,
+      backgroundColor: "#ffffff",
+      zoom: 1,
+      elements: [
+        img("wp-hero", "Hero Image", "/template-assets/us/warm-daytime-square.jpg", 0, 0, 1080, 620, { slot: "property.heroImage", zIndex: 0 }),
+        box("wp-logobg", "Logo Backing", 744, 32, 288, 96, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 16, zIndex: 1 }),
+        img("wp-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 768, 52, 240, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        box("wp-intentbg", "Intent Badge", 48, 48, 280, 64, { frameOf: "property.intent", fill: "#0f172a", cornerRadius: 32, zIndex: 1 }),
+        text("wp-intent", "Sale / Rent", "FOR SALE", 72, 62, 232, 36, 28, "#ffffff", { slot: "property.intent", weight: 800, align: "center", zIndex: 2 }),
+        box("wp-panel", "Listing Panel", 0, 620, 1080, 460, { frameOf: "property.price", fill: "#ffffff", cornerRadius: 0, zIndex: 1 }),
+        text("wp-status", "Listing Status", "", 48, 624, 984, 32, 24, "#0f172a", { slot: "property.status", weight: 700, align: "right", zIndex: 2 }),
+        box("wp-accent", "Accent Strip", 48, 660, 80, 6, { frameOf: "property.price", fill: "#0ca0eb", cornerRadius: 0, zIndex: 2 }),
+        text("wp-price", "Price", "[Price]", 48, 692, 984, 64, 48, "#0f172a", { slot: "property.price", weight: 800, zIndex: 2 }),
+        text("wp-facts", "Key Facts", "[Beds · Baths · Area]", 48, 776, 984, 40, 28, "#475569", { slot: "property.facts", weight: 600, zIndex: 2 }),
+        text("wp-location", "Location", "[Location]", 48, 832, 984, 44, 28, "#0f766e", { slot: "property.location", weight: 500, zIndex: 2 }),
+        box("wp-agentbg", "Agent Footer", 0, 904, 1080, 176, { frameOf: "agent.name", fill: "#0f172a", cornerRadius: 0, zIndex: 2 }),
+        text("wp-agentname", "Agent Name", "[Your name]", 48, 928, 480, 40, 28, "#ffffff", { slot: "agent.name", weight: 700, zIndex: 3 }),
+        text("wp-agentphone", "Agent Phone", "[Your phone]", 552, 928, 480, 40, 28, "#ffffff", { slot: "agent.phone", weight: 600, align: "right", zIndex: 3 }),
+        text("wp-agentrera", "Agent RERA", "RERA [Your RERA number]", 48, 1000, 984, 36, 24, "#cbd5e1", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 3 }),
+      ],
+    },
+  },
+
+  /* 7 — WhatsApp Listing Status -------------------------------------- */
+  {
+    id: "premium-whatsapp-listing-status",
+    version: 1,
+    proven: true,
+    name: "WhatsApp Listing Status",
+    description: "An immersive listing story with clear pricing, key facts and an overlay-safe contact panel",
+    category: "project-launch",
+    image: "/template-assets/us/ps-hero.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    photoSets: {
+      us: {
+        thumbnail: '/template-assets/us/ps-hero.jpg',
+        'ws-hero': '/template-assets/us/ps-hero.jpg',
+      },
+      in: {
+        thumbnail: '/template-assets/in/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/in/luxury-portrait-alt.jpg',
+      },
+      gb: {
+        thumbnail: '/template-assets/gb/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/gb/luxury-portrait-alt.jpg',
+      },
+      ae: {
+        thumbnail: '/template-assets/ae/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/ae/luxury-portrait-alt.jpg',
+      },
+      eu: {
+        thumbnail: '/template-assets/eu/luxury-portrait-alt.jpg',
+        'ws-hero': '/template-assets/eu/luxury-portrait-alt.jpg',
+      },
+    },
+    badge: "WhatsApp Status",
+    premium: true,
+    canvasData: {
+      version: "1.0",
+      canvasWidth: 1080,
+      canvasHeight: 1920,
+      backgroundColor: "#0f172a",
+      zoom: 1,
+      elements: [
+        img("ws-hero", "Hero Image", "/template-assets/us/ps-hero.jpg", 0, 0, 1080, 1152, { slot: "property.heroImage", zIndex: 0 }),
+        box("ws-logobg", "Logo Backing", 48, 280, 328, 104, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 16, zIndex: 1 }),
+        img("ws-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 80, 304, 264, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        box("ws-intentbg", "Intent Badge", 48, 424, 312, 72, { frameOf: "property.intent", fill: "#0f172a", cornerRadius: 36, zIndex: 1 }),
+        text("ws-intent", "Sale / Rent", "FOR SALE", 72, 440, 264, 40, 32, "#ffffff", { slot: "property.intent", weight: 800, align: "center", zIndex: 2 }),
+        box("ws-statusbg", "Status Backing", 376, 424, 672, 72, { frameOf: "property.status", fill: "#0f172a", cornerRadius: 16, zIndex: 1 }),
+        text("ws-status", "Listing Status", "", 392, 440, 632, 40, 28, "#ffffff", { slot: "property.status", weight: 700, align: "right", zIndex: 2 }),
+        box("ws-panel", "Listing Panel", 0, 1104, 1080, 566, { frameOf: "property.price", fill: "#0f172a", cornerRadius: 0, zIndex: 1 }),
+        box("ws-accent", "Accent Strip", 56, 1144, 96, 8, { frameOf: "property.price", fill: "#0ca0eb", cornerRadius: 0, zIndex: 2 }),
+        text("ws-price", "Price", "[Price]", 56, 1184, 968, 72, 56, "#ffffff", { slot: "property.price", weight: 800, zIndex: 2 }),
+        text("ws-facts", "Key Facts", "[Beds · Baths · Area]", 56, 1280, 968, 48, 32, "#e2e8f0", { slot: "property.facts", weight: 600, zIndex: 2 }),
+        text("ws-location", "Location", "[Location]", 56, 1352, 968, 48, 32, "#7dd3fc", { slot: "property.location", weight: 500, zIndex: 2 }),
+        box("ws-agentbg", "Agent Card", 32, 1432, 1016, 224, { frameOf: "agent.name", fill: "#1e293b", cornerRadius: 16, zIndex: 2 }),
+        text("ws-agentname", "Agent Name", "[Your name]", 56, 1456, 968, 44, 32, "#ffffff", { slot: "agent.name", weight: 700, zIndex: 3 }),
+        text("ws-agentphone", "Agent Phone", "[Your phone]", 56, 1516, 968, 40, 30, "#ffffff", { slot: "agent.phone", weight: 600, zIndex: 3 }),
+        text("ws-agentrera", "Agent RERA", "RERA [Your RERA number]", 56, 1592, 968, 36, 24, "#cbd5e1", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 3 }),
+      ],
+    },
+  },
+  /* 8 - India Tower Story --------------------------------------------- */
+  {
+    id: "premium-in-tower-story",
+    version: 1,
+    proven: true,
+    name: "India Tower Story",
+    description: "A tower launch story with editable project details, registration and a clean contact footer",
+    category: "project-launch",
+    image: "/template-assets/in/tower-story-dusk.jpg",
+    markets: ['IN', 'US', 'GB', 'CA', 'AE', 'EU'],
+    // Existing photo-set contract only: both plates are India assets in every region.
+    photoSets: {
+      us: { thumbnail: '/template-assets/in/tower-story-dusk.jpg', 'its-hero': '/template-assets/in/tower-story-dusk.jpg' },
+      in: { thumbnail: '/template-assets/in/tower-story-dusk.jpg', 'its-hero': '/template-assets/in/tower-story-dusk.jpg' },
+      gb: { thumbnail: '/template-assets/in/tower-story-blue.jpg', 'its-hero': '/template-assets/in/tower-story-blue.jpg' },
+      ae: { thumbnail: '/template-assets/in/tower-story-blue.jpg', 'its-hero': '/template-assets/in/tower-story-blue.jpg' },
+      eu: { thumbnail: '/template-assets/in/tower-story-blue.jpg', 'its-hero': '/template-assets/in/tower-story-blue.jpg' },
+    },
+    badge: "WhatsApp Status",
+    premium: true,
+    canvasData: {
+      version: "1.0",
+      canvasWidth: 1080,
+      canvasHeight: 1920,
+      backgroundColor: "#1E3A6E",
+      zoom: 1,
+      // Coordinates/styles here remain in the spec's 768 x 1376 plate units.
+      elements: [
+        img("its-hero", "Hero Image", "/template-assets/in/tower-story-dusk.jpg", 0, 0, 768, 1290, { slot: "property.heroImage", zIndex: 0 }),
+        { ...text("its-name", "Project Name", "[Property name]", 40, 36, 300, 106, 44, "#ffffff", { slot: "property.name", weight: 400 }), fontFamily: "Playfair Display" },
+        box("its-rule", "Name Rule", 40, 150, 200, 1, { fill: "#ffffff", opacity: 0.6, cornerRadius: 0 }),
+        { ...text("its-locality", "Locality", "[Location]", 40, 160, 260, 18, 13, "#ffffff", { slot: "property.location", weight: 400 }), textTransform: "uppercase", letterSpacing: 300 },
+        // T2: one fact with the existing market-derived label/value format.
+        text("its-agentrera", "Agent RERA", "RERA [Your RERA number]", 470, 36, 260, 40, 18, "#ffffff", { slot: "agent.rera", slotFormat: "{label} {}", weight: 600, align: "right" }),
+        { ...text("its-registry", "Registry Website", "maharera.maharashtra.gov.in", 470, 76, 260, 16, 10, "#ffffff", { weight: 400, align: "right" }), opacity: 0.75 },
+        { ...box("its-qrframe", "QR Placeholder Frame", 392, 36, 64, 64, { fill: "transparent", cornerRadius: 0 }), stroke: "#ffffff", strokeWidth: 1 },
+        text("its-qrhint", "QR Placeholder Hint", "Replace with your QR", 396, 44, 56, 48, 10, "#ffffff", { weight: 400, align: "center" }),
+        // Centre-facing kicker boxes use a small gap, so an empty status leaves no separator.
+        text("its-intent", "Sale / Rent", "FOR SALE", 64, 220, 316, 20, 13, "#ffffff", { slot: "property.intent", weight: 800, align: "right" }),
+        text("its-status", "Listing Status", "", 388, 220, 316, 20, 13, "#ffffff", { slot: "property.status", weight: 700, align: "left" }),
+        { ...text("its-headline", "Headline", "[Property name]", 64, 246, 640, 122, 58, "#ffffff", { slot: "property.headline", weight: 400, align: "center", lineHeight: 1.05 }), fontFamily: "Playfair Display", textTransform: "uppercase" },
+        { ...box("its-configframe", "Configuration Chip Outline", 196, 380, 376, 41, { fill: "transparent", cornerRadius: 0 }), stroke: "#ffffff", strokeWidth: 1 },
+        { ...text("its-config", "Configuration", "3 & 4 BHK SKY RESIDENCES", 214, 390, 340, 21, 17, "#ffffff", { weight: 400, align: "center" }), fontFamily: "Playfair Display" },
+        box("its-footer", "Footer Bar", 0, 1290, 768, 86, { fill: "#ffffff", cornerRadius: 0 }),
+        img("its-logo", "Brand Logo", "/template-assets/logo-placeholder.svg", 24, 1304, 150, 58, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+        box("its-divider", "Footer Divider", 190, 1306, 1, 54, { fill: "#D0D0D0", cornerRadius: 0, zIndex: 2 }),
+        // Icons remain ordinary editable shapes/text, with no additional slots or assets.
+        { ...box("its-pinpoint", "Location Pin Point", 302, 1331, 14, 12, { fill: "#1E3A6E", cornerRadius: 0, zIndex: 2 }), shapeType: "triangle", rotation: 180 },
+        { ...box("its-pin", "Location Pin", 300, 1318, 18, 18, { fill: "#1E3A6E", cornerRadius: 0, zIndex: 2 }), shapeType: "circle" },
+        { ...box("its-pinhole", "Location Pin Centre", 306, 1324, 6, 6, { fill: "#ffffff", cornerRadius: 0, zIndex: 3 }), shapeType: "circle" },
+        { ...text("its-location", "Footer Location", "[Location]", 324, 1318, 126, 30, 20, "#1E3A6E", { slot: "property.location", weight: 400 }), fontFamily: "Playfair Display", textTransform: "uppercase" },
+        text("its-phoneicon", "Phone Icon", "\u260e", 476, 1318, 22, 30, 20, "#1E3A6E", { weight: 600 }),
+        text("its-agentphone", "Agent Phone", "[Your phone]", 500, 1318, 250, 30, 20, "#1E3A6E", { slot: "agent.phone", weight: 600 }),
+        // Rotation is around the box centre: its centre sits at plate (752, 1150).
+        { ...text("its-disclaimer", "Disclaimer", "ARTISTIC IMPRESSION", 687, 1143, 130, 14, 9, "#ffffff", { weight: 400, align: "center" }), opacity: 0.7, rotation: -90 },
+      ].map(towerStoryElement),
     },
   },
 ];

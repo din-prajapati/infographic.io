@@ -1,7 +1,10 @@
 import type { ListingRecord } from '@shared/listingWorkflow';
 import { validateListingRecord } from '@shared/listingWorkflow';
+import { designMarket, MARKETS, type MarketId } from '@shared/locale';
 import type { CanvasElement } from './canvasTypes';
 import { resolveSlot } from './v3ListingWorkflow';
+import { isBuiltInPropertySamplePhoto } from './v3TemplatePhotos';
+import { applySlotFormat } from './slotFormatting';
 
 export interface ReviewDocument {
   elements: CanvasElement[];
@@ -19,6 +22,27 @@ export interface ReviewDocument {
   };
 }
 export interface ExportFinding { code: string; message: string; elementId?: string }
+
+export function reviewV3Advisories(
+  listing: ListingRecord, market: MarketId | null,
+): { code: 'missing-registration'; message: string }[] {
+  if (!market || !MARKETS[market].compliance.required || listing.agent.license.trim()) return [];
+  const { label, compliance: { idLabel } } = MARKETS[market];
+  const article = /^[AEIO]/i.test(label) ? 'an' : 'a';
+  return [{
+    code: 'missing-registration',
+    message: `This is ${article} ${label} listing. Add your ${idLabel} number — agents usually show it on listing marketing.`,
+  }];
+}
+
+/** Sample artwork is advisory only; decorative/agent/brand images do not qualify. */
+export function reviewV3SamplePhotoAdvisories(
+  doc: Pick<ReviewDocument, 'elements'> & Partial<Pick<ReviewDocument, 'v3Listing'>>,
+): { code: 'sample-photo'; message: string }[] {
+  const hasSample = doc.elements.some(element => element.type === 'image'
+    && isBuiltInPropertySamplePhoto(doc.v3Listing ? doc.v3Listing.bindings[element.id]?.slot : element.slot, element.src));
+  return hasSample ? [{ code: 'sample-photo', message: 'This design still uses a sample photo. Replace it with a photo of your property before you share it.' }] : [];
+}
 
 /** A review approves document contents, never viewport, selection or capture time. */
 export function exportRevision(doc: ReviewDocument): string {
@@ -49,10 +73,10 @@ export function reviewV3Export(doc: ReviewDocument, overflowingIds: string[] = [
       if (!binding || !element.visible || Object.prototype.hasOwnProperty.call(workspace.overrides, element.id)) continue;
       const raw = resolveSlot(record, binding.slot);
       if (element.type === 'image') {
-        if (!raw || !element.src) add('image', `Choose an image for ${element.name || binding.slot}.`, element.id);
-        else if (element.src !== raw) add('stale', `Update the linked image ${element.name || binding.slot}.`, element.id);
+        if (!element.src || (!raw && !isBuiltInPropertySamplePhoto(binding.slot, element.src))) add('image', `Choose an image for ${element.name || binding.slot}.`, element.id);
+        else if (raw && element.src !== raw) add('stale', `Update the linked image ${element.name || binding.slot}.`, element.id);
       } else if (element.type === 'text') {
-        const expected = element.slotFormat?.includes('{}') && raw ? raw.split('\n').map(line => element.slotFormat!.replace('{}', line)).join('\n') : raw;
+        const expected = applySlotFormat(element.slotFormat, raw, designMarket(record));
         if (element.content !== expected) add('stale', `Apply the current linked value to ${element.name || binding.slot}.`, element.id);
       }
     }

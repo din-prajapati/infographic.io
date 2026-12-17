@@ -16,9 +16,14 @@ import { templatesApi, canvasTemplatesApi } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { STARTER_CANVAS_TEMPLATES } from "../../lib/starterCanvasTemplates";
 import { cn } from "../ui/utils";
+import { useAuth } from "../../lib/auth";
+import { timezoneDesignMarket } from "../../lib/v3ListingWorkflow";
+import { MARKETS, type MarketId } from "@shared/locale";
+import { CountryTag } from "../templates/CountryTag";
+import type { DesignMetadata } from "../../lib/storage";
 
 interface TemplatesPageProps {
-  onOpenEditor?: (templateId?: string) => void;
+  onOpenEditor?: (templateId?: string, market?: MarketId) => void;
 }
 
 interface TemplateItem {
@@ -31,6 +36,7 @@ interface TemplateItem {
   image: string;
   isCustom?: boolean;
   isPremium?: boolean;
+  market?: MarketId;
   /** Real tags from DesignMetadata / seed data (US-AI-040). */
   tags?: string[];
   /**
@@ -70,7 +76,33 @@ const starterTemplates: TemplateItem[] = STARTER_CANVAS_TEMPLATES.map((template)
   ],
 }));
 
-export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
+const galleryCountries: MarketId[] = ['IN', 'US', 'GB', 'CA', 'AE', 'EU'];
+
+function initialTemplateMarket(userId?: string): MarketId | null {
+  try {
+    const stored = userId ? localStorage.getItem(`buildographic.templateCountry.${userId}`) : null;
+    if (stored && Object.prototype.hasOwnProperty.call(MARKETS, stored)) return stored as MarketId;
+  } catch { /* Time-zone detection and filtering still work without storage. */ }
+  return timezoneDesignMarket();
+}
+
+export function TemplatesPage(props: TemplatesPageProps) {
+  const { user } = useAuth();
+  const userId = user ? String(user.id) : undefined;
+  // A new authenticated user starts with their own stored/default filter state.
+  return <UserTemplatesPage key={userId ?? 'anonymous'} {...props} userId={userId} />;
+}
+
+function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { userId?: string }) {
+  const [market, setMarket] = useState<MarketId | null>(() => initialTemplateMarket(userId));
+  const selectMarket = (next: MarketId) => {
+    if (next === market) return;
+    setMarket(next);
+    if (userId) {
+      try { localStorage.setItem(`buildographic.templateCountry.${userId}`, next); }
+      catch { /* Keep the current selection usable when persistence is unavailable. */ }
+    }
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [activeChips, setActiveChips] = useState<string[]>([]);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateItem | null>(null);
@@ -95,7 +127,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
     throwOnError: false,
   });
 
-  const myTemplates: TemplateItem[] = myTemplatesRaw.map((t) => ({
+  const myTemplates: TemplateItem[] = myTemplatesRaw.map((t: DesignMetadata & { market?: MarketId }) => ({
     id: t.id,
     title: t.name,
     description: t.category || 'My template',
@@ -104,6 +136,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
     badgeStyle: { backgroundColor: 'var(--badge-custom-bg)', color: 'var(--badge-custom-text)' },
     image: t.thumbnail || '',
     isCustom: true,
+    market: t.market,
     tags: Array.isArray(t.tags) ? t.tags : [],
     canvasWidth: t.canvasData?.canvasWidth,
     canvasHeight: t.canvasData?.canvasHeight,
@@ -115,8 +148,8 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
     isLoading: premiumLoading,
     isError: premiumError,
   } = useQuery({
-    queryKey: ['/api/v1/canvas-templates', 'admin_curated'],
-    queryFn: () => canvasTemplatesApi.getAdminCurated(),
+    queryKey: ['/api/v1/canvas-templates', 'admin_curated', userId ?? 'anonymous', market ?? 'none'],
+    queryFn: () => canvasTemplatesApi.getAdminCurated(market),
     // Do NOT fall back to bundled data on error — show a clear error state (AC10)
     throwOnError: false,
     retry: 1,
@@ -131,6 +164,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
     badgeStyle: { backgroundColor: "var(--badge-premium-bg, #0ca0eb)", color: "var(--badge-premium-text, #ffffff)" },
     image: t.thumbnail || '',
     isPremium: true,
+    market: t.market,
     tags: Array.isArray(t.tags) ? t.tags : [],
     canvasWidth: t.canvasData?.canvasWidth,
     canvasHeight: t.canvasData?.canvasHeight,
@@ -274,6 +308,23 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                 })}
               </div>
             )}
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Country">
+              <span className="text-sm text-muted-foreground">Country</span>
+              {galleryCountries.map(country => (
+                <button
+                  key={country}
+                  type="button"
+                  aria-pressed={market === country}
+                  onClick={() => selectMarket(country)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                    market === country
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:bg-muted hover:text-foreground",
+                  )}
+                >{MARKETS[country].label}</button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -306,6 +357,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                       <div className="ws-gallery-badges">
                         <Badge style={{ backgroundColor: 'var(--badge-custom-bg)', color: 'var(--badge-custom-text)' }}>My Template</Badge>
                         <Badge style={template.badgeStyle}>{template.badge}</Badge>
+                        {template.market && <CountryTag code={template.market} label={MARKETS[template.market].label} />}
                       </div>
                       <div className="p-4 flex-1 flex flex-col">
                         <h3 className="mb-1 text-foreground ws-gallery-title">{template.title}</h3>
@@ -316,7 +368,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                             variant="ghost"
                             size="sm"
                             className="text-primary hover:text-primary/80 h-8"
-                            onClick={() => onOpenEditor?.(String(template.id))}
+                            onClick={() => onOpenEditor?.(String(template.id), market ?? undefined)}
                           >
                             Use Template
                           </Button>
@@ -377,6 +429,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                 <div className="ws-gallery-badges">
                   {template.isPremium && <Badge style={{ backgroundColor: "var(--badge-premium-bg, #0ca0eb)", color: "var(--badge-premium-text, #ffffff)" }}>Premium</Badge>}
                   <Badge style={template.badgeStyle}>{template.badge}</Badge>
+                  {template.market && <CountryTag code={template.market} label={MARKETS[template.market].label} />}
                 </div>
 
                 {/* Template Info */}
@@ -393,7 +446,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                       variant="ghost"
                       size="sm"
                       className="text-primary hover:text-primary/80 h-8"
-                      onClick={() => onOpenEditor?.(String(template.id))}
+                      onClick={() => onOpenEditor?.(String(template.id), market ?? undefined)}
                     >
                       Use Template
                     </Button>
@@ -508,6 +561,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                         {formatTagLabel(tag)}
                       </Badge>
                     ))}
+                    {previewTemplate.market && <CountryTag code={previewTemplate.market} label={MARKETS[previewTemplate.market].label} />}
                   </div>
 
                   {/* Primary action sits with the details, not below the fold. */}
@@ -519,7 +573,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                       onClick={() => {
                         const id = String(previewTemplate.id);
                         setPreviewTemplate(null);
-                        onOpenEditor?.(id);
+                        onOpenEditor?.(id, market ?? undefined);
                       }}
                     >
                       Customise this template
@@ -553,6 +607,7 @@ export function TemplatesPage({ onOpenEditor }: TemplatesPageProps) {
                         <p className="px-2 py-1.5 text-xs text-foreground line-clamp-2 group-hover:text-primary">
                           {related.title}
                         </p>
+                        {related.market && <div className="px-2 pb-2"><CountryTag code={related.market} label={MARKETS[related.market].label} /></div>}
                       </button>
                     ))}
                   </div>

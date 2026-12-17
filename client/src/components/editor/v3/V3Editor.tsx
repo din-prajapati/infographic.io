@@ -61,7 +61,7 @@ defaultPaintColors.push({type:'linear',angle:0,stops:[{color:'#123E62',opacity:1
 
 
 const rail=[['Templates',LayoutTemplate],['Tools',MousePointer2],['Elements',Shapes],['Text',Type],['Uploads',Upload],['Brand',Palette],['Listing',House],['Details',NotebookTabs]] as const;
-export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3EditorParams) {
+export default function V3Editor({designId,templateId,canvasSize,propertyId,market}:V3EditorParams) {
   const {user}=useAuth();
   const [,navigate]=useLocation();
   // Plan tier for watermark decision (US-PAY-132 AC3): server-sourced, unknown → watermark (fail-secure).
@@ -253,14 +253,14 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId}:V3E
     const owner=user?.id,initialRevision=session.getNavigationRevision();setWorkflowError('');setWorkflowNotice('Opening template…');
     const stillWanted=()=>{const params=new URLSearchParams(window.location.search);return editorMounted.current&&urlStart.current===key&&account.current===owner&&params.get('templateId')===templateId&&!params.get('designId')&&!useCanvasStore.getState().elements.length&&session.getNavigationRevision()===initialRevision;};
     void (async()=>{
-      const resolved=await resolveUrlTemplate(templateId!,canvasTemplatesApi.getOne);
+      const resolved=await resolveUrlTemplate(templateId!,canvasTemplatesApi.getOne,market);
       if(!stillWanted()){if(editorMounted.current&&account.current===owner&&urlStart.current===key&&session.getNavigationRevision()!==initialRevision)setWorkflowNotice('Template opening cancelled because this Design changed. Your edits remain open.');return;}
       if(!resolved.ok){setWorkflowNotice('');setWorkflowError(resolved.error);return;}
       try{await useTemplate(resolved.template,{replace:true,stillWanted});}
       catch(error){if(stillWanted()){setWorkflowNotice('');setWorkflowError(error instanceof Error?error.message:'The template could not be opened. Try again.');}}
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[designId,templateId,canvasSize?.width,canvasSize?.height,ready,session.id]);
+  },[designId,templateId,canvasSize?.width,canvasSize?.height,ready,session.id,market]);
   // Property handoff (rev-2 spec §9): /editor?[templateId|width&height]&propertyId=<id>. The editor first
   // settles its session — a template start creates and opens a new Design — then stages the authorized Property as the
   // Listing panel's pending source. Artwork changes only on Apply to design. A saved design (designId) never takes it.

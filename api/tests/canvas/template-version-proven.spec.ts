@@ -19,7 +19,12 @@ const { db, seedDb } = vi.hoisted(() => ({
 vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 vi.mock('@prisma/client', () => ({ PrismaClient: class { constructor() { return seedDb; } } }));
 // The seed eagerly probes .env. Stub that probe so this suite never reads secrets.
-vi.mock('fs', () => ({ default: { existsSync: () => false } }));
+vi.mock('fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('fs')>();
+  const existsSync: typeof actual.existsSync = (filePath) =>
+    String(filePath).endsWith('.env') ? false : actual.existsSync(filePath);
+  return { ...actual, existsSync, default: { ...actual, existsSync } };
+});
 
 import { DesignsService } from '../../src/modules/designs/services/designs.service';
 import { CreateDesignDto } from '../../src/modules/designs/dto/create-design.dto';
@@ -214,6 +219,13 @@ describe('US-PROP-005 — seed version behavior with a fully mocked database', (
     seedDb.infographic.update.mock.calls.forEach(([args], index) => {
       expect(args.where).toEqual({ id: `curated-${index}` });
       expect(args.data.propertyData.canvasDesign).toMatchObject({ version: index === 0 ? 2 : 5, proven: true });
+      expect({
+        imageUrl: args.data.imageUrl,
+        thumbnail: args.data.propertyData.canvasDesign.thumbnail,
+      }).toEqual({
+        imageUrl: PREMIUM_CANVAS_TEMPLATES[index].image,
+        thumbnail: PREMIUM_CANVAS_TEMPLATES[index].image,
+      });
     });
     expect(seedDb.infographic.create).toHaveBeenCalledTimes(0);
   });
