@@ -557,6 +557,14 @@ export function sanitizeIllustrativeText(text: string, propertyData: any): strin
  * locality, phone, email, agent or brokerage name, and contains no digits; it asks for no text, signage or numbers.
  * The caller has already removed unlisted features from the note (AC2a) and checked chips against the Listing (AC2).
  */
+/**
+ * US-EDIT-067 AC10 — what an illustrative image is asked NOT to contain, sent as Ideogram's negative prompt together
+ * with a realistic (non-design) style. Only illustrative-property runs send it; every other request is unchanged.
+ */
+export const ILLUSTRATIVE_NEGATIVE_PROMPT =
+  'text, letters, words, numbers, digits, typography, signage, signs, billboards, logos, watermarks, captions, labels, price tags';
+export const ILLUSTRATIVE_STYLE_OPTIONS = { styleType: 'REALISTIC' as const, negativePrompt: ILLUSTRATIVE_NEGATIVE_PROMPT };
+
 export function buildIllustrativePropertyPrompt(propertyData: any): string {
   const req = propertyData?.illustrativeProperty as IllustrativePropertyRequest;
   const a = req.answers;
@@ -576,7 +584,8 @@ export function buildIllustrativePropertyPrompt(propertyData: any): string {
     .filter((f) => f.length > 0);
   const note = sanitizeIllustrativeText(req.note ?? '', propertyData);
 
-  const lines = [`Photorealistic illustrative image of a home, used as the background of a real estate design:`];
+  // US-EDIT-067 AC10 (ADR-007 §3): no "real estate", "marketing" or "design" framing — those words invite lettering.
+  const lines = [`Photorealistic image of a home:`];
   lines.push(`- Scene: ${VIEW_PHRASE[a.view]}`);
   lines.push(`- Home: ${home.join(', ')}`);
   lines.push(`- Architecture and interior style: ${STYLE_PHRASE[a.style]}`);
@@ -584,7 +593,7 @@ export function buildIllustrativePropertyPrompt(propertyData: any): string {
   if (note) lines.push(`- Mood and details: ${note}`);
   lines.push(
     `- Show only the features listed here and add no others`,
-    `- Composition: clean and uncluttered, with calm areas where text can be placed later`,
+    `- Composition: clean and uncluttered, with calm, open areas of sky, wall or garden`,
     `- No text of any kind: no letters, numbers, signage, logos, watermarks, captions or labels anywhere in the image`,
   );
   return lines.join('\n');

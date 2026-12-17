@@ -11,6 +11,7 @@ import {
   buildImagePrompt,
   buildTextFreeImagePrompt,
   buildIllustrativePropertyPrompt,
+  ILLUSTRATIVE_STYLE_OPTIONS,
   buildExpectedTexts,
   buildPrintedListing,
   verifyAndRepairV4JsonPrompt,
@@ -321,7 +322,8 @@ export class AiOrchestrator {
             logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: 'illustrative' });
             imageUrls = await settleImages(
               Array.from({ length: variations }, () =>
-                this.ideogramService.generateImage(illustrativePrompt, effectiveModel, orientation, infographicId),
+                // US-EDIT-067 AC10 — realistic style + negative prompt against lettering (not the DESIGN default).
+                this.ideogramService.generateImage(illustrativePrompt, effectiveModel, orientation, infographicId, undefined, ILLUSTRATIVE_STYLE_OPTIONS),
               ),
             );
             imagesReceived = true;
