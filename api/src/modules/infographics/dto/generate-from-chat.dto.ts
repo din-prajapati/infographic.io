@@ -1,4 +1,7 @@
-import { IsString, IsOptional, IsEnum, IsIn, IsNumber, IsInt, Min, Max, IsArray, ValidateNested, Matches, Equals, MaxLength, ArrayMaxSize, IsDefined } from 'class-validator';
+import {
+  IsString, IsOptional, IsEnum, IsIn, IsNumber, IsInt, Min, Max, IsArray, ValidateNested, Matches, Equals, MaxLength, ArrayMaxSize, IsDefined,
+  IsUUID, Validate, ValidatorConstraint, type ValidatorConstraintInterface, type ValidationArguments,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { QUALITY_TIERS, type QualityTier } from '@shared/quality';
 import { LOCALES, type LocaleId } from '@shared/locale';
@@ -86,6 +89,55 @@ export class IllustrativePropertyDto {
   @MaxLength(ILLUSTRATIVE_NOTE_MAX)
   @IsOptional()
   note?: string;
+}
+
+/** US-EDIT-062 — the longest mood a backdrop request may carry. */
+export const BACKDROP_MOOD_MAX = 200;
+
+/**
+ * US-EDIT-062 AC1 — a text-free backdrop for a saved listing. The server finds and stages the listing photo itself; the
+ * browser sends no photo URL, `data:` URL or `photoReference`. `requestId` is one per press, reused on a retry.
+ */
+export class BackdropRequestDto {
+  @IsString()
+  @MaxLength(64)
+  propertyId: string;
+
+  @IsString()
+  @MaxLength(BACKDROP_MOOD_MAX)
+  @IsOptional()
+  mood?: string;
+
+  @IsUUID('4')
+  requestId: string;
+}
+
+/** US-EDIT-063 AC4 — backdrops are Standard quality only. */
+@ValidatorConstraint({ name: 'backdropStandardOnly', async: false })
+class BackdropStandardOnlyConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown, args: ValidationArguments): boolean {
+    if (value === undefined || value === null) return true;
+    const quality = (args.object as { quality?: unknown }).quality;
+    return quality === undefined || quality === 'standard';
+  }
+
+  defaultMessage(): string {
+    return 'backdrop is available in standard quality only';
+  }
+}
+
+/** US-EDIT-062 AC5 — `backdrop` cannot be combined with `photoReference` or `illustrativeProperty`. */
+@ValidatorConstraint({ name: 'backdropExclusive', async: false })
+class BackdropExclusiveConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown, args: ValidationArguments): boolean {
+    if (value === undefined || value === null) return true;
+    const body = args.object as { photoReference?: unknown; illustrativeProperty?: unknown };
+    return !body.photoReference && !body.illustrativeProperty;
+  }
+
+  defaultMessage(): string {
+    return 'backdrop cannot be combined with photoReference or illustrativeProperty';
+  }
 }
 
 export class GenerateFromChatDto {
@@ -256,6 +308,18 @@ export class GenerateFromChatDto {
   @Type(() => IllustrativePropertyDto)
   @IsOptional()
   illustrativeProperty?: IllustrativePropertyDto;
+
+  @ApiProperty({
+    description: 'US-EDIT-062: a text-free backdrop from the saved listing\'s first photo and an optional mood. ' +
+      'requestId (UUID v4) makes the start idempotent per user. Cannot be combined with photoReference or illustrativeProperty.',
+    required: false,
+  })
+  @Validate(BackdropExclusiveConstraint)
+  @Validate(BackdropStandardOnlyConstraint)
+  @ValidateNested()
+  @Type(() => BackdropRequestDto)
+  @IsOptional()
+  backdrop?: BackdropRequestDto;
 }
 
 export class RegenerateDto {

@@ -41,8 +41,8 @@ test('TC-03 top-bar button opens the docked panel home with the listing card, ve
   const ideas = p.getByRole('button', { name: /^Design ideas from my listing/ });
   await expect(ideas).toBeVisible();
   await expect(ideas).not.toContainText(/Free|credit/);
-  // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
-  await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
+  // Contract change (US-EDIT-051, M-EDIT-13): the server-backed Generate a background ships, with its cost on the pill.
+  await expect(p.getByRole('button', { name: /^Generate a background/ })).toContainText('5 credits');
   // M-EDIT-09: the version chips are visible on the home card (no expander).
   for (const version of ['Open house', 'Sold', 'Price improved']) await expect(p.getByRole('button', { name: version, exact: true })).toBeVisible();
   await expect(page.locator('.ai-chat-box, [data-testid="ai-chat-box"]')).toHaveCount(0);
@@ -117,8 +117,8 @@ test('TC-07 empty canvas shows the empty-canvas cards; Pick a template lives in 
   await openPanel(page);
   const p = panel(page);
   await expect(p.getByRole('button', { name: /^Design from my listing/ })).toBeVisible();
-  // D8 (owner, 2026-12-02): Generate a background is hidden until a server-backed US-EDIT-051 ships.
-  await expect(p.getByRole('button', { name: /^Generate a background/ })).toHaveCount(0);
+  // Contract change (US-EDIT-051, M-EDIT-13): the server-backed Generate a background ships on the empty canvas too.
+  await expect(p.getByRole('button', { name: /^Generate a background/ })).toContainText('5 credits');
   await expect(p.getByRole('button', { name: /^Pick a template/ })).toHaveCount(0);
   await p.getByRole('button', { name: 'Add photo, template or listing' }).click();
   await p.getByRole('menuitem', { name: 'Pick a template' }).click();

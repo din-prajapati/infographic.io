@@ -11,6 +11,8 @@ import {
   buildImagePrompt,
   buildTextFreeImagePrompt,
   buildIllustrativePropertyPrompt,
+  buildBackdropImagePrompt,
+  BACKDROP_NEGATIVE_PROMPT,
   ILLUSTRATIVE_STYLE_OPTIONS,
   buildExpectedTexts,
   buildPrintedListing,
@@ -45,8 +47,18 @@ export function isIllustrativePropertyRun(propertyData: any): boolean {
   return propertyData?.imageKind === 'illustrative-property' && !!propertyData?.illustrativeProperty?.answers;
 }
 
-/** US-PAY-118: which paid action a generation is, for the usage ledger. */
-export type GenerationUsageAction = 'ai-design' | 'regenerate-design';
+/** US-EDIT-062 — a backdrop (Generate a background): text-free, from the listing photo when there is one. */
+export function isBackdropRun(propertyData: any): boolean {
+  return propertyData?.imageKind === 'backdrop' && !!propertyData?.backdrop;
+}
+
+/** US-PAY-118: which paid action a generation is, for the usage ledger. US-EDIT-063: a backdrop is `background-image`. */
+export type GenerationUsageAction = 'ai-design' | 'regenerate-design' | 'background-image';
+
+/** US-PAY-128 / US-EDIT-063 — the price of a generation: AI design and regenerate by tier, a backdrop at its own price. */
+export function generationCredits(action: GenerationUsageAction, tier?: string | null): number {
+  return action === 'background-image' ? CREDIT_COSTS['background-image'] : creditsFor(action, tier);
+}
 
 /**
  * Return a stable cache key for a (generation, variation) pair.
@@ -185,6 +197,8 @@ export class AiOrchestrator {
     // US-EDIT-067: the agent chose to generate an illustrative image of the listing (no photo). The refusal for a
     // request with neither a photo nor that choice (AC4) is made in GenerationsService, before credits.
     const isIllustrative = isIllustrativePropertyRun(propertyData);
+    // US-EDIT-062: a backdrop carries no text, so it never calls the headline model and always uses its own prompt.
+    const isBackdrop = !isIllustrative && isBackdropRun(propertyData);
     const isDemoMode = process.env.DEMO_MODE === 'true';
     const imageModel = normalizeImageModel(propertyData.aiModel || 'ideogram-turbo');
     const usageAction: GenerationUsageAction = options?.usageAction ?? 'ai-design';
@@ -263,7 +277,11 @@ export class AiOrchestrator {
         // (FREE/SOLO/TEAM → Gemini 2.5 Flash, BROKERAGE → GPT-4o).
         // ────────────────────────────────────────────────────────────────
         const t1 = Date.now();
-        if (isIllustrative) {
+        if (isBackdrop) {
+          // US-EDIT-062 AC2: no headline call and no listing facts sent to the text model for a backdrop.
+          headline = '';
+          logGen({ generationId: infographicId, event: 'gen:headline:skipped-backdrop' });
+        } else if (isIllustrative) {
           // US-EDIT-067: the illustrative image carries no text, so no headline call is made (and no listing facts are
           // sent to the text model for it). The design's headline stays live text from the Listing.
           headline = typeof propertyData.headline === 'string' ? propertyData.headline : '';
@@ -301,7 +319,37 @@ export class AiOrchestrator {
           const imagePrompt = applyStylePreset(buildImagePrompt(propertyData, headline), style);
           logGen({ generationId: infographicId, event: 'gen:prompt:ok', durationMs: elapsed(t2) });
 
-          if (isIllustrative) {
+          if (isBackdrop) {
+            // ────────────────────────────────────────────────────────────────
+            // BACKDROP PATH — US-EDIT-062 (AC2)
+            // Text-free. With the staged listing photo: the photo path's remix
+            // call, told to keep the property as photographed. Without one: a
+            // decorative backdrop on the V3 text endpoint (magic prompt off),
+            // as the illustrative path does. Prompt size only in the logs.
+            // ────────────────────────────────────────────────────────────────
+            const backdropPrompt = buildBackdropImagePrompt({ ...propertyData, backdrop: { ...propertyData.backdrop, hasPhoto: !!photoReference } });
+            logGen({ generationId: infographicId, event: 'gen:prompt:backdrop:ok', promptChars: backdropPrompt.length, withPhoto: !!photoReference });
+            progressGateway?.emitProgress(infographicId, {
+              status: 'processing',
+              step: 3,
+              stepLabel: `Generating ${variations} image${variations > 1 ? 's' : ''}...`,
+            });
+            const t3 = Date.now();
+            // ADR-007 §2a (owner decision 2026-12-17): the listing photo is a style reference on the V3 generate call — a new
+            // image modelled on the photo, labelled Illustrative — never a remix of it. Both kinds get a general style and a
+            // negative prompt against text (TC-EDIT-051-07).
+            const effectiveModel = isV4 ? 'ideogram-3' : imageModel;
+            logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: photoReference ? 'backdrop-style-reference' : 'backdrop' });
+            imageUrls = await Promise.all(
+              Array.from({ length: variations }, () => this.ideogramService.generateImage(
+                backdropPrompt, effectiveModel, orientation, infographicId, photoReference || undefined,
+                { styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT },
+              )),
+            );
+            imagesReceived = true;
+            spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
+            logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel: effectiveModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
+          } else if (isIllustrative) {
             // ────────────────────────────────────────────────────────────────
             // ILLUSTRATIVE PATH — US-EDIT-067 (ADR-007 §3, hard line 3)
             // The agent chose to generate an image of the listing. Text-free
@@ -626,7 +674,8 @@ export class AiOrchestrator {
       if (!owner?.userId) return;
       const tier = propertyData?.qualityTier;
       // US-PAY-128: AI design and regenerate are priced by tier (Standard 10 · HD 20 · Ultra 40).
-      const credits = creditsFor(action, tier);
+      // US-EDIT-063 AC1: a backdrop is priced `background-image` (Standard only).
+      const credits = generationCredits(action, tier);
       await this.ledger.record({
         userId: owner.userId,
         organizationId: owner.organizationId ?? null,

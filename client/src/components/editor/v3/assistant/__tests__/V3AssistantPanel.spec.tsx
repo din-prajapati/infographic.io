@@ -16,9 +16,8 @@ import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3DesignPreview } from '../../../../../hooks/useV3DesignPreview';
 import { loadTemplateById } from '../../../../../lib/storage';
 import { RESULT_RESOLVERS } from '../resolvers';
+import { forgetBackdropRuns } from '../resolvers/background';
 
-// D8: Generate a background ships off; these tests cover the enabled path.
-vi.mock('../assistantFeatures', () => ({ GENERATE_BACKGROUND_ENABLED: true }));
 vi.mock('../../../../../lib/storage', async importOriginal => ({ ...(await importOriginal<object>()), loadTemplateById: vi.fn() }));
 
 // US-EDIT-008 AC1 (orchestrator, 2026-12-02): chips carry their cost in a `.v3-cost` span; label assertions read the
@@ -86,6 +85,84 @@ describe('US-EDIT-023 AC4 paid starter pill', () => {
     expect(posts()).toHaveLength(1);
     expect(JSON.stringify(bodyOf(0).request)).toContain('Generate a background of a sunny lounge');
     expect(depthErrors()).not.toMatch(/Maximum update depth/);
+  });
+});
+
+// US-EDIT-051 (M-EDIT-13): the panel path on the US-EDIT-062/063 contract — one generation start per press (History and
+// a remount reuse it), the live step label while waiting, and See plans on 402. Only fetch is mocked.
+describe('US-EDIT-051 generate-background in the panel', () => {
+  const REQUEST_ID = '9b2f6c1e-4d3a-4f2b-8e1c-7a6b5c4d3e2f';
+  const result = (extra: object = {}) => sse([{ type: 'result', actionId: 'generate-background',
+    data: { kind: 'background', propertyId: 'p1', mood: 'sunny lounge', requestId: REQUEST_ID, names: ['Warm dusk', 'Soft dawn', 'Calm horizon'], ...extra } }, { type: 'done' }]);
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  let status: () => object;
+  let start: () => Response;
+  const starts = () => fetchMock.mock.calls.filter(([u, init]) => /\/infographics\/generations$/.test(String(u)) && (init as RequestInit | undefined)?.method === 'POST');
+  const optionLabels = () => Array.from(node.querySelectorAll('[aria-label="Result options"] button')).map(b => chipText(b));
+  const press = async () => {
+    act(() => find('Generate a background')!.click());
+    send(); await flush();
+  };
+  beforeEach(() => {
+    forgetBackdropRuns();
+    status = () => ({ id: 'gen1', status: 'completed', step: 5, stepLabel: 'Generation complete!', progress: 100 });
+    start = () => json({ id: 'gen1', status: 'processing' });
+    let assistantRuns = 0;
+    fetchMock.mockImplementation(async (u: unknown, init?: RequestInit) => {
+      const url = String(u);
+      if (isQuotaUrl(url)) return quotaResponse();
+      if (/\/infographics\/generations$/.test(url) && init?.method === 'POST') return start();
+      if (/\/generations\/gen1\/status$/.test(url)) return json(status());
+      if (/\/generations\/gen1\/variations$/.test(url)) return json([0, 1, 2].map(i => ({ id: `v${i}`, imageUrl: `https://media.example.com/bg-${i}.jpg`, title: '', description: '', composition: 'background', creditsCharged: 5 })));
+      return assistantRuns++ === 0 ? result() : sse([{ type: 'done' }]);
+    });
+  });
+
+  it('one press starts one generation with backdrop { propertyId, mood, requestId } and shows the three named options', async () => {
+    await press();
+    expect(starts()).toHaveLength(1);
+    const body = JSON.parse((starts()[0][1] as RequestInit).body as string);
+    expect(body.backdrop).toEqual({ propertyId: 'p1', mood: 'sunny lounge', requestId: REQUEST_ID });
+    expect(JSON.stringify(body)).not.toMatch(/photoReference|https?:|data:/);
+    expect(optionLabels()).toEqual(['Warm dusk', 'Soft dawn', 'Calm horizon']);
+    expect(node.textContent).toContain('5 credits used · 30 left');
+  });
+
+  it('opening and closing History does not start a second generation', async () => {
+    await press();
+    act(() => find('History')!.click()); await flush();
+    act(() => find('History')!.click()); await flush();
+    expect(starts()).toHaveLength(1);
+    expect(optionLabels()).toEqual(['Warm dusk', 'Soft dawn', 'Calm horizon']);
+  });
+
+  it('remounting the panel on the same thread does not start a second generation', async () => {
+    await press();
+    act(() => root.unmount()); node.remove();
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node);
+    act(() => root.render(withQuery(<V3AssistantPanel designId="d1" propertyId="p1" listingName="12 Oak" photoCount={3} emptyCanvas={false} onPickTemplate={vi.fn()} />)));
+    await flush();
+    expect(starts()).toHaveLength(1);
+  });
+
+  it('shows the latest step label while the backdrops are being made', async () => {
+    status = () => ({ id: 'gen1', status: 'processing', step: 3, stepLabel: 'Generating 3 images...', progress: 60 });
+    await press();
+    expect(node.textContent).toContain('Generating 3 images...');
+    // End the run so its status polling cannot reach a later test's fetch mock.
+    status = () => ({ id: 'gen1', status: 'failed', errorMessage: 'x' });
+    await act(async () => { await new Promise(r => setTimeout(r, 2100)); });
+    await flush();
+    expect(node.textContent).toContain("The backdrops didn't finish");
+  }, 10_000);
+
+  it('402 → "Not enough credits" with See plans, which opens /pricing; no preview', async () => {
+    start = () => json({ code: 'out_of_credits', message: 'Not enough credits for this action.', remaining: 0, needed: 5 }, 402);
+    await press();
+    expect(node.textContent).toContain('Not enough credits');
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+    act(() => find('See plans')!.click());
+    expect(window.location.pathname).toBe('/pricing');
   });
 });
 

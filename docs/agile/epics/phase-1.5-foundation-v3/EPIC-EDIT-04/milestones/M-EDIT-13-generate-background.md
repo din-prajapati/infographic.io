@@ -2,14 +2,14 @@
 title: M-EDIT-13-generate-background — Generate a background
 type: milestone
 tags: [orion, milestone, phase-1.5, ai-assistant, generation, credits]
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # M-EDIT-13-generate-background — Generate a background
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🔲 Not Started (planned 2026-12-14; owner priority: first of the two image milestones)
-> **Milestone branch:** `feat/edit/m-13-generate-background` (from `main`)
+> **Status:** 🟡 In Progress (building since 2026-12-16; owner priority: first of the two image milestones)
+> **Milestone branch:** `feat/edit/m-13-generate-background` (from `feat/edit/m-15-ai-design-without-photo` @ `7d15d6d`, not `main`: M-EDIT-15 changed the same generation start and is not merged yet)
 > **Closes:** [BL-66](../../../../BACKLOG.md) (server-backed backdrop path) and, for the backdrop path, [BL-63](../../../../BACKLOG.md) (generation start has no idempotency)
 > **Next milestone:** M-EDIT-14 — paid photo actions (remove background, upscale, day-to-dusk, sky, remove object, stage a room). Not planned in detail yet.
 > **Target date:** TBD — estimate ~4 working days (062 → 063 → 051, sequential: all three touch the generation start)
@@ -47,9 +47,9 @@ US-EDIT-062 fixes 1–3 and 5, US-EDIT-063 fixes 4, and US-EDIT-051 brings back 
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-EDIT-062](../stories/US-EDIT-062/STORY.md) | Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status | M | — | 🔲 | — |
-| 2 | [US-EDIT-063](../stories/US-EDIT-063/STORY.md) | Backdrop pricing and charge: 5 credits, charged on success, once per request | S | 062 | 🔲 | — |
-| 3 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background in the Assistant: three text-free backdrops, text untouched (re-scoped) | M | 062, 063 | 🔲 | — |
+| 1 | [US-EDIT-062](../stories/US-EDIT-062/STORY.md) | Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status | M | — | 🟡 | — |
+| 2 | [US-EDIT-063](../stories/US-EDIT-063/STORY.md) | Backdrop pricing and charge: 5 credits, charged on success, once per request | S | 062 | 🟡 | — |
+| 3 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background in the Assistant: three text-free backdrops, text untouched (re-scoped) | M | 062, 063 | 🟡 | — |
 
 Lanes: one lane. 062 and 063 both change `generations.service.ts`; 051 needs both contracts.
 

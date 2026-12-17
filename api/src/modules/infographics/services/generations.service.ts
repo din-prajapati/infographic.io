@@ -10,11 +10,13 @@ import { TemplatesService } from '../../templates/services/templates.service';
 import { UsageAlertService } from './usage-alert.service';
 import { UsageLimitService, EditableRequiresUpgradeException } from './usage-limit.service';
 import { composeCacheKey, photoOrChoiceRequired, isIllustrativePropertyRun } from '../../ai-generation/services/ai-orchestrator.service';
-import type { IllustrativePropertyRequest } from '../../ai-generation/services/infographic-prompt.builder';
+import { sanitizeIllustrativeText, type IllustrativePropertyRequest } from '../../ai-generation/services/infographic-prompt.builder';
 import { AiImageAuditService } from '../../ai-image-audit/ai-image-audit.service';
 import { AiComposition, resolveAiComposition } from '../../ai-generation/types/ai-composition.types';
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
-import { GenerateFromChatDto, IllustrativePropertyDto } from '../dto/generate-from-chat.dto';
+import { BackdropRequestDto, GenerateFromChatDto, IllustrativePropertyDto } from '../dto/generate-from-chat.dto';
+import { StorageService } from '../../storage/services/storage.service';
+import { firstListingPhoto, stageListingPhoto } from './backdrop-photo';
 import { availableQualityTiers, DEFAULT_QUALITY_TIER, isQualityTier, type QualityTier } from '@shared/quality';
 import { modelForTier } from '../../../config/quality-tiers.config';
 import { CreditsService } from '../../usage/credits.service';
@@ -24,9 +26,25 @@ import { ComposedDesign } from '../../ai-generation/types/composed-design.types'
 export interface GenerationStatus {
   id: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
+  /** US-EDIT-062 AC4 — the last progress the run reached; absent on rows created before it was recorded. */
+  step?: number;
+  stepLabel?: string;
   progress?: number;
   currentStep?: string;
   errorMessage?: string;
+}
+
+/** The steps a run reports (0 start … 5 finalising). */
+const PROGRESS_LAST_STEP = 5;
+
+type ProgressPayload = { status?: string; step?: number; stepLabel?: string; progress?: number; errorMessage?: string };
+type ProgressSink = { emitProgress(generationId: string, payload: ProgressPayload): void };
+
+/** US-EDIT-062 AC4 — the stored progress for a step: `progress` as sent, else derived from the step, clamped 0–100. */
+export function storedProgress(payload: ProgressPayload): { step: number; stepLabel: string; progress: number } | null {
+  if (typeof payload?.step !== 'number' || typeof payload.stepLabel !== 'string') return null;
+  const raw = typeof payload.progress === 'number' ? payload.progress : (payload.step / PROGRESS_LAST_STEP) * 100;
+  return { step: payload.step, stepLabel: payload.stepLabel, progress: Math.max(0, Math.min(100, Math.round(raw))) };
 }
 
 export interface ResultVariation {
@@ -83,7 +101,38 @@ export class GenerationsService {
     @Optional() @Inject(CreditsService) private credits: CreditsService = new CreditsService(),
     // US-EDIT-067: optional for the same reason; the app injects the global AiImageAuditModule instance.
     @Optional() @Inject(AiImageAuditService) private audits: AiImageAuditService = new AiImageAuditService(),
+    // US-EDIT-062: where a backdrop's listing photo is read from and staged to (the global StorageModule instance).
+    @Optional() @Inject(StorageService) private storage: StorageService | null = null,
   ) {}
+
+  /**
+   * US-EDIT-062 AC1/AC5 — the Property a backdrop is made for, scoped to the caller's organization (404 otherwise,
+   * before credits and before any row is written). The listing facts are read only to clean the mood: no fact is
+   * stored on the row or reaches the prompt (AC2). A feature the Listing doesn't have is left out of the mood
+   * (ADR-007 hard line 2, as for an illustrative note). Logs carry ids and counts only.
+   */
+  private async loadBackdropProperty(input: BackdropRequestDto, organizationId: string) {
+    const row = await this.prisma.property.findFirst({
+      where: { id: input.propertyId, organizationId },
+      select: { ...ILLUSTRATIVE_PROPERTY_SELECT, photoRefs: true },
+    }) as (IllustrativeSource & { photoRefs: string[] | null }) | null;
+    if (!row) throw new NotFoundException('Property not found');
+    const listing = listingOf(row);
+    const typed = (input.mood ?? '').trim();
+    const { note: withoutUnlisted, leftOut } = removeUnlistedFeatures(typed, listing.features);
+    const mood = sanitizeIllustrativeText(withoutUnlisted, {
+      address: listing.address, name: listing.name, headline: listing.headline, brandName: listing.brandName,
+      agent: { name: listing.agent?.name, brokerage: listing.agent?.agency, email: listing.agent?.email },
+    });
+    console.log(`🧭 [GenerationsService] backdrop property=${row.id} moodChars=${typed.length} leftOut=${leftOut.length}`);
+    return {
+      propertyId: row.id,
+      propertyType: row.type || 'residential',
+      photoSrc: firstListingPhoto(row),
+      mood,
+      leftOutFeatures: leftOut,
+    };
+  }
 
   /** US-EDIT-069 — the organization's market policy decides; the client only hides what this refuses. */
   private async assertMarketAllows(organizationId: string, feature: 'generatedPropertyImage' | 'restylePhoto'): Promise<void> {
@@ -145,6 +194,32 @@ export class GenerationsService {
     };
   }
 
+  /**
+   * US-EDIT-062 AC4 — the progress sink for one run: every emit still goes out on the socket, and the last step reached
+   * is also saved on the row so `GET /:id/status` can return it. Writes run one after another (a late write never
+   * overwrites a later step) and never fail the run. Labels are the fixed step texts — no provider or model names.
+   */
+  private progressFor(generationId: string): ProgressSink {
+    let chain: Promise<unknown> = Promise.resolve();
+    return {
+      emitProgress: (id: string, payload: ProgressPayload) => {
+        this.progressGateway.emitProgress(id, payload as any);
+        const progress = storedProgress(payload);
+        if (!progress || id !== generationId) return;
+        chain = chain
+          .then(() => this.prisma.infographic.update({ where: { id }, data: { progress } }))
+          .catch((err: any) => console.warn(`⚠️ [GenerationsService] progress write failed generation=${id} error=${err?.name ?? 'Error'}`));
+      },
+    };
+  }
+
+  /** US-EDIT-062 AC3 — the generation one press of Generate a background started, if any. Scoped to the user. */
+  private async findBackdropRun(userId: string, requestId: string): Promise<{ id: string; status: string } | null> {
+    const row = await this.prisma.infographic.findFirst({ where: { userId, requestId }, select: { id: true, status: true } });
+    if (row) console.log(`🔁 [GenerationsService] backdrop repeat generation=${row.id} status=${row.status}`);
+    return row ?? null;
+  }
+
   async generateFromChat(
     dto: GenerateFromChatDto,
     userId: string,
@@ -155,22 +230,39 @@ export class GenerationsService {
     // US-EDIT-067 AC4 (ADR-007 §3): never invent a house silently. A request with no listing photo and no choice to
     // generate an illustrative image is refused before any credit check or provider call.
     const illustrative = dto.illustrativeProperty;
-    if (!illustrative && !dto.photoReference) throw photoOrChoiceRequired();
+    // US-EDIT-062: a backdrop is made from the listing's own photo (found by the server), or text-free without one.
+    const backdrop = dto.backdrop;
+    if (!illustrative && !dto.photoReference && !backdrop) throw photoOrChoiceRequired();
+    // US-EDIT-062 AC5: `backdrop` is exclusive with `photoReference` (and with `illustrativeProperty`, below).
+    if (backdrop && dto.photoReference) {
+      throw new BadRequestException({ code: 'options_mutually_exclusive', message: 'Choose a listing photo or a backdrop, not both.' });
+    }
     // AC1: the options are mutually exclusive (US-EDIT-062 adds `backdrop` to the same rule).
-    if (illustrative && (dto.photoReference || (dto as { backdrop?: unknown }).backdrop)) {
+    if (illustrative && (dto.photoReference || backdrop)) {
       throw new BadRequestException({ code: 'options_mutually_exclusive', message: 'Choose a listing photo or an illustrative image, not both.' });
     }
     if (illustrative && illustrative.acknowledged !== true) {
       throw new BadRequestException({ code: 'acknowledgement_required', message: 'acknowledged must be true' });
     }
     // US-EDIT-069 (ADR-007 §4.4): a request to hide that the image is generated is refused before credits or providers.
-    if ([dto.prompt, dto.headline, illustrative?.note].some(isDeceptiveImageRequest)) {
+    if ([dto.prompt, dto.headline, illustrative?.note, backdrop?.mood].some(isDeceptiveImageRequest)) {
       throw new BadRequestException({ code: 'refused', message: DECEPTION_REFUSAL });
+    }
+
+    // US-EDIT-062 AC3 (BL-63, backdrop path): a repeat of the same press returns the first generation — before the
+    // quality, credit and provider steps, so it is never charged or started twice. The key is the user's own.
+    if (backdrop) {
+      const existing = await this.findBackdropRun(userId, backdrop.requestId);
+      if (existing) return { id: existing.id, status: existing.status, conversationId: dto.conversationId };
     }
 
     // US-PAY-119 (ADR-006 rule 8): the tier decides the model and the number of options; any `model` or `variations`
     // the browser sends is ignored. Tiers that are not on yet are refused before any provider call or quota check.
     const qualityTier: QualityTier = dto.quality ?? DEFAULT_QUALITY_TIER;
+    // US-EDIT-063 AC4: backdrops are Standard only in this milestone (HD backdrops are `hd-photo-action`, later).
+    if (backdrop && qualityTier !== 'standard') {
+      throw new BadRequestException({ code: 'quality_unavailable', message: 'Backdrops are available in Standard quality only.' });
+    }
     if (!availableQualityTiers().includes(qualityTier)) {
       throw new BadRequestException({ code: 'quality_unavailable', message: 'This quality is not available yet.' });
     }
@@ -184,11 +276,14 @@ export class GenerationsService {
     // US-EDIT-069 (ADR-007 §4.7): a market that switches the feature off gets 403 before anything is loaded or reserved.
     if (illustrative) await this.assertMarketAllows(resolvedOrgId, 'generatedPropertyImage');
     const illustrativeSource = illustrative ? await this.loadIllustrativeSource(illustrative, resolvedOrgId) : null;
+    // US-EDIT-062 AC5: the Property must be the caller's organization's — 404 before credits, nothing written.
+    const backdropProperty = backdrop ? await this.loadBackdropProperty(backdrop, resolvedOrgId) : null;
     // US-PAY-128: the plan decides the tier (403 tier_not_in_plan, or a trial), and the tier decides the price.
     const access = await this.credits.assertTierAccess(resolvedOrgId, qualityTier);
     let spend: () => void;
     try {
-      spend = await this.credits.assertCanSpend(resolvedOrgId, creditsFor('ai-design', qualityTier));
+      // US-EDIT-063 AC1: a backdrop is priced `background-image`; everything else is an AI design by tier (unchanged).
+      spend = await this.credits.assertCanSpend(resolvedOrgId, backdrop ? CREDIT_COSTS['background-image'] : creditsFor('ai-design', qualityTier));
     } catch (err) {
       access.release();
       throw err;
@@ -197,10 +292,20 @@ export class GenerationsService {
 
     try {
       let extractedData;
+      // US-EDIT-062 AC1: the listing photo, staged server-side as an uploaded-photo reference; null → text-free run
+      // without a reference (AC2). Staged after the credit check so a refused request reads no photo.
+      const backdropPhotoReference = backdropProperty
+        ? await stageListingPhoto(backdropProperty.photoSrc, this.storage, {
+          propertyId: backdropProperty.propertyId, organizationId: resolvedOrgId, userId,
+        })
+        : null;
       
       // If extractionId provided, fetch from database
       // Otherwise, extract from prompt
-      if (illustrativeSource) {
+      if (backdropProperty) {
+        // US-EDIT-062 AC2: a backdrop carries no listing facts, so none are extracted or loaded.
+        extractedData = { propertyType: backdropProperty.propertyType };
+      } else if (illustrativeSource) {
         // US-EDIT-067: the facts come from the agent's Listing, not from the chat prompt; no extraction call is made.
         extractedData = illustrativeSource.extractedData;
       } else if (dto.extractionId) {
@@ -264,7 +369,7 @@ export class GenerationsService {
       // The fix is to stop making the client infer structure from prose. The
       // message now names only what is actually absent, and the real answer
       // travels beside it in a field the client can read directly.
-      if (!illustrativeSource && (!extractedData.address || !extractedData.price)) {
+      if (!illustrativeSource && !backdropProperty && (!extractedData.address || !extractedData.price)) {
         const missing: string[] = [];
         if (!extractedData.address) missing.push('address');
         if (!extractedData.price) missing.push('price');
@@ -322,13 +427,25 @@ export class GenerationsService {
       // the row exists, so a run that fails or is cancelled would otherwise leave no
       // record of what it attempted (AC3). Same predicate both places, so the value
       // persisted and the prompt actually chosen can never disagree.
-      composition: illustrativeSource ? 'background' : resolveAiComposition(dto.photoReference),
+      // US-EDIT-062 AC2: a backdrop is always text-free, with or without a photo.
+      composition: illustrativeSource || backdropProperty ? 'background' : resolveAiComposition(dto.photoReference),
       // US-EDIT-067 AC3: an illustrative image of the listing, text-free, from the answers and the Listing's specs.
       ...(illustrativeSource ? {
         imageKind: 'illustrative-property',
         name: illustrativeSource.listing.name,
         brandName: illustrativeSource.listing.brandName,
         illustrativeProperty: illustrativeSource.request,
+      } : {}),
+      // US-EDIT-062: a backdrop of the listing. Ids and the agent's mood only; the photo id is a server-side handle.
+      ...(backdropProperty && backdrop ? {
+        imageKind: 'backdrop',
+        backdrop: {
+          propertyId: backdropProperty.propertyId,
+          requestId: backdrop.requestId,
+          hasPhoto: !!backdropPhotoReference,
+          ...(backdropProperty.mood ? { mood: backdropProperty.mood } : {}),
+          leftOutFeatures: backdropProperty.leftOutFeatures,
+        },
       } : {}),
     };
 
@@ -337,18 +454,29 @@ export class GenerationsService {
     // For now, create infographic record and trigger generation with variations
     const templateId = await this.templatesService.selectBestTemplate(propertyData);
     
-    const infographic = await this.prisma.infographic.create({
-      data: {
-        userId,
-        organizationId: resolvedOrgId,
-        templateId,
-        propertyData: propertyData as any,
-        imageUrl: '',
-        aiModel: tierModel.model,
-        status: 'processing',
-        ...(illustrativeSource ? { propertyId: illustrativeSource.request.propertyId } : {}),
-      },
-    });
+    let infographic: { id: string };
+    try {
+      infographic = await this.prisma.infographic.create({
+        data: {
+          userId,
+          organizationId: resolvedOrgId,
+          templateId,
+          propertyData: propertyData as any,
+          imageUrl: '',
+          aiModel: tierModel.model,
+          status: 'processing',
+          ...(illustrativeSource ? { propertyId: illustrativeSource.request.propertyId } : {}),
+          ...(backdropProperty && backdrop ? { propertyId: backdropProperty.propertyId, requestId: backdrop.requestId } : {}),
+        },
+      });
+    } catch (createErr: any) {
+      // US-EDIT-062 AC3: two copies of one press raced past the lookup above; the unique (userId, requestId) index lets
+      // one row in. The other returns that row's id and releases its reservation — nothing is started twice.
+      const raced = backdrop && createErr?.code === 'P2002' ? await this.findBackdropRun(userId, backdrop.requestId) : null;
+      if (!raced) throw createErr;
+      release();
+      return { id: raced.id, status: raced.status, conversationId: dto.conversationId };
+    }
 
       // US-EDIT-067 AC6 (ADR-007 §4.1): the agent's choice is evidence. The audit opens with the answers, the note as
       // typed, what was left out and the Terms version, and records the acknowledgement — before any provider call.
@@ -368,8 +496,25 @@ export class GenerationsService {
         }
       }
 
+      // ADR-007 §2a (owner decision 2026-12-17): a backdrop made with the listing photo is an Illustrative image; its
+      // audit record (label changes and exports are recorded against it) opens before any provider call. Structured
+      // answers only — never the mood or a listing fact. A run whose audit could not be written does not start.
+      if (backdropProperty && backdropPhotoReference) {
+        try {
+          await this.audits.open(
+            { userId, organizationId: resolvedOrgId, runId: infographic.id, kind: 'background', propertyId: backdropProperty.propertyId },
+            { usedListingPhoto: true, leftOutFeatures: backdropProperty.leftOutFeatures },
+          );
+        } catch (auditErr: any) {
+          console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}: ${auditErr?.name ?? 'Error'}`);
+          await this.prisma.infographic.update({ where: { id: infographic.id }, data: { status: 'failed', errorMessage: 'Generation could not start — please try again.' } }).catch(() => undefined);
+          throw new BadRequestException({ code: 'generation_not_started', message: 'Generation could not start — please try again.' });
+        }
+      }
+
       // Emit initial progress
-      this.progressGateway.emitProgress(infographic.id, {
+      const progress = this.progressFor(infographic.id);
+      progress.emitProgress(infographic.id, {
         status: 'processing',
         step: 0,
         stepLabel: 'Starting generation...',
@@ -389,13 +534,16 @@ export class GenerationsService {
               // US-EDIT-009: renderMode is no longer threaded. The orchestrator
               // selects the US-AI-051 text-free prompt from photoReference
               // alone — a fact about the request, not a user preference.
-              photoReference: dto.photoReference,
+              // US-EDIT-062: a backdrop's staged listing photo (never one from the browser).
+              photoReference: backdropProperty ? backdropPhotoReference ?? undefined : dto.photoReference,
+              // US-EDIT-063 AC1/AC2: the ledger row and the on-success charge are `background-image` for a backdrop.
+              ...(backdropProperty ? { usageAction: 'background-image' as const } : {}),
             },
-            this.progressGateway, // Pass gateway for progress updates
+            progress, // US-EDIT-062 AC4: the socket gateway, with the last step saved for the status endpoint
           );
           
           // Emit completion
-          this.progressGateway.emitProgress(infographic.id, {
+          progress.emitProgress(infographic.id, {
             status: 'completed',
             step: 5,
             stepLabel: 'Generation complete!',
@@ -432,7 +580,7 @@ export class GenerationsService {
           });
 
           // Emit failure
-          this.progressGateway.emitProgress(infographic.id, {
+          progress.emitProgress(infographic.id, {
             status: 'failed',
             errorMessage,
           });
@@ -478,10 +626,13 @@ export class GenerationsService {
   async getStatus(caller: { id: string }, generationId: string): Promise<GenerationStatus> {
     const infographic = await this.findOwnGeneration(caller, generationId);
 
+    // US-EDIT-062 AC4: additive, and only when the run recorded a step (never on older rows).
+    const saved = storedProgress(((infographic as { progress?: unknown }).progress ?? {}) as ProgressPayload);
     return {
       id: infographic.id,
       status: infographic.status as any,
       errorMessage: infographic.errorMessage || undefined,
+      ...(saved ?? {}),
     };
   }
 
@@ -525,6 +676,34 @@ export class GenerationsService {
       Object.assign(listingField, {
         imageKind: 'illustrative-property',
         leftOutFeatures: Array.isArray(propertyData?.illustrativeProperty?.leftOutFeatures) ? propertyData.illustrativeProperty.leftOutFeatures : [],
+        ...(audit?.id ? { auditId: audit.id } : {}),
+      });
+    }
+
+    // US-EDIT-063 AC5 — the receipt: what this backdrop run was charged, read from its charge entry (keyed by the run).
+    // Absent on every other kind of generation. No provider or model name is added (ADR-006 rule 9).
+    if (propertyData?.imageKind === 'backdrop') {
+      let charged: { credits: number } | null = null;
+      try {
+        charged = await this.prisma.creditEntry.findUnique({
+          where: { organizationId_kind_idempotencyKey: { organizationId: infographic.organizationId, kind: 'charge', idempotencyKey: infographic.id } },
+          select: { credits: true },
+        });
+      } catch { charged = null; }
+      // ADR-007 §2a: whether this backdrop used the listing photo, from the run (the client never guesses). A photo-based
+      // backdrop carries its audit id for the Illustrative label.
+      const usedPhoto = propertyData?.backdrop?.hasPhoto === true;
+      let audit: { id: string } | null = null;
+      if (usedPhoto) {
+        try {
+          audit = await this.prisma.aiImageAudit.findUnique({
+            where: { runId_kind: { runId: infographic.id, kind: 'background' } }, select: { id: true },
+          });
+        } catch { audit = null; }
+      }
+      Object.assign(listingField, {
+        creditsCharged: charged ? Math.abs(charged.credits) : 0,
+        backdropUsedPhoto: usedPhoto,
         ...(audit?.id ? { auditId: audit.id } : {}),
       });
     }
@@ -725,7 +904,8 @@ export class GenerationsService {
       throw err;
     }
 
-    this.progressGateway.emitProgress(newGeneration.id, {
+    const progress = this.progressFor(newGeneration.id);
+    progress.emitProgress(newGeneration.id, {
       status: 'processing',
       step: 0,
       stepLabel: 'Starting regeneration...',
@@ -739,10 +919,10 @@ export class GenerationsService {
           propertyData,
           // US-PAY-118: the ledger records this as a regenerate, not a new AI design.
           { style, usageAction: 'regenerate-design', variations: regenModel.variations },
-          this.progressGateway,
+          progress,
         );
 
-        this.progressGateway.emitProgress(newGeneration.id, {
+        progress.emitProgress(newGeneration.id, {
           status: 'completed',
           step: 5,
           stepLabel: 'Regeneration complete!',
@@ -757,7 +937,7 @@ export class GenerationsService {
           },
         });
 
-        this.progressGateway.emitProgress(newGeneration.id, {
+        progress.emitProgress(newGeneration.id, {
           status: 'failed',
           errorMessage: error?.message || 'Regeneration failed',
         });
