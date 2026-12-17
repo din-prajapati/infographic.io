@@ -69,6 +69,10 @@ updated: 2026-12-16
 4. (Merged from M-EDIT-15 `17fa0ad`, US-EDIT-067 AC9) status, variations and compose are scoped to the caller's
    organization; backdrop runs inherit the 404 (tested in `backdrop-generation.spec.ts`), and the bounded image copy
    (US-EDIT-073) re-hosts backdrop images too.
+5. **Option A stays** (owner decision 2026-12-17): with a listing photo, the V3 generate call uses the photo as a style
+   reference — a new image modelled on the photo, labelled "Illustrative image" with an audit record (AC7). The earlier
+   V4 remix of the photo (`9835981`) was **replaced on purpose** in `486591d` and does not come back. Editing the real
+   photo (keep the house; change sky, light and décor → "Digitally enhanced") belongs to M-EDIT-14 Restyle photo.
 
 ---
 
