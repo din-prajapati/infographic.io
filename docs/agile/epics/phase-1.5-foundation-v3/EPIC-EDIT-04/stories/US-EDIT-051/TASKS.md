@@ -33,6 +33,10 @@ updated: 2026-12-16
 - [x] TC-EDIT-051-07 — two owner-approved runs 2026-12-16: charging correct both times; text in run 1 fixed (`5706ebd`), run 2 text-free.
 **Effort:** S
 
+### T5 — Illustrative label (owner decision 2026-12-17)
+- [x] Use `backdropUsedPhoto`; label photo-based backdrops `illustrative` with the run's `auditId`; no label when decorative; drop the client-side photo guess.
+**Effort:** S
+
 ## Build notes (2026-12-16)
 
 - On the milestone branch `feat/edit/m-13-generate-background` (no per-story branch), after US-EDIT-062/063.
@@ -52,8 +56,8 @@ updated: 2026-12-16
   `__tests__/assistantCost.spec.ts` (flag mock removed), `__tests__/assistantFeatures.spec.tsx` →
   `__tests__/generateBackgroundPill.spec.tsx` (contract change: it asserted the D8 hidden pill),
   `e2e/editor/v3-assistant-cost.spec.ts` (contract change: TC-008-01/02 asserted the hidden pill).
-- **Open:** labels. The story is silent; per ADR-007 a backdrop remixed from the listing photo looks like tier 2
-  ("Digitally enhanced"), a decorative one tier 3. Asked the planning session (2026-12-16); no label is set until it answers.
+- **Labels (decided 2026-12-17, T5):** photo-based → "Illustrative image" (not "Digitally enhanced", which is for edits of
+  the real photo, M-EDIT-14); decorative → none. The client-side photo guess is gone; the server's `backdropUsedPhoto` decides.
 - **TC-EDIT-051-07 (2026-12-16, owner approved one run):** NestJS API on a throwaway local Postgres, real Ideogram call
   (key as a network secret), no R2 locally, so the no-photo (decorative) path ran and images stayed on provider URLs.
   Charging is correct: balance 250 → 245; one `UsageLedger` row (`background-image`, 5, ok, Standard); one `charge`

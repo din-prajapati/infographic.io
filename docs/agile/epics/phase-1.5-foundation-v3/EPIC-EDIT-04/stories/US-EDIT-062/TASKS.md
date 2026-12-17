@@ -38,6 +38,11 @@ updated: 2026-12-16
 - [x] TC-EDIT-062-01…08; `/security-review`; migration check if T4 adds a column.
 **Effort:** S
 
+### T7 — Labels and no-text on the photo path (owner decisions 2026-12-17)
+- [x] Photo backdrop → V3 generate with the photo as `style_reference_images`, `GENERAL` style, `BACKDROP_NEGATIVE_PROMPT`; prompt without the US-AI-051 framing.
+- [x] `background` audit opened before the provider call (fails closed); `backdropUsedPhoto` + `auditId` on variations.
+**Effort:** S
+
 ## Build notes (2026-12-16)
 
 - Built on `feat/edit/m-13-generate-background`, based on `feat/edit/m-15-ai-design-without-photo` @ `7d15d6d` (M-EDIT-15 changed the same generation start and is not merged). One milestone branch, no per-story branch.
@@ -48,6 +53,10 @@ updated: 2026-12-16
 - **Mood (T3):** deception refusal (`isDeceptiveImageRequest`) runs on it before credits; features the Listing lacks are removed (`removeUnlistedFeatures`, recorded as `backdrop.leftOutFeatures`); digits, contact details and identifying words are stripped (`sanitizeIllustrativeText`). Q2 to the planning session (2026-12-16) asks to confirm the feature removal.
 - **Security review (T6):** manual (the `/security-review` skill needs `origin/HEAD`). Fixed: staging restricted to the caller's own uploads. Noted, unchanged: `GET /:id/status` has no ownership check (pre-existing; the ids are unguessable cuids and the new fields are fixed step labels).
 
+- **T7 (2026-12-17):** the photo backdrop was a V4 remix (photo as the source image), not a style reference as the owner
+  message assumed; it is now a V3 style reference so ADR-007 §2a holds and the no-text settings apply. Pricing is
+  unchanged (`getTotalCost` already used the tier model for the V3 fallback). Not yet run for real (needs R2 and approval).
+
 ## File → Task Map
 
 | File | Task | Change type |
@@ -55,7 +64,8 @@ updated: 2026-12-16
 | `api/src/modules/infographics/dto/generate-from-chat.dto.ts` | T1 | edit |
 | `api/src/modules/infographics/services/generations.service.ts` | T2, T4, T5 | edit |
 | `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T3, T5 | edit |
-| `api/src/modules/ai-generation/services/infographic-prompt.builder.ts` | T3 | edit |
+| `api/src/modules/ai-generation/services/infographic-prompt.builder.ts` | T3, T7 | edit |
+| `api/src/modules/ai-generation/services/ideogram.service.ts` (owner-approved fix 2026-12-16) | T3, T7 | edit |
 | `api/src/modules/infographics/services/backdrop-photo.ts` | T2 | new |
 | `api/prisma/schema.prisma` + `api/prisma/migrations/20261217000000_generation_request_id/`, `20261217000100_generation_progress/` | T4, T5 | edit / new |
 | `api/tests/infographics/backdrop-generation.spec.ts` | T6 | new |

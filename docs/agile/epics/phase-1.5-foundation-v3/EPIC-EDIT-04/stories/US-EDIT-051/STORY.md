@@ -7,7 +7,7 @@ updated: 2026-12-16
 
 # Story Card — US-EDIT-051 — Generate a background: three text-free backdrops, text untouched
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16. Open: backdrop labelling (asked the planning session) and TC-07 (paid run, owner approval). Re-scoped into M-EDIT-13 on 2026-12-14.
+> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16. Labels decided 2026-12-17 (AC7) and built. Open: a real photo-based run (needs R2 + approval). Re-scoped into M-EDIT-13 on 2026-12-14.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** M
@@ -64,6 +64,12 @@ The client work and Codex round-1 fixes live on `feat/edit/us-edit-051-generate-
   first and starts nothing. A Property with no usable photo still runs text-free (US-EDIT-062 AC2); the card says the
   backdrop was made without a photo. No URL or `data:` image is ever sent from the browser.
 
+- [x] **AC7 [label, owner decision 2026-12-17, ADR-007 §2a]:** The card trusts the server's `backdropUsedPhoto`, never a
+  browser guess. Photo-based → the backdrop carries `aiLabel { kind: 'illustrative', on: true, auditId }` ("Illustrative
+  image"); removing it goes through the existing confirm and audit events, and exports carry the XMP metadata. A
+  photo-based result without an `auditId` is not shown (failure message). No photo → no label, the "made without a
+  photo" note, and a label on the replaced backdrop is dropped.
+
 ---
 
 ## Out of Scope
@@ -119,6 +125,8 @@ report ≤10 lines. If the server contract differs from the above, STOP and ask.
 | TC-EDIT-051-06 | Unit | P1 | Retry of the same press reuses `requestId`; remount starts nothing | ✅ | |
 | TC-EDIT-051-07 | Manual | P1 | One real paid backdrop run on local dev; balance drops by 5 (owner approves the spend) | ✅ | 2026-12-16, owner-approved, no-photo path (no R2 locally). Run 1: charge correct (250 → 245, one ledger row, one charge, repeat `requestId` free) but 1 of 3 images had "Diwali REAL ESTATE" in it. Fixed in `5706ebd`; run 2 (owner-approved): same charge results, all 3 images text-free. Photo-remix path not run (needs R2). |
 | TC-EDIT-051-08 | Unit | P1 | No saved Property → "save the listing first", no request | ✅ | |
+| TC-EDIT-051-09 | Unit + E2E | P0 | Photo-based → Illustrative label with the run's audit id on the backdrop only; kept on Keep | ✅ | |
+| TC-EDIT-051-10 | Unit + E2E | P0 | No photo → no label, note shown, an old label on the replaced backdrop dropped | ✅ | |
 
 ---
 

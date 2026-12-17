@@ -50,6 +50,15 @@ updated: 2026-12-16
   (`resolveAiComposition`), same prompt, same pricing, same response shape (existing generation specs stay green
   unchanged).
 
+- [x] **AC7 [labels, owner decision 2026-12-17, ADR-007 §2a]:** A backdrop made with the listing photo uses it as a
+  **style reference** on the V3 generate call (a new image modelled on the photo, never a remix). Before any provider call
+  the server opens an AI image audit (`kind: 'background'`, structured answers only: `usedListingPhoto`, `leftOutFeatures`);
+  if it can't be written the run does not start (400 `generation_not_started`, nothing charged). `GET /:id/variations`
+  returns `backdropUsedPhoto` (from the run) on every backdrop run and, for a photo-based one, its `auditId`.
+- [x] **AC8 [no text, owner decision 2026-12-17]:** Every backdrop request (with or without a photo) sends a non-design
+  style (`GENERAL`) and a negative prompt against text, and its prompt carries no "real estate", "marketing" or "design"
+  framing. Other callers of `generateImage` are unchanged.
+
 ---
 
 ## Out of Scope
@@ -114,6 +123,9 @@ Report ≤10 lines. If staging a listing photo needs network access the API does
 | TC-EDIT-062-06 | Unit | P1 | Status returns `step`/`stepLabel`/`progress` after an emit; absent on an old row | ✅ | |
 | TC-EDIT-062-07 | Unit | P1 | DTO: bad `requestId`, long `mood`, `backdrop` + `photoReference` → 400 | ✅ | |
 | TC-EDIT-062-08 | Unit | P1 | Request without `backdrop` → unchanged composition, prompt and response (regression) | ✅ | |
+| TC-EDIT-062-09 | Unit | P0 | Photo-based run opens a `background` audit before the provider call; a failed audit write stops the run | ✅ | |
+| TC-EDIT-062-10 | Unit | P0 | Variations return `backdropUsedPhoto` and, when true, `auditId` | ✅ | |
+| TC-EDIT-062-02b | Unit | P0 | Both backdrop paths: `GENERAL` style + text negative prompt, no real estate/marketing/design wording | ✅ | |
 
 ---
 
