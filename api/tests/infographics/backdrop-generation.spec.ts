@@ -680,6 +680,33 @@ describe('TC-EDIT-062-10 the variations say whether the photo was used', () => {
   });
 });
 
+// TC-EDIT-062-11 — owner decision 3 (2026-12-17): a feature the Listing lacks is removed from the mood AND returned, so
+// the agent can be told.
+describe('TC-EDIT-062-11 the variations carry the features left out of the mood', () => {
+  const variationsOf = async (backdropFields: object) => {
+    const b = build();
+    (b.prisma as any).aiImageAudit = { findUnique: vi.fn().mockResolvedValue({ id: 'audit-bg-1' }) };
+    (b.prisma as any).creditEntry = { findUnique: vi.fn().mockResolvedValue({ credits: -5 }) };
+    b.prisma.infographic.findFirst.mockResolvedValue({
+      id: 'inf-1', organizationId: 'org-1', status: 'completed', imageUrl: 'https://media.example/a.jpg',
+      propertyData: {
+        composition: 'background', imageKind: 'backdrop',
+        backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, hasPhoto: true, ...backdropFields },
+        variations: [1, 2, 3].map(n => ({ id: `inf-1_var_${n}`, imageUrl: `https://media.example/${n}.jpg`, title: '', description: '' })),
+      },
+    });
+    return b.service.getVariations(CALLER, 'inf-1');
+  };
+
+  it('a left-out feature is on every variation', async () => {
+    expect((await variationsOf({ leftOutFeatures: ['pool'] })).map(v => v.leftOutFeatures)).toEqual([['pool'], ['pool'], ['pool']]);
+  });
+
+  it.each([['nothing left out', { leftOutFeatures: [] }], ['a run stored without the field', {}]])('%s → an empty list', async (_name, fields) => {
+    for (const v of await variationsOf(fields)) expect(v.leftOutFeatures).toEqual([]);
+  });
+});
+
 // US-EDIT-067 AC9 (merged from M-EDIT-15 17fa0ad): a backdrop run inherits the organization scope on status and variations.
 describe('backdrop runs are scoped to the caller\'s organization', () => {
   it.each(['getStatus', 'getVariations'] as const)('%s of another organization\'s backdrop → 404, scoped lookup', async (method) => {

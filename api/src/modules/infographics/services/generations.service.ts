@@ -704,6 +704,8 @@ export class GenerationsService {
       Object.assign(listingField, {
         creditsCharged: charged ? Math.abs(charged.credits) : 0,
         backdropUsedPhoto: usedPhoto,
+        // Owner decision 2026-12-17: features the Listing lacks are removed from the mood, and the agent is told which.
+        leftOutFeatures: Array.isArray(propertyData?.backdrop?.leftOutFeatures) ? propertyData.backdrop.leftOutFeatures : [],
         ...(audit?.id ? { auditId: audit.id } : {}),
       });
     }

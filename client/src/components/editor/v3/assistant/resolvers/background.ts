@@ -1,3 +1,4 @@
+import { leftOutMessage } from './designFromListing';
 import { unavailableResult, type ResolvedResult, type ResultResolver } from './index';
 import { generationsApi } from '../../../../../lib/api';
 import { ApiError } from '../../../../../lib/queryClient';
@@ -134,6 +135,9 @@ async function runBackdrop(payload: { propertyId: string; mood: string; requestI
   if (usedPhoto && !auditId) return failed();
   const label: AiImageLabelState | undefined = usedPhoto && auditId ? { kind: 'illustrative', on: true, auditId } : undefined;
   const costLabel = await creditsLine(charged);
+  // Features the Listing lacks were removed from the mood by the server; say which, so the result isn't a surprise.
+  const leftOut = Array.from(new Set(list.flatMap(v => (Array.isArray(v.leftOutFeatures) ? v.leftOutFeatures : []))));
+  const note = [leftOut.length ? leftOutMessage(leftOut) : '', usedPhoto ? '' : BACKDROPS_NO_PHOTO_NOTE].filter(Boolean).join(' ');
 
   const committed = useCanvasStore.getState().elements;
   const variantNames = list.map((_, i) => payload.names[i]?.trim() || `Backdrop ${i + 1}`);
@@ -142,7 +146,7 @@ async function runBackdrop(payload: { propertyId: string; mood: string; requestI
     status: 'ready', title: 'New backdrops', candidates,
     variants: variantNames.map(name => ({ name })),
     changed: ['Backdrop'], notTouched: ['photo', 'wording', 'facts'], costLabel,
-    ...(usedPhoto ? {} : { note: BACKDROPS_NO_PHOTO_NOTE }),
+    ...(note ? { note } : {}),
     onKeep: () => {
       // An old card must never keep another result's proposal.
       if (JSON.stringify(useV3DesignPreview.getState().variants) !== JSON.stringify(candidates)) return { kept: false, skipped: [] };

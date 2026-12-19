@@ -127,6 +127,7 @@ report ≤10 lines. If the server contract differs from the above, STOP and ask.
 | TC-EDIT-051-08 | Unit | P1 | No saved Property → "save the listing first", no request | ✅ | |
 | TC-EDIT-051-09 | Unit + E2E | P0 | Photo-based → Illustrative label with the run's audit id on the backdrop only; kept on Keep | ✅ | |
 | TC-EDIT-051-10 | Unit + E2E | P0 | No photo → no label, note shown, an old label on the replaced backdrop dropped | ✅ | |
+| TC-EDIT-051-11 | Unit | P1 | Features the server left out of the mood → the card says which and why | ✅ | Found 2026-12-19 before the photo-path paid run: the list was stored and audited but never returned or shown. |
 
 ---
 

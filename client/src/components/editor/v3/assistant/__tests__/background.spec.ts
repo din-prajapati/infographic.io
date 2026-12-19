@@ -309,3 +309,29 @@ describe('TC-EDIT-051-09/10 the Illustrative label', () => {
     expect((useCanvasStore.getState().elements.find(e => e.id === 'bg') as any).aiLabel).toEqual({ kind: 'illustrative', on: true, auditId: 'audit-bg-1' });
   });
 });
+
+//   TC-EDIT-051-11   features the server left out of the mood → the card says which, and why
+describe('TC-EDIT-051-11 the agent is told what was left out', () => {
+  const withLeftOut = (leftOutFeatures: unknown, backdropUsedPhoto = true) =>
+    api.getVariations.mockResolvedValue(variations(3, { creditsCharged: 5, backdropUsedPhoto, auditId: 'audit-bg-1', leftOutFeatures }));
+
+  it('one feature, said once although every variation carries it', async () => {
+    withLeftOut(['pool']);
+    expect((await run(SERVER())).note).toBe("I left out the pool: it isn't in your listing.");
+  });
+
+  it('several features', async () => {
+    withLeftOut(['pool', 'garden']);
+    expect((await run(SERVER())).note).toBe("I left out the pool and the garden: they aren't in your listing.");
+  });
+
+  it('no photo and a left-out feature → both are said', async () => {
+    withLeftOut(['pool'], false);
+    expect((await run(SERVER())).note).toBe(`I left out the pool: it isn't in your listing. ${BACKDROPS_NO_PHOTO_NOTE}`);
+  });
+
+  it.each([[[]], [undefined], ['pool']])('nothing left out (%j) → no note', async value => {
+    withLeftOut(value);
+    expect((await run(SERVER())).note).toBeUndefined();
+  });
+});

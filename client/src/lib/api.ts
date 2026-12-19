@@ -229,7 +229,7 @@ export interface ResultVariation {
   listing?: PrintedListing;
   /** US-EDIT-067 — present on an illustrative image of the listing generated without a photo. */
   imageKind?: 'illustrative-property';
-  /** US-EDIT-067 — canonical feature names removed from the note because the Listing lacks them. */
+  /** US-EDIT-067, US-EDIT-062 — canonical feature names removed from the note or backdrop mood because the Listing lacks them. */
   leftOutFeatures?: string[];
   /** US-EDIT-068 — the audit record label changes and exports are recorded against (US-EDIT-066). */
   auditId?: string;
