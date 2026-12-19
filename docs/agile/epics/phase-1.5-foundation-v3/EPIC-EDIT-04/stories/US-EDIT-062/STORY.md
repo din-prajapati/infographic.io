@@ -140,6 +140,7 @@ Report ≤10 lines. If staging a listing photo needs network access the API does
 | TC-EDIT-062-08 | Unit | P1 | Request without `backdrop` → unchanged composition, prompt and response (regression) | ✅ | |
 | TC-EDIT-062-09 | Unit | P0 | Photo-based run opens a `background` audit before the provider call; a failed audit write stops the run | ✅ | |
 | TC-EDIT-062-10 | Unit | P0 | Variations return `backdropUsedPhoto` and, when true, `auditId` | ✅ | |
+| TC-EDIT-062-11 | Unit | P1 | Variations return `leftOutFeatures` on a backdrop run (empty list when nothing was left out) | ✅ | Found 2026-12-19: stored and audited, but not returned |
 | TC-EDIT-062-02b | Unit | P0 | Both backdrop paths: `GENERAL` style + text negative prompt, no real estate/marketing/design wording | ✅ | |
 
 ---
