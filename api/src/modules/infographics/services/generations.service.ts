@@ -16,6 +16,7 @@ import { AiComposition, resolveAiComposition } from '../../ai-generation/types/a
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
 import { BackdropRequestDto, GenerateFromChatDto, IllustrativePropertyDto } from '../dto/generate-from-chat.dto';
 import { StorageService } from '../../storage/services/storage.service';
+import { backdropSceneOf } from '../../ai-generation/services/backdrop-scene';
 import { firstListingPhoto, stageListingPhoto } from './backdrop-photo';
 import { availableQualityTiers, DEFAULT_QUALITY_TIER, isQualityTier, type QualityTier } from '@shared/quality';
 import { modelForTier } from '../../../config/quality-tiers.config';
@@ -107,8 +108,9 @@ export class GenerationsService {
 
   /**
    * US-EDIT-062 AC1/AC5 — the Property a backdrop is made for, scoped to the caller's organization (404 otherwise,
-   * before credits and before any row is written). The listing facts are read only to clean the mood: no fact is
-   * stored on the row or reaches the prompt (AC2). A feature the Listing doesn't have is left out of the mood
+   * before credits and before any row is written). The facts that can identify it are read only to clean the mood and
+   * never reach the prompt (AC2). With a mood, `scene` holds the home type, country and visible features as fixed words
+   * (owner decision 2026-12-20), and the photo is not used. A feature the Listing doesn't have is left out of the mood
    * unless the agent was asked and chose to keep it (ADR-007 §2a, owner decision 2026-12-19). Logs carry ids and counts only.
    */
   private async loadBackdropProperty(input: BackdropRequestDto, organizationId: string) {
@@ -127,10 +129,20 @@ export class GenerationsService {
       agent: { name: listing.agent?.name, brokerage: listing.agent?.agency, email: listing.agent?.email },
     });
     console.log(`🧭 [GenerationsService] backdrop property=${row.id} moodChars=${typed.length} leftOut=${leftOut.length} added=${added.length}`);
+    const photoSrc = firstListingPhoto(row);
+    const property = (row.record as ListingRecord | null)?.property as { type?: unknown; country?: unknown } | undefined;
+    let scene: ReturnType<typeof backdropSceneOf> = null;
+    // A Listing without a photo keeps the decorative background: a missing photo is never filled silently (ADR-007 §3).
+    if (mood && photoSrc) {
+      const listed = typeof property?.country === 'string' ? property.country : null;
+      const country = listed || (await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { country: true } }))?.country;
+      scene = backdropSceneOf({ type: typeof property?.type === 'string' ? property.type : row.type ?? '', country, features: listing.features });
+    }
     return {
       propertyId: row.id,
       propertyType: row.type || 'residential',
-      photoSrc: firstListingPhoto(row),
+      photoSrc: scene ? null : photoSrc,
+      scene,
       mood,
       leftOutFeatures: leftOut,
       addedFeatures: added,
@@ -448,6 +460,7 @@ export class GenerationsService {
           requestId: backdrop.requestId,
           hasPhoto: !!backdropPhotoReference,
           ...(backdropProperty.mood ? { mood: backdropProperty.mood } : {}),
+          ...(backdropProperty.scene ? { scene: backdropProperty.scene } : {}),
           leftOutFeatures: backdropProperty.leftOutFeatures,
           ...(backdropProperty.addedFeatures.length ? { addedFeatures: backdropProperty.addedFeatures } : {}),
         },
@@ -505,12 +518,13 @@ export class GenerationsService {
       // audit record (label changes and exports are recorded against it) opens before any provider call. Structured
       // answers only — never the mood or a listing fact. A run whose audit could not be written does not start.
       // One that shows a feature the Listing lacks, at the agent's choice, is labelled too, photo or not (2026-12-19).
-      if (backdropProperty && (backdropPhotoReference || backdropProperty.addedFeatures.length)) {
+      // So is one showing a typical home for the Listing (2026-12-20).
+      if (backdropProperty && (backdropPhotoReference || backdropProperty.scene || backdropProperty.addedFeatures.length)) {
         try {
           await this.audits.open(
             { userId, organizationId: resolvedOrgId, runId: infographic.id, kind: 'background', propertyId: backdropProperty.propertyId },
             {
-              usedListingPhoto: !!backdropPhotoReference, leftOutFeatures: backdropProperty.leftOutFeatures,
+              usedListingPhoto: !!backdropPhotoReference, ...(backdropProperty.scene ? { showsHome: true } : {}), leftOutFeatures: backdropProperty.leftOutFeatures,
               ...(backdropProperty.addedFeatures.length ? { addedFeatures: backdropProperty.addedFeatures } : {}),
             },
           );
@@ -704,7 +718,8 @@ export class GenerationsService {
       const usedPhoto = propertyData?.backdrop?.hasPhoto === true;
       const added: string[] = Array.isArray(propertyData?.backdrop?.addedFeatures) ? propertyData.backdrop.addedFeatures : [];
       let audit: { id: string } | null = null;
-      if (usedPhoto || added.length) {
+      const showsHome = !!propertyData?.backdrop?.scene;
+      if (usedPhoto || showsHome || added.length) {
         try {
           audit = await this.prisma.aiImageAudit.findUnique({
             where: { runId_kind: { runId: infographic.id, kind: 'background' } }, select: { id: true },
@@ -714,6 +729,7 @@ export class GenerationsService {
       Object.assign(listingField, {
         creditsCharged: charged ? Math.abs(charged.credits) : 0,
         backdropUsedPhoto: usedPhoto,
+        ...(showsHome ? { backdropShowsHome: true } : {}),
         // Owner decision 2026-12-17: features the Listing lacks are removed from the mood, and the agent is told which.
         leftOutFeatures: Array.isArray(propertyData?.backdrop?.leftOutFeatures) ? propertyData.backdrop.leftOutFeatures : [],
         ...(added.length ? { addedFeatures: added } : {}),

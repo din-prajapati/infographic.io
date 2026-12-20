@@ -243,7 +243,8 @@ describe('listing photo selection and staging', () => {
 describe('TC-EDIT-062-01 backdrop with an owned property', () => {
   it('stages the listing photo server-side and starts a background run with it', async () => {
     const { service, prisma, aiOrchestrator, extractorService, store } = build();
-    const res = await service.generateFromChat(body(), 'user-1', 'org-1');
+    // Contract change (owner decision 2026-12-20): the photo is used only when no mood is given (TC-EDIT-062-15).
+    const res = await service.generateFromChat(body({ mood: undefined }), 'user-1', 'org-1');
     await flush();
     expect(res).toEqual({ id: 'inf-1', status: 'processing', conversationId: undefined });
     expect(prisma.property.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'prop-1', organizationId: 'org-1' } }));
@@ -252,7 +253,7 @@ describe('TC-EDIT-062-01 backdrop with an owned property', () => {
     expect(created.propertyId).toBe('prop-1');
     expect(created.propertyData).toMatchObject({
       composition: 'background', imageKind: 'backdrop',
-      backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, hasPhoto: true, mood: 'Diwali evening, warm diya glow' },
+      backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, hasPhoto: true },
     });
     const [, , options] = aiOrchestrator.generateInfographic.mock.calls[0];
     expect(options.photoReference).toMatch(UUID_JPG);
@@ -348,24 +349,35 @@ const FORBIDDEN = ['4.2', 'Cr', '₹', '42000000', '1450', 'Carter', 'Bandra', '
 describe('TC-EDIT-062-02 the backdrop prompt', () => {
   // Contract change (owner decision 2026-12-17, ADR-007 §2a): the listing photo is a STYLE REFERENCE on the V3 generate
   // call (a new image modelled on the photo), not a V4 remix of it; it gets the same no-text treatment as the no-photo path.
-  it('with the listing photo: V3 style reference, no-text settings, carries the mood, no facts', async () => {
+  // Contract change (owner decision 2026-12-20): with a mood, a scene per option and no photo.
+  it('with a mood: three scenes, no photo, no-text settings, carries the mood, no facts', async () => {
     const data = await storedPropertyData(body({ mood: 'Diwali evening for Sea Breeze Residency, call 98200 12345 or anita@skyline.example — ₹4.2 Cr' }));
-    const { ideogram, openAi } = await runOrchestrator({ ...data, backdrop: { ...data.backdrop } }, PHOTO);
+    const { ideogram, openAi } = await runOrchestrator(data, undefined);
     expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
     expect(ideogram.composeWithSourceImage).not.toHaveBeenCalled();
     expect(openAi.analyzeProperty).not.toHaveBeenCalled();
     for (const call of ideogram.generateImage.mock.calls) {
-      expect(call[4]).toBe(PHOTO);
+      expect(call[4]).toBeUndefined();
       expect(call[5]).toEqual({ styleType: 'GENERAL', negativePrompt: backdropNegativePrompt({ backdrop: { hasPhoto: true, mood: 'Diwali evening' } }) });
     }
-    const prompt: string = ideogram.generateImage.mock.calls[0][0];
-    expect(prompt).toContain('Diwali evening');
-    // Contract change (owner feedback 2026-12-19): the mood decides light and colours; the photo guides only the home.
-    expect(prompt).not.toMatch(/colours and light of the reference photo/);
-    expect(prompt).toMatch(/The mood decides the light, colours and decoration/);
-    expect(prompt).toMatch(/No text of any kind/);
-    expect(prompt).not.toMatch(/marketing|design|real estate|listing|poster|flyer|advert/i);
-    for (const fact of FORBIDDEN) expect(prompt).not.toContain(fact);
+    const prompts: string[] = ideogram.generateImage.mock.calls.map((call: any[]) => call[0]);
+    expect(new Set(prompts).size).toBe(3);
+    for (const prompt of prompts) {
+      expect(prompt).toContain('Diwali evening');
+      expect(prompt).not.toMatch(/reference photo/);
+      expect(prompt).not.toMatch(/marketing|design|real estate|listing|poster|flyer|advert/i);
+      for (const fact of FORBIDDEN) expect(prompt).not.toContain(fact);
+    }
+  });
+
+  it('without a mood: the listing photo is the style reference', async () => {
+    const data = await storedPropertyData(body({ mood: undefined }));
+    const { ideogram } = await runOrchestrator(data, PHOTO);
+    for (const call of ideogram.generateImage.mock.calls) {
+      expect(call[4]).toBe(PHOTO);
+      expect(call[0]).toMatch(/style, colours and light of the reference photo/);
+      expect(call[0]).toMatch(/No text of any kind/);
+    }
   });
 
   it('without a photo: a decorative backdrop, never a house, mood included', async () => {
@@ -622,7 +634,7 @@ describe('TC-EDIT-062-02b no lettering invited on the no-photo backdrop', () => 
 describe('TC-EDIT-062-09 audit record for a photo-based backdrop', () => {
   it('opens a background audit with structured answers only (no mood, no facts), before the provider call', async () => {
     const { service, audits, aiOrchestrator } = build();
-    await service.generateFromChat(body(), 'user-1', 'org-1');
+    await service.generateFromChat(body({ mood: undefined }), 'user-1', 'org-1');
     await flush();
     expect(audits.open).toHaveBeenCalledTimes(1);
     const [run, answers, note] = audits.open.mock.calls[0];
@@ -684,14 +696,8 @@ describe('TC-EDIT-062-10 the variations say whether the photo was used', () => {
 
 // TC-EDIT-062-12 — owner feedback on the first photo-path paid run (2026-12-19): "Diwali evening, warm lights" hardly
 // showed, all three homes were our default navy, one image had pool-like water and one had people.
-describe('TC-EDIT-062-12 the mood leads the photo-based prompt', () => {
+describe('TC-EDIT-062-12 the photo-based prompt and what is kept out', () => {
   const prompt = (mood?: string, extra: object = {}) => buildBackdropImagePrompt({ backdrop: { hasPhoto: true, ...(mood ? { mood } : {}) }, ...extra });
-
-  it('the mood opens the prompt and an occasion is spelled out', () => {
-    expect(prompt('Diwali evening, warm lights')).toMatch(/^Diwali evening, warm lights\. /);
-    expect(prompt('Diwali evening, warm lights')).toMatch(/Show plenty of: .*diya.*fairy lights.*marigold.*rangoli/);
-    expect(prompt('calm misty morning')).not.toMatch(/Show plenty of/);
-  });
 
   it('without a mood the photo still sets the colours and light', () => {
     expect(prompt()).toMatch(/style, colours and light of the reference photo/);
@@ -710,12 +716,80 @@ describe('TC-EDIT-062-12 the mood leads the photo-based prompt', () => {
   it('a backdrop run gets no default brand colours', async () => {
     const data = await storedPropertyData(body({ mood: 'Diwali evening' }));
     expect(data.agent.brandColors).toEqual([]);
-    expect(buildBackdropImagePrompt(data)).not.toMatch(/Accent colours|navy|blue/i);
+    expect(buildBackdropImagePrompt(data)).not.toMatch(/accent|navy/i);
   });
 
   it('removing a feature takes its lead-in words too', async () => {
     const data = await storedPropertyData(body({ mood: 'Diwali evening, warm lights, with a swimming pool' }));
     expect(data.backdrop).toMatchObject({ mood: 'Diwali evening, warm lights', leftOutFeatures: ['pool'] });
+  });
+});
+
+// TC-EDIT-062-15 — owner decisions 2026-12-20: home type, country and visible features from the Listing; no photo.
+describe('TC-EDIT-062-15 the scene prompt for a mood', () => {
+  const listing = (property: object) => ({ ...LISTING_ROW, record: { ...LISTING_ROW.record, property: { ...LISTING_ROW.record.property, ...property } } });
+  const promptsFor = async (property: object, mood = 'Diwali evening') => {
+    const data = await storedPropertyData(body({ mood }), listing(property));
+    return { data, prompts: [0, 1, 2].map(i => buildBackdropImagePrompt(data, i)) };
+  };
+
+  it('fills in the country, home type and visible features, and nothing else', async () => {
+    const { data, prompts } = await promptsFor({ type: 'Villa', country: 'IN', features: ['Lush Garden by Skyline', 'Gym', 'Covered parking'] });
+    expect(data.backdrop.scene).toEqual({ homeType: 'modern villa', country: 'IN', features: ['garden'] });
+    for (const p of prompts) {
+      expect(p).toMatch(/^Photorealistic photograph of an Indian home, a modern villa with a garden, with architecture and planting typical of India\. Setting: Diwali evening\./);
+      expect(p).not.toMatch(/gym|parking|Skyline|\d/i);
+    }
+  });
+
+  it.each([['US', 'an American home', 'typical of United States'], ['AE', 'an Emirati home', 'typical of United Arab Emirates']])('country %s', async (country, home, typical) => {
+    const { prompts } = await promptsFor({ type: 'Apartment', country });
+    expect(prompts[0]).toContain(`${home}, a modern apartment building`);
+    expect(prompts[0]).toContain(typical);
+  });
+
+  it('no country on the listing → the organization\'s country', async () => {
+    expect((await promptsFor({ type: 'Villa', country: '' })).data.backdrop.scene.country).toBe('IN');
+  });
+
+  it('each option matches its name: diyas, rangoli, lanterns', async () => {
+    const { prompts } = await promptsFor({ type: 'Villa' });
+    expect(prompts[0]).toMatch(/clay diya oil lamps line both sides/);
+    expect(prompts[1]).toMatch(/circular rangoli/);
+    expect(prompts[2]).toMatch(/paper lanterns/);
+  });
+
+  it('a mood with no known occasion → three views, no festive decoration', async () => {
+    const { prompts } = await promptsFor({ type: 'Villa' }, 'calm misty morning');
+    expect(new Set(prompts).size).toBe(3);
+    for (const p of prompts) { expect(p).toContain('Setting: calm misty morning.'); expect(p).not.toMatch(/festive|diya/); }
+  });
+
+  it('never names what must not appear; a listed pool is shown, not excluded', async () => {
+    const without = await promptsFor({ type: 'Villa', features: [] });
+    for (const p of without.prompts) expect(p).not.toMatch(/people|pool|text|letters|logo/i);
+    expect(backdropNegativePrompt(without.data)).toContain('swimming pool');
+    const withPool = await promptsFor({ type: 'Villa', features: ['Swimming pool'] });
+    expect(withPool.prompts[0]).toContain('with a pool');
+    expect(backdropNegativePrompt(withPool.data)).toBe(BACKDROP_NEGATIVE_PROMPT);
+  });
+
+  it.each(['Plot', 'Commercial'])('%s → no home is drawn', async type => {
+    expect((await promptsFor({ type })).data.backdrop).not.toHaveProperty('scene');
+  });
+
+  it('reads no photo, is audited as showing a home, and the variations say so', async () => {
+    const b = build();
+    await b.service.generateFromChat(body(), 'user-1', 'org-1');
+    await flush();
+    expect(b.store.download).not.toHaveBeenCalled();
+    expect(b.aiOrchestrator.generateInfographic.mock.calls[0][2].photoReference).toBeUndefined();
+    expect(b.audits.open.mock.calls[0][1]).toEqual({ usedListingPhoto: false, showsHome: true, leftOutFeatures: [] });
+    const propertyData = { ...b.prisma.infographic.create.mock.calls[0][0].data.propertyData, variations: [{ id: 'v', imageUrl: 'https://media.example/a.jpg' }] };
+    (b.prisma as any).aiImageAudit = { findUnique: vi.fn().mockResolvedValue({ id: 'audit-bg-1' }) };
+    (b.prisma as any).creditEntry = { findUnique: vi.fn().mockResolvedValue({ credits: -5 }) };
+    b.prisma.infographic.findFirst.mockResolvedValue({ id: 'inf-1', organizationId: 'org-1', status: 'completed', imageUrl: 'https://media.example/a.jpg', propertyData });
+    expect((await b.service.getVariations(CALLER, 'inf-1'))[0]).toMatchObject({ backdropUsedPhoto: false, backdropShowsHome: true, auditId: 'audit-bg-1' });
   });
 });
 

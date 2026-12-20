@@ -21,6 +21,7 @@ import type { AiImageLabelState, CanvasElement, ImageElement } from '../../../..
 export const BACKDROPS_FAILED = "The backdrops didn't finish. Your design is unchanged. No credits were used.";
 export const BACKDROPS_NEED_LISTING = 'Save this listing first, so the backdrop can use its photo.';
 export const BACKDROPS_NO_CREDITS = 'Not enough credits';
+export const BACKDROPS_TYPICAL_HOME_NOTE = 'These show a typical home, not your property.';
 export const BACKDROPS_NO_PHOTO_NOTE = 'Made without a listing photo. Add one in Listing for backdrops that match it.';
 
 const POLL_MS = 2000;
@@ -143,13 +144,15 @@ async function runBackdrop(payload: { propertyId: string; mood: string; accepted
   const auditId = list.find(v => typeof v.auditId === 'string' && v.auditId)?.auditId;
   // So does one showing a feature the Listing lacks, which the agent was asked about and kept (owner decision 2026-12-19).
   const added = Array.from(new Set(list.flatMap(v => (Array.isArray(v.addedFeatures) ? v.addedFeatures : []))));
-  const needsLabel = usedPhoto || added.length > 0;
+  // And so does a typical home for the Listing, made from words (owner decision 2026-12-20).
+  const showsHome = list[0].backdropShowsHome === true;
+  const needsLabel = usedPhoto || showsHome || added.length > 0;
   if (needsLabel && !auditId) return failed();
   const label: AiImageLabelState | undefined = needsLabel && auditId ? { kind: 'illustrative', on: true, auditId } : undefined;
   const costLabel = await creditsLine(charged);
   // Features the Listing lacks were removed from the mood by the server; say which, so the result isn't a surprise.
   const leftOut = Array.from(new Set(list.flatMap(v => (Array.isArray(v.leftOutFeatures) ? v.leftOutFeatures : []))));
-  const note = [leftOut.length ? leftOutMessage(leftOut) : '', added.length ? addedMessage(added) : '', usedPhoto ? '' : BACKDROPS_NO_PHOTO_NOTE].filter(Boolean).join(' ');
+  const note = [leftOut.length ? leftOutMessage(leftOut) : '', added.length ? addedMessage(added) : '', showsHome ? BACKDROPS_TYPICAL_HOME_NOTE : usedPhoto ? '' : BACKDROPS_NO_PHOTO_NOTE].filter(Boolean).join(' ');
 
   const committed = useCanvasStore.getState().elements;
   const variantNames = list.map((_, i) => payload.names[i]?.trim() || `Backdrop ${i + 1}`);

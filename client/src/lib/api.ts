@@ -239,6 +239,8 @@ export interface ResultVariation {
   creditsCharged?: number;
   /** ADR-007 §2a — whether this backdrop used the listing photo (present on backdrop runs only); then `auditId` is set. */
   backdropUsedPhoto?: boolean;
+  /** ADR-007 §2a — it shows a typical home for the Listing, made from words and not the photo; then `auditId` is set. */
+  backdropShowsHome?: boolean;
 }
 
 // Payments API
