@@ -23,7 +23,7 @@ vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image }));
 
 import { DesignFromListingCard } from '../DesignFromListingCard';
 import {
-  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, buildIllustrativeRequest, leftOutMessage, resolveDesignFromListing, runAiDesign,
+  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, buildIllustrativeRequest, leftOutMessage, resolveDesignFromListing, runAiDesign, uploadListingPhoto,
   unlistedNoteFeatures,
 } from '../resolvers/designFromListing';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
@@ -114,6 +114,27 @@ describe('US-EDIT-068 entry and photo first', () => {
     expect(named.status === 'ready' && named.variants.map(v => v.name)).toEqual(['Golden hour', 'Blue dusk', 'Clear morning']);
     const older = resolveDesignFromListing(variations());
     expect(older.status === 'ready' && older.variants.map(v => v.name)).toEqual(['Option 1', 'Option 2', 'Option 3']);
+  });
+
+  it('TC-EDIT-068-13 any listing photo is sent as a JPEG of a sensible size; one the browser cannot read goes as it is', async () => {
+    const sentFiles: File[] = [];
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/proxy-image')) return { ok: true, blob: async () => new Blob(['avif bytes'], { type: 'image/png' }) };
+      sentFiles.push((init!.body as FormData).get('photo') as File);
+      return { ok: true, json: async () => ({ photoId: 'id.jpg' }) };
+    }) as unknown as typeof fetch;
+    const drawn: number[][] = [];
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 5328, height: 3552, close: vi.fn() })));
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect: vi.fn(), drawImage: (_: unknown, x: number, y: number, w: number, h: number) => drawn.push([x, y, w, h]) } as never);
+    const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['jpeg'], { type })));
+    try {
+      await expect(uploadListingPhoto('https://assets.example.test/p1.png', fetcher)).resolves.toBe('id.jpg');
+      expect(drawn).toEqual([[0, 0, 2560, 1707]]);
+      expect([sentFiles[0].name, sentFiles[0].type]).toEqual(['listing.jpg', 'image/jpeg']);
+      vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('unsupported')));
+      await uploadListingPhoto('https://assets.example.test/p1.png', fetcher);
+      expect([sentFiles[1].name, sentFiles[1].type]).toEqual(['listing.png', 'image/png']);
+    } finally { context.mockRestore(); encode.mockRestore(); vi.unstubAllGlobals(); }
   });
 
   it('TC-EDIT-068-02 no photo → Upload photo / Generate an image instead; nothing sent before a choice', async () => {
