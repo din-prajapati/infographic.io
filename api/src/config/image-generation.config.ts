@@ -43,6 +43,9 @@ export function orientationToIdeogramAspect(orientation?: string): string {
   return ORIENTATION_TO_IDEOGRAM_ASPECT[DEFAULT_ORIENTATION];
 }
 
+/** Exactly 4:5, from the V3 `resolution` list in Ideogram's API reference. Sent instead of `aspect_ratio`, never with it. */
+export const IDEOGRAM_V3_RESOLUTION_4X5 = '896x1120';
+
 /** V3/V4 API aspect ratio format. */
 export function orientationToIdeogramAspectV3(orientation?: string): string {
   if (orientation === 'portrait' || orientation === 'square' || orientation === 'landscape') {

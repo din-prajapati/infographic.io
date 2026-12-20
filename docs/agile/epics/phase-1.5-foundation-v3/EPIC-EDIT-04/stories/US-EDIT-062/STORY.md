@@ -145,6 +145,7 @@ Report ≤10 lines. If staging a listing photo needs network access the API does
 | TC-EDIT-062-13 | Unit | P0 | `acceptedFeatures` keeps only the accepted unlisted features; `addedFeatures` is audited, with or without a photo | ✅ | Owner decision 2026-12-19 (ADR-007 §2a) |
 | TC-EDIT-062-14 | Unit | P0 | `completed` is written only after all options are saved and the charge is recorded; if it can't be written the charge is given back | ✅ | `generation-resilience.spec.ts`; found by the 2026-12-19 paid run |
 | TC-EDIT-062-15 | Unit | P0 | With a mood: one scene per option from country, home type and visible features; no photo, no other fact; audited and returned as showing a home | ✅ | Owner decisions 2026-12-20 (ADR-007 §2a); replaces the photo-led mood prompt of TC-EDIT-062-12 |
+| TC-EDIT-062-16 | Unit | P1 | A 4:5 canvas asks V3 for `resolution: 896x1120` instead of an aspect ratio; other canvases unchanged | ✅ | Owner decision 2026-12-20. Size is in Ideogram's V3 reference; not yet seen on a real image |
 | TC-EDIT-062-02b | Unit | P0 | Both backdrop paths: `GENERAL` style + text negative prompt, no real estate/marketing/design wording | ✅ | |
 
 ---

@@ -36,6 +36,8 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 export const addedMessage = (features: readonly string[]) =>
   `You chose to include ${features.join(', ')}, not in your listing. The image is labelled "Illustrative image".`;
 
+/** 1080 × 1350 and the like; a portrait image is otherwise 9:16. */
+const isFourByFive = (width: number, height: number) => height > 0 && Math.abs(width / height - 0.8) < 0.01;
 const failed = (): ResolvedResult => ({ status: 'notice', message: BACKDROPS_FAILED, actions: [] });
 const noCredits = (): ResolvedResult => ({ status: 'notice', message: BACKDROPS_NO_CREDITS, actions: [{ label: 'See plans', action: 'see-plans' }] });
 const needsListing = (): ResolvedResult => ({ status: 'notice', message: BACKDROPS_NEED_LISTING, actions: [{ label: 'Open Listing', action: 'open-listing' }] });
@@ -116,7 +118,8 @@ async function runBackdrop(payload: { propertyId: string; mood: string; accepted
       prompt: 'Generate a background',
       // The shape of the canvas; without it the server makes a landscape image and the canvas crops it.
       orientation: deriveOrientationFromCanvas(canvasWidth, canvasHeight),
-      backdrop: { propertyId: payload.propertyId, requestId: payload.requestId, ...(payload.mood ? { mood: payload.mood } : {}),
+      backdrop: { propertyId: payload.propertyId, requestId: payload.requestId,
+        ...(isFourByFive(canvasWidth, canvasHeight) ? { shape: '4x5' as const } : {}), ...(payload.mood ? { mood: payload.mood } : {}),
         ...(payload.acceptedFeatures.length ? { acceptedFeatures: payload.acceptedFeatures } : {}) },
     });
   } catch (error) {

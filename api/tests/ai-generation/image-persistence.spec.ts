@@ -87,6 +87,40 @@ describe('US-INFRA-002 — provider images are re-hosted in R2', () => {
     vi.unstubAllGlobals();
   });
 
+  // TC-EDIT-073-06 — US-EDIT-073 AC6: a failed copy is retried in the background.
+  describe('TC-EDIT-073-06 a failed copy', () => {
+    const withRescue = async (storage: any, data: object = {}) => {
+      const { prisma, ideogram } = makeOrchestrator(storage);
+      const rescue = { schedule: vi.fn() };
+      const openAi = new OpenAiService() as any;
+      openAi.analyzeProperty = vi.fn().mockResolvedValue('Luxury Penthouse');
+      const orch = new AiOrchestrator(openAi, ideogram, prisma as any, {} as any, storage, rescue as any);
+      await orch.generateInfographic('inf-1', { address: '1 A St', aiModel: 'ideogram-3', ...data });
+      const saved = prisma.infographic.update.mock.calls.find((c: any[]) => c[0]?.data?.propertyData)![0].data.propertyData;
+      return { rescue, saved, prisma };
+    };
+
+    it('marks the run and schedules the retry after it has completed', async () => {
+      const { rescue, saved, prisma } = await withRescue(makeStorage({ upload: vi.fn().mockRejectedValue(new Error('down')) }));
+      expect(saved.imagesUnsaved).toBe(true);
+      expect(rescue.schedule.mock.calls).toEqual([['inf-1']]);
+      const completed = prisma.infographic.update.mock.calls.findIndex((c: any[]) => c[0]?.data?.status === 'completed');
+      expect(rescue.schedule.mock.invocationCallOrder[0]).toBeGreaterThan(prisma.infographic.update.mock.invocationCallOrder[completed]);
+    });
+
+    it('a saved image needs none, and a regenerated run drops the old run\'s marks', async () => {
+      const { rescue, saved } = await withRescue(makeStorage(), { imagesUnsaved: true, savedImages: [{ from: 'a', to: 'b' }] });
+      expect(rescue.schedule).not.toHaveBeenCalled();
+      expect(saved).not.toHaveProperty('imagesUnsaved');
+      expect(saved).not.toHaveProperty('savedImages');
+    });
+
+    it('without storage there is nothing to retry', async () => {
+      const { rescue } = await withRescue({ ...makeStorage(), isConfigured: vi.fn(() => false) });
+      expect(rescue.schedule).not.toHaveBeenCalled();
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // AC1 / TC-INFRA-002-03
   // ---------------------------------------------------------------------------

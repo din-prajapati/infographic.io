@@ -134,7 +134,7 @@ export interface GenerateFromChatInput {
    * US-EDIT-062 — a text-free backdrop for a saved listing. The server finds the listing photo itself; never send a
    * photo with it. `requestId` (UUID v4) is one per press and is reused on a retry, so a retry never charges twice.
    */
-  backdrop?: { propertyId: string; mood?: string; acceptedFeatures?: string[]; requestId: string };
+  backdrop?: { propertyId: string; mood?: string; acceptedFeatures?: string[]; shape?: '4x5'; requestId: string };
   // US-EDIT-009 removed `renderMode` from this request. Generation is always
   // flat; whether text becomes editable is decided later, on the canvas.
 }

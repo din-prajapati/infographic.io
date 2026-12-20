@@ -135,6 +135,7 @@ report ≤10 lines. If the server contract differs from the above, STOP and ask.
 | TC-EDIT-051-16 | Unit | P1 | "Generate a background: …" is not part of the mood; alone it means no mood | ✅ | |
 | TC-EDIT-051-17 | Unit | P0 | A typical home made from words → Illustrative label and "not your property" note | ✅ | Owner decision 2026-12-20 |
 | TC-EDIT-051-18 | Component | P1 | After Keep, the card highlights the option that was kept | ✅ | Found in the 2026-12-20 paid run |
+| TC-EDIT-051-19 | Unit | P1 | A 4:5 canvas sends `shape: 4x5`; other canvases send none | ✅ | Owner decision 2026-12-20 |
 
 ---
 

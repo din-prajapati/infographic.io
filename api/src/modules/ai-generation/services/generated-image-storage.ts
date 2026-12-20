@@ -9,6 +9,7 @@ export async function storeGeneratedImage(
   storageKey: string,
   onFailure: (error: unknown) => void,
   onOrphan?: (key: string) => void,
+  timeoutMs: number = GENERATED_IMAGE_STORAGE_TIMEOUT_MS,
 ): Promise<{ url: string; uploadedKey: string | null }> {
   if (!storage || !sourceUrl || !storage.isConfigured()) return { url: sourceUrl, uploadedKey: null };
 
@@ -19,7 +20,7 @@ export async function storeGeneratedImage(
       const error = new Error('Generated image storage timed out');
       controller.abort(error);
       reject(error);
-    }, GENERATED_IMAGE_STORAGE_TIMEOUT_MS);
+    }, timeoutMs);
   });
   const store = async () => {
     const response = await fetch(sourceUrl, { signal: controller.signal });

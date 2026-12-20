@@ -116,6 +116,11 @@ export class BackdropRequestDto {
   @IsOptional()
   acceptedFeatures?: string[];
 
+  /** The canvas is 4:5. Without it the image is 9:16 on a portrait canvas, and about 30% of its height is cropped. */
+  @IsIn(['4x5'])
+  @IsOptional()
+  shape?: '4x5';
+
   @IsUUID('4')
   requestId: string;
 }

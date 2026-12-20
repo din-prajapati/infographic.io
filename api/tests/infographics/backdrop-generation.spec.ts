@@ -793,6 +793,22 @@ describe('TC-EDIT-062-15 the scene prompt for a mood', () => {
   });
 });
 
+// TC-EDIT-062-16 — owner decision 2026-12-20: a 4:5 canvas gets a 4:5 image.
+describe('TC-EDIT-062-16 a 4:5 canvas', () => {
+  it('asks for exactly 4:5 for every option; other canvases as before', async () => {
+    const four = await runOrchestrator(await storedPropertyData(body({ shape: '4x5' })));
+    expect(four.ideogram.generateImage.mock.calls.map((c: any[]) => c[5].resolution)).toEqual(['896x1120', '896x1120', '896x1120']);
+    const other = await runOrchestrator(await storedPropertyData(body()));
+    expect(other.ideogram.generateImage.mock.calls[0][5]).not.toHaveProperty('resolution');
+  });
+
+  it('accepts no other shape', () => {
+    const errors = (shape: unknown) => validateSync(plainToInstance(GenerateFromChatDto, { prompt: 'x', backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, shape } })).length;
+    expect(errors('4x5')).toBe(0);
+    expect(errors('896x1120')).toBeGreaterThan(0);
+  });
+});
+
 // TC-EDIT-062-13 — owner decision 2026-12-19: the agent is asked about a feature the Listing lacks; a yes keeps it.
 describe('TC-EDIT-062-13 a feature the agent chose to keep', () => {
   const withPool = (extra: object = {}) => {
