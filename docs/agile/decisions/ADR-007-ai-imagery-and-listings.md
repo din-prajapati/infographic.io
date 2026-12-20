@@ -72,6 +72,12 @@ that responsibility visible and provable.
   labelled **Illustrative image**, photo or not. **No** → it is left out and the card says so. The server leaves out any
   unlisted feature the request doesn't mark as accepted. This covers generated backgrounds only: hard line 2 (real
   photos) and §3 (generated property image) are unchanged.
+- *Owner decisions 2026-12-20:* **with a mood, the listing photo is not sent.** A style reference passes on the photo's
+  light and colour, not the house, so it fought the mood and did not show the real home either. The prompt is built from
+  the mood plus three Listing facts as fixed words: **country, home type and features visible from outside** (never
+  price, address, size, rooms, contacts or names). Each option is its own scene. It shows a typical home, so it is tier 2:
+  **Illustrative image**, audited (`showsHome`), and the card says it is not the property. Without a mood the photo stays
+  the style reference. A Listing with no photo, a plot or a commercial property never gets a home drawn for it here.
 - Editing the real photo itself (dusk, sky, décor) is **Digitally enhanced** and belongs to M-EDIT-14.
 - *Owner decision 2026-12-17 (option A):* Generate a background makes a new image with the listing photo as a style
   reference. It replaced the earlier remix of the real photo on purpose. Agents who want their real house with a new

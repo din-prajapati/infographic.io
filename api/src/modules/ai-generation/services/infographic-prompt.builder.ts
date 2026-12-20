@@ -23,6 +23,7 @@ import {
   formatRoomsForLocale,
 } from '@shared/locale';
 import { PROPERTY_FEATURE_VOCABULARY, matchPropertyFeatures, type PropertyFeature } from '@shared/property-features';
+import { buildBackdropScenePrompt, type BackdropScene } from './backdrop-scene';
 
 const COLOR_NAMES: Record<string, string> = {
   '#1F1F1F': 'charcoal black', '#D4AF37': 'gold', '#FFFFFF': 'white', '#ffffff': 'white',
@@ -451,10 +452,10 @@ export const BACKDROP_NEGATIVE_PROMPT =
  * what a prompt names, even after "no", so these are never written into the prompt (a "no added pool" run drew water).
  */
 export function backdropNegativePrompt(propertyData: any): string {
-  const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string; leftOutFeatures?: unknown };
-  if (backdrop.hasPhoto !== true) return BACKDROP_NEGATIVE_PROMPT;
-  // A feature still in the cleaned mood is one the Listing has.
-  const wanted = new Set<string>(matchPropertyFeatures(backdrop.mood ?? ''));
+  const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string; leftOutFeatures?: unknown; scene?: BackdropScene };
+  if (backdrop.hasPhoto !== true && !backdrop.scene) return BACKDROP_NEGATIVE_PROMPT;
+  // A feature still in the cleaned mood is one the Listing has or the agent chose to keep; a scene shows listed ones.
+  const wanted = new Set<string>([...matchPropertyFeatures(backdrop.mood ?? ''), ...(backdrop.scene?.features ?? [])]);
   const leftOut = Array.isArray(backdrop.leftOutFeatures) ? backdrop.leftOutFeatures.filter((f): f is string => typeof f === 'string') : [];
   const excluded = Array.from(new Set(['pool', ...leftOut])).filter((feature) => !wanted.has(feature));
   const words: string[] = excluded.flatMap((feature) => [...(PROPERTY_FEATURE_VOCABULARY[feature as PropertyFeature] ?? [])]);
@@ -478,27 +479,20 @@ const occasionScene = (mood: string) => OCCASION_SCENES.filter(([pattern]) => pa
  * cleaning as an illustrative note (no digits, contact details or identifying words). It never carries a headline,
  * price, address, phone, email, agent or brokerage name, and asks for no text (people are in the negative prompt).
  *
- * The mood leads: it decides the light, colours and decoration, and the photo only the kind of home (owner feedback
- * 2026-12-19: "Diwali evening, warm lights" was lost behind "the colours and light of the reference photo").
+ * With a mood and a home to show, the scene prompt is used and no photo is sent (owner decision 2026-12-20): a style
+ * reference passes on the photo's light and colour, not the house, so it fought the mood. `index` is the option.
  */
-export function buildBackdropImagePrompt(propertyData: any): string {
-  const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string };
+export function buildBackdropImagePrompt(propertyData: any, index = 0): string {
+  const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string; scene?: BackdropScene };
   const mood = sanitizeIllustrativeText(typeof backdrop.mood === 'string' ? backdrop.mood : '', propertyData);
   const colors = derivePromptParts({ agent: { brandColors: propertyData?.agent?.brandColors } }, '').colors;
+  if (backdrop.scene && mood) return buildBackdropScenePrompt(backdrop.scene, mood, index, colors);
   const scene = occasionScene(mood);
   const lines: string[] = [];
   if (backdrop.hasPhoto === true) {
     // Owner decision 2026-12-17: no US-AI-051 "real estate listing background" framing here — it invites lettering.
-    if (mood) {
-      lines.push(
-        `${mood}. A photograph of a home in exactly this mood, a scene with no writing in it:`,
-        `- Mood and setting, clearly visible in the light and decoration: ${mood}`,
-      );
-      if (scene) lines.push(`- Show plenty of: ${scene}`);
-      lines.push(`- The mood decides the light, colours and decoration; the reference photo only guides the kind of home and its surroundings`);
-    } else {
-      lines.push(`Background image in the style, colours and light of the reference photo, a scene with no writing in it:`);
-    }
+    lines.push(`Background image in the style, colours and light of the reference photo, a scene with no writing in it:`);
+    if (mood) lines.push(`- Mood and setting: ${mood}`);
     if (colors) lines.push(`- Accent colours: ${colors}`);
     lines.push(
       `- Keep the home itself as simple as the one in the reference photo`,

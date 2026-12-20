@@ -132,6 +132,8 @@ report ≤10 lines. If the server contract differs from the above, STOP and ask.
 | TC-EDIT-051-13 | Unit | P0 | A feature the Listing lacks → one question before anything starts; a listed feature is never asked about | ✅ | Owner decision 2026-12-19 (ADR-007 §2a) |
 | TC-EDIT-051-14 | Component | P0 | The question is answered by a chip or a typed yes/no as the same request plus the choice; other text is a new request | ✅ | |
 | TC-EDIT-051-15 | Unit | P0 | A kept unlisted feature → Illustrative label and a note, even without a photo; no audit id → not shown | ✅ | |
+| TC-EDIT-051-16 | Unit | P1 | "Generate a background: …" is not part of the mood; alone it means no mood | ✅ | |
+| TC-EDIT-051-17 | Unit | P0 | A typical home made from words → Illustrative label and "not your property" note | ✅ | Owner decision 2026-12-20 |
 
 ---
 

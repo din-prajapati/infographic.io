@@ -125,6 +125,15 @@ describe('TC-EDIT-051-15 a feature the agent chose to keep', () => {
   });
 });
 
+describe('TC-EDIT-051-17 a typical home made from words', () => {
+  it('is labelled, says it is not the property, and never asks for a photo', async () => {
+    api.getVariations.mockResolvedValue(variations().map(v => ({ ...v, backdropUsedPhoto: false, backdropShowsHome: true })));
+    const r = await run(SERVER());
+    expect(r.note).toBe('These show a typical home, not your property.');
+    for (const c of r.candidates) expect(c.elements.find((el: any) => el.aiComposition === 'background').aiLabel).toMatchObject({ kind: 'illustrative', on: true });
+  });
+});
+
 describe('TC-EDIT-051-03 only the background layer changes', () => {
   it('three named candidates; every text element and the photo are the committed objects', async () => {
     const committed = structuredClone(useCanvasStore.getState().elements);

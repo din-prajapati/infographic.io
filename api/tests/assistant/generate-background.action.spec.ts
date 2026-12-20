@@ -70,6 +70,10 @@ describe('TC-EDIT-051-01 the backdrop request', () => {
     expect(events.at(-1)).toEqual({ type: 'done' });
   });
 
+  it.each([['Generate a background', ''], ['Generate a background: Diwali evening', 'Diwali evening'], ['create a new backdrop for Holi', 'Holi'], ['a Diwali backdrop', 'a Diwali backdrop']])('TC-EDIT-051-16 "%s" → mood "%s"', async (instruction, mood) => {
+    expect(data(await run({ instruction })).mood).toBe(mood);
+  });
+
   it('reads the routed prompt too', async () => {
     expect(data(await run({ prompt: 'monsoon greens' })).mood).toBe('monsoon greens');
   });

@@ -322,14 +322,14 @@ export class AiOrchestrator {
           if (isBackdrop) {
             // ────────────────────────────────────────────────────────────────
             // BACKDROP PATH — US-EDIT-062 (AC2)
-            // Text-free. With the staged listing photo: the photo path's remix
-            // call, told to keep the property as photographed. Without one: a
-            // decorative backdrop on the V3 text endpoint (magic prompt off),
-            // as the illustrative path does. Prompt size only in the logs.
+            // Text-free, on the V3 text endpoint (magic prompt off). With a mood
+            // and a home to show: one scene per option, no photo. No mood: the
+            // staged listing photo is a style reference. No photo: decorative. Prompt size only in the logs.
             // ────────────────────────────────────────────────────────────────
             const backdropData = { ...propertyData, backdrop: { ...propertyData.backdrop, hasPhoto: !!photoReference } };
-            const backdropPrompt = buildBackdropImagePrompt(backdropData);
-            logGen({ generationId: infographicId, event: 'gen:prompt:backdrop:ok', promptChars: backdropPrompt.length, withPhoto: !!photoReference });
+            // One prompt per option, so the options are different pictures.
+            const backdropPrompts = Array.from({ length: variations }, (_, i) => buildBackdropImagePrompt(backdropData, i));
+            logGen({ generationId: infographicId, event: 'gen:prompt:backdrop:ok', promptChars: backdropPrompts[0].length, withPhoto: !!photoReference });
             progressGateway?.emitProgress(infographicId, {
               status: 'processing',
               step: 3,
@@ -342,7 +342,7 @@ export class AiOrchestrator {
             const effectiveModel = isV4 ? 'ideogram-3' : imageModel;
             logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: photoReference ? 'backdrop-style-reference' : 'backdrop' });
             imageUrls = await Promise.all(
-              Array.from({ length: variations }, () => this.ideogramService.generateImage(
+              backdropPrompts.map((backdropPrompt) => this.ideogramService.generateImage(
                 backdropPrompt, effectiveModel, orientation, infographicId, photoReference || undefined,
                 { styleType: 'GENERAL', negativePrompt: backdropNegativePrompt(backdropData) },
               )),

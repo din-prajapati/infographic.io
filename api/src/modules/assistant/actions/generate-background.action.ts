@@ -13,7 +13,8 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * links, `data:` images, emails and every number are removed, then cut to 200 characters at a word boundary.
  */
 export function moodFromWords(words: string, facts: (string | null | undefined)[]): string {
-  let mood = words;
+  // "Generate a background: …" is the request, not the mood; alone it means no mood.
+  let mood = words.replace(/^\s*(?:please\s+)?(?:generate|create|make|add)\s+(?:me\s+)?(?:an?|the|some)?\s*(?:new\s+)?(?:backgrounds?|backdrops?)\b(?:\s+(?:for|with|of|showing))?[\s:,.–-]*/i, '');
   for (const fact of facts.filter((value): value is string => typeof value === 'string' && value.trim().length > 2)
     .sort((a, b) => b.length - a.length)) {
     mood = mood.replace(new RegExp(escape(fact.trim()), 'gi'), ' ');
