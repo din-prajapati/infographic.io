@@ -408,21 +408,29 @@ describe('buildTextFreeImagePrompt — US-AI-051 AC1 (text-free variant)', () =>
     expect(prompt).not.toContain('- Address:');
     expect(prompt).not.toContain('- Agent:');
     expect(prompt).not.toContain('- Details:');
-    // Must still be a non-empty, valid prompt (style/layout guidance stays)
     expect(prompt.trim().length).toBeGreaterThan(0);
-    expect(prompt).toContain('- Style:');
-    // Must include the no-text directive so the model doesn't invent copy
-    expect(prompt).toContain('Do not include any headline');
   });
 
-  it('retains color scheme hint when brand colors are present (color is visual, not text overlay)', () => {
-    const prompt = buildTextFreeImagePrompt(e3PropertyData, e3Headline);
-    expect(prompt).toContain('- Color scheme:');
+  // Contract change (owner decision 2026-12-20): the photo prompt keeps the building and changes only the light. It has
+  // no brand colours (the default navy tinted the photo), no marketing framing and no typography.
+  it('TC-EDIT-068-10: one light per option, the same building, and nothing else', () => {
+    const prompts = [0, 1, 2].map(i => buildTextFreeImagePrompt({ ...e3PropertyData, homeType: 'villa' }, e3Headline, i));
+    expect(new Set(prompts).size).toBe(3);
+    expect(prompts[0]).toContain('photographed at golden hour');
+    expect(prompts[1]).toContain('photographed at blue dusk');
+    expect(prompts[2]).toContain('photographed on a clear morning');
+    for (const p of prompts) {
+      expect(p).toMatch(/^The same villa as in the source photo/);
+      expect(p).toContain('Keep the building exactly as it is');
+      expect(p).toContain('Only the light and sky change.');
+      expect(p).not.toMatch(/navy|color scheme|typography|marketing|real estate|text|pool|garden|\d/i);
+    }
   });
 
-  it('omits color scheme line when no brand colors provided', () => {
-    const prompt = buildTextFreeImagePrompt({ agent: {} }, 'Test');
-    expect(prompt).not.toContain('- Color scheme:');
+  it.each([['Villa by Skyline Realty', 'villa'], ['Townhouse', 'townhouse'], ['Apartment', 'home'], ['Plot', 'property'], ['property', 'property'], [undefined, 'home']])('TC-EDIT-068-10: type %s → "%s", never the typed words', (homeType, word) => {
+    const prompt = buildTextFreeImagePrompt({ homeType }, '');
+    expect(prompt).toMatch(new RegExp(`^The same ${word} as in`));
+    expect(prompt).not.toContain('Skyline');
   });
 
   it('has exactly two parameters — same photo-unaware signature as buildImagePrompt (AC3 parity)', () => {

@@ -23,7 +23,7 @@ vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image }));
 
 import { DesignFromListingCard } from '../DesignFromListingCard';
 import {
-  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, buildIllustrativeRequest, leftOutMessage, runAiDesign,
+  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, buildIllustrativeRequest, leftOutMessage, resolveDesignFromListing, runAiDesign,
   unlistedNoteFeatures,
 } from '../resolvers/designFromListing';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
@@ -101,6 +101,19 @@ describe('US-EDIT-068 entry and photo first', () => {
     expect(sent()[0].illustrativeProperty).toBeUndefined();
     expect(sent()[0].prompt).toContain('12 Carter Road');
     expect(document.querySelector('[aria-label="Describe the home"]')).toBeNull();
+  });
+
+  it('TC-EDIT-068-12 a 4:5 canvas and the listing type are sent; each option shows its own name', async () => {
+    useCanvasStore.setState({ canvasWidth: 1080, canvasHeight: 1350 });
+    const listing = saved({ photos: [{ id: 'p1', name: 'Front', src: 'https://assets.example.test/p1.jpg' }] });
+    listing.record.property.type = 'Villa';
+    getProperty.mockResolvedValue(listing);
+    await render();
+    expect(sent()[0]).toMatchObject({ orientation: 'portrait', shape: '4x5', homeType: 'Villa' });
+    const named = resolveDesignFromListing(variations().map((v, i) => ({ ...v, optionName: ['Golden hour', 'Blue dusk', 'Clear morning'][i] })));
+    expect(named.status === 'ready' && named.variants.map(v => v.name)).toEqual(['Golden hour', 'Blue dusk', 'Clear morning']);
+    const older = resolveDesignFromListing(variations());
+    expect(older.status === 'ready' && older.variants.map(v => v.name)).toEqual(['Option 1', 'Option 2', 'Option 3']);
   });
 
   it('TC-EDIT-068-02 no photo → Upload photo / Generate an image instead; nothing sent before a choice', async () => {

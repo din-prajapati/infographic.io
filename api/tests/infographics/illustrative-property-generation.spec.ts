@@ -29,6 +29,7 @@ const { db } = vi.hoisted(() => ({ db: {
 } }));
 vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 
+import { buildIllustrativePropertyPrompt, designOptionName, illustrativeStyleOptions } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
 import { GenerationsService } from '../../src/modules/infographics/services/generations.service';
 import { GenerateFromChatDto, RegenerateDto } from '../../src/modules/infographics/dto/generate-from-chat.dto';
 import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
@@ -391,12 +392,13 @@ describe('US-EDIT-067 prompt (AC3)', () => {
   it('TC-EDIT-067-01 the orchestrator uses the text-free illustrative prompt with the answers, on the V3 text endpoint', async () => {
     const propertyData = await servicePropertyData();
     const { prompt, ideogram, openAi } = await promptFor(propertyData);
-    expect(prompt).toContain('exterior of the home');
-    expect(prompt).toContain('three-bedroom villa');
-    expect(prompt).toContain('two storeys');
+    // Contract change (owner decision 2026-12-20): the scene prompt the owner tested.
+    expect(prompt).toMatch(/^Photorealistic photograph of an Indian home, a modern three-bedroom two-storey villa with a garden, with architecture and planting typical of India\. Setting: evening light/);
+    expect(prompt).toContain('The whole front of the villa');
+    expect(prompt).toContain('three-bedroom two-storey villa');
     expect(prompt).toContain('modern');
-    expect(prompt).toContain('Garden');
-    expect(prompt).toMatch(/No text of any kind: no letters, numbers, signage/);
+    // What must not appear is only in the negative prompt (TC-EDIT-067-15): naming it here draws it.
+    expect(prompt).not.toMatch(/letters|signage|logos/i);
     expect(prompt).not.toMatch(/property photo as full background/);
     expect(ideogram.generateImage).toHaveBeenCalledTimes(3);
     expect(ideogram.generateImage.mock.calls[0][1]).toBe('ideogram-3'); // V4 standard → V3 text path, magic prompt off
@@ -426,8 +428,9 @@ describe('US-EDIT-067 prompt (AC3)', () => {
     for (const feature of ['Covered parking', 'Parking', 'Garage', 'car park']) {
       const prompt = buildIllustrativePropertyPrompt({ beds: 3, illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Garden', feature] } } });
       expect(prompt, feature).toMatch(/empty .*parking area with no vehicles/);
-      expect(prompt, feature).toContain('Garden');
-      expect(prompt).not.toMatch(new RegExp(`Shows:.*\\b${feature}\\b`, 'i'));
+      expect(prompt, feature).toContain('with a garden');
+      // Only as the empty area, never in the list of features.
+      expect(prompt.split('\n')[0]).not.toMatch(new RegExp(`\\b${feature}\\b`, 'i'));
     }
     const covered = buildIllustrativePropertyPrompt({ illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Covered parking'] } } });
     expect(covered).toContain('an empty covered parking area with no vehicles');
@@ -466,13 +469,13 @@ describe('US-EDIT-067 prompt (AC3)', () => {
       illustrativeProperty: { propertyId: 'p', answers: { view: 'living-room', homeType: 'apartment', style: 'minimal', features: ['24x7 security', 'Near Bandra station', 'Modular kitchen'] } },
     };
     const prompt = buildIllustrativePropertyPrompt(propertyData);
-    expect(prompt).toContain('Modular kitchen');
+    expect(prompt).toContain('a modular kitchen');
     expect(prompt).not.toMatch(/\d|Bandra/);
   });
 
   it('studio and counts above ten use words, never digits', () => {
     const prompt = buildIllustrativePropertyPrompt({ beds: 12, illustrativeProperty: { propertyId: 'p', answers: { view: 'bedroom', homeType: 'villa', style: 'classic', storeys: 40, features: [] } } });
-    expect(prompt).toContain('large-bedroom villa');
+    expect(prompt).toContain('a classic large multi-storey villa');
     expect(prompt).not.toMatch(/\d/);
     expect(sanitizeIllustrativeText('Call 98200 12345', {})).toBe('Call');
   });
@@ -495,5 +498,59 @@ describe('shared/property-features (AC2a)', () => {
       note: 'lawn, by the sea view', leftOut: ['jacuzzi'],
     });
     expect(removeUnlistedFeatures('', [])).toEqual({ note: '', leftOut: [] });
+  });
+});
+
+// TC-EDIT-067-19 — owner decisions 2026-12-20: country, three different options, no lost features, 4:5.
+describe('TC-EDIT-067-19 the scene prompt without a photo', () => {
+  const data = (answers: object = {}, extra: object = {}, request: object = {}) => ({ beds: 4, headline: '', name: '', ...extra,
+    imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'p', country: 'IN', answers: { view: 'exterior', homeType: 'villa', style: 'modern', storeys: 2, features: ['Garden', 'Swimming pool'], ...answers }, ...request } });
+  const prompts = (d: object) => [0, 1, 2].map(i => buildIllustrativePropertyPrompt(d, i));
+
+  it('is the prompt the owner tested, one picture per option, each with a name', () => {
+    const d = data({}, {}, { note: 'evening light' });
+    const [front, pool, entrance] = prompts(d);
+    expect(front).toBe(`Photorealistic photograph of an Indian home, a modern four-bedroom two-storey villa with a garden and a swimming pool, with architecture and planting typical of India. Setting: evening light, with a soft dusk sky and warm light glowing from the windows.
+
+The whole front of the villa, seen from the garden path, with the lawn and tropical plants on one side and the swimming pool on the other.
+
+The home sits in the middle of the frame and is the clear subject. The upper third is plain, open sky. The entrance is quiet and still, with plain, unmarked walls. Eye-level view, natural colours, realistic materials, fine detail, high-end architectural photography.`);
+    expect(pool).toContain('The villa seen across the swimming pool, its lit windows reflected in the still water, with the garden behind.');
+    expect(entrance).toContain('a wide wooden front door, stone steps and garden planting');
+    expect(entrance).not.toContain('pool');
+    expect([0, 1, 2].map(i => designOptionName(d, i, false))).toEqual(['Front view', 'Poolside', 'Entrance']);
+  });
+
+  it('a listed feature is kept when its word is also in the headline, the name or the address', () => {
+    const d = data({ features: ['Garden', 'Sea view'] }, { headline: 'Sunlit Garden Villa', name: 'Sea View Towers', address: '1 Garden Road, Bandra' }, { note: 'calm garden in Bandra' });
+    expect(prompts(d)[0]).toContain('with a garden and a sea view');
+    expect(prompts(d)[0]).toContain('Setting: calm garden in.');
+    expect(prompts(d).join()).not.toMatch(/Bandra|Towers|Sunlit/);
+  });
+
+  it('never shows a pool or garden the Listing lacks', () => {
+    const d = data({ features: [] }, {}, { leftOutFeatures: ['gym'] });
+    expect(prompts(d).join()).not.toMatch(/pool|garden|gym/i);
+    const { negativePrompt } = illustrativeStyleOptions(d);
+    for (const word of ['swimming pool', 'gymnasium', 'people', 'cars']) expect(negativePrompt).toContain(word);
+    expect(illustrativeStyleOptions(data()).negativePrompt).not.toContain('pool');
+    expect(illustrativeStyleOptions(data({}, {}, { note: 'a family on the lawn' })).negativePrompt).not.toContain('people');
+  });
+
+  it.each(['living-room', 'bedroom', 'balcony-view', 'amenities', 'exterior'])('%s gives three pictures with three names, and no digits', view => {
+    const d = data({ view, homeType: 'apartment', floor: 12, features: ['Sea view'] });
+    expect(new Set(prompts(d)).size).toBe(3);
+    expect(new Set([0, 1, 2].map(i => designOptionName(d, i, false))).size).toBe(3);
+    for (const p of prompts(d)) { expect(p).not.toMatch(/\d|undefined|null/); expect(p).toContain('an Indian home, a modern four-bedroom apartment on a high floor with a sea view'); }
+  });
+
+  it('an older run without a country still works', () => {
+    expect(prompts(data({}, {}, { country: undefined }))[0]).toMatch(/^Photorealistic photograph of a home, a modern/);
+  });
+
+  it('a 4:5 canvas asks for a 4:5 image', async () => {
+    const { ideogram } = await promptFor({ ...data(), aiModel: 'ideogram-4', shape: '4x5' });
+    expect(ideogram.generateImage.mock.calls.map((c: any[]) => c[5].resolution)).toEqual(ideogram.generateImage.mock.calls.map(() => '896x1120'));
+    expect(ideogram.generateImage.mock.calls[0][5].styleType).toBe('REALISTIC');
   });
 });

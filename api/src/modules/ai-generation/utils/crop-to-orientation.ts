@@ -11,11 +11,12 @@ import sharp from 'sharp';
  * aspect first restores orientation control without giving up `image_weight`.
  */
 
-/** Width / height for each orientation the generator accepts. Mirrors V4_RESOLUTION. */
+/** Width / height for each orientation the generator accepts (mirrors V4_RESOLUTION), and for a 4:5 canvas. */
 export const ORIENTATION_ASPECT: Record<string, number> = {
   landscape: 16 / 9,
   portrait: 9 / 16,
   square: 1,
+  '4x5': 4 / 5,
 };
 
 /** A photo already this close to the target aspect is sent unchanged. */

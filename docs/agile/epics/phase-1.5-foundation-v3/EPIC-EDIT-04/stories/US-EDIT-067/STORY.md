@@ -151,6 +151,7 @@ Rules: tests first; touch only mapped files; never log prompt text or listing fa
 | TC-EDIT-067-16 | Unit | P1 | Other generateImage callers send no style options (unchanged) | ✅ | 08f4ef9d |
 | TC-EDIT-067-17 | Unit | P0 | A parking feature (covered parking, parking, garage, car park) → "an empty … parking area with no vehicles" | ✅ | a3a265da / ce0933be |
 | TC-EDIT-067-18 | Unit | P0 | The illustrative negative prompt names number plates, license plates and vehicle registration | ✅ | a3a265da / ce0933be |
+| TC-EDIT-067-19 | Unit | P0 | Scene prompt from country, home, style, listed features and note; three named options per view; a feature word in the headline, name or address no longer drops it; unlisted pool in the negative prompt; 4:5 | ✅ | Owner decision 2026-12-20; the owner tried the exterior prompt on Ideogram's site. Interior, balcony and amenities scenes not yet seen. Replaces the "No text of any kind" line of AC3/AC10 with the negative prompt |
 
 ---
 

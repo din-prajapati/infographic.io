@@ -153,7 +153,7 @@ export function resolveDesignFromListing(variations: ResultVariation[]): Resolve
   const illustrative = usable.some(v => v.imageKind === 'illustrative-property');
   return {
     status: 'ready', title: 'Designs from my listing', candidates,
-    variants: usable.map((_, index) => ({ name: `Option ${index + 1}` })),
+    variants: usable.map((variation, index) => ({ name: variation.optionName || `Option ${index + 1}` })),
     changed: [illustrative ? 'Illustrative image' : 'Background from your photo'], notTouched: ['your listing facts', 'your text'],
     costLabel: AI_DESIGN_COST_LABEL,
     onKeep: () => keepCandidate(),

@@ -23,6 +23,7 @@ import {
   formatRoomsForLocale,
 } from '@shared/locale';
 import { PROPERTY_FEATURE_VOCABULARY, matchPropertyFeatures, type PropertyFeature } from '@shared/property-features';
+import { buildPhotoLightPrompt, buildTypicalHomePrompt, photoOptionName, photoSubjectOf, typicalHomeOptionName, type TypicalHome } from './design-scene';
 import { buildBackdropScenePrompt, type BackdropScene } from './backdrop-scene';
 
 const COLOR_NAMES: Record<string, string> = {
@@ -421,19 +422,11 @@ export function applyStylePreset(prompt: string, style?: string): string {
  * this is not a replacement, only a narrow variant for one path
  * (US-AI-051 AC2/AC3).
  *
- * Keeps color scheme hints because those are visual composition choices,
- * not text the user will re-overlay as canvas elements.
+ * Owner decision 2026-12-20: it keeps the building as photographed and changes only the light and sky, one light per
+ * option. It has no brand colours (the default navy tinted the photo) and nothing about typography.
  */
-export function buildTextFreeImagePrompt(propertyData: any, headline: string): string {
-  const p = derivePromptParts(propertyData, headline);
-  const lines = [`Professional real estate listing background composition:`];
-  if (p.colors) lines.push(`- Color scheme: use ${p.colors} as the primary colors`);
-  lines.push(
-    `- Style: modern luxury real estate marketing, editorial composition`,
-    `- Layout: property photo as full background, clean composition without text overlay`,
-    `- Do not include any headline, price, address, or agent text — background only`,
-  );
-  return lines.join('\n');
+export function buildTextFreeImagePrompt(propertyData: any, _headline: string, index = 0): string {
+  return buildPhotoLightPrompt(photoSubjectOf(propertyData?.homeType), index);
 }
 
 /**
@@ -541,15 +534,10 @@ export interface IllustrativePropertyRequest {
   /** The note with unlisted features already removed (the audit keeps it as typed). */
   note?: string;
   leftOutFeatures?: string[];
+  /** ISO 3166-1 alpha-2, from the Listing or the organization; absent on runs before 2026-12-20. */
+  country?: string;
 }
 
-const VIEW_PHRASE: Record<IllustrativePropertyRequest['answers']['view'], string> = {
-  exterior: 'the exterior of the home, seen from outside',
-  'living-room': 'the living room inside the home',
-  bedroom: 'a bedroom inside the home',
-  'balcony-view': 'the view from the balcony of the home',
-  amenities: "the residential building's shared amenities",
-};
 const HOME_TYPE_PHRASE: Record<IllustrativePropertyRequest['answers']['homeType'], string> = {
   apartment: 'apartment',
   villa: 'villa',
@@ -607,9 +595,18 @@ const FIGURE_WORDS = new Set([
   'meter', 'meters', 'acre', 'acres', 'bhk', 'rk', 'yards', 'gaj', 'guntha', 'cents', 'hectare', 'hectares',
 ]);
 
+/** The words of each common property feature the text names ("sea view" → sea, view). */
+function commonFeatureWords(text: string): string[] {
+  const plain = ` ${text.toLowerCase().replace(/[^\p{L}]+/gu, ' ')} `;
+  return matchPropertyFeatures(text).flatMap((f) => PROPERTY_FEATURE_VOCABULARY[f] as readonly string[])
+    .map((synonym) => synonym.replace(/-/g, ' ')).filter((synonym) => plain.includes(` ${synonym} `)).flatMap((synonym) => synonym.split(' '));
+}
+
 export function sanitizeIllustrativeText(text: string, propertyData: any): string {
   if (!text) return '';
   const banned = identifyingWords(propertyData);
+  // "Garden" in the headline or the project's name doesn't identify the listing, and must not cost it its garden.
+  for (const w of commonFeatureWords(text)) banned.delete(w);
   for (const w of FIGURE_WORDS) banned.add(w);
   const cleaned = text
     .replace(/\S+@\S+/g, ' ')
@@ -646,46 +643,53 @@ export const ILLUSTRATIVE_NEGATIVE_PROMPT =
   + 'number plates, license plates, vehicle registration';
 export const ILLUSTRATIVE_STYLE_OPTIONS = { styleType: 'REALISTIC' as const, negativePrompt: ILLUSTRATIVE_NEGATIVE_PROMPT };
 
-export function buildIllustrativePropertyPrompt(propertyData: any): string {
+/** The parts of an illustrative run's scene, from the Listing and the answers, cleaned. */
+function typicalHomeOf(propertyData: any): TypicalHome {
   const req = propertyData?.illustrativeProperty as IllustrativePropertyRequest;
   const a = req.answers;
-  const home: string[] = [];
+  const inBuilding = a.homeType === 'apartment' || a.homeType === 'penthouse' || a.homeType === 'studio';
   const beds = Number(propertyData?.beds);
-  if (a.homeType === 'studio') home.push('a studio apartment');
-  else home.push(`a ${beds > 0 ? `${countWord(beds)}-bedroom ` : ''}${HOME_TYPE_PHRASE[a.homeType]}`);
-  if (a.storeys && a.homeType !== 'apartment' && a.homeType !== 'studio') {
-    home.push(a.storeys > 1 ? `${countWord(a.storeys)} storeys` : 'single storey');
-  }
-  if (typeof a.floor === 'number' && (a.homeType === 'apartment' || a.homeType === 'penthouse' || a.homeType === 'studio')) {
-    home.push(floorPhrase(a.floor));
-  }
+  const home = [
+    `a ${STYLE_PHRASE[a.style]}`,
+    a.homeType !== 'studio' && beds > 0 ? (countWord(beds) === 'large' ? 'large' : `${countWord(beds)}-bedroom`) : '',
+    a.storeys && a.homeType !== 'apartment' && a.homeType !== 'studio' ? `${a.storeys > 1 ? countWord(a.storeys).replace('large', 'multi') : 'single'}-storey` : '',
+    HOME_TYPE_PHRASE[a.homeType],
+    typeof a.floor === 'number' && inBuilding ? floorPhrase(a.floor) : '',
+  ].filter(Boolean).join(' ');
 
   // Owner decision 2026-12-17 (US-EDIT-067 AC10): parking is shown EMPTY, with no vehicles — cars bring number
   // plates, which the model fills with letter-like marks.
   const chosen = a.features ?? [];
   const isParking = (f: string) => matchPropertyFeatures(f).includes('parking');
   const parking = chosen.filter(isParking);
-  const features = chosen
-    .filter((f) => !isParking(f))
-    .map((f) => sanitizeIllustrativeText(f, propertyData))
-    .filter((f) => f.length > 0);
-  const note = sanitizeIllustrativeText(req.note ?? '', propertyData);
+  const covered = parking.some((f) => /\b(covered|garage|carport|stilt)\b/i.test(f));
+  return {
+    view: a.view,
+    home,
+    building: inBuilding ? 'building' : HOME_TYPE_PHRASE[a.homeType],
+    country: req.country ?? null,
+    features: chosen.filter((f) => !isParking(f)).map((f) => sanitizeIllustrativeText(f, propertyData)).filter(Boolean),
+    ...(parking.length ? { parking: `an empty ${covered ? 'covered ' : ''}parking area with no vehicles` } : {}),
+    note: sanitizeIllustrativeText(req.note ?? '', propertyData).replace(/[.!?\s]+$/, ''),
+  };
+}
 
-  // US-EDIT-067 AC10 (ADR-007 §3): no "real estate", "marketing" or "design" framing — those words invite lettering.
-  const lines = [`Photorealistic image of a home:`];
-  lines.push(`- Scene: ${VIEW_PHRASE[a.view]}`);
-  lines.push(`- Home: ${home.join(', ')}`);
-  lines.push(`- Architecture and interior style: ${STYLE_PHRASE[a.style]}`);
-  if (features.length > 0) lines.push(`- Shows: ${features.join(', ')}`);
-  if (parking.length > 0) {
-    const covered = parking.some((f) => /\b(covered|garage|carport|stilt)\b/i.test(f));
-    lines.push(`- Parking: an empty ${covered ? 'covered ' : ''}parking area with no vehicles`);
-  }
-  if (note) lines.push(`- Mood and details: ${note}`);
-  lines.push(
-    `- Show only the features listed here and add no others`,
-    `- Composition: clean and uncluttered, with calm, open areas of sky, wall or garden`,
-    `- No text of any kind: no letters, numbers, signage, logos, watermarks, captions or labels anywhere in the image`,
-  );
-  return lines.join('\n');
+export const buildIllustrativePropertyPrompt = (propertyData: any, index = 0): string => buildTypicalHomePrompt(typicalHomeOf(propertyData), index);
+
+/** Style and negative prompt for an illustrative run. A feature the Listing lacks is excluded, as for backgrounds. */
+export function illustrativeStyleOptions(propertyData: any): { styleType: 'REALISTIC'; negativePrompt: string } {
+  const req = propertyData?.illustrativeProperty as IllustrativePropertyRequest;
+  const shown = new Set<string>(matchPropertyFeatures([...(req.answers.features ?? []), req.note ?? ''].join(', ')));
+  const excluded = Array.from(new Set(['pool', ...(req.leftOutFeatures ?? [])])).filter((f) => !shown.has(f));
+  const words: string[] = excluded.flatMap((f) => [...(PROPERTY_FEATURE_VOCABULARY[f as PropertyFeature] ?? [])]);
+  // The agent may ask for people ("a family on the balcony").
+  const people = /\b(?:people|person|family|couple|kids?|child(?:ren)?|man|woman|friends|guests)\b/i.test(req.note ?? '') ? [] : ['people', 'crowd'];
+  return { ...ILLUSTRATIVE_STYLE_OPTIONS, negativePrompt: [ILLUSTRATIVE_STYLE_OPTIONS.negativePrompt, ...people, 'cars', 'blurry', 'distorted architecture', ...words].join(', ') };
+}
+
+/** The name of each option of "Design from my listing", for the card; undefined for other runs. */
+export function designOptionName(propertyData: any, index: number, fromPhoto: boolean): string | undefined {
+  if (propertyData?.imageKind === 'backdrop') return undefined;
+  if (propertyData?.illustrativeProperty?.answers) return typicalHomeOptionName(typicalHomeOf(propertyData), index);
+  return fromPhoto ? photoOptionName(index) : undefined;
 }

@@ -1,6 +1,6 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, ForbiddenException, HttpException, forwardRef, Optional } from '@nestjs/common';
 import { aiImagePolicyFor, DECEPTION_REFUSAL, isDeceptiveImageRequest } from '@shared/ai-image-policy';
-import type { ListingRecord } from '@shared/listingWorkflow';
+import { LISTING_COUNTRY_LABELS, type ListingRecord } from '@shared/listingWorkflow';
 import { listingHasFeature, matchPropertyFeatures, removeUnlistedFeatures } from '@shared/property-features';
 import { PrismaService } from '../../../common/services/prisma.service';
 import { PromptExtractorService } from './prompt-extractor.service';
@@ -16,6 +16,7 @@ import { AiComposition, resolveAiComposition } from '../../ai-generation/types/a
 import { GenerationProgressGateway } from '../gateways/generation-progress.gateway';
 import { BackdropRequestDto, GenerateFromChatDto, IllustrativePropertyDto } from '../dto/generate-from-chat.dto';
 import { StorageService } from '../../storage/services/storage.service';
+import { photoSubjectOf } from '../../ai-generation/services/design-scene';
 import { backdropSceneOf } from '../../ai-generation/services/backdrop-scene';
 import { firstListingPhoto, stageListingPhoto } from './backdrop-photo';
 import { availableQualityTiers, DEFAULT_QUALITY_TIER, isQualityTier, type QualityTier } from '@shared/quality';
@@ -53,6 +54,8 @@ export interface ResultVariation {
   imageUrl: string;
   title: string;
   description: string;
+  /** What makes this option different ("Blue dusk"), when the run gives its options names. */
+  optionName?: string;
 }
 
 /** US-EDIT-067 — the Property columns an illustrative-property run reads. */
@@ -176,6 +179,8 @@ export class GenerationsService {
     }
     const { note, leftOut } = removeUnlistedFeatures(input.note ?? '', listing.features);
     const { view, homeType, style, storeys, floor } = input.answers;
+    const listedCountry = (row.record as ListingRecord | null)?.property?.country;
+    const country = (listedCountry || (await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { country: true } }))?.country)?.trim().toUpperCase();
     const request: IllustrativePropertyRequest = {
       propertyId: row.id,
       answers: {
@@ -187,6 +192,7 @@ export class GenerationsService {
       },
       ...(note ? { note } : {}),
       leftOutFeatures: leftOut,
+      ...(country && country in LISTING_COUNTRY_LABELS ? { country } : {}),
     };
     console.log(`🧭 [GenerationsService] illustrative property=${row.id} features=${chosen.length} noteChars=${(input.note ?? '').length} leftOut=${leftOut.length}`);
     const agent = listing.agent;
@@ -431,6 +437,8 @@ export class GenerationsService {
       // US-PAY-128 AC4: the orchestrator records the trial once the design exists, so a failed run keeps the trial.
       ...(access.trial ? { creditTrial: true } : {}),
       orientation: dto.orientation || 'landscape',
+      ...(dto.shape ? { shape: dto.shape } : {}),
+      ...(dto.photoReference && dto.homeType ? { homeType: photoSubjectOf(dto.homeType) } : {}),
       // undefined = no user headline → orchestrator will call LLM to generate one
       headline: dto.headline?.trim() || (illustrativeSource ? extractedData.headline || undefined : undefined),
       // US-GEN-003: output formatting only — resolved client-side, never derived from
@@ -744,6 +752,7 @@ export class GenerationsService {
         imageUrl: v.imageUrl,
         title: v.title || 'Generated Infographic',
         description: v.description || 'AI-generated property infographic',
+        ...(v.optionName ? { optionName: v.optionName } : {}),
         ...compositionField,
         ...listingField,
       }));

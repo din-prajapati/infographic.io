@@ -9,7 +9,7 @@ import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { useV3ListingStore, v3ListingActions } from '../../../../hooks/useV3ListingWorkflow';
 import { discardPreview, pickVariant, startPreview, useV3DesignPreview } from '../../../../hooks/useV3DesignPreview';
 import { invalidateCredits } from '../../../../hooks/useAssistantQuota';
-import { deriveOrientationFromCanvas, scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
+import { canvasShape, deriveOrientationFromCanvas, scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
 import type { ListingRecord, SavedProperty } from '@shared/listingWorkflow';
 import type { GenerateFromChatInput, ResultVariation } from '../../../../lib/api';
 import type { ResolvedResult } from './resolvers';
@@ -60,7 +60,11 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
   const generatedAllowed = useAiLabelPolicy(state => state.generatedPropertyImage);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const orientation = () => { const { canvasWidth, canvasHeight } = useCanvasStore.getState(); return deriveOrientationFromCanvas(canvasWidth, canvasHeight); };
+  const canvas = () => {
+    const { canvasWidth, canvasHeight } = useCanvasStore.getState();
+    const shape = canvasShape(canvasWidth, canvasHeight);
+    return { orientation: deriveOrientationFromCanvas(canvasWidth, canvasHeight), ...(shape ? { shape } : {}) };
+  };
   const follow = async (input: GenerateFromChatInput) => {
     setStep({ name: 'running' });
     const outcome = await (run ?? ((i, cancelled) => runAiDesign(i, { cancelled })))(input, () => !alive.current);
@@ -91,7 +95,7 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
       try {
         const photoReference = await (uploadPhoto ?? (src => uploadListingPhoto(src)))(photo);
         if (!current || !alive.current) return;
-        await follow({ prompt: listingPrompt(saved.record), quality: 'standard', orientation: orientation(), photoReference,
+        await follow({ prompt: listingPrompt(saved.record), quality: 'standard', ...canvas(), photoReference, homeType: saved.record.property.type || undefined,
           headline: saved.record.property.headline || undefined });
       } catch { if (current && alive.current) setStep({ name: 'failed' }); }
     }, () => { if (current && alive.current) setStep({ name: 'no-property' }); });
@@ -124,7 +128,7 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
 
   const generate = () => {
     if (!property) return;
-    void follow({ prompt: 'Design from my listing', quality: 'standard', orientation: orientation(),
+    void follow({ prompt: 'Design from my listing', quality: 'standard', ...canvas(),
       illustrativeProperty: buildIllustrativeRequest(property.id, answers, note) });
   };
   const close = () => { if (step.name === 'result') discardPreview(); onClose(); };

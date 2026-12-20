@@ -355,6 +355,10 @@ export function deriveOrientationFromCanvas(
   return 'square';
 }
 
+/** '4x5' for 1080 × 1350 and the like, which would otherwise get a 9:16 image that is cropped. */
+export const canvasShape = (width: number | undefined, height: number | undefined): '4x5' | undefined =>
+  width && height && Math.abs(width / height - 0.8) < 0.01 ? '4x5' : undefined;
+
 /** Pick artboard from decoded image pixels so portrait/landscape/square all fit correctly. */
 export function resolveAiArtboard(
   naturalWidth: number,

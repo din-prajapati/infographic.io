@@ -111,6 +111,16 @@ describe('AiOrchestrator — US-EDIT-009 AC8: the text-free prompt is chosen by 
     expectNoBakedCopy(prompt);
   });
 
+  it('TC-EDIT-068-11: three photo options get three lights and their names; a 4:5 canvas crops the photo to 4:5', async () => {
+    const { orch, ideogram, prisma } = makeOrchestrator('inf-068-11');
+    await orch.generateInfographic('inf-068-11', { ...PROP, shape: '4x5' }, { variations: 3, photoReference: PHOTO_URL, orientation: 'portrait', style: 'luxury' });
+    const calls = ideogram.composeWithSourceImage.mock.calls;
+    expect(calls.map((c: any[]) => c[0])).toEqual([0, 1, 2].map(i => buildTextFreeImagePrompt(PROP, HEADLINE, i)));
+    expect(calls.map((c: any[]) => c[3])).toEqual(['4x5', '4x5', '4x5']);
+    const saved = prisma.infographic.update.mock.calls.find((c: any[]) => c[0].data.propertyData)![0].data.propertyData;
+    expect(saved.variations.map((v: any) => v.optionName)).toEqual(['Golden hour', 'Blue dusk', 'Clear morning']);
+  });
+
   it('TC-EDIT-009-09: a synthetic generation (no photo) still gets the composed, text-baked prompt', async () => {
     const { orch, ideogram } = makeOrchestrator('inf-009-09');
 

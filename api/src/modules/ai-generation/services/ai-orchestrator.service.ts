@@ -13,7 +13,8 @@ import {
   buildIllustrativePropertyPrompt,
   buildBackdropImagePrompt,
   backdropNegativePrompt,
-  ILLUSTRATIVE_STYLE_OPTIONS,
+  illustrativeStyleOptions,
+  designOptionName,
   buildExpectedTexts,
   buildPrintedListing,
   verifyAndRepairV4JsonPrompt,
@@ -343,8 +344,9 @@ export class AiOrchestrator {
             // magic-prompt conversion (it adds layout text) and uses the V3
             // text endpoint with magic prompt OFF, as the V4 fallback does.
             // ────────────────────────────────────────────────────────────────
-            const illustrativePrompt = buildIllustrativePropertyPrompt(propertyData);
-            logGen({ generationId: infographicId, event: 'gen:prompt:illustrative:ok', promptChars: illustrativePrompt.length });
+            const illustrativePrompts = Array.from({ length: variations }, (_, i) => buildIllustrativePropertyPrompt(propertyData, i));
+            const illustrativeStyle = { ...illustrativeStyleOptions(propertyData), ...(propertyData.shape === '4x5' ? { resolution: IDEOGRAM_V3_RESOLUTION_4X5 } : {}) };
+            logGen({ generationId: infographicId, event: 'gen:prompt:illustrative:ok', promptChars: illustrativePrompts[0].length });
             progressGateway?.emitProgress(infographicId, {
               status: 'processing',
               step: 3,
@@ -354,9 +356,9 @@ export class AiOrchestrator {
             const t3 = Date.now();
             logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: effectiveModel, variations, orientation, mode: 'illustrative' });
             imageUrls = await settleImages(
-              Array.from({ length: variations }, () =>
+              illustrativePrompts.map((illustrativePrompt) =>
                 // US-EDIT-067 AC10 — realistic style + negative prompt against lettering (not the DESIGN default).
-                this.ideogramService.generateImage(illustrativePrompt, effectiveModel, orientation, infographicId, undefined, ILLUSTRATIVE_STYLE_OPTIONS),
+                this.ideogramService.generateImage(illustrativePrompt, effectiveModel, orientation, infographicId, undefined, illustrativeStyle),
               ),
             );
             imagesReceived = true;
@@ -395,14 +397,12 @@ export class AiOrchestrator {
             // US-EDIT-011 — the condition now lives in resolveAiComposition() so
             // that this prompt choice and the `composition` persisted on the row at
             // creation can never disagree. Behaviour here is unchanged.
-            let photoBasePrompt = imagePrompt;
+            let photoPrompts: string[] | null = null;
             const useTextFree = resolveAiComposition(photoReference) === 'background';
             if (useTextFree) {
               try {
-                photoBasePrompt = applyStylePreset(
-                  buildTextFreeImagePrompt(propertyData, headline),
-                  style,
-                );
+                // One light per option. No style preset: it asks for typography and a new colour palette.
+                photoPrompts = Array.from({ length: variations }, (_, i) => buildTextFreeImagePrompt(propertyData, headline, i));
                 logGen({ generationId: infographicId, event: 'gen:prompt:textfree:ok' });
               } catch (tfErr: any) {
                 // AC6 — builder failure is non-fatal; fall back to the existing
@@ -411,7 +411,7 @@ export class AiOrchestrator {
                   { generationId: infographicId, event: 'gen:prompt:textfree:fallback', error: tfErr?.message },
                   'warn',
                 );
-                // photoBasePrompt stays as imagePrompt (the composed variant)
+                // photoPrompts stays null: the composed variant is used
               }
             }
 
@@ -419,14 +419,16 @@ export class AiOrchestrator {
               '\n\nTypography: use clean, straight, standard sans-serif type at high contrast. ' +
               'Avoid curved, decorative or graphic-embedded text — downstream text-detection ' +
               'degrades on those styles.';
-            const remixPrompt = photoBasePrompt + cleanTypographyInstruction;
+            // Only the composed prompt prints text, so only it describes type.
+            const remixPrompts = photoPrompts ?? Array.from({ length: variations }, () => imagePrompt + cleanTypographyInstruction);
 
             const t3 = Date.now();
             logGen({ generationId: infographicId, event: 'gen:image:start', imageModel, variations, orientation, mode: 'photo-remix' });
 
-            const remixPromises = Array.from({ length: variations }, () =>
+            const remixPromises = remixPrompts.map((remixPrompt) =>
               this.ideogramService.composeWithSourceImage(
-                remixPrompt, photoReference, imageModel, orientation, infographicId,
+                // The result has the photo's shape, so the photo is cropped to the canvas first.
+                remixPrompt, photoReference, imageModel, propertyData.shape === '4x5' ? '4x5' : orientation, infographicId,
               ),
             );
             imageUrls = await settleImages(remixPromises);
@@ -575,6 +577,7 @@ export class AiOrchestrator {
           id: `${infographicId}_var_${index + 1}`,
           imageUrl: url,
           title: `Variation ${index + 1}`,
+          ...(designOptionName(propertyData, index, !!photoReference) ? { optionName: designOptionName(propertyData, index, !!photoReference) } : {}),
           description: this.getVariationDescription(index, style),
         })),
         // US-EDIT-018 AC4 — a poster's text is pixels; record what it printed so

@@ -365,7 +365,9 @@ describe('AiOrchestrator — photo-backed generation routing (AC1, AC2, AC3)', (
     agent: { name: 'Alex Kim', brokerage: 'ERA Realty', brandColors: ['#0A1F44', '#FFFFFF'] },
   };
 
-  it('TC-AI-031-06: remix prompt contains the clean-typography instruction (AC2)', async () => {
+  // Contract change (owner decision 2026-12-20): the photo prompt prints no text, so it no longer describes type. The
+  // composed fallback still does (ai-orchestrator.textfree-fallback.spec.ts).
+  it('TC-AI-031-06: remix prompt has no typography instruction', async () => {
     const { mockIdeogram, mockOpenAi, mockPrisma, capturedRemixPrompts } = buildMocks();
     const orchestrator = new AiOrchestrator(mockOpenAi as any, mockIdeogram as any, mockPrisma as any);
 
@@ -376,9 +378,7 @@ describe('AiOrchestrator — photo-backed generation routing (AC1, AC2, AC3)', (
     );
 
     expect(mockIdeogram.composeWithSourceImage).toHaveBeenCalledOnce();
-    expect(capturedRemixPrompts[0]).toContain('clean');
-    expect(capturedRemixPrompts[0]).toContain('straight');
-    expect(capturedRemixPrompts[0]).toContain('standard');
+    expect(capturedRemixPrompts[0]).not.toMatch(/typography|sans-serif/i);
   });
 
   it('photo path skips magic-prompt and generateImageV4 entirely (AC3 — no-photo path untouched)', async () => {

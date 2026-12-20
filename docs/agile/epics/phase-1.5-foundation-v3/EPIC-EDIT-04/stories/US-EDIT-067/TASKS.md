@@ -61,6 +61,7 @@ updated: 2026-12-15
 | `api/tests/infographics/quality-tiers.spec.ts` | AC4 | fixture update only, "Contract change (US-EDIT-067 AC4)" (accepted 2026-12-15) |
 | `api/tests/usage/credits.generation.spec.ts` | AC4, AC7, AC8 | fixture update only, marked "Contract change (US-EDIT-067 …)" (accepted 2026-12-15) |
 | `api/tests/usage/tier-trials.spec.ts` | AC4 | fixture update only, "Contract change (US-EDIT-067 AC4)" (accepted 2026-12-15) |
+| `api/src/modules/ai-generation/services/design-scene.ts` | T3 | new (2026-12-20: both Design from my listing prompts) |
 
 ## Test Commands
 
