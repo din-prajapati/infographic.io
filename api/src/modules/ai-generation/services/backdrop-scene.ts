@@ -45,7 +45,7 @@ export function backdropSceneOf(listing: { type: string; country?: string | null
   };
 }
 
-const COUNTRY_HOME: Record<string, string> = {
+export const COUNTRY_HOME: Record<string, string> = {
   IN: 'an Indian', US: 'an American', GB: 'a British', CA: 'a Canadian', AE: 'an Emirati', DE: 'a German', FR: 'a French',
   ES: 'a Spanish', IT: 'an Italian', NL: 'a Dutch', IE: 'an Irish', PT: 'a Portuguese', BE: 'a Belgian', AT: 'an Austrian',
 };

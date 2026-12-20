@@ -580,7 +580,8 @@ describe('TC-EDIT-062-08 requests without backdrop are unchanged', () => {
       agent: { name: 'Agent', brandColors: [] }, headline: 'Bright home',
     }, PHOTO);
     const prompt: string = ideogram.composeWithSourceImage.mock.calls[0][0];
-    expect(prompt).toMatch(/^Professional real estate listing background composition:/);
+    // Contract change (owner decision 2026-12-20): the photo prompt keeps the home and changes the light.
+    expect(prompt).toMatch(/^The same home as in the source photo, photographed at golden hour\./);
     expect(prompt).not.toMatch(/Mood and setting|reference photo: the same structure/);
   });
 });

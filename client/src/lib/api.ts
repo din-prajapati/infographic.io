@@ -113,6 +113,10 @@ export interface GenerateFromChatInput {
   /** US-PAY-119: output quality; the server picks the model for the tier. The client never sends a model. */
   quality?: QualityTier;
   orientation?: 'landscape' | 'portrait' | 'square';
+  /** The canvas is 4:5 (see `canvasShape`). */
+  shape?: '4x5';
+  /** The listing's type, sent with `photoReference`. */
+  homeType?: string;
   /** @deprecated US-PAY-119 — ignored by the server; the number of options is fixed per quality tier. */
   variations?: number;
   agent?: AgentInput;
@@ -214,6 +218,8 @@ export interface ResultVariation {
   imageUrl: string;
   title: string;
   description: string;
+  /** What makes this option different ("Blue dusk"); absent on older runs. */
+  optionName?: string;
   /**
    * Absent on any generation created before US-EDIT-011 shipped. Absent means
    * legacy and MUST be read as `'background'` — today's retain-everything

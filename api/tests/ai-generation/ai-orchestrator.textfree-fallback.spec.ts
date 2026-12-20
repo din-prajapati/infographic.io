@@ -122,6 +122,7 @@ describe('AiOrchestrator.generateInfographic — TC-AI-051-06 (AC6, error-path)'
     expect(remixPromptArg).toContain(composedPrompt);
     expect(remixPromptArg).toContain('- Headline:');
     expect(remixPromptArg).toContain('- Address:');
+    expect(remixPromptArg).toContain('clean, straight, standard sans-serif type');
 
     // The generation was persisted as completed — the builder failure did not
     // abort the request or leave the record in a failed/partial state.

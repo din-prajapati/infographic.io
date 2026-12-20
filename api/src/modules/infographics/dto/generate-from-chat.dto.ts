@@ -234,6 +234,17 @@ export class GenerateFromChatDto {
   @IsOptional()
   orientation?: 'landscape' | 'portrait' | 'square';
 
+  /** The canvas is 4:5. Without it a portrait image is 9:16 and is cropped. A backdrop carries its own `shape`. */
+  @IsIn(['4x5'])
+  @IsOptional()
+  shape?: '4x5';
+
+  /** The Listing's type ("Villa"), for a design made from its photo. Reduced to a fixed word before any prompt. */
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  homeType?: string;
+
   @ApiProperty({
     example: 3,
     description: 'Deprecated and ignored (US-PAY-119): the number of options is fixed per quality tier.',

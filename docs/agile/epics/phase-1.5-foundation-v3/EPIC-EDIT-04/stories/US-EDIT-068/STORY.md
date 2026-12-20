@@ -111,6 +111,9 @@ Rules: tests first; touch only mapped files; the acknowledgement line text is ex
 | TC-EDIT-068-07 | Unit | P1 | Replace with real photo removes the label | 🔲 | |
 | TC-EDIT-068-08 | E2E | P1 | 402 → See plans, no preview | 🔲 | |
 | TC-EDIT-068-09 | Manual | P1 | One real paid run on local dev (owner approves the spend) | ✅ PASS (attempt 3, 2026-12-17) | 3 labelled options in 9.4 s; 10 credits once, ledger + provider cost $0.184; audit + acknowledged + Terms 2026-07-08; Keep/Undo/Redo; export XMP; no text in logs. Finding: letter-like marks on car number plates (see 067 AC10 note). [Evidence](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-3.md). Earlier: attempt 1 ([socket hang up](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md)) and attempt 2 ([stall before preview](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-2.md), fixed by US-EDIT-073) failed 2026-12-16. |
+| TC-EDIT-068-10 | Unit | P0 | Photo prompt: same building, one light per option, no brand colours, typography or feature names; the type becomes a fixed word | ✅ | Owner decision 2026-12-20; label deferred (ADR-007 §2a) |
+| TC-EDIT-068-11 | Unit | P1 | Three photo options get three prompts and names; a 4:5 canvas crops the photo to 4:5 | ✅ | |
+| TC-EDIT-068-12 | Component | P1 | The card sends the canvas shape and listing type, and shows option names ("Option n" on older runs) | ✅ | |
 
 ---
 

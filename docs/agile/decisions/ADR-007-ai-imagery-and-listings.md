@@ -79,6 +79,10 @@ that responsibility visible and provable.
   **Illustrative image**, audited (`showsHome`), and the card says it is not the property. Without a mood the photo stays
   the style reference. A Listing with no photo, a plot or a commercial property never gets a home drawn for it here.
 - Editing the real photo itself (dusk, sky, décor) is **Digitally enhanced** and belongs to M-EDIT-14.
+- *Owner decision 2026-12-20:* **Design from my listing, with a photo**, asks for the same building with new light and sky,
+  which is a tier 2 edit (**Digitally enhanced**). It ships **without a label, an audit record or an export note for now**:
+  the owner deferred them. Until then this path is a known exception to tier 2 and to section 4. Without a photo, the
+  Illustrative image label is unchanged.
 - *Owner decision 2026-12-17 (option A):* Generate a background makes a new image with the listing photo as a style
   reference. It replaced the earlier remix of the real photo on purpose. Agents who want their real house with a new
   mood use M-EDIT-14 Restyle photo, where hard line 2 gets its checks.

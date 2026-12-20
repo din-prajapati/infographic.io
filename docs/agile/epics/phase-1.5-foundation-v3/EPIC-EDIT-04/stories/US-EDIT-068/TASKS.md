@@ -49,6 +49,8 @@ updated: 2026-12-15
 | `client/src/components/editor/v3/assistant/__tests__/designFromListing.spec.tsx` | T5 | new |
 | `e2e/editor/v3-design-from-listing.spec.ts` | T5 | new |
 | `client/src/components/editor/v3/assistant/v3-design-from-listing.css` | T2 | new (card styles; reported 2026-12-15) |
+| `api/src/modules/ai-generation/utils/crop-to-orientation.ts`, `client/src/lib/canvasState.ts` | T3 | edit (2026-12-20: 4:5) |
+| `api/tests/ai-generation/infographic-prompt.builder.spec.ts`, `api/tests/ai-generation/ideogram.service.spec.ts`, `api/tests/ai-generation/ai-orchestrator.textfree-trigger.spec.ts`, `api/tests/ai-generation/ai-orchestrator.textfree-fallback.spec.ts` | T5 | edit (2026-12-20: photo prompt contract) |
 
 ## Test Commands
 
