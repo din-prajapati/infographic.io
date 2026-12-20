@@ -3,6 +3,7 @@ import { prisma } from '../../../database/prisma.client';
 import { CreateDesignDto } from '../dto/create-design.dto';
 import type { MarketId, PhotoSetId } from '@shared/locale';
 import { resolveTemplateForMarket } from './template-market';
+import { hasTemporaryImage, swapImageUrls, type SavedImage } from '../../ai-generation/services/temporary-image-url';
 import { LISTING_COUNTRIES } from '@shared/listingWorkflow';
 import { legacyListingCountry } from '../../properties/properties.service';
 
@@ -21,10 +22,25 @@ export class DesignsService {
   }
 
   /**
+   * US-EDIT-073 AC6 — an editor that was open while a generated image was being saved still holds the provider's
+   * temporary link. Use the permanent one from the run, so the saved design doesn't lose its image a day later.
+   */
+  private async withSavedImages(organizationId: string, design: CreateDesignDto): Promise<CreateDesignDto> {
+    if (!hasTemporaryImage([design.canvasData, design.thumbnail])) return design;
+    const runs = await prisma.infographic.findMany({
+      where: { organizationId, propertyData: { path: ['savedImages', '0', 'to'], string_starts_with: 'https://' } },
+      select: { propertyData: true }, orderBy: { createdAt: 'desc' }, take: 100,
+    });
+    const saved = runs.flatMap(run => (run.propertyData as { savedImages?: SavedImage[] } | null)?.savedImages ?? []);
+    return { ...design, canvasData: swapImageUrls(design.canvasData, saved), thumbnail: swapImageUrls(design.thumbnail, saved) };
+  }
+
+  /**
    * Create or update a design
    * Uses Infographic model to store canvas designs
    */
-  async save(userId: string, organizationId: string, designDto: CreateDesignDto, designId?: string) {
+  async save(userId: string, organizationId: string, input: CreateDesignDto, designId?: string) {
+    const designDto = await this.withSavedImages(organizationId, input);
     // Get or create a default template for canvas designs
     const defaultTemplate = await prisma.template.findFirst({
       where: { category: 'listing', isActive: true },

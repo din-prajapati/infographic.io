@@ -36,4 +36,14 @@ describe('IdeogramService.generateImage style options', () => {
     expect(form.get('negative_prompt')).toBe('text, letters');
     expect(form.get('prompt')).toBe('a prompt');
   });
+
+  it('TC-EDIT-062-16 an exact size replaces the aspect ratio; the API refuses both together', async () => {
+    await new IdeogramService().generateImage('a prompt', 'ideogram-3', 'portrait', 'gen-1', undefined, { resolution: '896x1120' });
+    const form = formOf(post.mock.calls[0]);
+    expect(form.get('resolution')).toBe('896x1120');
+    expect(form.get('aspect_ratio')).toBeNull();
+    await new IdeogramService().generateImage('a prompt', 'ideogram-3', 'portrait', 'gen-1');
+    expect(formOf(post.mock.calls[1]).get('aspect_ratio')).toBe('9x16');
+    expect(formOf(post.mock.calls[1]).get('resolution')).toBeNull();
+  });
 });

@@ -54,6 +54,9 @@ Only these exact paths are permitted for this story; a new required path must be
 | `api/src/modules/ai-generation/services/ai-orchestrator.service.ts` | T1 | 1–5 | existing runtime orchestration/accounting |
 | `api/src/modules/ai-generation/services/infographic.processor.ts` | T1 | 2–5 | legacy rehosting/accounting parity |
 | `api/src/modules/ai-generation/services/generated-image-storage.ts` | T1 | 2, 5 | new shared bounded rehosting helper |
+| `api/src/modules/ai-generation/services/generated-image-rescue.service.ts`, `api/src/modules/ai-generation/services/temporary-image-url.ts`, `api/src/modules/ai-generation/services/compose-cache-key.ts` | T3 | 6 | new (2026-12-20: background retry; cache key moved out of the orchestrator) |
+| `api/src/modules/ai-generation/ai-generation.module.ts`, `api/src/modules/designs/services/designs.service.ts` | T3 | 6 | wiring; permanent link on save |
+| `api/tests/ai-generation/generated-image-rescue.spec.ts`, `api/tests/designs/designs.service.spec.ts` | T3 | 6 | tests |
 | `api/src/modules/storage/services/storage.service.ts` | T1 | 2, 5 | configuration check and optional abortSignal for upload |
 | `api/tests/ai-generation/generation-resilience.spec.ts` | T1 | 1–5 | new mocked regression contracts |
 | `api/tests/ai-generation/image-persistence.spec.ts` | T1 | 1, 2, 5 | fallback, sibling order and storage regression |

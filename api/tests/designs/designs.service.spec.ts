@@ -66,6 +66,18 @@ describe('DesignsService — save()', () => {
     mockPrisma.template.findFirst.mockResolvedValue(DEFAULT_TEMPLATE);
   });
 
+  it('TC-EDIT-073-09: a design still holding a temporary image link is saved with the permanent one', async () => {
+    const from = 'https://ideogram.ai/api/images/ephemeral/1.png?exp=1&sig=2', to = 'https://assets.buildographic.com/infographics/run-1/image-v0.jpg';
+    mockPrisma.infographic.findMany.mockResolvedValue([{ propertyData: { savedImages: [{ from, to }] } }]);
+    mockPrisma.infographic.create.mockImplementation(({ data }: any) => Promise.resolve({ ...BASE_INFOGRAPHIC, ...data }));
+    const dto = (src: string) => ({ name: 'D', type: 'design', canvasData: { elements: [{ type: 'image', src }] } }) as any;
+    expect((await service.save('u1', 'org-1', dto(from))).canvasData).toEqual(dto(to).canvasData);
+    expect(mockPrisma.infographic.findMany.mock.calls[0][0].where.organizationId).toBe('org-1');
+    mockPrisma.infographic.findMany.mockClear();
+    await service.save('u1', 'org-1', dto('https://media.example/a.jpg'));
+    expect(mockPrisma.infographic.findMany).not.toHaveBeenCalled();
+  });
+
   it('TC-AI-037-01: persists visibility "private" by default when omitted in DTO', async () => {
     mockPrisma.infographic.create.mockImplementation(({ data }: any) =>
       Promise.resolve({

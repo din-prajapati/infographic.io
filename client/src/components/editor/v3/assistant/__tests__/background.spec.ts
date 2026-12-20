@@ -134,6 +134,14 @@ describe('TC-EDIT-051-17 a typical home made from words', () => {
   });
 });
 
+describe('TC-EDIT-051-19 a 4:5 canvas', () => {
+  it.each([[1080, 1350, '4x5'], [1080, 1920, undefined], [1080, 1080, undefined], [1600, 900, undefined]])('%i × %i → %s', async (canvasWidth, canvasHeight, shape) => {
+    useCanvasStore.setState({ canvasWidth, canvasHeight });
+    await run(SERVER());
+    expect(api.generate.mock.calls[0][0].backdrop.shape).toBe(shape);
+  });
+});
+
 describe('TC-EDIT-051-03 only the background layer changes', () => {
   it('three named candidates; every text element and the photo are the committed objects', async () => {
     const committed = structuredClone(useCanvasStore.getState().elements);

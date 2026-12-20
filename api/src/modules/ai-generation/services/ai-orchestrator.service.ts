@@ -5,7 +5,7 @@ import { IdeogramService } from './ideogram.service';
 import { LayerExtractionService } from './layer-extraction.service';
 import { StorageService } from '../../storage/services/storage.service';
 import { getTotalCost, LAYERIZE_COST_PER_IMAGE } from '../../../config/ai-models.config';
-import { normalizeImageModel } from '../../../config/image-generation.config';
+import { IDEOGRAM_V3_RESOLUTION_4X5, normalizeImageModel } from '../../../config/image-generation.config';
 import { logGen, elapsed } from '../../../common/utils/ai-gen-logger';
 import {
   buildImagePrompt,
@@ -29,6 +29,10 @@ import { UsageLedgerService } from '../../usage/usage-ledger.service';
 import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS, creditsFor } from '@shared/credits';
 import { storeGeneratedImage } from './generated-image-storage';
+import { GeneratedImageRescueService } from './generated-image-rescue.service';
+import { composeCacheKey } from './compose-cache-key';
+
+export { composeCacheKey };
 
 /**
  * US-EDIT-067 AC4 (ADR-007 §3) — the refusal for a generation that has no listing photo and no choice to generate an
@@ -60,30 +64,6 @@ export function generationCredits(action: GenerationUsageAction, tier?: string |
   return action === 'background-image' ? CREDIT_COSTS['background-image'] : creditsFor(action, tier);
 }
 
-/**
- * Return a stable cache key for a (generation, variation) pair.
- *
- * Signed CDN URLs (Ideogram, S3-compatible) carry ephemeral `exp` and `sig` query
- * params that rotate every ~24 h. Stripping them collapses all presigns of the
- * same underlying image to one key so the cache survives URL refresh. A plain
- * baseURL also resolves correctly — searchParams.delete() is a no-op when the
- * param is absent.
- *
- * If URL parsing fails (malformed input) we fall back to the raw string — the
- * cache may miss on signature rotation, but this is safer than throwing.
- */
-export function composeCacheKey(imageUrl: string): string {
-  try {
-    const u = new URL(imageUrl);
-    u.searchParams.delete('exp');
-    u.searchParams.delete('sig');
-    return u.toString();
-  } catch {
-    // Malformed URL — use as-is; misses are acceptable, errors are not.
-    return imageUrl;
-  }
-}
-
 @Injectable()
 export class AiOrchestrator {
   /**
@@ -109,6 +89,8 @@ export class AiOrchestrator {
      * durable storage, not a crash.
      */
     @Inject(StorageService) private storageService?: StorageService,
+    /** US-EDIT-073 AC6: saves images later whose copy failed. Optional for the same reason. */
+    @Inject(GeneratedImageRescueService) private imageRescue?: GeneratedImageRescueService,
   ) {}
 
   /**
@@ -344,7 +326,9 @@ export class AiOrchestrator {
             imageUrls = await Promise.all(
               backdropPrompts.map((backdropPrompt) => this.ideogramService.generateImage(
                 backdropPrompt, effectiveModel, orientation, infographicId, photoReference || undefined,
-                { styleType: 'GENERAL', negativePrompt: backdropNegativePrompt(backdropData) },
+                { styleType: 'GENERAL', negativePrompt: backdropNegativePrompt(backdropData),
+                  // Other canvas shapes use the aspect ratio of the orientation.
+                  ...(backdropData.backdrop.shape === '4x5' ? { resolution: IDEOGRAM_V3_RESOLUTION_4X5 } : {}) },
               )),
             );
             imagesReceived = true;
@@ -568,6 +552,9 @@ export class AiOrchestrator {
       // references is only reclaimable if its key was recorded somewhere (AC6).
       const uploadedKeys = uploaded.map((u) => u.uploadedKey).filter((k): k is string => k !== null);
 
+      // US-EDIT-073 AC6: a copy that failed is tried again in the background; the run itself doesn't wait for it.
+      const imagesUnsaved = !isDemoMode && !!this.storageService?.isConfigured() && uploaded.some((u) => u.uploadedKey === null);
+
       const imageUrl = imageUrls[0] || '';
       // costUsd applies to both photo-remix and no-photo paths: remix is priced at
       // generate tier (SPIKE-031 §5, https://ideogram.ai/api-pricing/), so the same
@@ -579,8 +566,11 @@ export class AiOrchestrator {
       progressGateway?.emitProgress(infographicId, { status: 'processing', step: 5, stepLabel: 'Finalizing...' });
 
       // The options are saved in the same write as the image, so no reader sees one without the others.
+      // A regenerated run starts from the old run's data; which of those images were saved doesn't apply to this one.
+      const { imagesUnsaved: _unsaved, savedImages: _saved, ...runData } = propertyData;
       const updatedPropertyData = {
-        ...propertyData,
+        ...runData,
+        ...(imagesUnsaved ? { imagesUnsaved: true } : {}),
         variations: imageUrls.map((url, index) => ({
           id: `${infographicId}_var_${index + 1}`,
           imageUrl: url,
@@ -633,6 +623,7 @@ export class AiOrchestrator {
       // Last of all: the run is announced only once its images, all its options and its charge can be read. A client
       // polls status and reads the variations straight after `completed` (TC-EDIT-051-07 photo path, 2026-12-19).
       await this.markCompleted(infographicId);
+      if (imagesUnsaved) this.imageRescue?.schedule(infographicId);
 
       logGen({
         generationId: infographicId,

@@ -460,6 +460,7 @@ export class GenerationsService {
           requestId: backdrop.requestId,
           hasPhoto: !!backdropPhotoReference,
           ...(backdropProperty.mood ? { mood: backdropProperty.mood } : {}),
+          ...(backdrop.shape ? { shape: backdrop.shape } : {}),
           ...(backdropProperty.scene ? { scene: backdropProperty.scene } : {}),
           leftOutFeatures: backdropProperty.leftOutFeatures,
           ...(backdropProperty.addedFeatures.length ? { addedFeatures: backdropProperty.addedFeatures } : {}),

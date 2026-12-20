@@ -69,6 +69,7 @@ updated: 2026-12-16
 | `api/src/modules/ai-generation/services/ideogram.service.ts` (owner-approved fix 2026-12-16) | T3, T7 | edit |
 | `api/src/modules/infographics/services/backdrop-photo.ts` | T2 | new |
 | `api/src/modules/ai-generation/services/backdrop-scene.ts` | T3 | new (owner decisions 2026-12-20: the scene prompt) |
+| `api/src/config/image-generation.config.ts`, `api/src/modules/ai-generation/services/ideogram.service.ts`, `api/tests/ai-generation/ideogram-style-options.spec.ts` | T3 | edit (2026-12-20: 4:5 size) |
 | `api/prisma/schema.prisma` + `api/prisma/migrations/20261217000000_generation_request_id/`, `20261217000100_generation_progress/` | T4, T5 | edit / new |
 | `api/tests/infographics/backdrop-generation.spec.ts` | T6 | new |
 | `shared/property-features.ts` + `api/tests/infographics/illustrative-property-generation.spec.ts` | T3 | edit (2026-12-19: lead-in words go with a removed feature) |
