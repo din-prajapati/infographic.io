@@ -128,6 +128,10 @@ report ≤10 lines. If the server contract differs from the above, STOP and ask.
 | TC-EDIT-051-09 | Unit + E2E | P0 | Photo-based → Illustrative label with the run's audit id on the backdrop only; kept on Keep | ✅ | |
 | TC-EDIT-051-10 | Unit + E2E | P0 | No photo → no label, note shown, an old label on the replaced backdrop dropped | ✅ | |
 | TC-EDIT-051-11 | Unit | P1 | Features the server left out of the mood → the card says which and why | ✅ | Found 2026-12-19 before the photo-path paid run: the list was stored and audited but never returned or shown. |
+| TC-EDIT-051-12 | Unit | P1 | Each option shows its own picture; the start sends the canvas orientation | ✅ | Owner feedback 2026-12-19 |
+| TC-EDIT-051-13 | Unit | P0 | A feature the Listing lacks → one question before anything starts; a listed feature is never asked about | ✅ | Owner decision 2026-12-19 (ADR-007 §2a) |
+| TC-EDIT-051-14 | Component | P0 | The question is answered by a chip or a typed yes/no as the same request plus the choice; other text is a new request | ✅ | |
+| TC-EDIT-051-15 | Unit | P0 | A kept unlisted feature → Illustrative label and a note, even without a photo; no audit id → not shown | ✅ | |
 
 ---
 

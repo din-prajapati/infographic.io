@@ -30,6 +30,36 @@ async function collect(it: AsyncIterable<AssistantEvent>) { const out: Assistant
 const run = (args: unknown, ctx = context) => collect(generateBackgroundAction({ args, context: ctx, user, signal: new AbortController().signal }));
 const data = (events: AssistantEvent[]) => (events.find(e => e.type === 'result') as any)?.data;
 
+describe('TC-EDIT-051-13 a feature the listing does not have: ask first', () => {
+  const question = (events: AssistantEvent[]) => events.find(e => e.type === 'question') as any;
+
+  it('asks before anything is prepared, and keeps the request for the answer', async () => {
+    const events = await run({ instruction: 'Diwali evening with a swimming pool' });
+    expect(question(events)).toMatchObject({
+      text: expect.stringMatching(/^The pool isn't in your listing\. Do you still want it/),
+      options: ['Yes, include it', 'No, leave it out'],
+      actionId: 'generate-background', args: { prompt: 'Diwali evening with a swimming pool' },
+    });
+    expect(data(events)).toBeUndefined();
+    expect(events.at(-1)).toEqual({ type: 'done' });
+  });
+
+  it('names several features in one question', async () => {
+    expect(question(await run({ instruction: 'a pool and a gym' })).text).toMatch(/^The pool and gym aren't in your listing\. Do you still want them/);
+  });
+
+  it('yes → the request carries the accepted feature; no → it does not', async () => {
+    const asked = question(await run({ instruction: 'Diwali evening with a pool' })).args;
+    expect(data(await run({ ...asked, unlisted: 'include' }))).toMatchObject({ mood: 'Diwali evening with a pool', acceptedFeatures: ['pool'] });
+    expect(data(await run({ ...asked, unlisted: 'leave-out' }))).not.toHaveProperty('acceptedFeatures');
+  });
+
+  it('never asks about a feature the listing has, or when none is named', async () => {
+    expect(question(await run({ instruction: 'sunset sea view' }))).toBeUndefined();
+    expect(question(await run({ instruction: 'Diwali evening' }))).toBeUndefined();
+  });
+});
+
 describe('TC-EDIT-051-01 the backdrop request', () => {
   it('returns kind, the owned propertyId, a mood, a v4 requestId and three names', async () => {
     const events = await run({ instruction: 'a Diwali backdrop' });

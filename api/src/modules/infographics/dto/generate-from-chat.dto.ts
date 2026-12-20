@@ -5,6 +5,7 @@ import {
 import { Type } from 'class-transformer';
 import { QUALITY_TIERS, type QualityTier } from '@shared/quality';
 import { LOCALES, type LocaleId } from '@shared/locale';
+import { PROPERTY_FEATURES } from '@shared/property-features';
 
 class AgentDto {
   @IsString()
@@ -107,6 +108,13 @@ export class BackdropRequestDto {
   @MaxLength(BACKDROP_MOOD_MAX)
   @IsOptional()
   mood?: string;
+
+  /** Features the Listing lacks that the agent was asked about and chose to keep. Any other is left out of the mood. */
+  @IsArray()
+  @ArrayMaxSize(PROPERTY_FEATURES.length)
+  @IsIn(PROPERTY_FEATURES, { each: true })
+  @IsOptional()
+  acceptedFeatures?: string[];
 
   @IsUUID('4')
   requestId: string;

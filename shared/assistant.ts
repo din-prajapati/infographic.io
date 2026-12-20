@@ -25,6 +25,10 @@ export const ASSISTANT_CREDITS: Readonly<Record<AssistantActionId, number>> = {
 /** Actions that change the whole design; Quick edit hands these over to the panel instead of running them. */
 export const ASSISTANT_WHOLE_DESIGN_ACTIONS: ReadonlySet<AssistantActionId> = new Set(['design-ideas', 'make-version', 'generate-background']);
 
+/** The two answers to "that isn't in your listing, do you still want it?" for a generated background. */
+export const BACKDROP_UNLISTED_ANSWERS = { include: 'Yes, include it', 'leave-out': 'No, leave it out' } as const;
+export type BackdropUnlistedAnswer = keyof typeof BACKDROP_UNLISTED_ANSWERS;
+
 /** Where a run started. `ask` (US-EDIT-059) is a ✦ Ask on one element; like a quick edit it records its element. */
 export const ASSISTANT_SURFACES = ['panel', 'quick-edit', 'ask'] as const;
 export type AssistantSurface = (typeof ASSISTANT_SURFACES)[number];
@@ -77,7 +81,12 @@ export const assistantActionArgsSchemas = {
     subject: z.enum(['home', 'face']).optional(),
     imageUrl: z.string().max(8000).optional(),
   }),
-  'generate-background': z.object({ prompt: z.string().max(1000).optional(), instruction: z.string().max(500).optional() }),
+  'generate-background': z.object({
+    prompt: z.string().max(1000).optional(),
+    instruction: z.string().max(500).optional(),
+    /** The agent's answer about features the Listing doesn't have (owner decision 2026-12-19). Absent = not asked yet. */
+    unlisted: z.enum(['include', 'leave-out']).optional(),
+  }),
 } satisfies Record<AssistantActionId, z.ZodTypeAny>;
 export type AssistantActionArgs<T extends AssistantActionId> = z.infer<(typeof assistantActionArgsSchemas)[T]>;
 

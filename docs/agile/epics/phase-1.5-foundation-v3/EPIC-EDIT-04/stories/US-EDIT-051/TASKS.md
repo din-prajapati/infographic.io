@@ -89,6 +89,8 @@ updated: 2026-12-16
 | `client/src/components/editor/v3/assistant/__tests__/background.spec.ts` | T4 | new |
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T4 | edit |
 | `e2e/editor/v3-assistant-background.spec.ts` | T4 | new |
+| `shared/assistant.ts` | T1 | edit (owner decision 2026-12-19: the unlisted-feature question) |
+| `docs/agile/decisions/ADR-007-ai-imagery-and-listings.md` | T1 | edit (same decision) |
 
 ## Test Commands
 

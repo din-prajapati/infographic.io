@@ -694,6 +694,32 @@ describe('US-EDIT-048 Codex round 3: routed question, typed price, Keep failure'
     expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'make-version', args: { kind: 'open-house', time: 'Sun 4 pm' } });
     expect(useV3DesignPreview.getState().variants.length).toBeGreaterThan(0);
   });
+  // TC-EDIT-051-14: the "not in your listing" question is answered as the same background request plus the choice.
+  const askUnlisted = async () => {
+    setup('900000', '900000');
+    fetchMock.mockImplementationOnce(async () => sse([{
+      type: 'question', text: "The pool isn't in your listing. Do you still want it in the background?", options: ['Yes, include it', 'No, leave it out'],
+      actionId: 'generate-background', args: { prompt: 'Diwali with a pool' },
+    }, { type: 'done' }]));
+    type('a diwali scene with a pool'); send(); await flush();
+    fetchMock.mockImplementation(async () => sse([{ type: 'text', text: 'ok' }, { type: 'done' }]));
+  };
+  it.each([['Yes, include it', 'include'], ['No, leave it out', 'leave-out']])('%s → unlisted: %s, with no Skip', async (chip, unlisted) => {
+    await askUnlisted();
+    expect(find('Skip')).toBeFalsy();
+    act(() => find(chip)!.click()); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'generate-background', args: { prompt: 'Diwali with a pool', unlisted } });
+  });
+  it.each([['yes', 'include'], ['No.', 'leave-out']])('typed "%s" answers it too', async (typed, unlisted) => {
+    await askUnlisted();
+    type(typed); send(); await flush();
+    expect(bodyOf(1).request).toMatchObject({ kind: 'action', actionId: 'generate-background', args: { prompt: 'Diwali with a pool', unlisted } });
+  });
+  it('any other typed text is a new request', async () => {
+    await askUnlisted();
+    type('make it a rainy garden instead'); send(); await flush();
+    expect(bodyOf(1).request.kind).toBe('message');
+  });
   it('negative: a non-make-version question (design ideas) is still answered as a plain message', async () => {
     setup('900000', '900000');
     fetchMock.mockImplementationOnce(async () => sse([{ type: 'question', text: QUESTION, options: ['Sun 4 pm'] }, { type: 'done' }]));

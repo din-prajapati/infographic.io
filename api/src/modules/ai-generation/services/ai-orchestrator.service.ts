@@ -12,7 +12,7 @@ import {
   buildTextFreeImagePrompt,
   buildIllustrativePropertyPrompt,
   buildBackdropImagePrompt,
-  BACKDROP_NEGATIVE_PROMPT,
+  backdropNegativePrompt,
   ILLUSTRATIVE_STYLE_OPTIONS,
   buildExpectedTexts,
   buildPrintedListing,
@@ -327,7 +327,8 @@ export class AiOrchestrator {
             // decorative backdrop on the V3 text endpoint (magic prompt off),
             // as the illustrative path does. Prompt size only in the logs.
             // ────────────────────────────────────────────────────────────────
-            const backdropPrompt = buildBackdropImagePrompt({ ...propertyData, backdrop: { ...propertyData.backdrop, hasPhoto: !!photoReference } });
+            const backdropData = { ...propertyData, backdrop: { ...propertyData.backdrop, hasPhoto: !!photoReference } };
+            const backdropPrompt = buildBackdropImagePrompt(backdropData);
             logGen({ generationId: infographicId, event: 'gen:prompt:backdrop:ok', promptChars: backdropPrompt.length, withPhoto: !!photoReference });
             progressGateway?.emitProgress(infographicId, {
               status: 'processing',
@@ -343,7 +344,7 @@ export class AiOrchestrator {
             imageUrls = await Promise.all(
               Array.from({ length: variations }, () => this.ideogramService.generateImage(
                 backdropPrompt, effectiveModel, orientation, infographicId, photoReference || undefined,
-                { styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT },
+                { styleType: 'GENERAL', negativePrompt: backdropNegativePrompt(backdropData) },
               )),
             );
             imagesReceived = true;
@@ -577,12 +578,26 @@ export class AiOrchestrator {
       // Step 3 — Persist to DB
       progressGateway?.emitProgress(infographicId, { status: 'processing', step: 5, stepLabel: 'Finalizing...' });
 
+      // The options are saved in the same write as the image, so no reader sees one without the others.
+      const updatedPropertyData = {
+        ...propertyData,
+        variations: imageUrls.map((url, index) => ({
+          id: `${infographicId}_var_${index + 1}`,
+          imageUrl: url,
+          title: `Variation ${index + 1}`,
+          description: this.getVariationDescription(index, style),
+        })),
+        // US-EDIT-018 AC4 — a poster's text is pixels; record what it printed so
+        // the editor can show the same values in its fields after placement.
+        // A photo background prints no listing text, so it records nothing.
+        ...(propertyData.composition === 'poster'
+          ? { printedListing: buildPrintedListing(propertyData, headline) }
+          : {}),
+      };
+      const design = { imageUrl, propertyData: updatedPropertyData as any };
       const tDb = Date.now();
       try {
-        await this.prisma.infographic.update({
-          where: { id: infographicId },
-          data: { imageUrl, status: 'completed' },
-        });
+        await this.prisma.infographic.update({ where: { id: infographicId }, data: design });
         logGen({ generationId: infographicId, event: 'gen:db:ok', durationMs: elapsed(tDb) });
       } catch (updateErr: any) {
         logGen({ generationId: infographicId, event: 'gen:db:error', durationMs: elapsed(tDb), error: updateErr?.message }, 'error');
@@ -590,7 +605,7 @@ export class AiOrchestrator {
           logGen({ generationId: infographicId, event: 'gen:db:retry' }, 'warn');
           await new Promise(resolve => setTimeout(resolve, 500));
           try {
-            await this.prisma.infographic.update({ where: { id: infographicId }, data: { imageUrl, status: 'completed' } });
+            await this.prisma.infographic.update({ where: { id: infographicId }, data: design });
             logGen({ generationId: infographicId, event: 'gen:db:retry:ok' });
           } catch (retryErr: any) {
             logGen({ generationId: infographicId, event: 'gen:db:retry:error', error: retryErr?.message }, 'error');
@@ -615,28 +630,9 @@ export class AiOrchestrator {
         outcome: 'ok', providerCalled: !isDemoMode, costUsd, imageModel, latencyMs: elapsed(t0),
       });
 
-      // Step 5 — Write variations
-      const updatedPropertyData = {
-        ...propertyData,
-        variations: imageUrls.map((url, index) => ({
-          id: `${infographicId}_var_${index + 1}`,
-          imageUrl: url,
-          title: `Variation ${index + 1}`,
-          description: this.getVariationDescription(index, style),
-        })),
-        // US-EDIT-018 AC4 — a poster's text is pixels; record what it printed so
-        // the editor can show the same values in its fields after placement.
-        // A photo background prints no listing text, so it records nothing.
-        ...(propertyData.composition === 'poster'
-          ? { printedListing: buildPrintedListing(propertyData, headline) }
-          : {}),
-      };
-      try {
-        await this.prisma.infographic.update({ where: { id: infographicId }, data: { propertyData: updatedPropertyData as any } });
-      } catch (varErr: any) {
-        // Non-fatal — status=completed and imageUrl already saved; getVariations() has fallback.
-        logGen({ generationId: infographicId, event: 'gen:variations:write:warn', error: varErr?.message }, 'warn');
-      }
+      // Last of all: the run is announced only once its images, all its options and its charge can be read. A client
+      // polls status and reads the variations straight after `completed` (TC-EDIT-051-07 photo path, 2026-12-19).
+      await this.markCompleted(infographicId);
 
       logGen({
         generationId: infographicId,
@@ -656,6 +652,28 @@ export class AiOrchestrator {
         outcome: 'failed', providerCalled: imagesReceived && !isDemoMode, costUsd: spentUsd, imageModel, latencyMs: elapsed(t0),
       });
       throw error;
+    }
+  }
+
+  /**
+   * Marks a saved and charged run `completed`, with one retry. If it still can't be written the run ends as failed, so
+   * its charge is given back (US-PAY-127: credits are charged only for a design the user actually got).
+   */
+  private async markCompleted(infographicId: string): Promise<void> {
+    const write = () => this.prisma.infographic.update({ where: { id: infographicId }, data: { status: 'completed' } });
+    try {
+      await write();
+    } catch {
+      logGen({ generationId: infographicId, event: 'gen:complete:retry' }, 'warn');
+      await new Promise(resolve => setTimeout(resolve, 500));
+      try {
+        await write();
+      } catch (err: any) {
+        const owner = await this.prisma.infographic.findUnique({ where: { id: infographicId }, select: { organizationId: true } }).catch(() => null);
+        const refunded = await this.credits.refund(owner?.organizationId, infographicId);
+        logGen({ generationId: infographicId, event: 'gen:complete:error', refunded: refunded && !!owner, error: err?.name }, 'error');
+        throw new Error('Database update failed while completing the generation');
+      }
     }
   }
 

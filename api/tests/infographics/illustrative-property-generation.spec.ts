@@ -232,7 +232,7 @@ describe('US-EDIT-067 start', () => {
     await flush();
     const propertyData = ctx.prisma.infographic.create.mock.calls[0][0].data.propertyData;
     expect(propertyData.illustrativeProperty.leftOutFeatures).toEqual(['pool']);
-    expect(propertyData.illustrativeProperty.note).toBe('Evening light, with a and lawn');
+    expect(propertyData.illustrativeProperty.note).toBe('Evening light, and lawn');
     expect(ctx.credits.assertCanSpend).toHaveBeenCalledWith('org-1', 10);
 
     const { prompt } = await promptFor(propertyData);
@@ -492,7 +492,7 @@ describe('shared/property-features (AC2a)', () => {
 
   it('removes only unlisted features from the note', () => {
     expect(removeUnlistedFeatures('lawn, jacuzzi and a hot tub by the sea view', ['Garden', 'Sea view'])).toEqual({
-      note: 'lawn, and a by the sea view', leftOut: ['jacuzzi'],
+      note: 'lawn, by the sea view', leftOut: ['jacuzzi'],
     });
     expect(removeUnlistedFeatures('', [])).toEqual({ note: '', leftOut: [] });
   });

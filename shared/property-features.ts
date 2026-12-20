@@ -30,10 +30,13 @@ const phrase = (synonym: string) => escape(synonym).replace(/\\?[- ]/g, '[-\\s]+
 const wordRegex = (synonyms: readonly string[], flags: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...synonyms].sort((a, b) => b.length - a.length).map(phrase).join('|')})(?![\\p{L}\\p{N}])`, flags);
 
+/** The words that lead into a feature ("with a", "by the"); they go with it, so "warm lights, with a pool" reads on. */
+const LEAD_IN = '(?:(?<![\\p{L}\\p{N}])(?:with|and|plus|by|near|beside|overlooking|featuring|including|of|in|at|around)\\s+)?(?:(?<![\\p{L}\\p{N}])(?:an?|the|its|our)\\s+)?';
+
 const MATCHERS = PROPERTY_FEATURES.map((feature) => ({
   feature,
   test: wordRegex(PROPERTY_FEATURE_VOCABULARY[feature], 'iu'),
-  strip: wordRegex(PROPERTY_FEATURE_VOCABULARY[feature], 'giu'),
+  strip: new RegExp(LEAD_IN + wordRegex(PROPERTY_FEATURE_VOCABULARY[feature], 'iu').source, 'giu'),
 }));
 
 /** The canonical features a piece of text names, in vocabulary order, without repeats. */
@@ -59,5 +62,6 @@ export function removeUnlistedFeatures(note: string, listingFeatures: readonly s
     leftOut.push(m.feature);
     cleaned = cleaned.replace(m.strip, ' ');
   }
+  if (leftOut.length) cleaned = cleaned.replace(/^\s*(?:and|with|plus)\s+/i, '').replace(/[,;\s]+$/, '');
   return { note: cleaned.replace(/\s+([,.;!?])/g, '$1').replace(/\s{2,}/g, ' ').trim(), leftOut };
 }

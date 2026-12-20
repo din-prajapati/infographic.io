@@ -134,7 +134,7 @@ export interface GenerateFromChatInput {
    * US-EDIT-062 — a text-free backdrop for a saved listing. The server finds the listing photo itself; never send a
    * photo with it. `requestId` (UUID v4) is one per press and is reused on a retry, so a retry never charges twice.
    */
-  backdrop?: { propertyId: string; mood?: string; requestId: string };
+  backdrop?: { propertyId: string; mood?: string; acceptedFeatures?: string[]; requestId: string };
   // US-EDIT-009 removed `renderMode` from this request. Generation is always
   // flat; whether text becomes editable is decided later, on the canvas.
 }
@@ -231,6 +231,8 @@ export interface ResultVariation {
   imageKind?: 'illustrative-property';
   /** US-EDIT-067, US-EDIT-062 — canonical feature names removed from the note or backdrop mood because the Listing lacks them. */
   leftOutFeatures?: string[];
+  /** US-EDIT-051 — features the Listing lacks that the agent chose to keep in this backdrop; then `auditId` is set. */
+  addedFeatures?: string[];
   /** US-EDIT-068 — the audit record label changes and exports are recorded against (US-EDIT-066). */
   auditId?: string;
   /** US-EDIT-063 — credits this backdrop run was charged (present on backdrop runs only). */

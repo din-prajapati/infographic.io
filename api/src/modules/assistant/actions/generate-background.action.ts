@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
-import { assistantActionArgsSchemas } from '@shared/assistant';
+import { assistantActionArgsSchemas, BACKDROP_UNLISTED_ANSWERS } from '@shared/assistant';
+import { listingHasFeature, matchPropertyFeatures, type PropertyFeature } from '@shared/property-features';
 import type { AssistantActionHandler } from './registry';
 
 /** US-EDIT-062 — the longest mood the generation start accepts. */
@@ -42,6 +43,14 @@ export function backdropNames(mood: string): [string, string, string] {
   return ['Warm dusk', 'Soft dawn', 'Calm horizon'];
 }
 
+/** "The pool and gym aren't in your listing. Do you still want them in the background? …" */
+export function unlistedQuestion(features: readonly PropertyFeature[]): string {
+  const names = features.length > 1 ? `${features.slice(0, -1).join(', ')} and ${features[features.length - 1]}` : features[0];
+  const many = features.length > 1;
+  return `The ${names} ${many ? "aren't" : "isn't"} in your listing. Do you still want ${many ? 'them' : 'it'} in the background? `
+    + 'If you do, the image is labelled "Illustrative image".';
+}
+
 /**
  * US-EDIT-051 — prepares a backdrop; it does not generate one. The client starts `POST /infographics/generations` with
  * `backdrop: { propertyId, mood, requestId }`; that start owns the price, the 402 and the charge (US-EDIT-062/063), so
@@ -50,6 +59,8 @@ export function backdropNames(mood: string): [string, string, string] {
  * - `mood`: the user's words with listing facts and numbers removed (never a fact, a photo URL or a `data:` image).
  * - `requestId`: one per press. It lives in the result, so a remount or a retry of this result reuses it and the server
  *   returns the first generation instead of starting (and charging) another.
+ * - `acceptedFeatures`: features the Listing lacks that the agent chose to keep. The action asks first, before anything
+ *   starts or is charged (owner decision 2026-12-19, ADR-007 §2a); without a yes the server leaves them out.
  * - `propertyId`: the run's owned Property (loaded server-side); absent when the design has no saved Property.
  */
 export const generateBackgroundAction: AssistantActionHandler = async function* ({ args, context, signal }) {
@@ -66,6 +77,17 @@ export const generateBackgroundAction: AssistantActionHandler = async function* 
     property.name, property.address, property.amount, property.agent?.name, property.agent?.phone, property.agent?.email,
   ] : []);
 
+  const unlisted = property ? matchPropertyFeatures(mood).filter(feature => !listingHasFeature(property.features ?? [], feature)) : [];
+  if (unlisted.length && !parsed.data.unlisted) {
+    // `words` keeps the request for the answer; it is the agent's own text, echoed back only to them.
+    yield {
+      type: 'question', text: unlistedQuestion(unlisted), options: Object.values(BACKDROP_UNLISTED_ANSWERS),
+      actionId: 'generate-background', args: { prompt: words },
+    };
+    yield { type: 'done' };
+    return;
+  }
+
   yield { type: 'step', label: 'Preparing a text-free backdrop' };
   if (signal.aborted) return;
   yield {
@@ -75,6 +97,7 @@ export const generateBackgroundAction: AssistantActionHandler = async function* 
       kind: 'background',
       ...(property?.id ? { propertyId: property.id } : {}),
       mood,
+      ...(unlisted.length && parsed.data.unlisted === 'include' ? { acceptedFeatures: unlisted } : {}),
       requestId: randomUUID(),
       names: backdropNames(mood),
     },
