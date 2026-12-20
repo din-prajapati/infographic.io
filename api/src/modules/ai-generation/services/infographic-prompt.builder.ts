@@ -22,7 +22,7 @@ import {
   formatAreaForLocale,
   formatRoomsForLocale,
 } from '@shared/locale';
-import { matchPropertyFeatures } from '@shared/property-features';
+import { PROPERTY_FEATURE_VOCABULARY, matchPropertyFeatures, type PropertyFeature } from '@shared/property-features';
 
 const COLOR_NAMES: Record<string, string> = {
   '#1F1F1F': 'charcoal black', '#D4AF37': 'gold', '#FFFFFF': 'white', '#ffffff': 'white',
@@ -442,40 +442,80 @@ export function buildTextFreeImagePrompt(propertyData: any, headline: string): s
 export const BACKDROP_NEGATIVE_PROMPT =
   'text, letters, words, typography, numbers, logo, watermark, signage, caption, label, title, headline, banner text, '
   // Owner decision 2026-12-17 (TC-EDIT-068-09 attempt 3): cars' number plates came back with letter-like marks.
-  + 'number plates, license plates, vehicle registration';
+  + 'number plates, license plates, vehicle registration, '
+  // TC-EDIT-051-07 photo path (2026-12-19): "no people" in the prompt itself came back with people in one of three images.
+  + 'people, person, man, woman, child, crowd';
+
+/**
+ * What a backdrop must not show. A photo-based one also excludes the features the Listing lacks: image models tend to draw
+ * what a prompt names, even after "no", so these are never written into the prompt (a "no added pool" run drew water).
+ */
+export function backdropNegativePrompt(propertyData: any): string {
+  const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string; leftOutFeatures?: unknown };
+  if (backdrop.hasPhoto !== true) return BACKDROP_NEGATIVE_PROMPT;
+  // A feature still in the cleaned mood is one the Listing has.
+  const wanted = new Set<string>(matchPropertyFeatures(backdrop.mood ?? ''));
+  const leftOut = Array.isArray(backdrop.leftOutFeatures) ? backdrop.leftOutFeatures.filter((f): f is string => typeof f === 'string') : [];
+  const excluded = Array.from(new Set(['pool', ...leftOut])).filter((feature) => !wanted.has(feature));
+  const words: string[] = excluded.flatMap((feature) => [...(PROPERTY_FEATURE_VOCABULARY[feature as PropertyFeature] ?? [])]);
+  if (excluded.includes('pool')) words.push('pond');
+  return [BACKDROP_NEGATIVE_PROMPT, ...words].join(', ');
+}
+
+/** What an occasion looks like. The model gets the prompt verbatim (magic prompt off), so a bare "Diwali" shows little. */
+const OCCASION_SCENES: ReadonlyArray<[RegExp, string]> = [
+  [/\b(?:diwali|deepavali|diyas?)\b/i, 'many lit clay diya oil lamps, warm strings of fairy lights, marigold flower garlands, a flower-petal rangoli'],
+  [/\b(?:christmas|xmas)\b/i, 'a decorated fir tree, evergreen wreaths and garlands, warm strings of fairy lights, red ribbons'],
+  [/\bholi\b/i, 'soft clouds of bright coloured powder, bowls of coloured powder, fresh spring flowers'],
+  [/\beid\b/i, 'glowing ornate lanterns, warm strings of fairy lights, a crescent moon in the sky'],
+];
+const occasionScene = (mood: string) => OCCASION_SCENES.filter(([pattern]) => pattern.test(mood)).map(([, scene]) => scene).join(', ');
 
 /**
  * US-EDIT-062 AC2 — the text-free prompt for a backdrop (Generate a background). With the listing photo it is sent as a
  * style reference (ADR-007 §2a: a new image modelled on the photo); without a photo it asks for a decorative backdrop and never a house,
  * building or interior (ADR-007 §3: never fill a missing photo silently). The agent's mood is added after the same
  * cleaning as an illustrative note (no digits, contact details or identifying words). It never carries a headline,
- * price, address, phone, email, agent or brokerage name, and asks for no people and no text.
+ * price, address, phone, email, agent or brokerage name, and asks for no text (people are in the negative prompt).
+ *
+ * The mood leads: it decides the light, colours and decoration, and the photo only the kind of home (owner feedback
+ * 2026-12-19: "Diwali evening, warm lights" was lost behind "the colours and light of the reference photo").
  */
 export function buildBackdropImagePrompt(propertyData: any): string {
   const backdrop = (propertyData?.backdrop ?? {}) as { hasPhoto?: boolean; mood?: string };
   const mood = sanitizeIllustrativeText(typeof backdrop.mood === 'string' ? backdrop.mood : '', propertyData);
   const colors = derivePromptParts({ agent: { brandColors: propertyData?.agent?.brandColors } }, '').colors;
+  const scene = occasionScene(mood);
   const lines: string[] = [];
   if (backdrop.hasPhoto === true) {
     // Owner decision 2026-12-17: no US-AI-051 "real estate listing background" framing here — it invites lettering.
-    lines.push(`Background image in the style, colours and light of the reference photo, a scene with no writing in it:`);
-    if (colors) lines.push(`- Color scheme: use ${colors} as the primary colors`);
-    if (mood) lines.push(`- Mood and setting: ${mood}`);
+    if (mood) {
+      lines.push(
+        `${mood}. A photograph of a home in exactly this mood, a scene with no writing in it:`,
+        `- Mood and setting, clearly visible in the light and decoration: ${mood}`,
+      );
+      if (scene) lines.push(`- Show plenty of: ${scene}`);
+      lines.push(`- The mood decides the light, colours and decoration; the reference photo only guides the kind of home and its surroundings`);
+    } else {
+      lines.push(`Background image in the style, colours and light of the reference photo, a scene with no writing in it:`);
+    }
+    if (colors) lines.push(`- Accent colours: ${colors}`);
     lines.push(
-      `- If a home appears, give it no features the reference photo does not show: no added pool, floor, garden or view`,
+      `- Keep the home itself as simple as the one in the reference photo`,
       `- Composition: clean and uncluttered, with calm empty areas`,
     );
   } else {
     // No "real estate", "marketing" or "design" framing: those words invite the model to add lettering (TC-EDIT-051-07).
     lines.push(`Decorative background image, a scene with no writing in it:`);
-    if (colors) lines.push(`- Color scheme: use ${colors} as the primary colors`);
+    if (colors) lines.push(`- Accent colours: ${colors}`);
     if (mood) lines.push(`- Mood and setting: ${mood}`);
+    if (scene) lines.push(`- Show plenty of: ${scene}`);
     lines.push(
       `- Decorative scene only: light, colour, texture and seasonal or festive decoration; do not depict any house, building, interior or property`,
       `- Composition: clean and uncluttered, with calm empty areas`,
     );
   }
-  lines.push(`- No people and no text of any kind: no letters, numbers, signage, logos, watermarks, captions or labels anywhere in the image`);
+  lines.push(`- No text of any kind: no letters, numbers, signage, logos, watermarks, captions or labels anywhere in the image`);
   return lines.join('\n');
 }
 

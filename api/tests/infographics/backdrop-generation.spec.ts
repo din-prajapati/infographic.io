@@ -37,7 +37,7 @@ import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orch
 import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
 import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
 import { LayerExtractionService } from '../../src/modules/ai-generation/services/layer-extraction.service';
-import { BACKDROP_NEGATIVE_PROMPT, buildBackdropImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
+import { BACKDROP_NEGATIVE_PROMPT, backdropNegativePrompt, buildBackdropImagePrompt } from '../../src/modules/ai-generation/services/infographic-prompt.builder';
 import {
   PHOTO_UPLOADS_DIR, firstListingPhoto, ownStorageKey, stageListingPhoto,
 } from '../../src/modules/infographics/services/backdrop-photo';
@@ -356,12 +356,14 @@ describe('TC-EDIT-062-02 the backdrop prompt', () => {
     expect(openAi.analyzeProperty).not.toHaveBeenCalled();
     for (const call of ideogram.generateImage.mock.calls) {
       expect(call[4]).toBe(PHOTO);
-      expect(call[5]).toEqual({ styleType: 'GENERAL', negativePrompt: BACKDROP_NEGATIVE_PROMPT });
+      expect(call[5]).toEqual({ styleType: 'GENERAL', negativePrompt: backdropNegativePrompt({ backdrop: { hasPhoto: true, mood: 'Diwali evening' } }) });
     }
     const prompt: string = ideogram.generateImage.mock.calls[0][0];
     expect(prompt).toContain('Diwali evening');
-    expect(prompt).toMatch(/style, colours and light of the reference photo/);
-    expect(prompt).toMatch(/No people and no text of any kind/);
+    // Contract change (owner feedback 2026-12-19): the mood decides light and colours; the photo guides only the home.
+    expect(prompt).not.toMatch(/colours and light of the reference photo/);
+    expect(prompt).toMatch(/The mood decides the light, colours and decoration/);
+    expect(prompt).toMatch(/No text of any kind/);
     expect(prompt).not.toMatch(/marketing|design|real estate|listing|poster|flyer|advert/i);
     for (const fact of FORBIDDEN) expect(prompt).not.toContain(fact);
   });
@@ -579,7 +581,7 @@ describe('TC-EDIT-062-02b no lettering invited on the no-photo backdrop', () => 
   it('the no-photo prompt never frames the image as a marketing design or real estate', () => {
     const prompt = buildBackdropImagePrompt({ backdrop: { hasPhoto: false, mood: 'Diwali evening' } });
     expect(prompt).not.toMatch(/marketing|design|real estate|listing|poster|flyer|advert/i);
-    expect(prompt).toMatch(/No people and no text of any kind/);
+    expect(prompt).toMatch(/No text of any kind/);
     expect(prompt).toMatch(/Diwali evening/);
   });
 
@@ -677,6 +679,81 @@ describe('TC-EDIT-062-10 the variations say whether the photo was used', () => {
     expect(v.backdropUsedPhoto).toBe(false);
     expect(v).not.toHaveProperty('auditId');
     expect((b.prisma as any).aiImageAudit.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+// TC-EDIT-062-12 — owner feedback on the first photo-path paid run (2026-12-19): "Diwali evening, warm lights" hardly
+// showed, all three homes were our default navy, one image had pool-like water and one had people.
+describe('TC-EDIT-062-12 the mood leads the photo-based prompt', () => {
+  const prompt = (mood?: string, extra: object = {}) => buildBackdropImagePrompt({ backdrop: { hasPhoto: true, ...(mood ? { mood } : {}) }, ...extra });
+
+  it('the mood opens the prompt and an occasion is spelled out', () => {
+    expect(prompt('Diwali evening, warm lights')).toMatch(/^Diwali evening, warm lights\. /);
+    expect(prompt('Diwali evening, warm lights')).toMatch(/Show plenty of: .*diya.*fairy lights.*marigold.*rangoli/);
+    expect(prompt('calm misty morning')).not.toMatch(/Show plenty of/);
+  });
+
+  it('without a mood the photo still sets the colours and light', () => {
+    expect(prompt()).toMatch(/style, colours and light of the reference photo/);
+  });
+
+  it('never names what must not appear; people and pools are in the negative prompt', () => {
+    expect(prompt('Diwali evening')).not.toMatch(/people|pool|floor|garden/i);
+    const negative = backdropNegativePrompt({ backdrop: { hasPhoto: true, mood: 'Diwali evening', leftOutFeatures: ['pool', 'gym'] } });
+    for (const word of ['people', 'swimming pool', 'pond', 'gymnasium']) expect(negative).toContain(word);
+  });
+
+  it('a pool the Listing has, named in the mood, is not excluded', () => {
+    expect(backdropNegativePrompt({ backdrop: { hasPhoto: true, mood: 'Diwali evening by the pool', leftOutFeatures: [] } })).toBe(BACKDROP_NEGATIVE_PROMPT);
+  });
+
+  it('a backdrop run gets no default brand colours', async () => {
+    const data = await storedPropertyData(body({ mood: 'Diwali evening' }));
+    expect(data.agent.brandColors).toEqual([]);
+    expect(buildBackdropImagePrompt(data)).not.toMatch(/Accent colours|navy|blue/i);
+  });
+
+  it('removing a feature takes its lead-in words too', async () => {
+    const data = await storedPropertyData(body({ mood: 'Diwali evening, warm lights, with a swimming pool' }));
+    expect(data.backdrop).toMatchObject({ mood: 'Diwali evening, warm lights', leftOutFeatures: ['pool'] });
+  });
+});
+
+// TC-EDIT-062-13 — owner decision 2026-12-19: the agent is asked about a feature the Listing lacks; a yes keeps it.
+describe('TC-EDIT-062-13 a feature the agent chose to keep', () => {
+  const withPool = (extra: object = {}) => {
+    const b = body({ mood: 'Diwali evening with a swimming pool and a gym' }) as any;
+    Object.assign(b.backdrop, extra);
+    return b as GenerateFromChatDto;
+  };
+
+  it('only the accepted feature stays; the other is still left out', async () => {
+    const data = await storedPropertyData(withPool({ acceptedFeatures: ['pool'] }));
+    expect(data.backdrop).toMatchObject({ addedFeatures: ['pool'], leftOutFeatures: ['gym'] });
+    expect(data.backdrop.mood).toContain('swimming pool');
+    expect(data.backdrop.mood).not.toContain('gym');
+    const negative = backdropNegativePrompt({ backdrop: { ...data.backdrop, hasPhoto: true } });
+    expect(negative).not.toContain('pool');
+    expect(negative).toContain('gymnasium');
+  });
+
+  it('the choice is in the audit, and a no-photo backdrop gets an audit too', async () => {
+    const { service, audits } = build({ property: { ...LISTING_ROW, record: { ...LISTING_ROW.record, photos: [] } } });
+    await service.generateFromChat(withPool({ acceptedFeatures: ['pool'] }), 'user-1', 'org-1');
+    expect(audits.open.mock.calls[0][1]).toEqual({ usedListingPhoto: false, leftOutFeatures: ['gym'], addedFeatures: ['pool'] });
+  });
+
+  it('without a yes nothing is added', async () => {
+    const data = await storedPropertyData(withPool());
+    expect(data.backdrop).not.toHaveProperty('addedFeatures');
+    expect(data.backdrop.leftOutFeatures).toEqual(['pool', 'gym']);
+  });
+
+  it('an unknown feature name is rejected', () => {
+    const check = (acceptedFeatures: unknown) => validateSync(plainToInstance(GenerateFromChatDto, {
+      prompt: 'x', backdrop: { propertyId: 'prop-1', requestId: REQUEST_ID, acceptedFeatures } })).length;
+    expect(check(['pool'])).toBe(0);
+    expect(check(['helipad'])).toBeGreaterThan(0);
   });
 });
 

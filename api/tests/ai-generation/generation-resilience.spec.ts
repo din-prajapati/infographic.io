@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 
-const { db, ledger, charge, trial } = vi.hoisted(() => ({
+const { db, ledger, charge, trial, refund } = vi.hoisted(() => ({
   db: {
     infographic: { findUnique: vi.fn(), update: vi.fn() },
     organization: { findUnique: vi.fn() },
     usageRecord: { upsert: vi.fn() },
   },
-  ledger: vi.fn(), charge: vi.fn(), trial: vi.fn(),
+  ledger: vi.fn(), charge: vi.fn(), trial: vi.fn(), refund: vi.fn(),
 }));
 vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 vi.mock('../../src/modules/usage/usage-ledger.service', () => ({ UsageLedgerService: class { record = ledger; } }));
-vi.mock('../../src/modules/usage/credits.service', () => ({ CreditsService: class { charge = charge; recordTrial = trial; } }));
+vi.mock('../../src/modules/usage/credits.service', () => ({ CreditsService: class { charge = charge; recordTrial = trial; refund = refund; } }));
 
 import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
 import { InfographicProcessor } from '../../src/modules/ai-generation/services/infographic.processor';
@@ -41,7 +41,7 @@ beforeEach(() => {
   db.organization.findUnique.mockResolvedValue({ planTier: 'free' });
   db.infographic.update.mockResolvedValue({});
   db.usageRecord.upsert.mockResolvedValue({ id: 'usage1' });
-  ledger.mockResolvedValue(true); charge.mockResolvedValue(true); trial.mockResolvedValue(true);
+  ledger.mockResolvedValue(true); charge.mockResolvedValue(true); trial.mockResolvedValue(true); refund.mockResolvedValue(true);
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => body()));
   for (const method of ['log', 'warn', 'error'] as const) {
     vi.spyOn(console, method).mockImplementation(() => {});
@@ -181,6 +181,31 @@ describe('US-EDIT-073 generation completion and spend', () => {
     expect(charge).toHaveBeenCalledTimes(0);
   });
 
+  // Contract (TC-EDIT-051-07 photo path, 2026-12-19): a client reads the result as soon as status is `completed`, so the
+  // options and the charge must already be there.
+  it('announces completion only after every option is saved and the charge is written', async () => {
+    const { orch } = build();
+    const order: string[] = [];
+    db.infographic.update.mockImplementation(async ({ data }) => {
+      if (data.propertyData) { expect(data.status).toBeUndefined(); order.push(`saved ${data.propertyData.variations.length}`); }
+      if (data.status) order.push(data.status);
+      return {};
+    });
+    charge.mockImplementation(async () => { order.push('charged'); return true; });
+    await orch.generateInfographic('inf1', PROP, { variations: 3 });
+    expect(order).toEqual(['saved 3', 'charged', 'completed']);
+  });
+
+  it('gives the charge back when the run cannot be marked completed', async () => {
+    const { orch } = build();
+    db.infographic.update.mockImplementation(async ({ data }) => { if (data.status) throw new Error('db down'); return {}; });
+    const run = expect(orch.generateInfographic('inf1', PROP, { variations: 3 })).rejects.toThrow('completing the generation');
+    await vi.advanceTimersByTimeAsync(600);
+    await run;
+    expect(charge).toHaveBeenCalledTimes(1);
+    expect(refund).toHaveBeenCalledWith('o1', 'inf1');
+  });
+
   // Contract: best-effort metering does not discard images that the provider already generated during a DB outage.
   it('delivers the design when only the provider-spend receipt write fails', async () => {
     const { orch } = build();
@@ -216,6 +241,8 @@ describe('US-EDIT-073 generation completion and spend', () => {
       .handleInfographicGeneration({ data: { infographicId: 'inf1', propertyData: PROP } } as never);
     expect(fetch).toHaveBeenCalledTimes(0);
     expect(storage.upload).toHaveBeenCalledTimes(0);
-    expect(db.infographic.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ imageUrl: URLS[0], status: 'completed' }) }));
+    // The orchestrator saves the image first and completes in a later write; the legacy queue does both at once.
+    const written = Object.assign({}, ...db.infographic.update.mock.calls.map(c => c[0].data));
+    expect(written).toMatchObject({ imageUrl: URLS[0], status: 'completed' });
   });
 });

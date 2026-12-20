@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, ForbiddenException, HttpException, forwardRef, Optional } from '@nestjs/common';
 import { aiImagePolicyFor, DECEPTION_REFUSAL, isDeceptiveImageRequest } from '@shared/ai-image-policy';
 import type { ListingRecord } from '@shared/listingWorkflow';
-import { removeUnlistedFeatures } from '@shared/property-features';
+import { listingHasFeature, matchPropertyFeatures, removeUnlistedFeatures } from '@shared/property-features';
 import { PrismaService } from '../../../common/services/prisma.service';
 import { PromptExtractorService } from './prompt-extractor.service';
 import { InfographicsService } from './infographics.service';
@@ -109,7 +109,7 @@ export class GenerationsService {
    * US-EDIT-062 AC1/AC5 — the Property a backdrop is made for, scoped to the caller's organization (404 otherwise,
    * before credits and before any row is written). The listing facts are read only to clean the mood: no fact is
    * stored on the row or reaches the prompt (AC2). A feature the Listing doesn't have is left out of the mood
-   * (ADR-007 hard line 2, as for an illustrative note). Logs carry ids and counts only.
+   * unless the agent was asked and chose to keep it (ADR-007 §2a, owner decision 2026-12-19). Logs carry ids and counts only.
    */
   private async loadBackdropProperty(input: BackdropRequestDto, organizationId: string) {
     const row = await this.prisma.property.findFirst({
@@ -119,18 +119,21 @@ export class GenerationsService {
     if (!row) throw new NotFoundException('Property not found');
     const listing = listingOf(row);
     const typed = (input.mood ?? '').trim();
-    const { note: withoutUnlisted, leftOut } = removeUnlistedFeatures(typed, listing.features);
+    const accepted = input.acceptedFeatures ?? [];
+    const { note: withoutUnlisted, leftOut } = removeUnlistedFeatures(typed, [...listing.features, ...accepted]);
+    const added = matchPropertyFeatures(withoutUnlisted).filter((feature) => !listingHasFeature(listing.features, feature));
     const mood = sanitizeIllustrativeText(withoutUnlisted, {
       address: listing.address, name: listing.name, headline: listing.headline, brandName: listing.brandName,
       agent: { name: listing.agent?.name, brokerage: listing.agent?.agency, email: listing.agent?.email },
     });
-    console.log(`🧭 [GenerationsService] backdrop property=${row.id} moodChars=${typed.length} leftOut=${leftOut.length}`);
+    console.log(`🧭 [GenerationsService] backdrop property=${row.id} moodChars=${typed.length} leftOut=${leftOut.length} added=${added.length}`);
     return {
       propertyId: row.id,
       propertyType: row.type || 'residential',
       photoSrc: firstListingPhoto(row),
       mood,
       leftOutFeatures: leftOut,
+      addedFeatures: added,
     };
   }
 
@@ -396,7 +399,8 @@ export class GenerationsService {
           ? dtoAgent.brandColors
           : (extractedAgent.brandColors && extractedAgent.brandColors.length > 0)
             ? extractedAgent.brandColors
-            : ['#1F448B', '#FFFFFF'],
+            // A backdrop takes its colours from the mood: our default navy and white is nobody's brand (TC-EDIT-051-07).
+            : backdropProperty ? [] : ['#1F448B', '#FFFFFF'],
     };
 
     const propertyData = {
@@ -445,6 +449,7 @@ export class GenerationsService {
           hasPhoto: !!backdropPhotoReference,
           ...(backdropProperty.mood ? { mood: backdropProperty.mood } : {}),
           leftOutFeatures: backdropProperty.leftOutFeatures,
+          ...(backdropProperty.addedFeatures.length ? { addedFeatures: backdropProperty.addedFeatures } : {}),
         },
       } : {}),
     };
@@ -499,11 +504,15 @@ export class GenerationsService {
       // ADR-007 §2a (owner decision 2026-12-17): a backdrop made with the listing photo is an Illustrative image; its
       // audit record (label changes and exports are recorded against it) opens before any provider call. Structured
       // answers only — never the mood or a listing fact. A run whose audit could not be written does not start.
-      if (backdropProperty && backdropPhotoReference) {
+      // One that shows a feature the Listing lacks, at the agent's choice, is labelled too, photo or not (2026-12-19).
+      if (backdropProperty && (backdropPhotoReference || backdropProperty.addedFeatures.length)) {
         try {
           await this.audits.open(
             { userId, organizationId: resolvedOrgId, runId: infographic.id, kind: 'background', propertyId: backdropProperty.propertyId },
-            { usedListingPhoto: true, leftOutFeatures: backdropProperty.leftOutFeatures },
+            {
+              usedListingPhoto: !!backdropPhotoReference, leftOutFeatures: backdropProperty.leftOutFeatures,
+              ...(backdropProperty.addedFeatures.length ? { addedFeatures: backdropProperty.addedFeatures } : {}),
+            },
           );
         } catch (auditErr: any) {
           console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}: ${auditErr?.name ?? 'Error'}`);
@@ -693,8 +702,9 @@ export class GenerationsService {
       // ADR-007 §2a: whether this backdrop used the listing photo, from the run (the client never guesses). A photo-based
       // backdrop carries its audit id for the Illustrative label.
       const usedPhoto = propertyData?.backdrop?.hasPhoto === true;
+      const added: string[] = Array.isArray(propertyData?.backdrop?.addedFeatures) ? propertyData.backdrop.addedFeatures : [];
       let audit: { id: string } | null = null;
-      if (usedPhoto) {
+      if (usedPhoto || added.length) {
         try {
           audit = await this.prisma.aiImageAudit.findUnique({
             where: { runId_kind: { runId: infographic.id, kind: 'background' } }, select: { id: true },
@@ -706,6 +716,7 @@ export class GenerationsService {
         backdropUsedPhoto: usedPhoto,
         // Owner decision 2026-12-17: features the Listing lacks are removed from the mood, and the agent is told which.
         leftOutFeatures: Array.isArray(propertyData?.backdrop?.leftOutFeatures) ? propertyData.backdrop.leftOutFeatures : [],
+        ...(added.length ? { addedFeatures: added } : {}),
         ...(audit?.id ? { auditId: audit.id } : {}),
       });
     }

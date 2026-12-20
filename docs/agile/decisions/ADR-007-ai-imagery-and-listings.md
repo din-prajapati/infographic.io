@@ -66,6 +66,12 @@ that responsibility visible and provable.
   with an audit record per run (needed to record label removal).
 - A background generated **without a listing photo** is decorative and never shows a house → tier 3, no label.
 - The server, not the browser, reports which of the two a result is.
+- *Owner decision 2026-12-19:* when the agent's words name a feature the Listing doesn't have (a pool), the Assistant
+  **asks first**: "The pool isn't in your listing. Do you still want it in the background?" Nothing starts and nothing is
+  charged before the answer. **Yes** → it is included, the choice is in the audit (`addedFeatures`) and the image is
+  labelled **Illustrative image**, photo or not. **No** → it is left out and the card says so. The server leaves out any
+  unlisted feature the request doesn't mark as accepted. This covers generated backgrounds only: hard line 2 (real
+  photos) and §3 (generated property image) are unchanged.
 - Editing the real photo itself (dusk, sky, décor) is **Digitally enhanced** and belongs to M-EDIT-14.
 - *Owner decision 2026-12-17 (option A):* Generate a background makes a new image with the listing photo as a style
   reference. It replaced the earlier remix of the real photo on purpose. Agents who want their real house with a new

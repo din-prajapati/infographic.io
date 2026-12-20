@@ -141,6 +141,9 @@ Report ≤10 lines. If staging a listing photo needs network access the API does
 | TC-EDIT-062-09 | Unit | P0 | Photo-based run opens a `background` audit before the provider call; a failed audit write stops the run | ✅ | |
 | TC-EDIT-062-10 | Unit | P0 | Variations return `backdropUsedPhoto` and, when true, `auditId` | ✅ | |
 | TC-EDIT-062-11 | Unit | P1 | Variations return `leftOutFeatures` on a backdrop run (empty list when nothing was left out) | ✅ | Found 2026-12-19: stored and audited, but not returned |
+| TC-EDIT-062-12 | Unit | P1 | The mood leads the photo-based prompt, an occasion is spelled out, no default brand colours; people and unlisted features are in the negative prompt, never named in the prompt | ✅ | Owner feedback on the 2026-12-19 paid run |
+| TC-EDIT-062-13 | Unit | P0 | `acceptedFeatures` keeps only the accepted unlisted features; `addedFeatures` is audited, with or without a photo | ✅ | Owner decision 2026-12-19 (ADR-007 §2a) |
+| TC-EDIT-062-14 | Unit | P0 | `completed` is written only after all options are saved and the charge is recorded; if it can't be written the charge is given back | ✅ | `generation-resilience.spec.ts`; found by the 2026-12-19 paid run |
 | TC-EDIT-062-02b | Unit | P0 | Both backdrop paths: `GENERAL` style + text negative prompt, no real estate/marketing/design wording | ✅ | |
 
 ---

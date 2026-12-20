@@ -70,6 +70,8 @@ updated: 2026-12-16
 | `api/src/modules/infographics/services/backdrop-photo.ts` | T2 | new |
 | `api/prisma/schema.prisma` + `api/prisma/migrations/20261217000000_generation_request_id/`, `20261217000100_generation_progress/` | T4, T5 | edit / new |
 | `api/tests/infographics/backdrop-generation.spec.ts` | T6 | new |
+| `shared/property-features.ts` + `api/tests/infographics/illustrative-property-generation.spec.ts` | T3 | edit (2026-12-19: lead-in words go with a removed feature) |
+| `api/tests/ai-generation/generation-resilience.spec.ts`, `api/tests/ai-generation/image-persistence.spec.ts` | T6 | edit (2026-12-19: `completed` is the last write) |
 
 ## Test Commands
 

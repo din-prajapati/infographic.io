@@ -2,6 +2,7 @@ import { leftOutMessage } from './designFromListing';
 import { unavailableResult, type ResolvedResult, type ResultResolver } from './index';
 import { generationsApi } from '../../../../../lib/api';
 import { ApiError } from '../../../../../lib/queryClient';
+import { deriveOrientationFromCanvas } from '../../../../../lib/canvasState';
 import { createImageElement } from '../../../../../lib/canvasUtils';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
 import { useV3DesignPreview, type AssistantCandidate } from '../../../../../hooks/useV3DesignPreview';
@@ -29,6 +30,10 @@ const MAX_CANDIDATES = 3;
 /** Retries of the start after a network or server error: same requestId, so never a second run or charge. */
 const START_RETRIES = 2;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** The agent said yes to a feature the Listing lacks: say what that means for the label. */
+export const addedMessage = (features: readonly string[]) =>
+  `You chose to include ${features.join(', ')}, not in your listing. The image is labelled "Illustrative image".`;
 
 const failed = (): ResolvedResult => ({ status: 'notice', message: BACKDROPS_FAILED, actions: [] });
 const noCredits = (): ResolvedResult => ({ status: 'notice', message: BACKDROPS_NO_CREDITS, actions: [{ label: 'See plans', action: 'see-plans' }] });
@@ -102,12 +107,16 @@ async function creditsLine(charged: number): Promise<string> {
   return used;
 }
 
-async function runBackdrop(payload: { propertyId: string; mood: string; requestId: string; names: string[] }, onStep: (label: string) => void): Promise<ResolvedResult> {
+async function runBackdrop(payload: { propertyId: string; mood: string; acceptedFeatures: string[]; requestId: string; names: string[] }, onStep: (label: string) => void): Promise<ResolvedResult> {
   let id: string;
+  const { canvasWidth, canvasHeight } = useCanvasStore.getState();
   try {
     id = await start({
       prompt: 'Generate a background',
-      backdrop: { propertyId: payload.propertyId, requestId: payload.requestId, ...(payload.mood ? { mood: payload.mood } : {}) },
+      // The shape of the canvas; without it the server makes a landscape image and the canvas crops it.
+      orientation: deriveOrientationFromCanvas(canvasWidth, canvasHeight),
+      backdrop: { propertyId: payload.propertyId, requestId: payload.requestId, ...(payload.mood ? { mood: payload.mood } : {}),
+        ...(payload.acceptedFeatures.length ? { acceptedFeatures: payload.acceptedFeatures } : {}) },
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 402) return noCredits();
@@ -132,19 +141,22 @@ async function runBackdrop(payload: { propertyId: string; mood: string; requestI
   // audit; without an audit id it is not shown at all (never an unlabelled photo-based image).
   const usedPhoto = list[0].backdropUsedPhoto === true;
   const auditId = list.find(v => typeof v.auditId === 'string' && v.auditId)?.auditId;
-  if (usedPhoto && !auditId) return failed();
-  const label: AiImageLabelState | undefined = usedPhoto && auditId ? { kind: 'illustrative', on: true, auditId } : undefined;
+  // So does one showing a feature the Listing lacks, which the agent was asked about and kept (owner decision 2026-12-19).
+  const added = Array.from(new Set(list.flatMap(v => (Array.isArray(v.addedFeatures) ? v.addedFeatures : []))));
+  const needsLabel = usedPhoto || added.length > 0;
+  if (needsLabel && !auditId) return failed();
+  const label: AiImageLabelState | undefined = needsLabel && auditId ? { kind: 'illustrative', on: true, auditId } : undefined;
   const costLabel = await creditsLine(charged);
   // Features the Listing lacks were removed from the mood by the server; say which, so the result isn't a surprise.
   const leftOut = Array.from(new Set(list.flatMap(v => (Array.isArray(v.leftOutFeatures) ? v.leftOutFeatures : []))));
-  const note = [leftOut.length ? leftOutMessage(leftOut) : '', usedPhoto ? '' : BACKDROPS_NO_PHOTO_NOTE].filter(Boolean).join(' ');
+  const note = [leftOut.length ? leftOutMessage(leftOut) : '', added.length ? addedMessage(added) : '', usedPhoto ? '' : BACKDROPS_NO_PHOTO_NOTE].filter(Boolean).join(' ');
 
   const committed = useCanvasStore.getState().elements;
   const variantNames = list.map((_, i) => payload.names[i]?.trim() || `Backdrop ${i + 1}`);
   const candidates: AssistantCandidate[] = list.map((v, i) => ({ kind: 'design', elements: withBackdrop(committed, v.imageUrl, variantNames[i], label) }));
   return {
     status: 'ready', title: 'New backdrops', candidates,
-    variants: variantNames.map(name => ({ name })),
+    variants: variantNames.map((name, i) => ({ name, thumbnail: list[i].imageUrl })),
     changed: ['Backdrop'], notTouched: ['photo', 'wording', 'facts'], costLabel,
     ...(note ? { note } : {}),
     onKeep: () => {
@@ -163,7 +175,7 @@ const runs = new Map<string, Run>();
 export function forgetBackdropRuns(): void { runs.clear(); }
 
 export const resolveBackground: ResultResolver = (data, onProgress) => {
-  const payload = data as { kind?: unknown; propertyId?: unknown; mood?: unknown; requestId?: unknown; names?: unknown } | null;
+  const payload = data as { kind?: unknown; propertyId?: unknown; mood?: unknown; requestId?: unknown; names?: unknown; acceptedFeatures?: unknown } | null;
   if (payload?.kind !== 'background' || typeof payload.requestId !== 'string' || !UUID_V4.test(payload.requestId)) return unavailableResult();
   // AC6: no saved Property → nothing starts.
   if (typeof payload.propertyId !== 'string' || !payload.propertyId.trim()) return needsListing();
@@ -179,8 +191,9 @@ export const resolveBackground: ResultResolver = (data, onProgress) => {
   const run: Run = { result: Promise.resolve(unavailableResult()), step: '', listeners: new Set(onProgress ? [onProgress] : []) };
   runs.set(requestId, run);
   const names = Array.isArray(payload.names) ? payload.names.filter((n): n is string => typeof n === 'string') : [];
+  const acceptedFeatures = Array.isArray(payload.acceptedFeatures) ? payload.acceptedFeatures.filter((f): f is string => typeof f === 'string') : [];
   run.result = runBackdrop(
-    { propertyId: payload.propertyId, mood: typeof payload.mood === 'string' ? payload.mood.trim() : '', requestId, names },
+    { propertyId: payload.propertyId, acceptedFeatures, mood: typeof payload.mood === 'string' ? payload.mood.trim() : '', requestId, names },
     label => { run.step = label; run.listeners.forEach(listener => listener(label)); },
   ).finally(() => run.listeners.clear());
   return run.result;

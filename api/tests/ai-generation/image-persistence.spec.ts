@@ -53,12 +53,14 @@ function makeOrchestrator(storage: any, prisma = makePrisma(), variationUrls = [
   return { orch, prisma, ideogram };
 }
 
-/** The imageUrl the orchestrator persisted on the primary `status: completed` write. */
+/**
+ * The imageUrl of a run that completed. Contract change (TC-EDIT-051-07 photo path, 2026-12-19): the image is saved first,
+ * and `completed` is a later write of its own.
+ */
 function persistedImageUrl(prisma: ReturnType<typeof makePrisma>): string | undefined {
-  const call = prisma.infographic.update.mock.calls.find(
-    (c: any[]) => c[0]?.data?.status === 'completed',
-  );
-  return call?.[0]?.data?.imageUrl;
+  const writes = prisma.infographic.update.mock.calls.map((c: any[]) => c[0]?.data ?? {});
+  if (!writes.some((data: any) => data.status === 'completed')) return undefined;
+  return writes.find((data: any) => data.imageUrl)?.imageUrl;
 }
 
 /** The variation imageUrls the orchestrator persisted into propertyData. */
@@ -130,7 +132,7 @@ describe('US-INFRA-002 — provider images are re-hosted in R2', () => {
         (c: any[]) => c[0]?.data?.status === 'completed',
       );
       expect(call).toBeDefined();
-      expect(call![0].data.imageUrl).toBe(IDEOGRAM_URL);
+      expect(persistedImageUrl(prisma)).toBe(IDEOGRAM_URL);
       expect(call![0].data.status).toBe('completed');
     });
 

@@ -97,6 +97,34 @@ describe('TC-EDIT-051-02 the start', () => {
   });
 });
 
+describe('TC-EDIT-051-12 the canvas shape and the pictures to choose from', () => {
+  it.each([[1080, 1350, 'portrait'], [1080, 1080, 'square'], [1600, 900, 'landscape']])('%i × %i → %s', async (canvasWidth, canvasHeight, orientation) => {
+    useCanvasStore.setState({ canvasWidth, canvasHeight } as never);
+    await run(SERVER());
+    expect(api.generate.mock.calls[0][0].orientation).toBe(orientation);
+  });
+
+  it('each option shows its own image', async () => {
+    const r = await run(SERVER());
+    expect(r.variants.map((v: any) => v.thumbnail)).toEqual(variations().map(v => v.imageUrl));
+  });
+});
+
+describe('TC-EDIT-051-15 a feature the agent chose to keep', () => {
+  it('is sent to the start, labelled and explained, even without a photo', async () => {
+    api.getVariations.mockResolvedValue(variations().map(v => ({ ...v, backdropUsedPhoto: false, addedFeatures: ['pool'], auditId: 'audit-1' })));
+    const r = await run({ ...SERVER(), acceptedFeatures: ['pool'] });
+    expect(api.generate.mock.calls[0][0].backdrop.acceptedFeatures).toEqual(['pool']);
+    expect(r.note).toContain('You chose to include pool');
+    for (const c of r.candidates) expect(c.elements.find((el: any) => el.aiComposition === 'background').aiLabel).toEqual({ kind: 'illustrative', on: true, auditId: 'audit-1' });
+  });
+
+  it('without an audit id nothing is shown', async () => {
+    api.getVariations.mockResolvedValue(variations().map(({ auditId: _a, ...v }: any) => ({ ...v, backdropUsedPhoto: false, addedFeatures: ['pool'] })));
+    expect((await run({ ...SERVER(), acceptedFeatures: ['pool'] })).status).toBe('notice');
+  });
+});
+
 describe('TC-EDIT-051-03 only the background layer changes', () => {
   it('three named candidates; every text element and the photo are the committed objects', async () => {
     const committed = structuredClone(useCanvasStore.getState().elements);

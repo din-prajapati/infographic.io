@@ -9,7 +9,7 @@ import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
-import { ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS, type AssistantActionId, type AssistantMention } from '@shared/assistant';
+import { ASSISTANT_ACTION_IDS, BACKDROP_UNLISTED_ANSWERS, type BackdropUnlistedAnswer, ASSISTANT_CREDITS, type AssistantActionId, type AssistantMention } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { creditsLeftLabel, invalidateCredits, notifyOutOfCredits, useCredits, usePaidGate } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRequestInfo, type AssistantRunConfigCustom } from './assistantAdapter';
@@ -60,6 +60,15 @@ export interface V3AssistantPanelProps {
 
 
 const openHouseAnswer = (args: Record<string, unknown>) => ({ role: 'user' as const, runConfig: { custom: { actionId: 'make-version', args: { kind: 'open-house', ...args } } } });
+/** An answer to "that isn't in your listing, do you still want it?": the same background request plus the choice. */
+const backgroundAnswer = (args: Record<string, unknown> | undefined, unlisted: BackdropUnlistedAnswer) =>
+  ({ custom: { actionId: 'generate-background' as const, args: { ...args, unlisted } } });
+/** A typed yes or no to that question; anything longer is a new request. */
+function typedUnlistedAnswer(text: string): BackdropUnlistedAnswer | null {
+  const said = text.trim().toLowerCase().replace(/[.!]+$/, '');
+  if (/^(?:yes|yeah|yep|sure|ok|okay)(?:,? please)?(?:,? include (?:it|them))?$/.test(said)) return 'include';
+  return /^(?:no|nope)(?:,? thanks?(?: you)?)?(?:,? leave (?:it|them) out)?$/.test(said) ? 'leave-out' : null;
+}
 // Which action produced a question: the event's own source, else the pill/chip whose run it answers (never its wording).
 type StarterOrigin = { actionId: AssistantActionId; userCount: number } | null;
 const StarterOriginContext = React.createContext<React.MutableRefObject<StarterOrigin>>({ current: null });
@@ -191,7 +200,7 @@ function ErrorPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type:
   </div>;
 }
 
-function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: string[] }>) {
+function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: string[]; args?: Record<string, unknown> }>) {
   const runtime = useRuntime();
   const thread = useThreadState(runtime);
   const last = thread.messages[thread.messages.length - 1];
@@ -199,10 +208,16 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   const origin = React.useContext(StarterOriginContext);
   const source = questionSource(thread.messages, thread.messages.findIndex(message => message.id === messageId), origin.current);
   const askingTime = source === 'make-version';
+  const askingUnlisted = source === 'generate-background';
   // The open-house answer is an action request, not a chat message to be re-routed.
   const reply = (text: string, args?: Record<string, unknown>) => runtime.thread.append(askingTime && args
     ? { ...openHouseAnswer(args), content: [{ type: 'text', text }] }
     : { role: 'user', content: [{ type: 'text', text }] });
+  const choose = (option: string) => {
+    const unlisted = (Object.keys(BACKDROP_UNLISTED_ANSWERS) as BackdropUnlistedAnswer[]).find(key => BACKDROP_UNLISTED_ANSWERS[key] === option);
+    if (askingUnlisted && unlisted) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: option }], runConfig: backgroundAnswer(data.args, unlisted) });
+    else reply(option, { time: option });
+  };
   // Only the latest message's question is answerable; earlier (even identical) questions show no chips.
   const open = last?.role === 'assistant' && last.id === messageId;
   // An answer costs what the asking action costs; answering a routed chat question is free.
@@ -219,9 +234,9 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   return <div className="v3-assistant-question">
     <p><AssistantText text={data.text} /></p>
     {open && !thread.isRunning && <div className="v3-assistant-chips">
-      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => reply(option, { time: option })}><AssistantText text={option} />{paidAnswer && cost(costLabelFor(source as AssistantActionId))}</button>)}
+      {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => choose(option)}><AssistantText text={option} />{paidAnswer && cost(costLabelFor(source as AssistantActionId))}</button>)}
       {askingTime && <button type="button" onClick={() => document.querySelector<HTMLTextAreaElement>('.v3-assistant-composer textarea')?.focus()}>Type a time</button>}
-      <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip this question</button>
+      {!askingUnlisted && <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip this question</button>}
     </div>}
   </div>;
 }
@@ -855,8 +870,11 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
 
   // While the open-house question is the latest message, typed text is the answer (time), sent as an action.
   const starterOrigin = React.useContext(StarterOriginContext);
-  const awaitingTime = !thread.isRunning && thread.messages.at(-1)?.role === 'assistant'
-    && questionSource(thread.messages, thread.messages.length - 1, starterOrigin.current) === 'make-version';
+  const awaiting = !thread.isRunning && thread.messages.at(-1)?.role === 'assistant'
+    ? questionSource(thread.messages, thread.messages.length - 1, starterOrigin.current) : undefined;
+  const awaitingTime = awaiting === 'make-version';
+  // The "not in your listing" question takes a typed yes or no the same way.
+  const awaitingUnlisted = awaiting === 'generate-background';
   useEffect(() => {
     if (!awaitingTime) return;
     const composer = runtime.thread.composer;
@@ -872,6 +890,22 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     const unsubscribe = composer.subscribe(sync);
     return () => { unsubscribe(); composer.setRunConfig({}); };
   }, [awaitingTime, runtime]);
+  useEffect(() => {
+    if (!awaitingUnlisted) return;
+    const composer = runtime.thread.composer;
+    const question = runtime.thread.getState().messages.at(-1)?.content.find(part => part.type === 'data' && part.name === 'question');
+    const args = (question as { data?: { args?: Record<string, unknown> } } | undefined)?.data?.args;
+    let last: BackdropUnlistedAnswer | null = null;
+    const sync = () => {
+      const answer = typedUnlistedAnswer(composer.getState().text);
+      if (answer === last) return;
+      last = answer;
+      composer.setRunConfig(answer ? backgroundAnswer(args, answer) : {});
+    };
+    sync();
+    const unsubscribe = composer.subscribe(sync);
+    return () => { unsubscribe(); composer.setRunConfig({}); };
+  }, [awaitingUnlisted, runtime]);
 
   const lastAssistant = [...thread.messages].reverse().find(message => message.role === 'assistant');
   const latestParts = lastAssistant?.content ?? [];
