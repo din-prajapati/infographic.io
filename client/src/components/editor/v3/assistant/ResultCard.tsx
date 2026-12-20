@@ -30,6 +30,8 @@ export interface ResultCardProps {
 export function ResultCard({ title, variants, activeIndex, changed, notTouched, assumed, costLabel,
   steps, stale, error, skipped = [], applying = false, onPick, onKeep, onDiscard, onRetry, onLocate, keepRef, meta }: ResultCardProps) {
   const [accepted, setAccepted] = useState(false);
+  // The preview closes after Keep and its index goes back to 0, so the card remembers which option was kept.
+  const [keptIndex, setKeptIndex] = useState(0);
   const accepting = useRef(false);
   const attempt = useRef(0);
   const [result, setResult] = useState({ title, variants });
@@ -55,6 +57,7 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
     if (accepting.current || disabled || stale || failed) return;
     accepting.current = true;
     setAccepted(true);
+    setKeptIndex(activeIndex);
     const current = ++attempt.current;
     const release = () => { if (attempt.current !== current) return; accepting.current = false; setAccepted(false); };
     const settle = (value: unknown) => { if (value && typeof value === 'object' && (value as { kept?: unknown }).kept === false) release(); };
@@ -72,7 +75,7 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
     <p id={statusId} aria-live="polite" aria-atomic="true" className={failed || stale ? 'v3-result-warning' : 'v3-result-status sr-only'}>{announcement}</p>
     {!failed && <>
       <div className="v3-result-options" role="group" aria-label="Result options">
-        {variants.map((variant, index) => <button key={index} type="button" aria-pressed={index === activeIndex}
+        {variants.map((variant, index) => <button key={index} type="button" aria-pressed={index === (accepted ? keptIndex : activeIndex)}
           disabled={disabled || stale} onClick={() => onPick(index)}>
           {variant.thumbnail && <img src={variant.thumbnail} alt="" />}
           <span>{variant.name}</span>
