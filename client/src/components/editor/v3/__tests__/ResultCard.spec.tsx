@@ -82,6 +82,17 @@ describe('US-EDIT-046 ResultCard', () => {
     expect(btn('Keep')!.disabled).toBe(true);
   });
 
+  it('TC-EDIT-051-18 the kept option stays highlighted when the closed preview goes back to the first', () => {
+    const card = (activeIndex: number) => act(() => root.render(<ResultCard title="New backdrops" variants={variants} activeIndex={activeIndex}
+      changed={[]} notTouched={[]} steps={[]} stale={false} onPick={vi.fn()} onKeep={vi.fn()} onDiscard={vi.fn()} onRetry={vi.fn()} />));
+    const variants = [{ name: 'Diya glow' }, { name: 'Rangoli warmth' }];
+    card(1);
+    act(() => { btn('Keep')!.click(); });
+    card(0);
+    expect(btn('Rangoli warmth')!.getAttribute('aria-pressed')).toBe('true');
+    expect(btn('Diya glow')!.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('Discard button and Escape on the card call onDiscard', () => {
     const p = mount();
     act(() => btn('Discard')!.click());
