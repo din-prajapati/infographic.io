@@ -114,6 +114,7 @@ Rules: tests first; touch only mapped files; the acknowledgement line text is ex
 | TC-EDIT-068-10 | Unit | P0 | Photo prompt: same building, one light per option, no brand colours, typography or feature names; the type becomes a fixed word | ✅ | Owner decision 2026-12-20; label deferred (ADR-007 §2a) |
 | TC-EDIT-068-11 | Unit | P1 | Three photo options get three prompts and names; a 4:5 canvas crops the photo to 4:5 | ✅ | |
 | TC-EDIT-068-12 | Component | P1 | The card sends the canvas shape and listing type, and shows option names ("Option n" on older runs) | ✅ | |
+| TC-EDIT-068-13 | Unit | P0 | Any listing photo is sent as a JPEG, at most 2560 px | ✅ | Found in the 2026-12-20 browser test: an AVIF listing photo named .png was refused every time |
 
 ---
 

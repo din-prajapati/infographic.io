@@ -73,13 +73,38 @@ export function listingPrompt(record: ListingRecord): string {
     p.area ? `${p.area} ${p.areaUnit}` : ''].filter(Boolean).join(', ') || 'Design from my listing';
 }
 
+/** Long edge sent for a design: more than any canvas shows, and far lighter than a camera original. */
+const PHOTO_MAX_EDGE = 2560;
+
+/**
+ * The listing photo as a JPEG. Listings accept WebP, AVIF and GIF (whatever the file is named), but the design endpoint
+ * takes only JPEG and PNG, so such a photo failed every time. If this browser can't read it, it is sent as it is.
+ */
+export async function asJpeg(photo: Blob): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(photo);
+    const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext('2d')!;
+    // JPEG has no transparency; without this, see-through areas turn black.
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('encode'))), 'image/jpeg', 0.92));
+  } catch { return photo; }
+}
+
 /** Uploads the listing photo (through the same-origin image proxy) for the real-photo path; returns its photo id. */
 export async function uploadListingPhoto(src: string, fetcher: typeof fetch = fetch): Promise<string> {
   const image = await fetcher(`/api/proxy-image?url=${encodeURIComponent(src)}`);
   if (!image.ok) throw new Error('photo_unreadable');
-  const blob = await image.blob();
+  const original = await image.blob();
+  const blob = await asJpeg(original);
   const form = new FormData();
-  form.append('photo', blob, /\.png(\?|$)/i.test(src) ? 'listing.png' : 'listing.jpg');
+  form.append('photo', blob, blob === original && /\.png(\?|$)/i.test(src) ? 'listing.png' : 'listing.jpg');
   const token = localStorage.getItem('auth_token');
   const res = await fetcher(getApiUrl('/infographics/upload-photo'), { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
   if (!res.ok) throw new Error('photo_upload_failed');
