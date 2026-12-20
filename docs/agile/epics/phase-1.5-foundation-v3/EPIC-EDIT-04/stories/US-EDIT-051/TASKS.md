@@ -89,6 +89,7 @@ updated: 2026-12-16
 | `client/src/components/editor/v3/assistant/__tests__/background.spec.ts` | T4 | new |
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T4 | edit |
 | `e2e/editor/v3-assistant-background.spec.ts` | T4 | new |
+| `client/src/components/editor/v3/assistant/v3-assistant-result.css`, `client/src/components/editor/v3/assistant/v3-assistant.css` | T2 | edit (2026-12-20: three pictures in view; a long chat title no longer hides the panel buttons) |
 | `shared/assistant.ts` | T1 | edit (owner decision 2026-12-19: the unlisted-feature question) |
 | `docs/agile/decisions/ADR-007-ai-imagery-and-listings.md` | T1 | edit (same decision) |
 
