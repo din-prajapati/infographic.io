@@ -658,7 +658,8 @@ function typicalHomeOf(propertyData: any): TypicalHome {
   ].filter(Boolean).join(' ');
 
   // Owner decision 2026-12-17 (US-EDIT-067 AC10): parking is shown EMPTY, with no vehicles — cars bring number
-  // plates, which the model fills with letter-like marks.
+  // plates, which the model fills with letter-like marks. Since 2026-12-24 (US-EDIT-076) it is only a brief driveway
+  // in the scene; the negative prompt (cars, number plates) keeps vehicles out.
   const chosen = a.features ?? [];
   const isParking = (f: string) => matchPropertyFeatures(f).includes('parking');
   const parking = chosen.filter(isParking);
@@ -669,7 +670,7 @@ function typicalHomeOf(propertyData: any): TypicalHome {
     building: inBuilding ? 'building' : HOME_TYPE_PHRASE[a.homeType],
     country: req.country ?? null,
     features: chosen.filter((f) => !isParking(f)).map((f) => sanitizeIllustrativeText(f, propertyData)).filter(Boolean),
-    ...(parking.length ? { parking: `an empty ${covered ? 'covered ' : ''}parking area with no vehicles` } : {}),
+    ...(parking.length ? { parking: covered ? 'covered' as const : 'open' as const } : {}),
     note: sanitizeIllustrativeText(req.note ?? '', propertyData).replace(/[.!?\s]+$/, ''),
   };
 }
@@ -684,7 +685,9 @@ export function illustrativeStyleOptions(propertyData: any): { styleType: 'REALI
   const words: string[] = excluded.flatMap((f) => [...(PROPERTY_FEATURE_VOCABULARY[f as PropertyFeature] ?? [])]);
   // The agent may ask for people ("a family on the balcony").
   const people = /\b(?:people|person|family|couple|kids?|child(?:ren)?|man|woman|friends|guests)\b/i.test(req.note ?? '') ? [] : ['people', 'crowd'];
-  return { ...ILLUSTRATIVE_STYLE_OPTIONS, negativePrompt: [ILLUSTRATIVE_STYLE_OPTIONS.negativePrompt, ...people, 'cars', 'blurry', 'distorted architecture', ...words].join(', ') };
+  // Owner decision 2026-12-24 (US-EDIT-076): the paid run showed bare boundary walls, an empty road and run-down neighbours.
+  const surroundings = ['boundary wall', 'empty road', 'run-down buildings'];
+  return { ...ILLUSTRATIVE_STYLE_OPTIONS, negativePrompt: [ILLUSTRATIVE_STYLE_OPTIONS.negativePrompt, ...people, 'cars', ...surroundings, 'blurry', 'distorted architecture', ...words].join(', ') };
 }
 
 /** The name of each option of "Design from my listing", for the card; undefined for other runs. */
