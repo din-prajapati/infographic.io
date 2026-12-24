@@ -118,6 +118,9 @@ facts, generate a background without touching the text, and is stopped at Export
 | 51 | [US-EDIT-071](stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | M-EDIT-15 | S | 🔲 |
 | 52 | [US-EDIT-072](stories/US-EDIT-072/STORY.md) | "Made with AI" metadata in exported PNGs (unsigned) | M-EDIT-15 | S | 🔲 |
 | 53 | [US-EDIT-073](stories/US-EDIT-073/STORY.md) | Hotfix: bound generated-image processing and preserve provider spend | M-EDIT-15 | M | 🟡 In Review — merged into milestone branch at b59580a1; TC-EDIT-068-09 paid re-run pending |
+| 54 | [US-EDIT-074](stories/US-EDIT-074/STORY.md) | Design from my listing: pick a layout, then the picture; confirm before paying | M-EDIT-16 | M | 🟡 In Review |
+| 55 | [US-EDIT-075](stories/US-EDIT-075/STORY.md) | Ideogram 4.6 Remix for photo designs, behind a switch (off) | M-EDIT-16 | S | 🟡 In Review |
+| 56 | [US-EDIT-076](stories/US-EDIT-076/STORY.md) | No-photo prompt: the home fills the frame, greenery, no bare walls | M-EDIT-16 | S | 🟡 In Review |
 
 ---
 
