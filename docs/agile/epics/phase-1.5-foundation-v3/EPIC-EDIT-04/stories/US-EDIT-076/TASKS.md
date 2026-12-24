@@ -29,15 +29,15 @@ updated: 2026-12-24
 
 ### T2 — Exterior prompt, parking and negative prompt (tests first)
 
-- [ ] Write TC-EDIT-076-01…06 and the dated contract changes to TC-EDIT-067-01, -17 and -19 first; see them fail.
-- [ ] Change `design-scene.ts` exterior, balcony and amenities scenes; `typicalHomeOf` parking kind; negative prompt additions.
-- [ ] Targeted vitest run green.
+- [x] Write TC-EDIT-076-01…06 and the dated contract changes to TC-EDIT-067-01, -17 and -19 first; see them fail.
+- [x] Change `design-scene.ts` exterior, balcony and amenities scenes; `typicalHomeOf` parking kind; negative prompt additions.
+- [x] Targeted vitest run green.
 - **ACs:** AC1–AC6. **Effort:** S.
 - **Commit:** `feat(edit): T2 fill the frame with the home and greenery in the no-photo prompt — US-EDIT-076`.
 
 ### T3 — Evidence
 
-- [ ] Gate 1 (`npm run check`, full API unit suite), scope check; tick ACs and test cases with evidence.
+- [x] Gate 1 (`npm run check`, full API unit suite), scope check; tick ACs and test cases with evidence.
 - **Commit:** `docs(edit): T3 record verification — US-EDIT-076`.
 
 ## File → Task Map
