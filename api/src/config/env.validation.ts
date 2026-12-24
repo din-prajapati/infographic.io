@@ -88,6 +88,8 @@ const envSchema = z.object({
 
   // Other optional/graceful-fallback vars.
   GEMINI_API_KEY: z.string().optional(),
+  // US-EDIT-075: listing-photo remix model. Absent = Ideogram 4.0 (default); ideogram-4-6 opts into 4.6 Remix.
+  IDEOGRAM_PHOTO_REMIX_MODEL: z.enum(['ideogram-4', 'ideogram-4-6']).optional(),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
   DEMO_MODE: z.string().optional(),

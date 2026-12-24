@@ -86,6 +86,15 @@ export const AI_MODELS: Record<string, AIModelPricing> = {
     costPerImage: 0.10,
     description: 'V4 Quality — maximum quality, premium tier (V_4_QUALITY)',
   },
+  // US-EDIT-075 — listing-photo remix on Ideogram 4.6 (opt-in: IDEOGRAM_PHOTO_REMIX_MODEL=ideogram-4-6).
+  // ⚠️ UNVERIFIED: $0.06 is Ideogram's published 4.6 *medium, up to 2K, without a source image* rate
+  // (https://developer.ideogram.ai/v2/ideogram-api/models.md, read 2026-12-24). No with-photo rate is published.
+  // Confirm it with one real photo run before switching on, then update this entry.
+  'ideogram-4-6-remix': {
+    name: 'Ideogram 4.6 Remix (medium)',
+    costPerImage: 0.06,
+    description: 'V4.6 Remix — listing photo, quality medium, size source (UNVERIFIED price)',
+  },
 };
 
 export const OPENAI_COSTS = {
