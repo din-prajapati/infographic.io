@@ -33,24 +33,24 @@ updated: 2026-12-24
 
 ### T2 — Listing layouts: rank, fill, place pictures
 
-- [ ] Tests first: ranking over the seeded templates, filling, hero placement, request shape, labels, Keep.
-- [ ] `listingLayouts.ts`: `rankLayoutTemplates`, `buildListingLayouts`, `layoutCandidate`, `heroRequestShape`, `resolveLayoutResult`.
-- [ ] `designIdeas.ts`: export `fitToCanvas` and a shared `keepTemplateDesign` (Keep logic with listing snapshot and template origin), used by design ideas unchanged.
+- [x] Tests first: ranking over the seeded templates, filling, hero placement, request shape, labels, Keep.
+- [x] `listingLayouts.ts`: `rankLayoutTemplates`, `buildListingLayouts`, `layoutCandidate`, `heroRequestShape`, `resolveLayoutResult`.
+- [x] `designIdeas.ts`: export `fitToCanvas` and a shared `keepTemplateDesign` (Keep logic with listing snapshot and template origin), used by design ideas unchanged.
 - **ACs:** AC1, AC4, AC5.
 - **Commit:** `feat(edit): T2 rank and fill listing layouts with the picture in the hero slot — US-EDIT-074`.
 
 ### T3 — Card steps: layout, picture, confirm, result
 
-- [ ] Tests first; contract changes commented.
-- [ ] `DesignFromListingCard.tsx`: layouts step, picture step, confirmation step, result with thumbnails; nothing sent before the confirm press.
-- [ ] `designFromListing.ts`: `canvasRequestShape` helper and the layout-aware result; strings.
-- [ ] CSS for the layout and picture steps.
+- [x] Tests first; contract changes commented.
+- [x] `DesignFromListingCard.tsx`: layouts step, picture step, confirmation step, result with thumbnails; nothing sent before the confirm press.
+- [x] `designFromListing.ts`: `canvasRequestShape` helper and the layout-aware result; strings.
+- [x] CSS for the layout and picture steps.
 - **ACs:** AC1–AC6.
 - **Commit:** `feat(edit): T3 design from my listing picks a layout, then the picture, and confirms before paying — US-EDIT-074`.
 
 ### T4 — Verification record
 
-- [ ] Run gates; record results; tick ACs and test cases.
+- [x] Run gates; record results; tick ACs and test cases.
 - **Commit:** `docs(edit): T4 record verification — US-EDIT-074`.
 
 ## File → Task Map
