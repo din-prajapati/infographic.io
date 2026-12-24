@@ -394,7 +394,8 @@ describe('US-EDIT-067 prompt (AC3)', () => {
     const { prompt, ideogram, openAi } = await promptFor(propertyData);
     // Contract change (owner decision 2026-12-20): the scene prompt the owner tested.
     expect(prompt).toMatch(/^Photorealistic photograph of an Indian home, a modern three-bedroom two-storey villa with a garden, with architecture and planting typical of India\. Setting: evening light/);
-    expect(prompt).toContain('The whole front of the villa');
+    // Contract change (owner decision 2026-12-24, US-EDIT-076): the home is seen close up and fills the width.
+    expect(prompt).toContain('The front of the villa seen close up, filling most of the width of the frame.');
     expect(prompt).toContain('three-bedroom two-storey villa');
     expect(prompt).toContain('modern');
     // What must not appear is only in the negative prompt (TC-EDIT-067-15): naming it here draws it.
@@ -424,18 +425,26 @@ describe('US-EDIT-067 prompt (AC3)', () => {
 
   // US-EDIT-067 AC10 (owner decision 2026-12-17, TC-EDIT-068-09 attempt 3 finding): parking is shown empty, with no
   // vehicles, and number plates are in the negative prompt.
-  it('TC-EDIT-067-17 a parking feature is described as an empty parking area with no vehicles', async () => {
+  // Contract change (owner decision 2026-12-24, US-EDIT-076): an empty parking area as the subject made a bare tarmac
+  // foreground, so parking is now a brief "clean stone-paved driveway". The no-vehicles guarantee moves wholly to the
+  // negative prompt (cars, number plates, license plates, vehicle registration), which this test still checks.
+  it('TC-EDIT-067-17 a parking feature is a brief driveway, and the negative prompt keeps vehicles and plates out', async () => {
     for (const feature of ['Covered parking', 'Parking', 'Garage', 'car park']) {
-      const prompt = buildIllustrativePropertyPrompt({ beds: 3, illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Garden', feature] } } });
-      expect(prompt, feature).toMatch(/empty .*parking area with no vehicles/);
+      const d = { beds: 3, illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Garden', feature] } } };
+      const prompt = buildIllustrativePropertyPrompt(d);
+      expect(prompt, feature).toContain('a clean stone-paved driveway');
+      expect(prompt, feature).not.toMatch(/parking area|vehicle|no cars/i);
       expect(prompt, feature).toContain('with a garden');
-      // Only as the empty area, never in the list of features.
+      // Never in the list of features.
       expect(prompt.split('\n')[0]).not.toMatch(new RegExp(`\\b${feature}\\b`, 'i'));
+      const { negativePrompt } = illustrativeStyleOptions(d);
+      for (const term of ['cars', 'number plates', 'license plates', 'vehicle registration']) expect(negativePrompt, feature).toContain(term);
     }
     const covered = buildIllustrativePropertyPrompt({ illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Covered parking'] } } });
-    expect(covered).toContain('an empty covered parking area with no vehicles');
-    const none = buildIllustrativePropertyPrompt({ illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Garden'] } } });
-    expect(none).not.toMatch(/parking|vehicle/i);
+    expect(covered).toContain('a clean stone-paved driveway leads past a covered carport to a wooden front door');
+    const none = { illustrativeProperty: { propertyId: 'p', answers: { view: 'exterior', homeType: 'villa', style: 'modern', features: ['Garden'] } } };
+    expect([0, 1, 2].map(i => buildIllustrativePropertyPrompt(none, i)).join()).not.toMatch(/parking|vehicle|driveway|carport/i);
+    expect(illustrativeStyleOptions(none).negativePrompt).toContain('cars');
   });
 
   it('TC-EDIT-067-18 the illustrative negative prompt names number plates, license plates and vehicle registration', async () => {
@@ -502,6 +511,8 @@ describe('shared/property-features (AC2a)', () => {
 });
 
 // TC-EDIT-067-19 — owner decisions 2026-12-20: country, three different options, no lost features, 4:5.
+// Contract change (owner decision 2026-12-24, US-EDIT-076): the pinned exterior prompt no longer asks for a plain upper
+// third of sky or plain, unmarked walls; the home fills the width, with greenery and a calm strip of sky.
 describe('TC-EDIT-067-19 the scene prompt without a photo', () => {
   const data = (answers: object = {}, extra: object = {}, request: object = {}) => ({ beds: 4, headline: '', name: '', ...extra,
     imageKind: 'illustrative-property', illustrativeProperty: { propertyId: 'p', country: 'IN', answers: { view: 'exterior', homeType: 'villa', style: 'modern', storeys: 2, features: ['Garden', 'Swimming pool'], ...answers }, ...request } });
@@ -512,10 +523,10 @@ describe('TC-EDIT-067-19 the scene prompt without a photo', () => {
     const [front, pool, entrance] = prompts(d);
     expect(front).toBe(`Photorealistic photograph of an Indian home, a modern four-bedroom two-storey villa with a garden and a swimming pool, with architecture and planting typical of India. Setting: evening light, with a soft dusk sky and warm light glowing from the windows.
 
-The whole front of the villa, seen from the garden path, with the lawn and tropical plants on one side and the swimming pool on the other.
+The front of the villa seen close up, filling most of the width of the frame. A neat lawn, lush green plants, small palms and flowering shrubs grow along the front, with the swimming pool to one side, and a stone-paved path leads to a wooden front door.
 
-The home sits in the middle of the frame and is the clear subject. The upper third is plain, open sky. The entrance is quiet and still, with plain, unmarked walls. Eye-level view, natural colours, realistic materials, fine detail, high-end architectural photography.`);
-    expect(pool).toContain('The villa seen across the swimming pool, its lit windows reflected in the still water, with the garden behind.');
+The villa is large in the frame and is the clear subject, with a calm strip of evening sky above it. Textured stone and warm wood details on the walls. Eye-level view, natural colours, realistic materials, fine detail, high-end architectural photography.`);
+    expect(pool).toContain('The villa seen across the swimming pool, filling most of the width of the frame, its lit windows reflected in the still water.');
     expect(entrance).toContain('a wide wooden front door, stone steps and garden planting');
     expect(entrance).not.toContain('pool');
     expect([0, 1, 2].map(i => designOptionName(d, i, false))).toEqual(['Front view', 'Poolside', 'Entrance']);
@@ -552,5 +563,102 @@ The home sits in the middle of the frame and is the clear subject. The upper thi
     const { ideogram } = await promptFor({ ...data(), aiModel: 'ideogram-4', shape: '4x5' });
     expect(ideogram.generateImage.mock.calls.map((c: any[]) => c[5].resolution)).toEqual(ideogram.generateImage.mock.calls.map(() => '896x1120'));
     expect(ideogram.generateImage.mock.calls[0][5].styleType).toBe('REALISTIC');
+  });
+});
+
+// US-EDIT-076 — owner decision 2026-12-24: the home fills the frame, with greenery and a calm strip of sky. The prompt
+// below was written for the owner to try on Ideogram's site; the owner has not yet confirmed it there.
+describe('US-EDIT-076 the no-photo exterior prompt', () => {
+  const sample = (answers: object = {}, request: object = {}) => ({ beds: 3, imageKind: 'illustrative-property',
+    illustrativeProperty: { propertyId: 'p', country: 'IN', note: 'evening light', ...request,
+      answers: { view: 'exterior', homeType: 'villa', style: 'modern', storeys: 2, features: ['Balcony', 'Parking'], ...answers } } });
+  const prompts = (d: object) => [0, 1, 2].map(i => buildIllustrativePropertyPrompt(d, i));
+
+  it('TC-EDIT-076-01 the sample listing renders the proposed exterior prompt', () => {
+    expect(prompts(sample())[0]).toBe(`Photorealistic photograph of an Indian home, a modern three-bedroom two-storey villa with a balcony, with architecture and planting typical of India. Setting: evening light, with a soft dusk sky and warm light glowing from the windows.
+
+The front of the villa seen close up, filling most of the width of the frame. Lush green plants, small palms and flowering shrubs grow along the front, and a clean stone-paved driveway leads to a wooden front door.
+
+The villa is large in the frame and is the clear subject, with a calm strip of evening sky above it. Textured stone and warm wood details on the walls. Eye-level view, natural colours, realistic materials, fine detail, high-end architectural photography.`);
+    expect([0, 1, 2].map(i => designOptionName(sample(), i, false))).toEqual(['Front view', 'Side view', 'Entrance']);
+  });
+
+  const variants: Array<[string, string[]]> = [['no pool, no garden', ['Balcony', 'Parking']], ['garden', ['Garden']], ['pool', ['Swimming pool']], ['garden and pool', ['Garden', 'Swimming pool', 'Covered parking']]];
+  it.each(variants)('TC-EDIT-076-02 every exterior option fills the width, without plain sky, plain walls or boundary walls (%s)', (_, features) => {
+    const d = sample({ features });
+    const all = prompts(d);
+    expect(new Set(all).size).toBe(3);
+    expect(new Set([0, 1, 2].map(i => designOptionName(d, i, false))).size).toBe(3);
+    all.forEach((p, i) => {
+      expect(p).toMatch(/filling most of the (?:width of the )?frame/);
+      expect(p).not.toMatch(/upper third|plain, open sky|unmarked|plain wall|boundary|sits in the middle/i);
+      expect(p.replace('details on the walls', '')).not.toMatch(/\bwalls?\b/i);
+      expect(p).toContain('Textured stone and warm wood details on the walls.');
+      if (designOptionName(d, i, false) !== 'Entrance') expect(p).toContain('with a calm strip of evening sky above it.');
+      expect(p).not.toMatch(/\d|undefined|null/);
+    });
+  });
+
+  it('TC-EDIT-076-02 the options keep their names', () => {
+    const names = (features: string[]) => [0, 1, 2].map(i => designOptionName(sample({ features }), i, false));
+    expect(names(['Garden', 'Swimming pool'])).toEqual(['Front view', 'Poolside', 'Entrance']);
+    expect(names(['Garden'])).toEqual(['Front view', 'Garden view', 'Entrance']);
+    expect(names([])).toEqual(['Front view', 'Side view', 'Entrance']);
+  });
+
+  it('TC-EDIT-076-03 parking is a brief driveway, never an empty parking area; no parking, no driveway', () => {
+    const [front, side, entrance] = prompts(sample());
+    expect(front).toContain('a clean stone-paved driveway leads to a wooden front door');
+    expect(side).toContain('beside a clean stone-paved driveway');
+    expect(entrance).not.toMatch(/driveway/);
+    expect(prompts(sample({ features: ['Covered parking'] }))[1]).toContain('beside a clean stone-paved driveway and a covered carport');
+    for (const p of prompts(sample())) expect(p).not.toMatch(/parking|vehicle|cars?\b|empty/i);
+    expect(prompts(sample({ features: ['Balcony'] })).join()).not.toMatch(/parking|driveway|carport|vehicle/i);
+    expect(prompts(sample({ features: ['Balcony'] }))[0]).toContain('a stone-paved path leads to a wooden front door');
+    const { negativePrompt } = illustrativeStyleOptions(sample());
+    for (const term of ['cars', 'number plates', 'license plates', 'vehicle registration']) expect(negativePrompt).toContain(term);
+  });
+
+  it('TC-EDIT-076-04 the negative prompt keeps every current term and adds boundary wall, empty road and run-down buildings', () => {
+    const { negativePrompt, styleType } = illustrativeStyleOptions(sample({}, { leftOutFeatures: ['gym'] }));
+    expect(styleType).toBe('REALISTIC');
+    for (const term of ['text', 'letters', 'words', 'numbers', 'digits', 'typography', 'signage', 'signs', 'billboards', 'logos',
+      'watermarks', 'captions', 'labels', 'price tags', 'number plates', 'license plates', 'vehicle registration', 'people', 'crowd',
+      'cars', 'blurry', 'distorted architecture', 'swimming pool', 'gymnasium', 'boundary wall', 'empty road', 'run-down buildings']) {
+      expect(negativePrompt, term).toContain(term);
+    }
+    // What must not appear is named only in the negative prompt (ADR-007 hard line 3).
+    for (const p of prompts(sample())) expect(p).not.toMatch(/boundary|road|run-down|people|letters|signage/i);
+  });
+
+  it('TC-EDIT-076-05 palms only for warm-climate countries; tropical plants only there', () => {
+    for (const country of ['IN', 'AE']) {
+      expect(prompts(sample({}, { country }))[0]).toContain('Lush green plants, small palms and flowering shrubs');
+      expect(prompts(sample({ features: ['Garden'] }, { country }))[1]).toContain('framed by a neat lawn and tropical plants');
+    }
+    for (const country of ['GB', 'US', undefined]) {
+      const all = prompts(sample({ features: ['Garden'] }, { country })).join();
+      expect(all).not.toMatch(/palm|tropical/i);
+      expect(prompts(sample({}, { country }))[0]).toContain('Lush green plants and flowering shrubs grow along the front');
+    }
+  });
+
+  it('TC-EDIT-076-05 never adds a feature or listing fact the Listing lacks', () => {
+    const d = { ...sample({ features: ['Balcony'] }), address: '12 Carter Road, Bandra', price: '₹4.2 Cr', sqft: '1450', agent: { name: 'Anita Deshmukh' } };
+    const all = prompts(d).join();
+    expect(all).not.toMatch(/pool|garden|lawn|terrace|gym|Carter|Bandra|Anita|\d/i);
+  });
+
+  it('TC-EDIT-076-06 balcony and amenities scenes fill the frame without plain walls or a plain upper third; interiors unchanged', () => {
+    for (const view of ['balcony-view', 'amenities']) {
+      const d = sample({ view, homeType: 'apartment', floor: 12, features: ['Sea view'] });
+      for (const p of prompts(d)) {
+        expect(p, view).toContain('The scene fills most of the frame and is the clear subject, with a calm strip of sky above it.');
+        expect(p, view).not.toMatch(/upper third|unmarked|plain wall/i);
+      }
+    }
+    for (const view of ['living-room', 'bedroom']) {
+      for (const p of prompts(sample({ view, features: [] }))) expect(p, view).toContain('The room sits in the middle of the frame and is the clear subject. The upper third is plain wall and ceiling. The room is quiet and still.');
+    }
   });
 });
