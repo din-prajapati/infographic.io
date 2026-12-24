@@ -1,0 +1,18 @@
+{
+  "story": "US-EDIT-075",
+  "touches": {
+    "layers": ["backend", "testing"],
+    "techs": ["nestjs", "vitest"]
+  },
+  "rules_loaded": [
+    ".orion/rules/AGILE.md",
+    ".orion/rules/DOMAIN.md",
+    ".orion/rules/SECURITY.md",
+    ".orion/rules/OBSERVABILITY.md",
+    ".orion/rules/backend/RULES.md",
+    ".orion/rules/backend/nestjs/RULES.md",
+    ".orion/rules/testing/RULES.md",
+    ".orion/rules/testing/vitest/RULES.md"
+  ],
+  "_notes": "Backend Ideogram request and metering model key behind an env switch; no schema, frontend or infrastructure change."
+}
