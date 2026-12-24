@@ -33,25 +33,25 @@ Add Ideogram 4.6 Remix as an opt-in model for the listing-photo path, record the
 
 ### T2 — Switch, env validation and price
 
-- [ ] Tests first: resolver, env validation values, price key.
-- [ ] `resolvePhotoRemixModel()` + `PHOTO_REMIX_4_6_*` constants in `image-generation.config.ts`; optional enum in `env.validation.ts`; placeholder in `.env.example`; `ideogram-4-6-remix` $0.06 UNVERIFIED in `ai-models.config.ts`.
+- [x] Tests first: resolver, env validation values, price key.
+- [x] `resolvePhotoRemixModel()` + `PHOTO_REMIX_4_6_*` constants in `image-generation.config.ts`; optional enum in `env.validation.ts`; placeholder in `.env.example`; `ideogram-4-6-remix` $0.06 UNVERIFIED in `ai-models.config.ts`.
 - **ACs:** AC1, AC5. **Commit:** `feat(edit): T2 add the photo remix model switch and the 4.6 price — US-EDIT-075`.
 
 ### T3 — 4.6 request in IdeogramService
 
-- [ ] Tests first: 4.6 fields, 4.0 byte-for-byte, unsafe image, 4xx/5xx, no prompt in logs.
-- [ ] `composeWithSourceImage(..., remixModel = resolvePhotoRemixModel())` branches to the v2 4.6 endpoint.
+- [x] Tests first: 4.6 fields, 4.0 byte-for-byte, unsafe image, 4xx/5xx, no prompt in logs.
+- [x] `composeWithSourceImage(..., remixModel = resolvePhotoRemixModel())` branches to the v2 4.6 endpoint.
 - **ACs:** AC2, AC3, AC4. **Commit:** `feat(edit): T3 send the listing photo to Ideogram 4.6 Remix when switched on — US-EDIT-075`.
 
 ### T4 — Orchestrator bills the model actually used
 
-- [ ] Tests first: switch on/off model + cost in UsageRecord and ledger; partial unsafe failure.
-- [ ] Photo branch resolves the remix model once, passes it to the service and records `ideogram-4-6-remix` when on.
+- [x] Tests first: switch on/off model + cost in UsageRecord and ledger; partial unsafe failure.
+- [x] Photo branch resolves the remix model once, passes it to the service and records `ideogram-4-6-remix` when on.
 - **ACs:** AC2, AC4, AC5. **Commit:** `feat(edit): T4 record the photo remix model actually used — US-EDIT-075`.
 
 ### T5 — Evidence
 
-- [ ] Tick ACs/TCs with evidence; record gate output.
+- [x] Tick ACs/TCs with evidence; record gate output.
 - **Commit:** `docs(edit): T5 record verification — US-EDIT-075`.
 
 ## File → Task Map
@@ -84,11 +84,11 @@ No dev server, no DB, no provider calls.
 ## Task Checklist
 
 - [x] T1
-- [ ] T2
-- [ ] T3
-- [ ] T4
-- [ ] T5
-- [ ] Gate 1 passes.
+- [x] T2 (`a1b27ef6`)
+- [x] T3 (`3a588c75`)
+- [x] T4 (`bd1ac772`)
+- [x] T5
+- [x] Gate 1 passes (`npm run check` clean; 124 files / 2498 tests).
 
 ## Anti-patterns
 
