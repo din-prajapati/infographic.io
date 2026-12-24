@@ -49,8 +49,11 @@ export interface TypicalHome {
   country: string | null;
   /** Cleaned Listing features, parking excluded. */
   features: string[];
-  /** "an empty covered parking area with no vehicles" */
-  parking?: string;
+  /**
+   * A listed parking feature, shown only as a brief driveway (owner decision 2026-12-24, US-EDIT-076). Vehicles are kept
+   * out by the negative prompt (cars, number plates), per US-EDIT-067 AC10.
+   */
+  parking?: 'open' | 'covered';
   /** The agent's cleaned note: the light and mood. */
   note: string;
 }
@@ -69,11 +72,32 @@ const withArticle = (feature: string) => {
 
 interface Option { name: string; scene: string; hides?: 'pool' }
 
+/**
+ * Exterior scenes (owner decision 2026-12-24, US-EDIT-076, after a paid run gave a small house under a huge empty sky,
+ * bare boundary walls and an empty tarmac foreground): the home is seen close up and fills the width, with greenery
+ * along the front; parking is only a brief driveway. What must not appear is the negative prompt's job.
+ */
+function exteriorOptions(h: TypicalHome, pool: boolean, garden: boolean): [Option, Option, Option] {
+  const warm = !!h.country && WARM_CLIMATE.has(h.country);
+  const greenery = warm ? 'lush green plants, small palms and flowering shrubs' : 'lush green plants and flowering shrubs';
+  const Greenery = greenery[0].toUpperCase() + greenery.slice(1);
+  const lit = !h.note || EVENING.test(h.note) ? 'lit ' : '';
+  const close = 'filling most of the width of the frame';
+  const toDoor = `${h.parking ? `a clean stone-paved driveway leads${h.parking === 'covered' ? ' past a covered carport' : ''}` : 'a stone-paved path leads'} to a wooden front door`;
+  const beside = h.parking ? `, beside a clean stone-paved driveway${h.parking === 'covered' ? ' and a covered carport' : ''}` : '';
+  return [
+    { name: 'Front view', scene: `The front of the ${h.building} seen close up, ${close}${pool && !garden ? ', with the swimming pool beside it' : ''}. ${
+      garden ? `A neat lawn, ${greenery}` : Greenery} grow along the front${pool && garden ? ', with the swimming pool to one side' : ''}, and ${toDoor}.` },
+    pool ? { name: 'Poolside', scene: `The ${h.building} seen across the swimming pool, ${close}, its ${lit}windows reflected in the still water. ${Greenery} grow around the pool${garden ? ', with a neat lawn beside it' : ''}.` }
+      : garden ? { name: 'Garden view', scene: `The ${h.building} seen from across the garden, ${close}, framed by a neat lawn and ${warm ? 'tropical' : 'green'} plants in the foreground.` }
+        : { name: 'Side view', scene: `The ${h.building} seen at an angle, showing its front and one side, ${close}. ${Greenery} grow along the front${beside}.` },
+    { name: 'Entrance', hides: 'pool', scene: `The entrance seen close up, filling most of the frame: a wide wooden front door, stone steps and ${garden ? 'garden planting' : 'potted plants'} on both sides.` },
+  ];
+}
+
 function optionsFor(h: TypicalHome): [Option, Option, Option] {
   const listed = new Set(h.features.flatMap((f) => matchPropertyFeatures(f)));
   const pool = listed.has('pool'), garden = listed.has('garden');
-  const plants = h.country && WARM_CLIMATE.has(h.country) ? 'tropical plants' : 'plants';
-  const lit = !h.note || EVENING.test(h.note) ? 'lit ' : '';
   switch (h.view) {
     case 'living-room': return [
       { name: 'Whole room', scene: 'The whole living room, seen from one corner, with a comfortable sofa, a low table and a large rug.' },
@@ -95,15 +119,7 @@ function optionsFor(h: TypicalHome): [Option, Option, Option] {
       { name: 'Closer view', scene: 'The shared amenities seen a little closer, with fine materials and planting.' },
       { name: 'With the building', scene: 'The shared amenities seen at an angle, with the residential building behind.' },
     ];
-    default: return [
-      { name: 'Front view', scene: `The whole front of the ${h.building}, ${
-        garden ? `seen from the garden path, with the lawn and ${plants} ${pool ? 'on one side and the swimming pool on the other' : 'on both sides'}`
-          : pool ? 'with the swimming pool beside it' : 'seen from the entrance path'}.` },
-      pool ? { name: 'Poolside', scene: `The ${h.building} seen across the swimming pool, its ${lit}windows reflected in the still water${garden ? ', with the garden behind' : ''}.` }
-        : garden ? { name: 'Garden view', scene: `The ${h.building} seen from across the garden, framed by the lawn and ${plants}.` }
-          : { name: 'Side view', scene: `The ${h.building} seen at an angle, showing its front and one side.` },
-      { name: 'Entrance', hides: 'pool', scene: `The entrance seen a little closer: a wide wooden front door, stone steps and ${garden ? 'garden planting' : 'potted plants'} on both sides.` },
-    ];
+    default: return exteriorOptions(h, pool, garden);
   }
 }
 
@@ -117,12 +133,14 @@ export function buildTypicalHomePrompt(h: TypicalHome, index: number): string {
   const country = h.country ? `, with ${inside ? 'furnishing and details' : 'architecture and planting'} typical of ${LISTING_COUNTRY_LABELS[h.country]}` : '';
   // A note that only says "evening light" still gets the light it was tested with.
   const setting = h.note ? `${h.note}${!inside && EVENING.test(h.note) ? `, ${EVENING_LIGHT}` : ''}` : inside ? 'soft natural daylight' : `evening light, ${EVENING_LIGHT}`;
-  const subject = option.name === 'Entrance' ? 'The entrance' : inside ? 'The room' : h.view === 'exterior' ? 'The home' : 'The scene';
+  const sky = `a calm strip of ${!h.note || EVENING.test(h.note) ? 'evening ' : ''}sky`;
+  // Interiors are unchanged (not yet seen by the owner); outdoor scenes fill the frame (US-EDIT-076).
+  const framing = inside ? 'The room sits in the middle of the frame and is the clear subject. The upper third is plain wall and ceiling. The room is quiet and still.'
+    : h.view !== 'exterior' ? 'The scene fills most of the frame and is the clear subject, with a calm strip of sky above it. The scene is quiet and still.'
+      : `${option.name === 'Entrance' ? 'The entrance is large in the frame and is the clear subject.' : `The ${h.building} is large in the frame and is the clear subject, with ${sky} above it.`} Textured stone and warm wood details on the walls.`;
   return [
     `Photorealistic photograph of ${what}${COUNTRY_HOME[h.country ?? ''] ?? 'a'} home, ${h.home}${features.length ? ` with ${joined(features)}` : ''}${country}. Setting: ${setting}.`,
-    `${option.scene}${h.parking ? ` There is ${h.parking}.` : ''}`,
-    `${subject} sits in the middle of the frame and is the clear subject. ${
-      inside ? 'The upper third is plain wall and ceiling. The room is quiet and still.' : `The upper third is plain, open sky. The ${h.view === 'exterior' && option.name !== 'Entrance' ? 'entrance' : 'scene'} is quiet and still, with plain, unmarked walls.`
-    } Eye-level view, natural colours, realistic materials, fine detail, high-end ${inside ? 'interior' : 'architectural'} photography.`,
+    option.scene,
+    `${framing} Eye-level view, natural colours, realistic materials, fine detail, high-end ${inside ? 'interior' : 'architectural'} photography.`,
   ].join('\n\n');
 }
