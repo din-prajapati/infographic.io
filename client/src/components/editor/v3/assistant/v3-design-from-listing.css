@@ -22,3 +22,12 @@
 .v3-dfl-actions button{border:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer}
 .v3-dfl-actions .v3-result-keep{background:var(--v3-accent);border-color:var(--v3-accent);color:var(--v3-on-accent);font-weight:600}
 .v3-dfl > .v3-assistant-reply button{border:0;background:transparent;color:var(--v3-accent);font-weight:600;padding:0 0 0 6px;cursor:pointer;text-decoration:underline}
+/* US-EDIT-074 — the layout and picture steps. */
+.v3-dfl-layouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.v3-dfl-layouts button{display:grid;align-content:start;gap:6px;min-width:0;padding:5px;border:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink);border-radius:8px;font-size:12px;line-height:1.3;text-align:center;cursor:pointer}
+.v3-dfl-layouts button:hover{background:var(--v3-hover)}
+.v3-dfl-layouts button[aria-pressed=true]{border-color:var(--v3-accent);background:var(--v3-selected)}
+.v3-dfl-layouts img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;background:var(--v3-workspace)}
+.v3-dfl-pictures{display:flex;flex-direction:column;gap:8px}
+.v3-dfl-pictures button{border:1px solid var(--v3-border);background:var(--v3-surface);color:var(--v3-ink);border-radius:8px;padding:9px 12px;font-size:13px;text-align:left;cursor:pointer}
+.v3-dfl-pictures button:hover{background:var(--v3-hover);border-color:var(--v3-accent)}

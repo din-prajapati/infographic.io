@@ -26,7 +26,7 @@ useCanvasStore.subscribe((next, previous) => {
 });
 
 // Keep never resizes the artboard, so a template drawn for another size is scaled (uniformly, centred) to fit the current one.
-function fitToCanvas(elements: CanvasState['elements'], from: { width: number; height: number }): CanvasState['elements'] {
+export function fitToCanvas(elements: CanvasState['elements'], from: { width: number; height: number }): CanvasState['elements'] {
   const { canvasWidth: width, canvasHeight: height } = useCanvasStore.getState();
   if (!(from.width > 0 && from.height > 0) || (from.width === width && from.height === height)) return elements;
   const scale = Math.min(width / from.width, height / from.height);
@@ -40,6 +40,25 @@ function fitToCanvas(elements: CanvasState['elements'], from: { width: number; h
     if (next.type === 'line') { next.start = point(next.start); next.end = point(next.end); next.control = point(next.control); next.elbowOffset *= scale; }
     return next;
   });
+}
+
+/**
+ * Keeps the previewed design built from a template as one undo step, links its text to the listing (the template
+ * document's listing snapshot) and records the template origin. Refuses when the preview is no longer `candidates`,
+ * so an old card never keeps another result's proposal. Shared by design ideas and Design from my listing (US-EDIT-074).
+ */
+export function keepTemplateDesign(candidates: unknown[], document: ListingCanvasDocument, templateId: string): { kept: boolean; skipped: string[] } {
+  const preview = useV3DesignPreview.getState();
+  if (JSON.stringify(preview.variants) !== JSON.stringify(candidates)) return { kept: false, skipped: [] };
+  const before = useCanvasStore.getState();
+  origins.set(before.elements, before.canvasOrigin);
+  const result = keepCandidate();
+  if (!result.kept) return result;
+  const current = useV3ListingStore.getState().snapshot;
+  useV3ListingStore.setState({ snapshot: { ...document.v3Listing!, pending: current.pending,
+    selectedListingId: current.selectedListingId, selectedListingVersion: current.selectedListingVersion }, lastApply: null });
+  useCanvasStore.getState().setCanvasOrigin({ templateId });
+  return result;
 }
 
 const noTemplates = (): ResolvedResult => ({ status: 'notice', message: 'No usable templates could be loaded.',
@@ -74,19 +93,10 @@ export const resolveDesignIdeas: ResultResolver = async data => {
     changed: ['Layout', 'Colours'], notTouched: ['your listing facts'],
     assumed: typeof payload.assumed === 'string' ? payload.assumed : undefined, costLabel: 'Free',
     onKeep: () => {
-      const preview = useV3DesignPreview.getState();
-      const chosen = usable[preview.variantIndex];
+      const chosen = usable[useV3DesignPreview.getState().variantIndex];
       // An old card must never keep another result's proposal.
-      if (!chosen || JSON.stringify(preview.variants) !== JSON.stringify(candidates)) return { kept: false, skipped: [] };
-      const before = useCanvasStore.getState();
-      origins.set(before.elements, before.canvasOrigin);
-      const result = keepCandidate();
-      if (!result.kept) return result;
-      const current = useV3ListingStore.getState().snapshot;
-      useV3ListingStore.setState({ snapshot: { ...chosen.document.v3Listing!, pending: current.pending,
-        selectedListingId: current.selectedListingId, selectedListingVersion: current.selectedListingVersion }, lastApply: null });
-      useCanvasStore.getState().setCanvasOrigin({ templateId: chosen.template.id as string });
-      return result;
+      if (!chosen) return { kept: false, skipped: [] };
+      return keepTemplateDesign(candidates, chosen.document, chosen.template.id as string);
     },
   };
 };

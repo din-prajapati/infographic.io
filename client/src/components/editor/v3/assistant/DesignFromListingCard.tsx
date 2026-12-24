@@ -9,20 +9,28 @@ import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { useV3ListingStore, v3ListingActions } from '../../../../hooks/useV3ListingWorkflow';
 import { discardPreview, pickVariant, startPreview, useV3DesignPreview } from '../../../../hooks/useV3DesignPreview';
 import { invalidateCredits } from '../../../../hooks/useAssistantQuota';
-import { canvasShape, deriveOrientationFromCanvas, scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
+import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
+import { designMarket } from '@shared/locale';
 import type { ListingRecord, SavedProperty } from '@shared/listingWorkflow';
-import type { GenerateFromChatInput, ResultVariation } from '../../../../lib/api';
+import { canvasTemplatesApi, type GenerateFromChatInput, type ResultVariation } from '../../../../lib/api';
 import type { ResolvedResult } from './resolvers';
 import {
-  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, HOME_TYPE_OPTIONS, OUT_OF_CREDITS_MESSAGE,
-  PHOTO_FIRST_MESSAGE, SAVE_LISTING_FIRST_MESSAGE, STYLE_OPTIONS, VIEW_OPTIONS, addToListingLabel, buildIllustrativeRequest,
+  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, AS_IT_IS_LABEL, CONFIRM_PICTURES_MESSAGE, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, HOME_TYPE_OPTIONS,
+  MAKE_PICTURES_LABEL, NEW_LIGHT_LABEL, NO_LAYOUTS_MESSAGE, OUT_OF_CREDITS_MESSAGE, PHOTO_FIRST_MESSAGE, PICK_LAYOUT_MESSAGE, PICK_PICTURE_MESSAGE,
+  SAVE_LISTING_FIRST_MESSAGE, STYLE_OPTIONS, VIEW_OPTIONS, addToListingLabel, buildIllustrativeRequest, canvasRequestShape,
   durableListingPhoto, initialAnswers, leftOutMessage, listingPrompt, resolveDesignFromListing, runAiDesign, unlistedNoteFeatures,
   unlistedNoteMessage, uploadListingPhoto, usesFloor, type Answers, type RunOutcome,
 } from './resolvers/designFromListing';
+import {
+  buildListingLayouts, heroRequestShape, layoutPreview, resolveLayoutResult, variationPicture, type LayoutTemplate, type ListingLayout,
+} from './resolvers/listingLayouts';
 
 type Step =
   | { name: 'loading' }
   | { name: 'no-property' }
+  | { name: 'layouts' }
+  | { name: 'picture' }
+  | { name: 'confirm' }
   | { name: 'choice' }
   | { name: 'questions' }
   | { name: 'running' }
@@ -40,16 +48,27 @@ export interface DesignFromListingCardProps {
   run?: (input: GenerateFromChatInput, cancelled: () => boolean) => Promise<RunOutcome>;
   /** Test seam: the listing photo upload for the real-photo path. */
   uploadPhoto?: (src: string) => Promise<string>;
+  /** Test seam: the curated templates the layouts come from (default: the curated gallery for the listing's market). */
+  loadLayouts?: (record: ListingRecord) => Promise<LayoutTemplate[]>;
 }
 
+const curatedLayouts = async (record: ListingRecord): Promise<LayoutTemplate[]> =>
+  (await canvasTemplatesApi.getAdminCurated(designMarket(record))) as LayoutTemplate[];
+
 /**
- * US-EDIT-068 (ADR-007 §3) — photo first; only if the agent chooses, three quick questions and an illustrative image.
- * Nothing is generated until the agent picks Generate; pressing it is the acknowledgement. Results preview through
- * ResultCard, carry the "Illustrative image — not the actual property" label, and Keep is one undo step.
+ * US-EDIT-074 — first a proven layout filled with the listing (free, previewed at once), then the picture for its
+ * hero slot: the listing photo as it is (free), the photo in new light (10 credits, only after "Make 3 pictures"), or,
+ * without a photo, the US-EDIT-068 illustrative card (ADR-007 §3; pressing Generate is the acknowledgement).
+ * Results preview through ResultCard; illustrative images carry the "Illustrative image — not the actual property"
+ * label, photo versions none; Keep is one undo step. Without any usable layout the picture goes behind the current
+ * design, as in US-EDIT-068.
  */
-export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run, uploadPhoto }: DesignFromListingCardProps) {
+export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run, uploadPhoto, loadLayouts }: DesignFromListingCardProps) {
   const [step, setStep] = useState<Step>({ name: 'loading' });
   const [property, setProperty] = useState<SavedProperty | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [layouts, setLayouts] = useState<ListingLayout[]>([]);
+  const [layout, setLayout] = useState<ListingLayout | null>(null);
   const [answers, setAnswers] = useState<Answers>(DEFAULT_ANSWERS);
   const [note, setNote] = useState('');
   const [adding, setAdding] = useState<string | null>(null);
@@ -58,30 +77,42 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
   const queryClient = useQueryClient();
   const preview = useV3DesignPreview();
   const generatedAllowed = useAiLabelPolicy(state => state.generatedPropertyImage);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-
-  const canvas = () => {
-    const { canvasWidth, canvasHeight } = useCanvasStore.getState();
-    const shape = canvasShape(canvasWidth, canvasHeight);
-    return { orientation: deriveOrientationFromCanvas(canvasWidth, canvasHeight), ...(shape ? { shape } : {}) };
+  // The preview this card started is ended with the card, so no proposal outlives it.
+  // Only a preview of this card's own candidates is ended (never another feature's).
+  const owned = useRef<string | null>(null);
+  const beginPreview = (candidates: Parameters<typeof startPreview>[0]) => { owned.current = JSON.stringify(candidates); return startPreview(candidates); };
+  const endPreview = () => {
+    if (owned.current !== null && JSON.stringify(useV3DesignPreview.getState().variants) === owned.current) discardPreview();
+    owned.current = null;
   };
+  useEffect(() => { alive.current = true; return () => { alive.current = false; endPreview(); }; }, []);
+
+  /** AC4 — the picture is asked for in the hero slot's shape; without a layout, in the canvas's. */
+  const requestShape = () => (layout ? heroRequestShape(layout) : canvasRequestShape());
   const follow = async (input: GenerateFromChatInput) => {
     setStep({ name: 'running' });
     const outcome = await (run ?? ((i, cancelled) => runAiDesign(i, { cancelled })))(input, () => !alive.current);
     if (!alive.current) return;
     invalidateCredits(queryClient);
-    if (outcome.status === 'out-of-credits') { setStep({ name: 'out-of-credits' }); return; }
-    if (outcome.status === 'failed') { setStep({ name: 'failed' }); return; }
+    // AC6 — the design is unchanged: the layout preview ends too.
+    if (outcome.status === 'out-of-credits') { endPreview(); setStep({ name: 'out-of-credits' }); return; }
+    if (outcome.status === 'failed') { endPreview(); setStep({ name: 'failed' }); return; }
     showResult(outcome.variations);
   };
-  const showResult = (variations: ResultVariation[]) => {
-    const resolved = resolveDesignFromListing(variations);
-    if (resolved.status !== 'ready' || !startPreview(resolved.candidates).started) { setStep({ name: 'failed' }); return; }
-    const leftOut = Array.from(new Set(variations.flatMap(v => v.leftOutFeatures ?? [])));
+  const show = (resolved: ResolvedResult, leftOut: string[] = []) => {
+    if (resolved.status !== 'ready' || !beginPreview(resolved.candidates).started) { endPreview(); setStep({ name: 'failed' }); return; }
     setStep({ name: 'result', resolved, leftOut });
   };
+  /** AC5 — the pictures go into the chosen layout's hero slot (or, without a layout, behind the current design). */
+  const showResult = (variations: ResultVariation[]) => {
+    const leftOut = Array.from(new Set(variations.flatMap(v => v.leftOutFeatures ?? [])));
+    if (!layout) { show(resolveDesignFromListing(variations), leftOut); return; }
+    const illustrative = variations.some(v => v.imageKind === 'illustrative-property');
+    show(resolveLayoutResult(layout, variations.slice(0, 3).map(variationPicture),
+      { changed: [illustrative ? 'Illustrative image' : 'Pictures from your photo'], costLabel: AI_DESIGN_COST_LABEL }), leftOut);
+  };
 
-  // AC1/AC2 — load the saved Property; with a durable photo, run the real-photo path straight away (no card).
+  // AC1 — load the saved Property and its layouts; nothing is sent to the generation endpoint here.
   useEffect(() => {
     let current = true;
     if (!propertyId) { setStep({ name: 'no-property' }); return; }
@@ -89,19 +120,56 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
       if (!current || !alive.current) return;
       setProperty(saved);
       setAnswers(initialAnswers(saved.record));
-      const photo = durableListingPhoto(saved.record);
-      if (!photo) { setStep({ name: 'choice' }); return; }
-      setStep({ name: 'running' });
+      const listingPhoto = durableListingPhoto(saved.record);
+      setPhoto(listingPhoto);
+      // The design's applied listing when it is this Property (as design ideas); otherwise the saved record.
+      const snapshot = useV3ListingStore.getState().snapshot;
+      const applied = snapshot.appliedListingId === saved.id;
+      const record = applied ? structuredClone(snapshot.applied) : saved.record;
+      let built: ListingLayout[] = [];
       try {
-        const photoReference = await (uploadPhoto ?? (src => uploadListingPhoto(src)))(photo);
-        if (!current || !alive.current) return;
-        await follow({ prompt: listingPrompt(saved.record), quality: 'standard', ...canvas(), photoReference, homeType: saved.record.property.type || undefined,
-          headline: saved.record.property.headline || undefined });
-      } catch { if (current && alive.current) setStep({ name: 'failed' }); }
+        const templates = await (loadLayouts ?? curatedLayouts)(record);
+        const { canvasWidth: width, canvasHeight: height } = useCanvasStore.getState();
+        built = buildListingLayouts(Array.isArray(templates) ? templates : [], record,
+          { listingId: saved.id, version: applied ? snapshot.selectedListingVersion ?? saved.version : saved.version, canvas: { width, height } });
+      } catch { built = []; }
+      if (!current || !alive.current) return;
+      setLayouts(built);
+      if (built.length && beginPreview(built.map(entry => layoutPreview(entry, listingPhoto))).started) { setStep({ name: 'layouts' }); return; }
+      setLayouts([]);
+      setStep(listingPhoto ? { name: 'picture' } : { name: 'choice' });
     }, () => { if (current && alive.current) setStep({ name: 'no-property' }); });
     return () => { current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propertyId]);
+
+  /** AC1 — previews a layout (free); a design edited meanwhile gets a fresh preview. */
+  const pickLayout = (index: number) => {
+    if (useV3DesignPreview.getState().stale) beginPreview(layouts.map(entry => layoutPreview(entry, photo)));
+    pickVariant(index);
+  };
+  const useLayout = () => {
+    const chosen = layouts[useV3DesignPreview.getState().variantIndex] ?? layouts[0];
+    if (!chosen) return;
+    setLayout(chosen);
+    setStep(photo ? { name: 'picture' } : { name: 'choice' });
+  };
+  /** AC2 — the listing photo as it is, in the chosen layout: free, nothing is sent. */
+  const finishWithPhoto = () => {
+    if (!layout || !photo) return;
+    show(resolveLayoutResult(layout, [{ name: 'Your photo', src: photo }], { changed: ['Your photo'], costLabel: 'Free' }));
+  };
+  /** AC3 — the only place the photo is uploaded and the paid run starts. */
+  const makePictures = async () => {
+    if (!property || !photo) return;
+    setStep({ name: 'running' });
+    try {
+      const photoReference = await (uploadPhoto ?? (src => uploadListingPhoto(src)))(photo);
+      if (!alive.current) return;
+      await follow({ prompt: listingPrompt(property.record), quality: 'standard', ...requestShape(), photoReference,
+        homeType: property.record.property.type || undefined, headline: property.record.property.headline || undefined });
+    } catch { if (alive.current) { endPreview(); setStep({ name: 'failed' }); } }
+  };
 
   const listingFeatures = property?.record.property.features ?? [];
   const unlisted = unlistedNoteFeatures(note, listingFeatures);
@@ -128,10 +196,10 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
 
   const generate = () => {
     if (!property) return;
-    void follow({ prompt: 'Design from my listing', quality: 'standard', ...canvas(),
+    void follow({ prompt: 'Design from my listing', quality: 'standard', ...requestShape(),
       illustrativeProperty: buildIllustrativeRequest(property.id, answers, note) });
   };
-  const close = () => { if (step.name === 'result') discardPreview(); onClose(); };
+  const close = () => { endPreview(); onClose(); };
   const set = (patch: Partial<Answers>) => setAnswers(current => ({ ...current, ...patch }));
   const chip = (pressed: boolean, label: string, onClick: () => void) =>
     <button type="button" key={label} aria-pressed={pressed} className={pressed ? 'v3-dfl-chip v3-dfl-chip-on' : 'v3-dfl-chip'} onClick={onClick}>{label}</button>;
@@ -143,7 +211,32 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
         <p>{SAVE_LISTING_FIRST_MESSAGE}</p>
         <div className="v3-assistant-chips"><button type="button" onClick={onOpenListing}>Open Listing</button></div>
       </div>;
+      case 'layouts': return <div className="v3-assistant-question">
+        <p>{PICK_LAYOUT_MESSAGE}</p>
+        <div className="v3-dfl-layouts" role="group" aria-label="Layouts">
+          {layouts.map((entry, index) => <button type="button" key={entry.templateId} aria-pressed={index === preview.variantIndex} onClick={() => pickLayout(index)}>
+            {entry.thumbnail && <img src={entry.thumbnail} alt="" />}<span>{entry.name}</span>
+          </button>)}
+        </div>
+        <div className="v3-dfl-actions"><button type="button" className="v3-result-keep" onClick={useLayout}>Use this layout</button></div>
+      </div>;
+      case 'picture': return <div className="v3-assistant-question">
+        {!layout && <p className="v3-dfl-hint">{NO_LAYOUTS_MESSAGE}</p>}
+        <p>{PICK_PICTURE_MESSAGE}</p>
+        <div className="v3-dfl-pictures">
+          {layout && <button type="button" onClick={finishWithPhoto}>{AS_IT_IS_LABEL}</button>}
+          <button type="button" onClick={() => setStep({ name: 'confirm' })}>{NEW_LIGHT_LABEL}</button>
+        </div>
+      </div>;
+      case 'confirm': return <div className="v3-assistant-question">
+        <p>{CONFIRM_PICTURES_MESSAGE}</p>
+        <div className="v3-dfl-actions">
+          <button type="button" className="v3-result-keep" onClick={() => void makePictures()}>{MAKE_PICTURES_LABEL}</button>
+          <button type="button" onClick={() => setStep({ name: 'picture' })}>Back</button>
+        </div>
+      </div>;
       case 'choice': return <div className="v3-assistant-question">
+        {!layout && layouts.length === 0 && <p className="v3-dfl-hint">{NO_LAYOUTS_MESSAGE}</p>}
         <p>{PHOTO_FIRST_MESSAGE}</p>
         <div className="v3-assistant-chips">
           <button type="button" onClick={onOpenListing}>Upload photo</button>
@@ -193,7 +286,7 @@ export function DesignFromListingCard({ propertyId, onClose, onOpenListing, run,
           <ResultCard title={resolved.title} variants={resolved.variants} activeIndex={preview.variantIndex} changed={resolved.changed}
             notTouched={resolved.notTouched} costLabel={resolved.costLabel} steps={[]} stale={preview.stale} error={preview.error}
             skipped={preview.skipped} onPick={pickVariant} onKeep={() => resolved.onKeep?.() ?? { kept: false, skipped: [] }}
-            onDiscard={() => { discardPreview(); onClose(); }} onRetry={() => setStep({ name: 'questions' })}
+            onDiscard={() => { endPreview(); onClose(); }} onRetry={() => setStep(photo ? { name: 'picture' } : { name: 'questions' })}
             onLocate={() => scheduleFitCanvasZoomToViewport()} />
           {leftOut.length > 0 && <p className="v3-assistant-reply" role="note">{leftOutMessage(leftOut)}{' '}
             {leftOut.map(feature => <button type="button" key={feature} disabled={!!adding || listingFeatures.some(f => f.toLowerCase() === feature)} onClick={() => void addToListing(feature)}>{addToListingLabel(feature)}</button>)}</p>}
