@@ -10,6 +10,10 @@
  *   TC-EDIT-068-06   Skip sends the defaults
  *   TC-EDIT-068-07   Replace with real photo removes the label
  *   AC5 labelled options, Keep one undo step; AC7 errors and the 422 guard
+ *
+ * The US-EDIT-068 tests above run without curated layouts (`layoutTemplates = []`), the path where the picture still
+ * goes behind the current design. US-EDIT-074 (layouts, picture choice, confirmation) is tested at the end of the file:
+ *   TC-EDIT-074-03..09
  */
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -23,7 +27,7 @@ vi.mock('../../../../../lib/v3MediaUpload', () => ({ uploadV3Image }));
 
 import { DesignFromListingCard } from '../DesignFromListingCard';
 import {
-  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, buildIllustrativeRequest, leftOutMessage, resolveDesignFromListing, runAiDesign, uploadListingPhoto,
+  ACKNOWLEDGEMENT_LINE, AI_DESIGN_COST_LABEL, AS_IT_IS_LABEL, DEFAULT_ANSWERS, FAILED_RUN_MESSAGE, MAKE_PICTURES_LABEL, NEW_LIGHT_LABEL, NO_LAYOUTS_MESSAGE, buildIllustrativeRequest, leftOutMessage, resolveDesignFromListing, runAiDesign, uploadListingPhoto,
   unlistedNoteFeatures,
 } from '../resolvers/designFromListing';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
@@ -32,6 +36,9 @@ import { ApiError } from '../../../../../lib/queryClient';
 import { createEmptyListing, type ListingRecord, type SavedProperty } from '@shared/listingWorkflow';
 import type { GenerateFromChatInput, ResultVariation } from '../../../../../lib/api';
 import type { ImageElement, TextElement } from '../../../../../lib/canvasTypes';
+import { PREMIUM_CANVAS_TEMPLATES } from '../../../../../../../api/scripts/data/premium-templates.data';
+import { PLACEHOLDER_PHOTO, type LayoutTemplate } from '../resolvers/listingLayouts';
+import { useV3ListingStore } from '../../../../../hooks/useV3ListingWorkflow';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -56,11 +63,15 @@ let root: ReturnType<typeof createRoot> | undefined;
 let run: ReturnType<typeof vi.fn>;
 let uploadPhoto: ReturnType<typeof vi.fn>;
 let onOpenListing: ReturnType<typeof vi.fn>;
+let loadLayouts: ReturnType<typeof vi.fn>;
+let layoutTemplates: LayoutTemplate[];
 async function render(propertyId: string | null = 'prop-1') {
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await act(async () => root!.render(<QueryClientProvider client={new QueryClient()}>
-    <DesignFromListingCard propertyId={propertyId ?? undefined} onClose={() => undefined} onOpenListing={onOpenListing} run={run as any} uploadPhoto={uploadPhoto as any} />
+    <DesignFromListingCard propertyId={propertyId ?? undefined} onClose={() => undefined} onOpenListing={onOpenListing} run={run as any} uploadPhoto={uploadPhoto as any}
+      loadLayouts={loadLayouts as any} />
   </QueryClientProvider>));
+  await act(async () => { await Promise.resolve(); });
   await act(async () => { await Promise.resolve(); });
 }
 const button = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>('button')]
@@ -77,6 +88,8 @@ beforeEach(() => {
   run = vi.fn().mockResolvedValue({ status: 'ready', generationId: 'inf-1', variations: variations() });
   uploadPhoto = vi.fn().mockResolvedValue('3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg');
   onOpenListing = vi.fn();
+  layoutTemplates = [];
+  loadLayouts = vi.fn(async () => layoutTemplates);
   discardPreview();
   useCanvasStore.getState().loadCanvas({ elements: [headline], canvasWidth: 1080, canvasHeight: 1080, history: { past: [], future: [] } });
 });
@@ -95,6 +108,13 @@ describe('US-EDIT-068 entry and photo first', () => {
   it('TC-EDIT-068-01 a durable listing photo runs the real-photo path, with no question card', async () => {
     getProperty.mockResolvedValue(saved({ photos: [{ id: 'p1', name: 'Front', src: 'https://assets.example.test/p1.jpg' }] }));
     await render();
+    // Contract change (owner decision 2026-12-24): opening the card no longer starts the paid photo run. The photo is
+    // uploaded and the run sent only after "Your photo in new light" and the "Make 3 pictures · 10 credits" press.
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    await click(NEW_LIGHT_LABEL);
+    expect(run).not.toHaveBeenCalled();
+    await click(MAKE_PICTURES_LABEL);
     expect(uploadPhoto).toHaveBeenCalledWith('https://assets.example.test/p1.jpg');
     expect(sent()).toHaveLength(1);
     expect(sent()[0].photoReference).toBe('3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg');
@@ -109,6 +129,9 @@ describe('US-EDIT-068 entry and photo first', () => {
     listing.record.property.type = 'Villa';
     getProperty.mockResolvedValue(listing);
     await render();
+    // Contract change (owner decision 2026-12-24): the run starts only after the confirmation press. Without a
+    // layout (this test) the picture still follows the canvas shape; with one it follows the hero slot (TC-EDIT-074-06).
+    await click(NEW_LIGHT_LABEL); await click(MAKE_PICTURES_LABEL);
     expect(sent()[0]).toMatchObject({ orientation: 'portrait', shape: '4x5', homeType: 'Villa' });
     const named = resolveDesignFromListing(variations().map((v, i) => ({ ...v, optionName: ['Golden hour', 'Blue dusk', 'Clear morning'][i] })));
     expect(named.status === 'ready' && named.variants.map(v => v.name)).toEqual(['Golden hour', 'Blue dusk', 'Clear morning']);
@@ -267,6 +290,8 @@ describe('US-EDIT-068 results', () => {
   it('AC7 guard: every request this flow sends has a photo or the illustrative choice (422 cannot occur)', async () => {
     getProperty.mockResolvedValue(saved({ photos: [{ id: 'p1', name: 'Front', src: 'https://assets.example.test/p1.jpg' }] }));
     await render();
+    // Contract change (owner decision 2026-12-24): the photo run is sent on "Make 3 pictures", not on opening.
+    await click(NEW_LIGHT_LABEL); await click(MAKE_PICTURES_LABEL);
     await act(async () => root!.unmount()); root = undefined; host?.remove();
     getProperty.mockResolvedValue(saved());
     await generateIllustrative();
@@ -311,5 +336,185 @@ describe('TC-EDIT-068-07 Replace with real photo', () => {
     expect(after.src).toBe('https://assets.example.test/real.jpg');
     expect(after.aiLabel).toBeUndefined();
     expect(after.isAiImport).toBeUndefined();
+  });
+});
+
+describe('US-EDIT-074 layouts, picture choice and confirmation', () => {
+  const PHOTO = 'https://assets.example.test/p1.jpg';
+  const withPhoto = () => getProperty.mockResolvedValue(saved({ photos: [{ id: 'p1', name: 'Front', src: PHOTO }] }));
+  const photoVariations = () => [1, 2, 3].map(i => ({
+    id: `inf-1_var_${i}`, imageUrl: `https://cdn.example.test/inf-1/v${i}.jpg`, title: '', description: '', composition: 'background',
+    optionName: ['Golden hour', 'Blue dusk', 'Clear morning'][i - 1], leftOutFeatures: [],
+  })) as ResultVariation[];
+  const heroOf = (candidate: unknown) => (candidate as { elements: ImageElement[] }).elements.find(el => el.type === 'image' && el.slot === 'property.heroImage')!;
+  const layoutNames = () => [...document.querySelectorAll('[aria-label="Layouts"] button')].map(b => b.textContent);
+  beforeEach(() => {
+    layoutTemplates = PREMIUM_CANVAS_TEMPLATES.map(t => ({ id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven }));
+  });
+
+  it('TC-EDIT-074-03 the card opens on three ranked layouts filled with the listing, previewed with its photo; nothing is sent', async () => {
+    withPhoto();
+    await render();
+    expect(loadLayouts).toHaveBeenCalledTimes(1);
+    expect(layoutNames()).toEqual(['Luxury Home Showcase', 'WhatsApp Listing Post', 'MLS Listing Sheet']);
+    expect(document.querySelectorAll('[aria-label="Layouts"] img')).toHaveLength(3);
+    const preview = useV3DesignPreview.getState();
+    expect(preview.variants).toHaveLength(3);
+    for (const candidate of preview.variants) expect(heroOf(candidate).src).toBe(PHOTO);
+    const firstHeadline = (preview.variants[0] as { elements: TextElement[] }).elements.find(el => el.slot === 'property.headline')!;
+    expect(firstHeadline.content).toBe('Sunlit home');
+    expect(useCanvasStore.getState().elements).toEqual([headline]); // preview only
+    await click('WhatsApp Listing Post');
+    expect(useV3DesignPreview.getState().variantIndex).toBe(1);
+    expect(button('WhatsApp Listing Post')!.getAttribute('aria-pressed')).toBe('true');
+    expect(run).not.toHaveBeenCalled();
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    await click('Use this layout');
+    expect(button(AS_IT_IS_LABEL)).toBeTruthy();
+    expect(button(NEW_LIGHT_LABEL)).toBeTruthy();
+    expect(NEW_LIGHT_LABEL).toBe('Your photo in new light · 10 credits');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-074-03 without a photo the hero shows the grey placeholder; after the layout comes the existing photo-first choice', async () => {
+    await render();
+    expect(heroOf(useV3DesignPreview.getState().variants[0]).src).toBe(PLACEHOLDER_PHOTO);
+    await click('Use this layout');
+    expect(document.body.textContent).toContain('Add a listing photo for the best result');
+    expect(document.body.textContent).not.toContain(NO_LAYOUTS_MESSAGE);
+    expect(button('Generate an image instead')).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('TC-EDIT-074-04 "Your photo as it is" finishes free in the chosen layout; Keep is one undo step and links the listing', async () => {
+    withPhoto();
+    await render();
+    await click('Use this layout');
+    await click(AS_IT_IS_LABEL);
+    expect(run).not.toHaveBeenCalled();
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    const options = [...document.querySelectorAll('[aria-label="Result options"] button')];
+    expect(options.map(o => o.textContent)).toEqual(['Your photo']);
+    expect(options[0].querySelector('img')!.getAttribute('src')).toBe(PHOTO);
+    expect(document.querySelector('.v3-result-cost')).toBeNull(); // Free
+    expect(heroOf(useV3DesignPreview.getState().variants[0])).toMatchObject({ src: PHOTO });
+    expect(heroOf(useV3DesignPreview.getState().variants[0]).aiLabel).toBeUndefined();
+    await click('Keep');
+    const kept = useCanvasStore.getState();
+    expect(kept.history.past).toHaveLength(1);
+    expect(heroOf({ elements: kept.elements }).src).toBe(PHOTO);
+    expect(kept.canvasOrigin).toEqual({ templateId: 'premium-square-listing' });
+    expect(useV3ListingStore.getState().snapshot.appliedListingId).toBe('prop-1');
+    act(() => kept.undo());
+    expect(useCanvasStore.getState().elements).toEqual([headline]);
+  });
+
+  it('TC-EDIT-074-05 "Your photo in new light" asks to confirm; Back sends nothing; the photo is uploaded and sent only on "Make 3 pictures · 10 credits"', async () => {
+    withPhoto();
+    await render();
+    await click('Use this layout');
+    await click(NEW_LIGHT_LABEL);
+    expect(document.body.textContent).toContain('Golden hour, Blue dusk and Clear morning');
+    expect(MAKE_PICTURES_LABEL).toBe('Make 3 pictures · 10 credits');
+    await click('Back');
+    expect(button(AS_IT_IS_LABEL)).toBeTruthy();
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    await click(NEW_LIGHT_LABEL);
+    await click(MAKE_PICTURES_LABEL);
+    expect(uploadPhoto).toHaveBeenCalledTimes(1);
+    expect(uploadPhoto).toHaveBeenCalledWith(PHOTO);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ photoReference: '3f2b8c1e-1d2a-4c3b-9e8f-0a1b2c3d4e5f.jpg', quality: 'standard' });
+    expect(sent()[0].illustrativeProperty).toBeUndefined();
+  });
+
+  it('TC-EDIT-074-06 the picture is asked for in the hero slot shape (Luxury: tall hero on a square canvas → portrait, no 4x5)', async () => {
+    withPhoto();
+    await render();
+    await click('Use this layout');
+    await click(NEW_LIGHT_LABEL); await click(MAKE_PICTURES_LABEL);
+    expect(sent()[0].orientation).toBe('portrait');
+    expect(sent()[0].shape).toBeUndefined();
+  });
+
+  it('TC-EDIT-074-07 three results in the chosen layout: picture in the hero slot, thumbnails and option names, no label on photo versions', async () => {
+    withPhoto();
+    run.mockResolvedValue({ status: 'ready', generationId: 'inf-1', variations: photoVariations() });
+    await render();
+    await click('WhatsApp Listing Post');
+    await click('Use this layout');
+    await click(NEW_LIGHT_LABEL); await click(MAKE_PICTURES_LABEL);
+    expect(sent()[0].orientation).toBe('landscape'); // WhatsApp Post hero: 1080 × 620
+    const options = [...document.querySelectorAll('[aria-label="Result options"] button')];
+    expect(options.map(o => o.textContent)).toEqual(['Golden hour', 'Blue dusk', 'Clear morning']);
+    expect(options.map(o => o.querySelector('img')!.getAttribute('src'))).toEqual([1, 2, 3].map(i => `https://cdn.example.test/inf-1/v${i}.jpg`));
+    const preview = useV3DesignPreview.getState();
+    expect(preview.variants).toHaveLength(3);
+    preview.variants.forEach((candidate, i) => {
+      const hero = heroOf(candidate);
+      expect(hero.src).toBe(`https://cdn.example.test/inf-1/v${i + 1}.jpg`);
+      expect(hero.aiLabel).toBeUndefined();
+      expect(hero.isAiImport).toBeUndefined();
+    });
+    await click('Blue dusk');
+    await click('Keep');
+    const kept = useCanvasStore.getState();
+    expect(kept.history.past).toHaveLength(1);
+    expect(heroOf({ elements: kept.elements }).src).toBe('https://cdn.example.test/inf-1/v2.jpg');
+    expect(kept.canvasOrigin).toEqual({ templateId: 'premium-whatsapp-listing-post' });
+  });
+
+  it('TC-EDIT-074-07 Discard leaves the design unchanged', async () => {
+    withPhoto();
+    await render();
+    await click('Use this layout');
+    await click(AS_IT_IS_LABEL);
+    await click('Discard');
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+    expect(useCanvasStore.getState().elements).toEqual([headline]);
+  });
+
+  it('TC-EDIT-074-08 no photo: layout, then the illustrative card; the labelled picture lands in the hero slot', async () => {
+    await render();
+    await click('Use this layout');
+    await click('Generate an image instead');
+    await click(`Generate · ${AI_DESIGN_COST_LABEL}`);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0].illustrativeProperty).toMatchObject({ propertyId: 'prop-1', acknowledged: true });
+    expect(sent()[0].orientation).toBe('portrait');
+    for (const candidate of useV3DesignPreview.getState().variants)
+      expect(heroOf(candidate).aiLabel).toEqual({ kind: 'illustrative-property', on: true, auditId: 'audit-1' });
+  });
+
+  it('TC-EDIT-074-09 a failed run or no credits ends the layout preview; the design is unchanged', async () => {
+    withPhoto();
+    run.mockResolvedValue({ status: 'failed' });
+    await render();
+    await click('Use this layout');
+    await click(NEW_LIGHT_LABEL); await click(MAKE_PICTURES_LABEL);
+    expect(document.body.textContent).toContain(FAILED_RUN_MESSAGE);
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+    expect(useCanvasStore.getState().elements).toEqual([headline]);
+    await act(async () => root!.unmount()); root = undefined; host?.remove();
+    run.mockResolvedValue({ status: 'out-of-credits' });
+    await render();
+    await click('Use this layout');
+    await click(NEW_LIGHT_LABEL); await click(MAKE_PICTURES_LABEL);
+    expect(document.body.textContent).toContain('Not enough credits · See plans');
+    expect(useV3DesignPreview.getState().variants).toHaveLength(0);
+  });
+
+  it('TC-EDIT-074-01 no usable layout: the card says so and the photo choice works on the current design', async () => {
+    withPhoto();
+    layoutTemplates = [];
+    await render();
+    expect(document.body.textContent).toContain(NO_LAYOUTS_MESSAGE);
+    expect(button(AS_IT_IS_LABEL)).toBeUndefined();
+    expect(button(NEW_LIGHT_LABEL)).toBeTruthy();
+    loadLayouts.mockRejectedValue(new Error('offline'));
+    await act(async () => root!.unmount()); root = undefined; host?.remove();
+    await render();
+    expect(document.body.textContent).toContain(NO_LAYOUTS_MESSAGE);
   });
 });
