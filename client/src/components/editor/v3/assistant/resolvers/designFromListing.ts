@@ -4,7 +4,7 @@ import { formatListingPrice, type ListingRecord } from '@shared/listingWorkflow'
 import { generationsApi, getApiUrl, type GenerateFromChatInput, type IllustrativePropertyInput, type ResultVariation } from '../../../../../lib/api';
 import { ApiError } from '../../../../../lib/queryClient';
 import { useCanvasStore } from '../../../../../hooks/useCanvasStore';
-import { deriveOrientationFromCanvas, splitElementsForAiBackground } from '../../../../../lib/canvasState';
+import { canvasShape, deriveOrientationFromCanvas, splitElementsForAiBackground } from '../../../../../lib/canvasState';
 import { keepCandidate } from '../../../../../lib/v3AssistantApply';
 import type { AssistantCandidate } from '../../../../../hooks/useV3DesignPreview';
 import type { CanvasElement, ImageElement } from '../../../../../lib/canvasTypes';
@@ -23,6 +23,14 @@ export const FAILED_RUN_MESSAGE = "The designs didn't finish. Your design is unc
 export const OUT_OF_CREDITS_MESSAGE = 'Not enough credits';
 export const PHOTO_FIRST_MESSAGE = 'Add a listing photo for the best result';
 export const SAVE_LISTING_FIRST_MESSAGE = 'Save this listing first, so I can design from it.';
+/** US-EDIT-074 — the layout, picture and confirmation steps. */
+export const PICK_LAYOUT_MESSAGE = 'Pick a layout. It is filled with your listing. Free: nothing is made or charged yet.';
+export const NO_LAYOUTS_MESSAGE = "No layouts could be loaded, so the picture goes behind your current design.";
+export const PICK_PICTURE_MESSAGE = 'Choose the picture for the layout.';
+export const AS_IT_IS_LABEL = 'Your photo as it is · Free';
+export const NEW_LIGHT_LABEL = `Your photo in new light · ${AI_DESIGN_COST_LABEL}`;
+export const CONFIRM_PICTURES_MESSAGE = "I'll make 3 pictures of your photo in new light: Golden hour, Blue dusk and Clear morning.";
+export const MAKE_PICTURES_LABEL = `Make 3 pictures · ${AI_DESIGN_COST_LABEL}`;
 
 export type Answers = IllustrativePropertyInput['answers'];
 /** Skip uses these (AC3): exterior, apartment, modern, no features. */
@@ -71,6 +79,13 @@ export function listingPrompt(record: ListingRecord): string {
   const p = record.property;
   return [p.headline || p.name, p.address, formatListingPrice(p), p.beds ? `${p.beds} bed` : '', p.baths ? `${p.baths} bath` : '',
     p.area ? `${p.area} ${p.areaUnit}` : ''].filter(Boolean).join(', ') || 'Design from my listing';
+}
+
+/** The picture shape for a design without a layout: the canvas's (US-EDIT-067). */
+export function canvasRequestShape(): Pick<GenerateFromChatInput, 'orientation' | 'shape'> {
+  const { canvasWidth, canvasHeight } = useCanvasStore.getState();
+  const shape = canvasShape(canvasWidth, canvasHeight);
+  return { orientation: deriveOrientationFromCanvas(canvasWidth, canvasHeight), ...(shape ? { shape } : {}) };
 }
 
 /** Long edge sent for a design: more than any canvas shows, and far lighter than a camera original. */
