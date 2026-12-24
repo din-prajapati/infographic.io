@@ -12,6 +12,14 @@ vi.mock('../../src/common/utils/ai-gen-logger', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/common/utils/ai-gen-logger')>()),
   logGen: vi.fn(),
 }));
+// The usage ledger uses the module-level prisma client; the orchestrator gets its own mock below.
+const { ledgerDb } = vi.hoisted(() => ({ ledgerDb: {
+  usageLedger: { createMany: vi.fn() },
+  infographic: { findUnique: vi.fn(), update: vi.fn() },
+  organization: { findUnique: vi.fn() },
+  usageRecord: { upsert: vi.fn() },
+} }));
+vi.mock('../../src/database/prisma.client', () => ({ prisma: ledgerDb }));
 
 import axios from 'axios';
 import * as fs from 'fs';
@@ -19,7 +27,10 @@ import sharp from 'sharp';
 import { HttpException } from '@nestjs/common';
 import { logGen } from '../../src/common/utils/ai-gen-logger';
 import { IdeogramService } from '../../src/modules/ai-generation/services/ideogram.service';
-import { getModelCost } from '../../src/config/ai-models.config';
+import { AiOrchestrator } from '../../src/modules/ai-generation/services/ai-orchestrator.service';
+import { LayerExtractionService } from '../../src/modules/ai-generation/services/layer-extraction.service';
+import { OpenAiService } from '../../src/modules/ai-generation/services/openai.service';
+import { getModelCost, getTotalCost } from '../../src/config/ai-models.config';
 import {
   PHOTO_REMIX_4_6_IMAGE_WEIGHT,
   PHOTO_REMIX_4_6_MODEL_KEY,
@@ -239,5 +250,102 @@ describe('US-EDIT-075 T3 — composeWithSourceImage stays on Ideogram 4.0 when o
     await service.composeWithSourceImage(PROMPT, PHOTO, 'ideogram-4-turbo', 'landscape', 'gen-41');
     expect(post().mock.calls[0][0]).toBe(URL_40);
     expect(fields(sentForm())).toContainEqual(['rendering_speed', 'TURBO']);
+  });
+});
+
+// ─── T4 — the orchestrator's photo path passes and bills the model actually used ────────────────
+
+const LISTING = { headline: 'Olive Villa', address: '12 Lake Road', price: 9100000, aiModel: 'ideogram-4', qualityTier: 'standard' };
+const PROVIDER_IMG = 'https://ideogram.ai/api/images/ephemeral/out.png';
+const ledgerRows = () => ledgerDb.usageLedger.createMany.mock.calls.map((call: any[]) => call[0].data[0]);
+
+function buildOrchestrator() {
+  process.env.IDEOGRAM_API_KEY = 'test-key-075';
+  const prisma = {
+    infographic: {
+      findUnique: vi.fn().mockResolvedValue({ id: 'inf-75', organizationId: 'org-1', userId: 'user-1', composedDesigns: null }),
+      update: vi.fn().mockResolvedValue({ id: 'inf-75' }),
+    },
+    organization: { findUnique: vi.fn().mockResolvedValue({ planTier: 'solo' }) },
+    usageRecord: { upsert: vi.fn().mockResolvedValue({ id: 'usage-1' }), update: vi.fn().mockResolvedValue({}) },
+  };
+  const openAi = new OpenAiService() as any;
+  openAi.analyzeProperty = vi.fn().mockResolvedValue(LISTING.headline);
+  const ideogram = new IdeogramService() as any;
+  ideogram.composeWithSourceImage = vi.fn().mockResolvedValue(PROVIDER_IMG);
+  ideogram.generateImage = vi.fn().mockResolvedValue(PROVIDER_IMG);
+  ideogram.generateImageV4 = vi.fn().mockResolvedValue(PROVIDER_IMG);
+  ideogram.convertTextPromptToV4Json = vi.fn().mockResolvedValue(null);
+  const orch = new AiOrchestrator(openAi, ideogram, prisma as any, new LayerExtractionService());
+  return { orch, prisma, ideogram };
+}
+
+describe('US-EDIT-075 T4 — orchestrator photo path (AC2, AC4, AC5)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    delete process.env.DEMO_MODE;
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    ledgerDb.infographic.findUnique.mockResolvedValue({ id: 'inf-75', organizationId: 'org-1', userId: 'user-1' });
+    ledgerDb.usageLedger.createMany.mockResolvedValue({ count: 1 });
+  });
+
+  it('TC-EDIT-075-06 switch on: three calls, three different prompts, each told to use 4.6; spend and ledger record ideogram-4-6-remix', async () => {
+    process.env.IDEOGRAM_PHOTO_REMIX_MODEL = 'ideogram-4-6';
+    const { orch, prisma, ideogram } = buildOrchestrator();
+
+    await orch.generateInfographic('inf-75', { ...LISTING }, { variations: 3, photoReference: PHOTO });
+
+    const calls = ideogram.composeWithSourceImage.mock.calls;
+    expect(calls).toHaveLength(3);
+    expect(new Set(calls.map((c: any[]) => c[0])).size).toBe(3);
+    expect(calls.map((c: any[]) => c[5])).toEqual(['ideogram-4-6', 'ideogram-4-6', 'ideogram-4-6']);
+
+    const cost = getTotalCost('ideogram-4-6-remix', 3);
+    const upserts = prisma.usageRecord.upsert.mock.calls.map((c: any[]) => c[0]);
+    expect(upserts[0]).toMatchObject({ create: { aiModel: 'ideogram-4-6-remix', costUsd: cost, creditsUsed: 0 } });
+    expect(upserts.at(-1)).toMatchObject({ update: { creditsUsed: 1 } });
+    expect(ledgerRows()).toHaveLength(1);
+    expect(ledgerRows()[0]).toMatchObject({ model: 'ideogram-4-6-remix', providerCostUsd: cost, outcome: 'ok', providerCalled: true });
+  });
+
+  it('TC-EDIT-075-07 switch off: the service is told 4.0 and every record is today\'s model and cost', async () => {
+    const { orch, prisma, ideogram } = buildOrchestrator();
+
+    await orch.generateInfographic('inf-75', { ...LISTING }, { variations: 3, photoReference: PHOTO });
+
+    expect(ideogram.composeWithSourceImage.mock.calls.map((c: any[]) => c[5])).toEqual(['ideogram-4', 'ideogram-4', 'ideogram-4']);
+    const cost = getTotalCost('ideogram-4', 3);
+    expect(prisma.usageRecord.upsert.mock.calls[0][0]).toMatchObject({ create: { aiModel: 'ideogram-4', costUsd: cost } });
+    expect(ledgerRows()[0]).toMatchObject({ model: 'ideogram-4', providerCostUsd: cost, outcome: 'ok' });
+  });
+
+  it('TC-EDIT-075-08 switch on, one of three images blocked by safety: the run fails with that message; the two received are billed at the 4.6 price', async () => {
+    process.env.IDEOGRAM_PHOTO_REMIX_MODEL = 'ideogram-4-6';
+    const { orch, prisma, ideogram } = buildOrchestrator();
+    ideogram.composeWithSourceImage
+      .mockResolvedValueOnce(PROVIDER_IMG)
+      .mockRejectedValueOnce(new HttpException('One of the new pictures did not pass the image safety check, so it was not used. Please try again.', 422))
+      .mockResolvedValueOnce(PROVIDER_IMG);
+    const progress = { emitProgress: vi.fn() };
+
+    await expect(
+      orch.generateInfographic('inf-75', { ...LISTING }, { variations: 3, photoReference: PHOTO }, progress),
+    ).rejects.toBeInstanceOf(HttpException);
+
+    expect(progress.emitProgress).toHaveBeenCalledWith('inf-75', expect.objectContaining({ status: 'failed', errorMessage: expect.stringMatching(/safety check/) }));
+    const cost = getTotalCost('ideogram-4-6-remix', 2);
+    expect(prisma.usageRecord.upsert.mock.calls[0][0]).toMatchObject({ create: { aiModel: 'ideogram-4-6-remix', costUsd: cost, creditsUsed: 0 } });
+    expect(prisma.usageRecord.upsert.mock.calls.some((c: any[]) => c[0].update?.creditsUsed === 1)).toBe(false);
+    expect(ledgerRows()[0]).toMatchObject({ model: 'ideogram-4-6-remix', outcome: 'failed', providerCalled: true, providerCostUsd: cost });
+  });
+
+  it('TC-EDIT-075-04 the ledger row holds no listing facts or prompt text', async () => {
+    process.env.IDEOGRAM_PHOTO_REMIX_MODEL = 'ideogram-4-6';
+    const { orch } = buildOrchestrator();
+    await orch.generateInfographic('inf-75', { ...LISTING }, { variations: 3, photoReference: PHOTO });
+    const written = JSON.stringify(ledgerRows());
+    for (const fact of ['Olive Villa', '12 Lake Road', '9100000']) expect(written).not.toContain(fact);
   });
 });

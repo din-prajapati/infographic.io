@@ -5,7 +5,7 @@ import { IdeogramService } from './ideogram.service';
 import { LayerExtractionService } from './layer-extraction.service';
 import { StorageService } from '../../storage/services/storage.service';
 import { getTotalCost, LAYERIZE_COST_PER_IMAGE } from '../../../config/ai-models.config';
-import { IDEOGRAM_V3_RESOLUTION_4X5, normalizeImageModel } from '../../../config/image-generation.config';
+import { IDEOGRAM_V3_RESOLUTION_4X5, normalizeImageModel, PHOTO_REMIX_4_6_MODEL_KEY, resolvePhotoRemixModel } from '../../../config/image-generation.config';
 import { logGen, elapsed } from '../../../common/utils/ai-gen-logger';
 import {
   buildImagePrompt,
@@ -188,13 +188,16 @@ export class AiOrchestrator {
     // US-PAY-118: what the provider has already been paid for, so a failure after images arrived still records its cost.
     let imagesReceived = false;
     let spentUsd = 0;
+    // US-EDIT-075 AC5: the model the provider actually billed. Equals imageModel except on the listing-photo path with
+    // IDEOGRAM_PHOTO_REMIX_MODEL=ideogram-4-6, where it is the 4.6 remix price key.
+    let billedModel = imageModel;
     const settleImages = async (calls: Promise<string>[]): Promise<string[]> => {
       // Promise.all would lose the paid siblings when the first provider call rejects.
       const results = await Promise.allSettled(calls);
       const received = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
       imagesReceived = received.length > 0;
-      spentUsd = isDemoMode || !received.length ? 0 : getTotalCost(imageModel, received.length);
-      if (imagesReceived) await this.recordProviderSpend(infographicId, imageModel, spentUsd, 0);
+      spentUsd = isDemoMode || !received.length ? 0 : getTotalCost(billedModel, received.length);
+      if (imagesReceived) await this.recordProviderSpend(infographicId, billedModel, spentUsd, 0);
       const failure = results.find(result => result.status === 'rejected');
       if (failure?.status === 'rejected') throw failure.reason;
       return received;
@@ -422,19 +425,23 @@ export class AiOrchestrator {
             // Only the composed prompt prints text, so only it describes type.
             const remixPrompts = photoPrompts ?? Array.from({ length: variations }, () => imagePrompt + cleanTypographyInstruction);
 
+            // US-EDIT-075: one switch read per run, so every option uses — and is billed as — the same remix model.
+            const remixModel = resolvePhotoRemixModel();
+            if (remixModel === 'ideogram-4-6') billedModel = PHOTO_REMIX_4_6_MODEL_KEY;
+
             const t3 = Date.now();
-            logGen({ generationId: infographicId, event: 'gen:image:start', imageModel, variations, orientation, mode: 'photo-remix' });
+            logGen({ generationId: infographicId, event: 'gen:image:start', imageModel: billedModel, variations, orientation, mode: 'photo-remix' });
 
             const remixPromises = remixPrompts.map((remixPrompt) =>
               this.ideogramService.composeWithSourceImage(
                 // The result has the photo's shape, so the photo is cropped to the canvas first.
-                remixPrompt, photoReference, imageModel, propertyData.shape === '4x5' ? '4x5' : orientation, infographicId,
+                remixPrompt, photoReference, imageModel, propertyData.shape === '4x5' ? '4x5' : orientation, infographicId, remixModel,
               ),
             );
             imageUrls = await settleImages(remixPromises);
             imagesReceived = true;
-            spentUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
-            logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
+            spentUsd = isDemoMode ? 0 : getTotalCost(billedModel, variations);
+            logGen({ generationId: infographicId, event: 'gen:image:ok', imageModel: billedModel, variations: imageUrls.length, orientation, durationMs: elapsed(t3) });
           } else {
             // ────────────────────────────────────────────────────────────────
             // NO-PHOTO PATH — existing V4 json_prompt pipeline (AC3: byte-identical)
@@ -562,7 +569,7 @@ export class AiOrchestrator {
       // generate tier (SPIKE-031 §5, https://ideogram.ai/api-pricing/), so the same
       // getTotalCost() formula applies. CLAUDE.md metering: creditsUsed=1 regardless
       // of path; costUsd is true provider spend, never zeroed.
-      const costUsd = isDemoMode ? 0 : getTotalCost(imageModel, variations);
+      const costUsd = isDemoMode ? 0 : getTotalCost(billedModel, variations);
 
       // Step 3 — Persist to DB
       progressGateway?.emitProgress(infographicId, { status: 'processing', step: 5, stepLabel: 'Finalizing...' });
@@ -617,10 +624,10 @@ export class AiOrchestrator {
         }
       }
 
-      await this.recordProviderSpend(infographicId, imageModel, costUsd, 1);
+      await this.recordProviderSpend(infographicId, billedModel, costUsd, 1);
       // US-PAY-118: one terminal ledger row per generation; the earlier spend receipt does not charge credits.
       await this.recordGenerationUsage(infographicId, propertyData, usageAction, {
-        outcome: 'ok', providerCalled: !isDemoMode, costUsd, imageModel, latencyMs: elapsed(t0),
+        outcome: 'ok', providerCalled: !isDemoMode, costUsd, imageModel: billedModel, latencyMs: elapsed(t0),
       });
 
       // Last of all: the run is announced only once its images, all its options and its charge can be read. A client
@@ -632,7 +639,7 @@ export class AiOrchestrator {
         generationId: infographicId,
         event: 'gen:complete',
         textModel,
-        imageModel,
+        imageModel: billedModel,
         variations: imageUrls.length,
         orientation,
         costUsd,
@@ -643,7 +650,7 @@ export class AiOrchestrator {
       logGen({ generationId: infographicId, event: 'gen:failed', error: error?.message, totalDurationMs: elapsed(t0) }, 'error');
       // US-PAY-118 AC5: a failure after the provider returned images records what was spent; one before records nothing spent.
       await this.recordGenerationUsage(infographicId, propertyData, usageAction, {
-        outcome: 'failed', providerCalled: imagesReceived && !isDemoMode, costUsd: spentUsd, imageModel, latencyMs: elapsed(t0),
+        outcome: 'failed', providerCalled: imagesReceived && !isDemoMode, costUsd: spentUsd, imageModel: billedModel, latencyMs: elapsed(t0),
       });
       throw error;
     }
