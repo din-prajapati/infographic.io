@@ -81,3 +81,35 @@ export const REMIX_RENDERING_SPEED: Record<string, string> = {
  * Consolidate the import in that file after the OQ-2 calibration.
  */
 export const REMIX_IMAGE_WEIGHT = 75;
+
+// ─── US-EDIT-075 — listing-photo remix model switch (owner decision 2026-12-24) ─────────────────
+//
+// A paid test of Ideogram 4.0 Remix repainted the house (olive walls → beige) and barely changed
+// the light. The owner ran the same photo and prompt on Ideogram 4.6 Remix: walls kept, light
+// clearly changed. 4.6 is opt-in until its with-photo price is confirmed (see ai-models.config.ts).
+
+/** Value of IDEOGRAM_PHOTO_REMIX_MODEL. */
+export type PhotoRemixModel = 'ideogram-4' | 'ideogram-4-6';
+
+/**
+ * The remix model for the listing-photo path. Off (Ideogram 4.0) unless IDEOGRAM_PHOTO_REMIX_MODEL is exactly
+ * `ideogram-4-6` — a typo never turns a paid model on. Boot-time env validation rejects other values.
+ */
+export function resolvePhotoRemixModel(env: Record<string, string | undefined> = process.env): PhotoRemixModel {
+  return env.IDEOGRAM_PHOTO_REMIX_MODEL === 'ideogram-4-6' ? 'ideogram-4-6' : 'ideogram-4';
+}
+
+/** Price/ledger key for a 4.6 remix image (ai-models.config.ts). */
+export const PHOTO_REMIX_4_6_MODEL_KEY = 'ideogram-4-6-remix';
+
+/**
+ * image_weight for 4.6 Remix (1–100). Undefined = not sent, so Ideogram chooses from the prompt — what the owner's
+ * good result on Ideogram's site most likely used. Set a number here to pin it.
+ */
+export const PHOTO_REMIX_4_6_IMAGE_WEIGHT: number | undefined = undefined;
+
+/** 4.6 quality (`very_low` | `low` | `medium` | `high`); medium is Ideogram's default and our priced tier. */
+export const PHOTO_REMIX_4_6_QUALITY = 'medium';
+
+/** 4.6 size: `source` = the (already cropped) photo's shape at 2K. */
+export const PHOTO_REMIX_4_6_SIZE = 'source';

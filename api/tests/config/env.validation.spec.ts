@@ -217,3 +217,18 @@ describe('validate()', () => {
     });
   });
 });
+
+// US-EDIT-075 AC1 — the listing-photo remix model switch. Optional; default off (Ideogram 4.0).
+describe('validate() — IDEOGRAM_PHOTO_REMIX_MODEL (US-EDIT-075)', () => {
+  it('TC-EDIT-075-01 is optional: absent passes', () => {
+    expect(() => validate(baseConfig())).not.toThrow();
+  });
+
+  it.each(['ideogram-4', 'ideogram-4-6'])('TC-EDIT-075-01 accepts %s', (value) => {
+    expect(validate(baseConfig({ IDEOGRAM_PHOTO_REMIX_MODEL: value })).IDEOGRAM_PHOTO_REMIX_MODEL).toBe(value);
+  });
+
+  it.each(['ideogram-4.6', 'on', 'ideogram-5'])('TC-EDIT-075-01 rejects %s and names the variable', (value) => {
+    expect(() => validate(baseConfig({ IDEOGRAM_PHOTO_REMIX_MODEL: value }))).toThrowError(/IDEOGRAM_PHOTO_REMIX_MODEL/);
+  });
+});
