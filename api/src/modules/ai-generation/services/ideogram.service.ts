@@ -8,6 +8,12 @@ import {
   normalizeImageModel,
   orientationToIdeogramAspect,
   orientationToIdeogramAspectV3,
+  resolvePhotoRemixModel,
+  PhotoRemixModel,
+  PHOTO_REMIX_4_6_IMAGE_WEIGHT,
+  PHOTO_REMIX_4_6_MODEL_KEY,
+  PHOTO_REMIX_4_6_QUALITY,
+  PHOTO_REMIX_4_6_SIZE,
 } from '../../../config/image-generation.config';
 import { logGen, elapsed } from '../../../common/utils/ai-gen-logger';
 import { StorageService } from '../../storage/services/storage.service';
@@ -27,6 +33,10 @@ const IDEOGRAM_V4_MAGIC_PROMPT_URL = 'https://api.ideogram.ai/v1/ideogram-v4/mag
 // determinism argument (V3 has documented magic_prompt=OFF) dissolves once the model no longer
 // renders our canonical text at all — US-AI-031b re-renders it as canvas slots instead.
 const IDEOGRAM_V4_REMIX_URL = 'https://api.ideogram.ai/v1/ideogram-v4/remix';
+// US-EDIT-075 — 4.6 remix on the v2 API (multipart). `prompt` is always read as an editing instruction (no magic
+// prompt). Opt-in via IDEOGRAM_PHOTO_REMIX_MODEL=ideogram-4-6. Never add `?dry_run=true`: on 2026-12-21 a dry-run
+// request to this endpoint was billed as 8 real images.
+const IDEOGRAM_V46_REMIX_URL = 'https://api.ideogram.ai/v2/image/remix/ideogram-4-6';
 // V3 generate — multipart; supports text prompt with magic_prompt OFF (production-proven path)
 const IDEOGRAM_V3_URL = 'https://api.ideogram.ai/v1/ideogram-v3/generate';
 // Legacy V2 — JSON body; only valid for V_2 / V_2_TURBO model enums
@@ -311,6 +321,8 @@ export class IdeogramService {
     model: string,
     orientation?: string,
     generationId?: string,
+    /** US-EDIT-075: which remix model to call; defaults to the IDEOGRAM_PHOTO_REMIX_MODEL switch (off = 4.0). */
+    remixModel: PhotoRemixModel = resolvePhotoRemixModel(),
   ): Promise<string> {
     const t0 = Date.now();
     const renderingSpeed = V4_RENDERING_SPEED[normalizeImageModel(model)] || 'DEFAULT';
@@ -342,6 +354,10 @@ export class IdeogramService {
         },
         'warn',
       );
+    }
+
+    if (remixModel === 'ideogram-4-6') {
+      return this.remixOnIdeogram46(prompt, photoBuffer, photoPath, t0, requestedOrientation, resolutionApplied, generationId);
     }
 
     logGen({
@@ -410,6 +426,103 @@ export class IdeogramService {
         generationId: generationId ?? 'unknown',
         event: 'image:remix:error',
         imageModel: 'ideogram-4-remix',
+        durationMs: elapsed(t0),
+        error: error.response?.data?.message || error.message,
+        httpStatus: error.response?.status,
+      }, 'error');
+      throw new HttpException(
+        error.response?.data?.message || 'Failed to compose image with source photo',
+        error.response?.status || 500,
+      );
+    }
+  }
+
+  /**
+   * 💰 AI CALL — US-EDIT-075: the listing photo on Ideogram 4.6 Remix (v2 API), one image per call.
+   *
+   * Sends the (already cropped) photo, the prompt, num_images=1, size=source and quality=medium. image_weight is
+   * sent only when PHOTO_REMIX_4_6_IMAGE_WEIGHT is set; by default Ideogram chooses it. `size=source` keeps the photo's
+   * shape, so a weight never meets a different aspect ratio (a documented 400).
+   *
+   * An image that failed Ideogram's safety check comes back with an empty url / is_image_safe=false. That is thrown
+   * as a failed call (422), never returned, so it cannot become a broken variation. Logs: ids, model, status and
+   * durations only — never the prompt (Ideogram echoes it back in data[].prompt).
+   */
+  private async remixOnIdeogram46(
+    prompt: string,
+    photoBuffer: Buffer,
+    photoPath: string,
+    t0: number,
+    requestedOrientation: string,
+    resolutionApplied: string,
+    generationId?: string,
+  ): Promise<string> {
+    const id = generationId ?? 'unknown';
+    logGen({
+      generationId: id,
+      event: 'image:remix:start',
+      imageModel: PHOTO_REMIX_4_6_MODEL_KEY,
+      requestedOrientation,
+      resolutionApplied,
+      quality: PHOTO_REMIX_4_6_QUALITY,
+      size: PHOTO_REMIX_4_6_SIZE,
+      imageWeight: PHOTO_REMIX_4_6_IMAGE_WEIGHT ?? 'server-chosen',
+    });
+
+    const mimeType = photoPath.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+    const photoBlob = new Blob([photoBuffer], { type: mimeType });
+
+    try {
+      const form = new FormData();
+      form.append('image', photoBlob, photoPath);
+      form.append('prompt', prompt);
+      // The orchestrator makes one call per option, each with its own prompt.
+      form.append('num_images', '1');
+      form.append('size', PHOTO_REMIX_4_6_SIZE);
+      form.append('quality', PHOTO_REMIX_4_6_QUALITY);
+      if (PHOTO_REMIX_4_6_IMAGE_WEIGHT !== undefined) form.append('image_weight', String(PHOTO_REMIX_4_6_IMAGE_WEIGHT));
+
+      const response = await axios.post(IDEOGRAM_V46_REMIX_URL, form, {
+        // Do NOT set Content-Type here — axios must set the multipart boundary automatically
+        headers: { 'Api-Key': this.apiKey },
+      });
+
+      const providerGenerationId: string | undefined = response.data?.generation_id;
+      const image = response.data?.data?.[0];
+      const imageUrl: string | undefined = image?.url || undefined;
+      if (!imageUrl || image?.is_image_safe === false) {
+        logGen({
+          generationId: id,
+          event: 'image:remix:unsafe',
+          imageModel: PHOTO_REMIX_4_6_MODEL_KEY,
+          providerGenerationId,
+          seed: image?.seed,
+          isImageSafe: image?.is_image_safe,
+          imagesReturned: response.data?.data?.length ?? 0,
+          durationMs: elapsed(t0),
+        }, 'error');
+        throw new HttpException(
+          'One of the new pictures did not pass the image safety check, so it was not used. Please try again.',
+          422,
+        );
+      }
+
+      logGen({
+        generationId: id,
+        event: 'image:remix:ok',
+        imageModel: PHOTO_REMIX_4_6_MODEL_KEY,
+        providerGenerationId,
+        seed: image?.seed,
+        resolution: image?.resolution,
+        durationMs: elapsed(t0),
+      });
+      return imageUrl;
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      logGen({
+        generationId: id,
+        event: 'image:remix:error',
+        imageModel: PHOTO_REMIX_4_6_MODEL_KEY,
         durationMs: elapsed(t0),
         error: error.response?.data?.message || error.message,
         httpStatus: error.response?.status,
