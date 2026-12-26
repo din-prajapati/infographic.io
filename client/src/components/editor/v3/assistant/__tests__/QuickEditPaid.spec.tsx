@@ -46,7 +46,8 @@ const fromMenu = async (label: string) => {
 const openAi = async () => { await click(node.querySelector('[role="radiogroup"][aria-label="Toolbar mode"] [role="radio"]:last-child')!); };
 const escape = (target: Element) => act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
 // Contract change (US-PAY-129): the quote reads the credit balance (GET /usage/credits), not the designs quota.
-const setQuota = (remaining: number, limit = 50) => client.setQueryData(CREDITS_KEY, { remaining, granted: limit, used: limit - remaining, cycleEnd: '2026-12-20T06:00:00.000Z' });
+// The refill date must stay in the future: a past one is not shown, and the hard-coded 2026-12-20 expired on that day.
+const setQuota = (remaining: number, limit = 50) => client.setQueryData(CREDITS_KEY, { remaining, granted: limit, used: limit - remaining, cycleEnd: '2099-12-20T06:00:00.000Z' });
 const mount = () => act(() => root.render(<QueryClientProvider client={client}><V3ElementToolbar element={element} onEditImage={() => {}} /></QueryClientProvider>));
 
 const table = ASSISTANT_CREDITS as unknown as Record<string, number>;
@@ -129,7 +130,7 @@ describe('US-EDIT-058 paid confirm (stub paid option)', () => {
 
   it('US-PAY-129 TC-PAY-129-02: a 402 out_of_credits brings the quote back blocked; free options still run', async () => {
     paid(5); setQuota(12); mount(); await openAi();
-    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({ code: 'out_of_credits', remaining: 4, needed: 5, resetsAt: '2026-12-20T06:00:00.000Z' }), { status: 402, headers: { 'Content-Type': 'application/json' } }));
+    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({ code: 'out_of_credits', remaining: 4, needed: 5, resetsAt: '2099-12-20T06:00:00.000Z' }), { status: 402, headers: { 'Content-Type': 'application/json' } }));
     await click(chip('Shorter')!); await flush();
     await click(button('Shorter')!); await flush();
     const link = bar()!.querySelector<HTMLAnchorElement>('a.v3-preview-plans')!;
