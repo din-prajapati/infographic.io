@@ -190,7 +190,7 @@ describe('TC-EDIT-074-07 result in the chosen layout', () => {
 
 // Owner feedback 2026-12-26 (browser check of the paid run): empty bands, the same layouts for every listing, and
 // "Double click to edit" / overlapping contact text.
-describe('TC-EDIT-074-10 a layout fills a canvas of another shape', () => {
+describe('TC-EDIT-074-11 a layout fills a canvas of another shape', () => {
   it('a square layout on a 4:5 canvas: the photo and the panels reach the top and the bottom; text keeps its place', () => {
     useCanvasStore.setState({ canvasWidth: 1080, canvasHeight: 1350 } as never);
     const layouts = buildListingLayouts(TEMPLATES, listing(), { canvas: { width: 1080, height: 1350 } });
@@ -214,7 +214,7 @@ describe('TC-EDIT-074-10 a layout fills a canvas of another shape', () => {
   });
 });
 
-describe('TC-EDIT-074-11 between same-shape layouts, the listing decides', () => {
+describe('TC-EDIT-074-12 between same-shape layouts, the listing decides', () => {
   it('a listing without features gets the layout without a features list first; with features, the features layout', () => {
     const square = { width: 1080, height: 1080 };
     const specs = { beds: '3', baths: '2', area: '1450' };
@@ -230,7 +230,7 @@ describe('TC-EDIT-074-11 between same-shape layouts, the listing decides', () =>
   });
 });
 
-describe('TC-EDIT-074-12 text in a layout', () => {
+describe('TC-EDIT-074-13 text in a layout', () => {
   it('a field the listing leaves empty is hidden, never "Double click to edit"; filled fields stay visible', () => {
     const plain = listing(); plain.property.features = [];
     const square = buildListingLayouts(TEMPLATES, plain, { canvas: { width: 1080, height: 1080 } }).find(l => l.templateId === 'premium-square-listing')!;
