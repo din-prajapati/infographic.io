@@ -341,7 +341,14 @@ describe('TC-EDIT-068-07 Replace with real photo', () => {
 
 describe('US-EDIT-074 layouts, picture choice and confirmation', () => {
   const PHOTO = 'https://assets.example.test/p1.jpg';
-  const withPhoto = () => getProperty.mockResolvedValue(saved({ photos: [{ id: 'p1', name: 'Front', src: PHOTO }] }));
+  // Contract change (owner feedback 2026-12-26): between layouts of the same shape, fewer empty fields wins. A listing
+  // with the brand and contact an agent normally has keeps these tests on the same first layout as before.
+  const complete = (listing: ReturnType<typeof saved>) => {
+    Object.assign(listing.record.agent, { name: 'Asha Rao', phone: '+91 98200 00000' });
+    listing.record.brand.name = 'Skyline Realty';
+    return listing;
+  };
+  const withPhoto = () => getProperty.mockResolvedValue(complete(saved({ photos: [{ id: 'p1', name: 'Front', src: PHOTO }] })));
   const photoVariations = () => [1, 2, 3].map(i => ({
     id: `inf-1_var_${i}`, imageUrl: `https://cdn.example.test/inf-1/v${i}.jpg`, title: '', description: '', composition: 'background',
     optionName: ['Golden hour', 'Blue dusk', 'Clear morning'][i - 1], leftOutFeatures: [],
@@ -350,6 +357,7 @@ describe('US-EDIT-074 layouts, picture choice and confirmation', () => {
   const layoutNames = () => [...document.querySelectorAll('[aria-label="Layouts"] button')].map(b => b.textContent);
   beforeEach(() => {
     layoutTemplates = PREMIUM_CANVAS_TEMPLATES.map(t => ({ id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven }));
+    getProperty.mockResolvedValue(complete(saved()));
   });
 
   it('TC-EDIT-074-03 the card opens on three ranked layouts filled with the listing, previewed with its photo; nothing is sent', async () => {

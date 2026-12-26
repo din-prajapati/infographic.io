@@ -1,6 +1,7 @@
 import type { ListingRecord } from '@shared/listingWorkflow';
 import type { ResultVariation } from '../../../../../lib/api';
-import type { CanvasElement, ImageElement } from '../../../../../lib/canvasTypes';
+import type { CanvasElement, ImageElement, TextElement } from '../../../../../lib/canvasTypes';
+import { fitTextToBox } from '../../../../../lib/v3FitText';
 import { canvasShape, deriveOrientationFromCanvas } from '../../../../../lib/canvasState';
 import { createDesignFromTemplate, type ListingCanvasDocument } from '../../../../../lib/v3TemplateWorkflow';
 import { resolveCandidate, type AssistantCandidate } from '../../../../../hooks/useV3DesignPreview';
@@ -97,23 +98,69 @@ export function layoutCandidate(layout: ListingLayout, picture: Pick<LayoutPictu
 /** AC1 — the preview of a layout: the listing's photo in the hero slot, or the grey placeholder. */
 export const layoutPreview = (layout: ListingLayout, photo: string | null) => layoutCandidate(layout, { src: photo ?? PLACEHOLDER_PHOTO });
 
-/** AC1 — up to three ranked layouts filled with the listing and fitted to the canvas. Unusable templates are skipped. */
-export function buildListingLayouts(templates: LayoutTemplate[], record: ListingRecord, options: { listingId?: string; version?: number; canvas: Canvas }): ListingLayout[] {
-  const layouts: ListingLayout[] = [];
-  for (const template of rankLayoutTemplates(templates, record, options.canvas)) {
-    if (layouts.length >= MAX_LAYOUTS) break;
+const EDGE = 1;
+
+/**
+ * Owner feedback 2026-12-26 (browser check): a square layout on a 4:5 canvas left empty bands above and below. After
+ * the even fit, the parts that touch an edge of the template (the photo, background panels, bands) are stretched to the
+ * same edge of the canvas. Text and lines keep their place and size; a stretched picture covers its new box.
+ */
+export function fillCanvas(fitted: CanvasElement[], original: CanvasElement[], from: Canvas, canvas: Canvas): CanvasElement[] {
+  if (!(from.width > 0 && from.height > 0)) return fitted;
+  return fitted.map((element, i) => {
+    const o = original[i];
+    if (!o || element.type === 'text' || element.type === 'line') return element;
+    const left = o.x <= EDGE ? 0 : element.x;
+    const top = o.y <= EDGE ? 0 : element.y;
+    const right = o.x + o.width >= from.width - EDGE ? canvas.width : element.x + element.width;
+    const bottom = o.y + o.height >= from.height - EDGE ? canvas.height : element.y + element.height;
+    if (left === element.x && top === element.y && right === element.x + element.width && bottom === element.y + element.height) return element;
+    const next = { ...element, x: left, y: top, width: right - left, height: bottom - top };
+    return next.type === 'image' ? { ...next, objectFit: 'cover' } as CanvasElement : next;
+  });
+}
+
+/**
+ * Owner feedback 2026-12-26: a field the listing leaves empty showed the editor's "Double click to edit", and a long
+ * contact name ran into the phone below it. Empty listing fields are hidden (the agent can show them in Layers), and
+ * text too long for its box is shrunk with the same measure as Quick edit's Fit to box. If text can't be measured yet
+ * (fonts loading), it is left as it is.
+ */
+export function tidyText(elements: CanvasElement[], measure?: (element: TextElement) => number): { elements: CanvasElement[]; empty: number } {
+  let empty = 0;
+  const tidy = elements.map(element => {
+    if (element.type !== 'text' || !element.slot) return element;
+    if (!element.content.trim()) { empty++; return { ...element, visible: false }; }
+    const fit = fitTextToBox(element, ...(measure ? [measure] as const : []));
+    return fit.status === 'fitted' || fit.status === 'too-long' ? { ...element, fontSize: fit.fontSize } : element;
+  });
+  return { elements: tidy, empty };
+}
+
+/**
+ * AC1 — up to three ranked layouts filled with the listing and fitted to the canvas. Unusable templates are skipped.
+ * Between layouts of about the same shape, the one the listing fills more completely (fewer empty fields) comes first.
+ * Shape stays ahead of that: a layout of another shape has to be squeezed onto the canvas.
+ */
+export function buildListingLayouts(templates: LayoutTemplate[], record: ListingRecord,
+  options: { listingId?: string; version?: number; canvas: Canvas; measure?: (element: TextElement) => number }): ListingLayout[] {
+  const built: { layout: ListingLayout; score: number; shape: number; empty: number; rank: number }[] = [];
+  rankLayoutTemplates(templates, record, options.canvas).forEach((template, rank) => {
     try {
       const document = createDesignFromTemplate(template.canvasData as ListingCanvasDocument, record, options.listingId, options.version);
-      const elements = fitToCanvas(document.elements, { width: document.canvasWidth, height: document.canvasHeight });
+      const from = { width: document.canvasWidth, height: document.canvasHeight };
+      const filled = fillCanvas(fitToCanvas(document.elements, from), document.elements, from, options.canvas);
+      const { elements, empty } = tidyText(filled, options.measure);
       const hero = elements.find(isHero);
-      if (!hero) continue;
+      if (!hero) return;
       const layout: ListingLayout = { templateId: template.id, name: template.name, document, elements, heroId: hero.id,
         ...(typeof template.thumbnail === 'string' && template.thumbnail ? { thumbnail: template.thumbnail } : {}) };
-      if (!resolveCandidate(layoutPreview(layout, null)).document) continue;
-      layouts.push(layout);
+      if (!resolveCandidate(layoutPreview(layout, null)).document) return;
+      // Shapes within about 10% of each other count as the same shape.
+      built.push({ layout, score: layoutScore(template, record), shape: Math.round(shapeDistance(template, options.canvas) * 10), empty, rank });
     } catch { /* A broken template is skipped, never shown. */ }
-  }
-  return layouts;
+  });
+  return built.sort((a, b) => b.score - a.score || a.shape - b.shape || a.empty - b.empty || a.rank - b.rank).slice(0, MAX_LAYOUTS).map(entry => entry.layout);
 }
 
 /** AC4 — the picture is requested in the hero slot's shape, with the fields the server already accepts. */

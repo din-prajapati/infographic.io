@@ -25,6 +25,10 @@ const listing = (patch: Partial<ListingRecord['property']> = {}): ListingRecord 
   const record = createEmptyListing();
   Object.assign(record.property, { name: 'Sea Breeze', headline: 'Sunlit home', address: '12 Carter Road', amount: '42000000', currency: 'INR', ...patch });
   record.agent.name = 'Asha Rao'; record.agent.phone = '+91 98200 00000';
+  // Contract change (owner feedback 2026-12-26): fewer empty fields breaks ties between same-shape layouts, so the
+  // sample carries the features and brand an agent normally has.
+  record.property.features = record.property.features?.length ? record.property.features : ['Garden', 'Gym'];
+  record.brand.name = 'Skyline Realty';
   return record;
 };
 const ids = (record: ListingRecord, canvas: { width: number; height: number }) => rankLayoutTemplates(TEMPLATES, record, canvas).slice(0, 3).map(t => t.id);
@@ -181,5 +185,72 @@ describe('TC-EDIT-074-07 result in the chosen layout', () => {
     expect(useCanvasStore.getState().elements).toEqual([prior]);
     // A second Keep of the same, consumed result keeps nothing.
     expect(result.onKeep!()).toEqual({ kept: false, skipped: [] });
+  });
+});
+
+// Owner feedback 2026-12-26 (browser check of the paid run): empty bands, the same layouts for every listing, and
+// "Double click to edit" / overlapping contact text.
+describe('TC-EDIT-074-10 a layout fills a canvas of another shape', () => {
+  it('a square layout on a 4:5 canvas: the photo and the panels reach the top and the bottom; text keeps its place', () => {
+    useCanvasStore.setState({ canvasWidth: 1080, canvasHeight: 1350 } as never);
+    const layouts = buildListingLayouts(TEMPLATES, listing(), { canvas: { width: 1080, height: 1350 } });
+    const square = layouts.find(l => l.templateId === 'premium-square-listing')!;
+    const hero = square.elements.find(el => el.id === square.heroId) as ImageElement;
+    expect([hero.y, hero.y + hero.height, hero.objectFit]).toEqual([0, 1350, 'cover']);
+    const panel = square.elements.find(el => el.type !== 'text' && el.x > 500 && el.y === 0)!;
+    expect(panel.y + panel.height).toBe(1350);
+    const shapes = square.elements.filter(el => el.type !== 'text');
+    expect(Math.min(...shapes.map(el => el.y))).toBe(0);
+    expect(Math.max(...shapes.map(el => el.y + el.height))).toBe(1350);
+    const price = square.elements.find(el => el.slot === 'property.price')!;
+    expect(price.y).toBeGreaterThan(135);
+  });
+
+  it('the same canvas shape as the layout changes nothing', () => {
+    const [layout] = buildListingLayouts(TEMPLATES, listing(), { canvas: { width: 1080, height: 1080 } });
+    const hero = layout.elements.find(el => el.id === layout.heroId)!;
+    const source = (layout.document.elements.find(el => el.id === layout.heroId))!;
+    expect([hero.x, hero.y, hero.width, hero.height]).toEqual([source.x, source.y, source.width, source.height]);
+  });
+});
+
+describe('TC-EDIT-074-11 between same-shape layouts, the listing decides', () => {
+  it('a listing without features gets the layout without a features list first; with features, the features layout', () => {
+    const square = { width: 1080, height: 1080 };
+    const specs = { beds: '3', baths: '2', area: '1450' };
+    const plain = listing(specs); plain.property.features = [];
+    expect(buildListingLayouts(TEMPLATES, plain, { canvas: square }).map(l => l.templateId).slice(0, 2)).toEqual(['premium-whatsapp-listing-post', 'premium-square-listing']);
+    expect(buildListingLayouts(TEMPLATES, listing(specs), { canvas: square }).map(l => l.templateId).slice(0, 2)).toEqual(['premium-square-listing', 'premium-whatsapp-listing-post']);
+  });
+
+  it('shape still comes first: a tall story layout is never offered first on a square canvas', () => {
+    const plain = listing(); plain.property.features = []; plain.brand.name = '';
+    const first = buildListingLayouts(TEMPLATES, plain, { canvas: { width: 1080, height: 1080 } })[0];
+    expect(['premium-whatsapp-listing-post', 'premium-square-listing']).toContain(first.templateId);
+  });
+});
+
+describe('TC-EDIT-074-12 text in a layout', () => {
+  it('a field the listing leaves empty is hidden, never "Double click to edit"; filled fields stay visible', () => {
+    const plain = listing(); plain.property.features = [];
+    const square = buildListingLayouts(TEMPLATES, plain, { canvas: { width: 1080, height: 1080 } }).find(l => l.templateId === 'premium-square-listing')!;
+    const features = square.elements.find(el => el.slot === 'property.features')!;
+    expect(features.visible).toBe(false);
+    expect(square.elements.find(el => el.slot === 'property.price')!.visible).not.toBe(false);
+    expect(square.elements.find(el => el.slot === 'property.headline')!.visible).not.toBe(false);
+  });
+
+  it('text too long for its box is shrunk until it fits; text that fits is untouched; unmeasurable text is left as it is', () => {
+    const long = listing(); long.agent.name = 'Seller suggested contact here';
+    // A measure where each character takes 1 px of height at size 10: the long name only fits when smaller.
+    const measure = (el: TextElement) => (el.content.length * el.fontSize) / 10;
+    const square = buildListingLayouts(TEMPLATES, long, { canvas: { width: 1080, height: 1080 }, measure }).find(l => l.templateId === 'premium-square-listing')!;
+    const name = square.elements.find(el => el.slot === 'agent.name') as TextElement;
+    const original = (square.document.elements.find(el => el.id === name.id) as TextElement).fontSize;
+    expect(name.fontSize).toBeLessThan(original);
+    expect(measure(name)).toBeLessThanOrEqual(name.height);
+    const broken = buildListingLayouts(TEMPLATES, long, { canvas: { width: 1080, height: 1080 }, measure: () => { throw new Error('fonts loading'); } })
+      .find(l => l.templateId === 'premium-square-listing')!;
+    expect((broken.elements.find(el => el.slot === 'agent.name') as TextElement).fontSize).toBe(original);
   });
 });

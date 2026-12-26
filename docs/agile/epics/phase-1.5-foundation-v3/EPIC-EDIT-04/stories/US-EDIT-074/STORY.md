@@ -71,6 +71,9 @@ updated: 2026-12-24
 | TC-EDIT-074-08 | Unit | P1 | No photo → layout, then the existing illustrative card; the illustrative picture lands in the hero slot | ✅ | `designFromListing.spec.tsx` |
 | TC-EDIT-074-09 | Unit | P1 | Failure / out of credits ends the layout preview; design unchanged | ✅ | `designFromListing.spec.tsx` |
 | TC-EDIT-074-10 | Unit | P1 | Design ideas Keep still links the listing and records the template origin (shared keep helper) | ✅ | existing `designIdeas.spec.ts` |
+| TC-EDIT-074-10 | Unit | P0 | A layout of another shape fills the canvas: parts touching the template's edges stretch to the canvas edges; text keeps its place | ✅ | Owner browser check 2026-12-26: a square layout left empty bands on a 4:5 canvas |
+| TC-EDIT-074-11 | Unit | P1 | Between layouts of about the same shape, the one the listing fills more completely comes first; shape stays ahead | ✅ | Owner browser check 2026-12-26: every listing got the same three. A rental vs sale difference needs layouts made for rentals (content, not code) |
+| TC-EDIT-074-12 | Unit | P0 | Empty listing fields are hidden (no "Double click to edit"); text too long for its box is shrunk with Fit to box's measure; unmeasurable text is left alone | ✅ | Owner browser check 2026-12-26: placeholder text and an overlapping contact name |
 
 **Status key:** 🔲 Not run · ✅ Pass · ⚠️ Pass with finding · ❌ Fail · ⏸ Blocked
 
