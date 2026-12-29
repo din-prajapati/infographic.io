@@ -32,6 +32,9 @@ npm run check
 npx prisma generate --schema=api/prisma/schema.prisma
 npx prisma db push --schema=api/prisma/schema.prisma
 npx prisma studio --schema=api/prisma/schema.prisma
+# Schema changes need a migration (deploy runs `prisma migrate deploy`, not db push).
+# CI checks it; locally, against an EMPTY throwaway Postgres:
+DATABASE_URL=postgresql://…/empty_db npm run check:migrations
 
 # Tests
 npm run test:unit                          # All unit tests (mock-based, no DB needed)
@@ -128,3 +131,24 @@ PORT=5000  API_PORT=3001
 ```
 
 In production, NestJS skips `.env` files when `NODE_ENV=production` AND `DATABASE_URL` is set as a system env var (`ignoreEnvFile` in `AppModule`).
+
+## Working rules for AI agents (Claude, Codex) — learned in practice
+
+These come from real incidents. They apply to every agent working in this repo.
+
+- **Paid provider calls need the owner's explicit approval, every time.** Ideogram, OpenAI, Gemini and any other paid API.
+  Treat a call as paid unless one approved test proved otherwise: on 2026-12-21 Ideogram's `dry_run=true`, sent as a
+  multipart form field, was ignored and billed 8 real images. Tests mock providers; a real run is one press, guarded so it
+  cannot repeat, and its result (credits, provider cost) is checked in the database afterwards.
+- **Ideogram 4.6 photo remix stays off** (`IDEOGRAM_PHOTO_REMIX_MODEL` unset) until the owner confirms its price with a
+  source image. The cost table records it as $0.06/image, unverified.
+- **Playwright defaults to staging.** `npx playwright test` with no override tests the deployed staging site. For local
+  runs set `PLAYWRIGHT_BASE_URL=http://localhost:5000` (and `CI=true` for headless; then start `npm run dev` yourself).
+- **The dev server does not watch `api/` or `shared/`.** Server changes need a full restart; only the Vite client reloads.
+- **Staging sleeps when idle.** The first request can return 502; retry for a minute before concluding it is down.
+- **`git add` by exact path, never a directory.** `Mockups/` and `docs/agile/PRD/` hold the owner's untracked drafts and
+  must never be committed. Never touch `.vscode/settings.json`.
+- **No AI or tool attribution** in commits or PR bodies (no `Co-Authored-By`, no "Generated with").
+- **Logs carry ids, counts, sizes and durations only** — never prompts, listing facts, headlines or contact details.
+- **Before planning from BACKLOG.md**, check `git log --grep "<BL-ID>"`: several "open" rows were already fixed.
+- **Never `prisma db push` against a non-local database**, and no non-GET requests to staging or production hosts.

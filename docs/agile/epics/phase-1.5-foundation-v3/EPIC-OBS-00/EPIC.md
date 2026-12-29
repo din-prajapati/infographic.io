@@ -43,6 +43,8 @@
 | [US-OBS-003](stories/US-OBS-003/STORY.md) | Sentry React frontend integration | M-OBS-01 | S | 🔲 |
 | [US-OBS-004](stories/US-OBS-004/STORY.md) | AI generation metrics + alerting | M-OBS-02 | M | 🔲 |
 | [US-OBS-005](stories/US-OBS-005/STORY.md) | External availability monitoring (uptime tripwire) | M-OBS-01 | S | 🟡 |
+| [US-OBS-006](stories/US-OBS-006/STORY.md) | Generation logs carry no listing text, prompts or signed links | — | S | 🔲 |
+| [US-OBS-007](stories/US-OBS-007/STORY.md) | The image request log shows the size actually sent | — | XS | 🔲 |
 
 ---
 
