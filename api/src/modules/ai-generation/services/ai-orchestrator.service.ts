@@ -7,6 +7,7 @@ import { StorageService } from '../../storage/services/storage.service';
 import { getTotalCost, LAYERIZE_COST_PER_IMAGE } from '../../../config/ai-models.config';
 import { IDEOGRAM_V3_RESOLUTION_4X5, normalizeImageModel, PHOTO_REMIX_4_6_MODEL_KEY, resolvePhotoRemixModel } from '../../../config/image-generation.config';
 import { logGen, elapsed } from '../../../common/utils/ai-gen-logger';
+import { errorLogFields, imageHost } from '../../../common/utils/log-privacy';
 import {
   buildImagePrompt,
   buildTextFreeImagePrompt,
@@ -136,7 +137,7 @@ export class AiOrchestrator {
           generationId,
           event: 'storage:upload:warn',
           storageKey,
-          error: err instanceof Error ? err.message : 'Storage failed',
+          ...errorLogFields(err),
         },
         'warn',
       );
@@ -154,7 +155,7 @@ export class AiOrchestrator {
         update: creditsUsed === 1 ? { creditsUsed: 1 } : { costUsd },
       });
     } catch (error) {
-      logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel, costUsd, error: error instanceof Error ? error.name : 'Error' }, 'error');
+      logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel, costUsd, ...errorLogFields(error) }, 'error');
     }
   }
 
@@ -274,14 +275,14 @@ export class AiOrchestrator {
           logGen({ generationId: infographicId, event: 'gen:headline:skipped-illustrative' });
         } else if (propertyData.headline) {
           headline = propertyData.headline;
-          logGen({ generationId: infographicId, event: 'gen:headline:user-provided', value: headline });
+          logGen({ generationId: infographicId, event: 'gen:headline:user-provided', headlineChars: headline.length });
         } else {
           logGen({ generationId: infographicId, event: 'gen:headline:start', textModel });
           try {
             headline = await this.openAiService.analyzeProperty(propertyData, planTier);
             logGen({ generationId: infographicId, event: 'gen:headline:ok', textModel, durationMs: elapsed(t1) });
           } catch (err: any) {
-            logGen({ generationId: infographicId, event: 'gen:headline:error', textModel, durationMs: elapsed(t1), error: err?.message }, 'error');
+            logGen({ generationId: infographicId, event: 'gen:headline:error', textModel, durationMs: elapsed(t1), ...errorLogFields(err) }, 'error');
             progressGateway?.emitProgress(infographicId, { status: 'failed', errorMessage: 'Generation failed — please try again.' });
             throw new Error(`OpenAI generation failed: ${err?.message || 'Unknown error'}`);
           }
@@ -411,7 +412,7 @@ export class AiOrchestrator {
                 // AC6 — builder failure is non-fatal; fall back to the existing
                 // composed (text-baked) prompt. imagePrompt was already built above.
                 logGen(
-                  { generationId: infographicId, event: 'gen:prompt:textfree:fallback', error: tfErr?.message },
+                  { generationId: infographicId, event: 'gen:prompt:textfree:fallback', ...errorLogFields(tfErr) },
                   'warn',
                 );
                 // photoPrompts stays null: the composed variant is used
@@ -476,11 +477,11 @@ export class AiOrchestrator {
                 }
                 const { jsonPrompt, repairs } = verifyAndRepairV4JsonPrompt(stripped, expectedTexts);
                 if (repairs.length > 0) {
-                  logGen({ generationId: infographicId, event: 'v4:jsonprompt:repaired', repairs }, 'warn');
+                  logGen({ generationId: infographicId, event: 'v4:jsonprompt:repaired', repairCount: repairs.length }, 'warn');
                 }
                 v4JsonPrompt = jsonPrompt;
               } catch (convErr: any) {
-                logGen({ generationId: infographicId, event: 'v4:magicprompt:fallback-v3', error: convErr?.message }, 'warn');
+                logGen({ generationId: infographicId, event: 'v4:magicprompt:fallback-v3', ...errorLogFields(convErr) }, 'warn');
                 // v4JsonPrompt stays null → V3 text path below
               }
             }
@@ -531,7 +532,7 @@ export class AiOrchestrator {
             stepLabel: 'Processing images...',
           });
         } catch (err: any) {
-          logGen({ generationId: infographicId, event: 'gen:image:error', imageModel, durationMs: elapsed(t2), error: err?.message }, 'error');
+          logGen({ generationId: infographicId, event: 'gen:image:error', imageModel, durationMs: elapsed(t2), ...errorLogFields(err) }, 'error');
           // Photo-unreadable HttpException carries a user-visible actionable message — preserve it (AC4).
           // All other errors get the generic user-facing text.
           if (err instanceof HttpException) {
@@ -600,7 +601,7 @@ export class AiOrchestrator {
         await this.prisma.infographic.update({ where: { id: infographicId }, data: design });
         logGen({ generationId: infographicId, event: 'gen:db:ok', durationMs: elapsed(tDb) });
       } catch (updateErr: any) {
-        logGen({ generationId: infographicId, event: 'gen:db:error', durationMs: elapsed(tDb), error: updateErr?.message }, 'error');
+        logGen({ generationId: infographicId, event: 'gen:db:error', durationMs: elapsed(tDb), ...errorLogFields(updateErr) }, 'error');
         if (updateErr?.message?.includes('connection') || updateErr?.code === 'P1011') {
           logGen({ generationId: infographicId, event: 'gen:db:retry' }, 'warn');
           await new Promise(resolve => setTimeout(resolve, 500));
@@ -608,7 +609,7 @@ export class AiOrchestrator {
             await this.prisma.infographic.update({ where: { id: infographicId }, data: design });
             logGen({ generationId: infographicId, event: 'gen:db:retry:ok' });
           } catch (retryErr: any) {
-            logGen({ generationId: infographicId, event: 'gen:db:retry:error', error: retryErr?.message }, 'error');
+            logGen({ generationId: infographicId, event: 'gen:db:retry:error', ...errorLogFields(retryErr) }, 'error');
             // AC6 — the upload succeeded and the row that would have referenced it never landed.
             // Nothing else will ever look for these objects, so record the keys: an orphan costs
             // $0.015/GB-month, an *unfindable* orphan means no reclaim job can ever run safely.
@@ -647,7 +648,7 @@ export class AiOrchestrator {
         totalDurationMs: elapsed(t0),
       });
     } catch (error: any) {
-      logGen({ generationId: infographicId, event: 'gen:failed', error: error?.message, totalDurationMs: elapsed(t0) }, 'error');
+      logGen({ generationId: infographicId, event: 'gen:failed', ...errorLogFields(error), totalDurationMs: elapsed(t0) }, 'error');
       // US-PAY-118 AC5: a failure after the provider returned images records what was spent; one before records nothing spent.
       await this.recordGenerationUsage(infographicId, propertyData, usageAction, {
         outcome: 'failed', providerCalled: imagesReceived && !isDemoMode, costUsd: spentUsd, imageModel: billedModel, latencyMs: elapsed(t0),
@@ -672,7 +673,7 @@ export class AiOrchestrator {
       } catch (err: any) {
         const owner = await this.prisma.infographic.findUnique({ where: { id: infographicId }, select: { organizationId: true } }).catch(() => null);
         const refunded = await this.credits.refund(owner?.organizationId, infographicId);
-        logGen({ generationId: infographicId, event: 'gen:complete:error', refunded: refunded && !!owner, error: err?.name }, 'error');
+        logGen({ generationId: infographicId, event: 'gen:complete:error', refunded: refunded && !!owner, ...errorLogFields(err) }, 'error');
         throw new Error('Database update failed while completing the generation');
       }
     }
@@ -722,7 +723,7 @@ export class AiOrchestrator {
         if (propertyData?.creditTrial) await this.credits.recordTrial(owner.organizationId, owner.userId, tier, infographicId);
       }
     } catch (err: any) {
-      logGen({ generationId: infographicId, event: 'gen:ledger:error', error: err?.message }, 'warn');
+      logGen({ generationId: infographicId, event: 'gen:ledger:error', ...errorLogFields(err) }, 'warn');
     }
   }
 
@@ -756,7 +757,7 @@ export class AiOrchestrator {
     options?: { chargeCredit?: boolean },
   ): Promise<ComposedDesign> {
     const t0 = Date.now();
-    logGen({ generationId: infographicId, event: 'edit:extract:start', imageUrl });
+    logGen({ generationId: infographicId, event: 'edit:extract:start', imageHost: imageHost(imageUrl) });
 
     // ── Cache check (AC1, AC2, AC3, AC6) ────────────────────────────────────
     // Fetch composedDesigns from DB. This is a single extra read that saves the
@@ -895,7 +896,7 @@ export class AiOrchestrator {
       });
     } catch (meteringErr: any) {
       logGen(
-        { generationId: infographicId, event: 'edit:metering:error', error: meteringErr?.message },
+        { generationId: infographicId, event: 'edit:metering:error', ...errorLogFields(meteringErr) },
         'warn',
       );
     }
@@ -922,7 +923,7 @@ export class AiOrchestrator {
       });
     } catch (cacheWriteErr: any) {
       logGen(
-        { generationId: infographicId, event: 'edit:compose:cache-write:error', error: cacheWriteErr?.message },
+        { generationId: infographicId, event: 'edit:compose:cache-write:error', ...errorLogFields(cacheWriteErr) },
         'warn',
       );
     }

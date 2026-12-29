@@ -16,6 +16,7 @@ import {
   PHOTO_REMIX_4_6_SIZE,
 } from '../../../config/image-generation.config';
 import { logGen, elapsed } from '../../../common/utils/ai-gen-logger';
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { StorageService } from '../../storage/services/storage.service';
 import { cropToOrientation, ORIENTATION_ASPECT } from '../utils/crop-to-orientation';
 
@@ -182,8 +183,7 @@ export class IdeogramService {
         event: 'image:api:error',
         imageModel: resolvedModel,
         durationMs: elapsed(t0),
-        error: error.response?.data?.message || error.message,
-        httpStatus: error.response?.status,
+        ...errorLogFields(error),
       }, 'error');
       throw new HttpException(
         error.response?.data?.message || 'Failed to generate image',
@@ -228,8 +228,7 @@ export class IdeogramService {
         generationId: generationId ?? 'unknown',
         event: 'v4:magicprompt:error',
         durationMs: elapsed(t0),
-        error: error.response?.data?.message || error.message,
-        httpStatus: error.response?.status,
+        ...errorLogFields(error),
       }, 'error');
       // Caller falls back to the proven V3 text path — do not swallow silently
       throw new HttpException(
@@ -290,8 +289,7 @@ export class IdeogramService {
         event: 'image:api:error',
         imageModel: 'ideogram-4',
         durationMs: elapsed(t0),
-        error: error.response?.data?.message || error.message,
-        httpStatus: error.response?.status,
+        ...errorLogFields(error),
       }, 'error');
       throw new HttpException(
         error.response?.data?.message || 'Failed to generate V4 image',
@@ -350,7 +348,7 @@ export class IdeogramService {
           generationId: generationId ?? 'unknown',
           event: 'image:remix:crop-skipped',
           requestedOrientation,
-          error: cropErr?.message ?? String(cropErr),
+          ...errorLogFields(cropErr),
         },
         'warn',
       );
@@ -427,8 +425,7 @@ export class IdeogramService {
         event: 'image:remix:error',
         imageModel: 'ideogram-4-remix',
         durationMs: elapsed(t0),
-        error: error.response?.data?.message || error.message,
-        httpStatus: error.response?.status,
+        ...errorLogFields(error),
       }, 'error');
       throw new HttpException(
         error.response?.data?.message || 'Failed to compose image with source photo',
@@ -500,6 +497,8 @@ export class IdeogramService {
           isImageSafe: image?.is_image_safe,
           imagesReturned: response.data?.data?.length ?? 0,
           durationMs: elapsed(t0),
+          error: 'HttpException',
+          httpStatus: 422,
         }, 'error');
         throw new HttpException(
           'One of the new pictures did not pass the image safety check, so it was not used. Please try again.',
@@ -524,8 +523,7 @@ export class IdeogramService {
         event: 'image:remix:error',
         imageModel: PHOTO_REMIX_4_6_MODEL_KEY,
         durationMs: elapsed(t0),
-        error: error.response?.data?.message || error.message,
-        httpStatus: error.response?.status,
+        ...errorLogFields(error),
       }, 'error');
       throw new HttpException(
         error.response?.data?.message || 'Failed to compose image with source photo',
@@ -562,7 +560,7 @@ export class IdeogramService {
     // directory, and the result would be attached to an outbound Ideogram request.
     if (!/^[\w-]+\.(jpg|jpeg|png)$/i.test(photoPath)) {
       logGen(
-        { generationId: generationId ?? 'unknown', event: 'image:reference:rejected', photoPath },
+        { generationId: generationId ?? 'unknown', event: 'image:reference:rejected', photoReferenceChars: photoPath.length, error: 'HttpException', httpStatus: 400 },
         'error',
       );
       throw new HttpException(`Invalid photo reference (${photoPath}).`, 400);
@@ -591,7 +589,7 @@ export class IdeogramService {
             generationId: generationId ?? 'unknown',
             event: 'image:reference:r2-miss',
             photoPath,
-            error: r2Err?.message,
+            ...errorLogFields(r2Err),
           },
           'warn',
         );
@@ -611,7 +609,7 @@ export class IdeogramService {
       return buffer;
     } catch (err: any) {
       logGen(
-        { generationId: generationId ?? 'unknown', event: 'image:reference:unreadable', photoPath, error: err?.message },
+        { generationId: generationId ?? 'unknown', event: 'image:reference:unreadable', photoPath, ...errorLogFields(err) },
         'error',
       );
       // AC3: hard-fail, preserving US-AI-031 AC4. Never continue with a fabricated image — the

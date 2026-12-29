@@ -1,3 +1,4 @@
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { Logger } from '@nestjs/common';
 import { prisma } from '../../../database/prisma.client';
 import type { AssistantActionHandler } from './registry';
@@ -43,9 +44,9 @@ export const designIdeasAction: AssistantActionHandler = async function* ({ cont
           : 'Design directions from proven templates, because no current canvas size is available.',
       },
     };
-  } catch {
+  } catch (error) {
     if (signal.aborted) return;
-    logger.error(JSON.stringify({ msg: 'assistant_templates_failed', actionId: 'design-ideas', userId: user.id }));
+    logger.error(JSON.stringify({ msg: 'assistant_templates_failed', actionId: 'design-ideas', userId: user.id, ...errorLogFields(error) }));
     yield { type: 'error', code: 'unavailable', message: 'Design ideas could not load templates. Please try again.' };
   }
   yield { type: 'done' };

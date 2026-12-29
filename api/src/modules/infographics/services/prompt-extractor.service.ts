@@ -1,5 +1,6 @@
 import { Injectable, Inject, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../../common/services/prisma.service';
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { OpenAiService } from '../../ai-generation/services/openai.service';
 import { prisma } from '../../../database/prisma.client';
 
@@ -209,7 +210,7 @@ Return the extracted data as JSON.`;
         conversationId,
       };
     } catch (error: any) {
-      console.error(`❌ [Extractor] Extraction failed:`, error?.message || error);
+      console.error(`❌ [Extractor] Extraction failed:`, errorLogFields(error));
       throw new Error(`Failed to extract property data: ${error?.message || 'Unknown error'}`);
     }
   }

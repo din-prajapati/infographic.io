@@ -13,6 +13,7 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 import { logGen, elapsed } from '../../../common/utils/ai-gen-logger';
+import { errorLogFields, imageHost } from '../../../common/utils/log-privacy';
 import { ExtractedTextBlock } from '../types/composed-design.types';
 
 // POST /v1/ideogram-v3/layerize-text
@@ -106,7 +107,7 @@ export class LayerExtractionService {
     const t0 = Date.now();
     const gid = generationId ?? 'unknown';
 
-    logGen({ generationId: gid, event: 'extract:start', imageUrl });
+    logGen({ generationId: gid, event: 'extract:start', imageHost: imageHost(imageUrl) });
 
     try {
       // The endpoint accepts ONLY multipart/form-data with the image binary —
@@ -159,8 +160,7 @@ export class LayerExtractionService {
           generationId: gid,
           event: 'extract:error',
           durationMs: elapsed(t0),
-          error: error.response?.data?.message || error.message,
-          httpStatus: error.response?.status,
+          ...errorLogFields(error),
         },
         'error',
       );

@@ -1,3 +1,4 @@
+import { errorLogFields } from '../../common/utils/log-privacy';
 import { Injectable, Logger } from '@nestjs/common';
 import OpenAI from 'openai';
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -86,7 +87,7 @@ export class AssistantLlmService implements AssistantLlm {
   /** A failed Gemini call falls back to GPT-4o mini when OpenAI is configured; a cancel never falls back. */
   private canFallBack(err: unknown, signal: AbortSignal): boolean {
     if (isAbortError(err, signal) || !this.openai) return false;
-    this.logger.warn(JSON.stringify({ msg: 'assistant_llm_fallback', from: ASSISTANT_TEXT_MODEL.model, to: ASSISTANT_FALLBACK_MODEL.model, error: (err as Error)?.name ?? 'Error' }));
+    this.logger.warn(JSON.stringify({ msg: 'assistant_llm_fallback', from: ASSISTANT_TEXT_MODEL.model, to: ASSISTANT_FALLBACK_MODEL.model, ...errorLogFields(err) }));
     return true;
   }
 

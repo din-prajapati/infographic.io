@@ -50,7 +50,21 @@ Only these paths may change (the CI scope check reads this table). Add a row bef
 | `api/src/modules/ai-generation/services/openai.service.ts` | T2 | error log fields only |
 | `api/src/modules/infographics/services/generations.service.ts` | T2 | error log fields only |
 | `api/src/modules/assistant/assistant.service.ts` | T2 | error log fields only |
+| `api/src/common/utils/log-privacy.ts` | T2 | shared error metadata and safe image host fields |
+| `api/src/modules/ai-generation/services/generated-image-rescue.service.ts` | T2 | error log fields only (AC4 audit) |
+| `api/src/modules/ai-generation/services/infographic.processor.ts` | T2 | error and image host log fields (AC3/AC4 audit) |
+| `api/src/modules/ai-generation/services/layout-planner.service.ts` | T2 | replace raw provider output and errors in logs (AC4 audit) |
+| `api/src/modules/infographics/services/usage-alert.service.ts` | T2 | error log fields only (AC4 audit) |
+| `api/src/modules/infographics/services/prompt-extractor.service.ts` | T2 | error log fields only (AC4 audit) |
+| `api/src/modules/infographics/controllers/extractions.controller.ts` | T2 | error log fields only (AC4 audit) |
+| `api/src/modules/infographics/controllers/generations.controller.ts` | T2 | error log fields only (AC4 audit) |
+| `api/src/modules/infographics/controllers/infographics.controller.ts` | T2 | error log fields only (AC4 audit) |
+| `api/src/modules/assistant/assistant-llm.service.ts` | T2 | include status in existing safe error logs (AC4 audit) |
+| `api/src/modules/assistant/assistant-retention.service.ts` | T2 | include status in existing safe error logs (AC4 audit) |
+| `api/src/modules/assistant/actions/design-ideas.action.ts` | T2 | include error name/status (AC4 audit) |
+| `api/src/modules/assistant/actions/make-version.action.ts` | T2 | include error name/status (AC4 audit) |
 | `api/tests/ai-generation/log-privacy.spec.ts` | T1 | new |
+| `docs/agile/epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md` | T3 | implementation update; keep story awaiting merge |
 | `docs/agile/epics/phase-1.5-foundation-v3/EPIC-OBS-00/stories/US-OBS-006/STORY.md` | T3 | evidence |
 | `docs/agile/epics/phase-1.5-foundation-v3/EPIC-OBS-00/stories/US-OBS-006/TASKS.md` | T3 | status |
 

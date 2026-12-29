@@ -13,6 +13,7 @@ import { CreditsService } from '../../usage/credits.service';
 import { creditsFor } from '@shared/credits';
 import { storeGeneratedImage } from './generated-image-storage';
 import { logGen } from '../../../common/utils/ai-gen-logger';
+import { errorLogFields, imageHost } from '../../../common/utils/log-privacy';
 
 const usageLedger = new UsageLedgerService();
 const credits = new CreditsService();
@@ -38,7 +39,7 @@ export class InfographicProcessor {
    */
   private async uploadAndFallback(sourceUrl: string, storageKey: string, generationId: string): Promise<string> {
     const result = await storeGeneratedImage(this.storageService, sourceUrl, storageKey,
-      error => logGen({ generationId, event: 'storage:upload:warn', storageKey, error: error instanceof Error ? error.message : 'Storage failed' }, 'warn'),
+      error => logGen({ generationId, event: 'storage:upload:warn', storageKey, ...errorLogFields(error) }, 'warn'),
       key => logGen({ generationId, event: 'storage:orphan', storageKey: key }, 'error'));
     return result.url;
   }
@@ -61,7 +62,7 @@ export class InfographicProcessor {
           update: creditsUsed === 1 ? { creditsUsed: 1 } : { costUsd },
         });
       } catch (error) {
-        logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel: aiModel, costUsd, error: error instanceof Error ? error.name : 'Error' }, 'error');
+        logGen({ generationId: infographicId, event: 'gen:usage:lost', imageModel: aiModel, costUsd, ...errorLogFields(error) }, 'error');
       }
     };
 
@@ -107,7 +108,7 @@ export class InfographicProcessor {
         imagesReceived = true;
         costUsd = getTotalCost(aiModel);
         await recordSpend(0);
-        console.log(`🖼️ [Processor] Got image URL: ${imageUrl.substring(0, 80)}...`);
+        console.log('🖼️ [Processor] Got image:', { imageHost: imageHost(imageUrl) });
 
         // US-INFRA-002 — re-host in R2 before the DB write, so the row never holds a URL we
         // intended to replace. Key matches the orchestrator's single-variation convention.
@@ -160,7 +161,7 @@ export class InfographicProcessor {
       console.log(`✅ [Processor] COMPLETE in ${elapsed}ms - ${infographicId}`);
     } catch (error: any) {
       const elapsed = Date.now() - startTime;
-      console.error(`❌ [Processor] FAILED after ${elapsed}ms:`, error?.message || error);
+      console.error(`❌ [Processor] FAILED after ${elapsed}ms:`, errorLogFields(error));
       try {
         const owner = await prisma.infographic.findUnique({ where: { id: infographicId }, select: { userId: true, organizationId: true } });
         if (owner?.userId) {
@@ -173,7 +174,7 @@ export class InfographicProcessor {
           });
         }
       } catch (ledgerError) {
-        logGen({ generationId: infographicId, event: 'gen:ledger:error', error: ledgerError instanceof Error ? ledgerError.name : 'Error' }, 'warn');
+        logGen({ generationId: infographicId, event: 'gen:ledger:error', ...errorLogFields(ledgerError) }, 'warn');
       }
 
       let errorMessage = error?.message || 'Unknown error';
@@ -191,7 +192,7 @@ export class InfographicProcessor {
         });
         console.log(`✅ [Processor] Set status to failed for ${infographicId}`);
       } catch (dbError: any) {
-        console.error(`❌ [Processor] Failed to update error status:`, dbError?.message);
+        console.error(`❌ [Processor] Failed to update error status:`, errorLogFields(dbError));
       }
 
       throw error;

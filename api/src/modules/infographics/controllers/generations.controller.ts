@@ -1,3 +1,4 @@
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { Controller, Post, Get, Body, Param, UseGuards, Req, Inject, Optional } from '@nestjs/common';
 import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS } from '@shared/credits';
@@ -73,7 +74,7 @@ export class GenerationsController {
       console.log(`✅ [GenerationsController] Generation started: ${result.id}`);
       return result;
     } catch (error: any) {
-      console.error(`❌ [GenerationsController] Generation failed:`, error?.message || error);
+      console.error(`❌ [GenerationsController] Generation failed:`, errorLogFields(error));
       throw error; // Let NestJS handle the error response
     }
   }
@@ -87,7 +88,7 @@ export class GenerationsController {
       // US-EDIT-067 AC9 — scoped to the caller's organization (404 otherwise).
       return await this.generationsService.getStatus({ id: req.user.id }, id);
     } catch (error: any) {
-      console.error(`❌ [GenerationsController] Status check failed:`, error?.message || error);
+      console.error(`❌ [GenerationsController] Status check failed:`, errorLogFields(error));
       throw error;
     }
   }
@@ -101,7 +102,7 @@ export class GenerationsController {
       // US-EDIT-067 AC9 — scoped to the caller's organization (404 otherwise).
       return await this.generationsService.getVariations({ id: req.user.id }, id);
     } catch (error: any) {
-      console.error(`❌ [GenerationsController] Get variations failed:`, error?.message || error);
+      console.error(`❌ [GenerationsController] Get variations failed:`, errorLogFields(error));
       throw error;
     }
   }
@@ -116,7 +117,7 @@ export class GenerationsController {
       // US-EDIT-067 AC8 — the caller comes from the JWT; the service scopes the generation to their organization.
       return await this.generationsService.regenerate({ id: req.user.id }, id, dto.modifications || [], dto.style, dto.acknowledged === true);
     } catch (error: any) {
-      console.error(`❌ [GenerationsController] Regenerate failed:`, error?.message || error);
+      console.error(`❌ [GenerationsController] Regenerate failed:`, errorLogFields(error));
       throw error;
     }
   }
@@ -151,7 +152,7 @@ export class GenerationsController {
       // US-EDIT-067 AC9 — scoped to the caller's organization (404 otherwise).
       return await this.generationsService.getComposedDesign({ id: req.user.id }, id, body.imageUrl);
     } catch (error: any) {
-      console.error(`❌ [GenerationsController] Compose failed:`, error?.message || error);
+      console.error(`❌ [GenerationsController] Compose failed:`, errorLogFields(error));
       throw error;
     }
   }
