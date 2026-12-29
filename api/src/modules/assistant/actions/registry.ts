@@ -4,6 +4,7 @@ import { makeVersionAction } from './make-version.action';
 import { rewriteTextAction } from './rewrite-text.action';
 import { photoAdjustAction } from './photo-adjust.action';
 import { generateBackgroundAction } from './generate-background.action';
+import { checkDesignAction } from './check-design.action';
 
 /** Listing facts loaded server-side from Prisma by id — never from the request body. */
 export interface AssistantPropertyFacts {
@@ -18,8 +19,11 @@ export interface AssistantPropertyFacts {
   baths: string;
   area: string;
   features: string[];
-  /** Saved agent contact from the listing record. */
-  agent?: { name: string; phone: string; email: string };
+  /** Saved agent contact from the listing record. `license` is the RERA/licence number (US-EDIT-080). */
+  agent?: { name: string; phone: string; email: string; license?: string };
+  /** US-EDIT-080: the listing's country and rent period, so the check can show the price the way Listing does. */
+  country?: string;
+  rentalPeriod?: string;
 }
 
 /** An @ mention after server resolution (M-EDIT-10). `value` is a listing fact or photo URL from the owned Property. */
@@ -63,6 +67,7 @@ const handlers: Readonly<Record<AssistantActionId, AssistantActionHandler>> = {
   'rewrite-text': rewriteTextAction,
   'photo-adjust': photoAdjustAction,
   'generate-background': generateBackgroundAction,
+  'check-design': checkDesignAction,
 };
 
 export function getActionHandler(id: string): AssistantActionHandler | undefined {
