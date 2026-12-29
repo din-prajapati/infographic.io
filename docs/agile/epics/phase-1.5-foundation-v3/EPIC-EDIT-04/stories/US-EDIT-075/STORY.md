@@ -7,7 +7,7 @@ updated: 2026-12-24
 
 # Story Card — US-EDIT-075 — Ideogram 4.6 Remix for "Design from my listing" with a photo (switch, default off)
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/us-edit-075-ideogram-4-6-photo-remix` (local, unpushed); switch OFF everywhere
+> **Status:** ✅ Done — merged to `main` in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) via #128 (2026-12-28). Switch `IDEOGRAM_PHOTO_REMIX_MODEL` stays off; open: confirm the 4.6 price with a photo, then one approved paid run.
 > **Feature:** N/A — M-EDIT-15 follow-up (photo path quality)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)

@@ -8,7 +8,7 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
 
 # Story Card — US-EDIT-068 — "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results
 
-> **Status:** 🟡 In Review — TC-09 ✅ PASS on attempt 3 (2026-12-17) with one open finding (letter-like marks on car number plates; US-EDIT-067 AC10). Attempts 1–2 failed 2026-12-16 (socket hang up; stall fixed by US-EDIT-073).
+> **Status:** 🟡 Merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17) and [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) (2026-12-28) — 7 acceptance criteria not yet ticked; needs a verification pass before Done.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M

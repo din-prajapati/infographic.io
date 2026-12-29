@@ -8,7 +8,7 @@ updated: 2026-12-24
 # M-EDIT-16-design-from-listing-complete — "Design from my listing" makes finished designs
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🟡 In Review — three stories built in parallel worktrees and merged locally (2026-12-24); not pushed
+> **Status:** ✅ Done — merged to `main` in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) via #128 (rebase, 2026-12-28). Open follow-ups: 4.6 price and paid run (US-EDIT-075), rental and 4:5 layouts.
 > **Milestone branch:** `feat/edit/m-16-design-from-listing`, from `hotfix/edit/backdrop-completion-and-prompt` @ `b565075d` (not yet merged to `main`)
 > **Decision record:** [ADR-007 — AI imagery and listings](../../../../decisions/ADR-007-ai-imagery-and-listings.md)
 

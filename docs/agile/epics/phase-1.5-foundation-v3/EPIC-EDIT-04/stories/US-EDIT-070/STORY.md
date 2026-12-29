@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-070 — Spike: provenance metadata (Content Credentials) in exported files
 
-> **Status:** 🟡 Findings ready — FINDINGS.md 2026-12-16; recommendation: ship unsigned XMP (follow-up stub); owner decision pending
+> **Status:** 🟡 Merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17) — 3 acceptance criteria not yet ticked; needs a verification pass before Done.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** S (time-boxed spike, ≤4h)

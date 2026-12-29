@@ -7,7 +7,7 @@ updated: 2026-12-24
 
 # Story Card — US-EDIT-074 — Design from my listing makes finished layouts
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/us-edit-074-design-from-listing-layouts`, not pushed
+> **Status:** ✅ Done — merged to `main` in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) via #128 (2026-12-28); browser check and one approved paid run 2026-12-26. Follow-up: layouts made for rentals and 4:5 layouts (content).
 > **Feature:** N/A — "Design from my listing" (Assistant panel card)
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** M-EDIT-15 follow-up (owner-approved plan 2026-12-24)
