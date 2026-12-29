@@ -2,14 +2,14 @@
 title: M-EDIT-13-generate-background — Generate a background
 type: milestone
 tags: [orion, milestone, phase-1.5, ai-assistant, generation, credits]
-updated: 2026-12-16
+updated: 2026-12-29
 ---
 
 # M-EDIT-13-generate-background — Generate a background
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
 > **Status:** ✅ Done — US-EDIT-051, 058, 062, 063 merged to `main` ([PR #126](https://github.com/din-prajapati/infographic.io/pull/126) 2026-12-17, [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) 2026-12-28).
-> **Milestone branch:** `feat/edit/m-13-generate-background` (from `feat/edit/m-15-ai-design-without-photo` @ `7d15d6d`, not `main`: M-EDIT-15 changed the same generation start and is not merged yet)
+> **Milestone branch:** `feat/edit/m-13-generate-background` (cut from `feat/edit/m-15-ai-design-without-photo` @ `7d15d6d` because M-EDIT-15 changed the same generation start; M-EDIT-15 merged first, PR #125, 2026-12-17)
 > **Closes:** [BL-66](../../../../BACKLOG.md) (server-backed backdrop path) and, for the backdrop path, [BL-63](../../../../BACKLOG.md) (generation start has no idempotency)
 > **Next milestone:** M-EDIT-14 — paid photo actions (remove background, upscale, day-to-dusk, sky, remove object, stage a room). Not planned in detail yet.
 > **Target date:** TBD — estimate ~4 working days (062 → 063 → 051, sequential: all three touch the generation start)
@@ -47,9 +47,9 @@ US-EDIT-062 fixes 1–3 and 5, US-EDIT-063 fixes 4, and US-EDIT-051 brings back 
 
 | Order | Story | Title | Size | Blocked By | Status | PR |
 |:-----:|-------|-------|:----:|------------|:------:|:--:|
-| 1 | [US-EDIT-062](../stories/US-EDIT-062/STORY.md) | Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status | M | — | 🟡 | — |
-| 2 | [US-EDIT-063](../stories/US-EDIT-063/STORY.md) | Backdrop pricing and charge: 5 credits, charged on success, once per request | S | 062 | 🟡 | — |
-| 3 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background in the Assistant: three text-free backdrops, text untouched (re-scoped) | M | 062, 063 | 🟡 | — |
+| 1 | [US-EDIT-062](../stories/US-EDIT-062/STORY.md) | Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status | M | — | ✅ | [#126](https://github.com/din-prajapati/infographic.io/pull/126), [#127](https://github.com/din-prajapati/infographic.io/pull/127) |
+| 2 | [US-EDIT-063](../stories/US-EDIT-063/STORY.md) | Backdrop pricing and charge: 5 credits, charged on success, once per request | S | 062 | ✅ | [#126](https://github.com/din-prajapati/infographic.io/pull/126) |
+| 3 | [US-EDIT-051](../stories/US-EDIT-051/STORY.md) | Generate a background in the Assistant: three text-free backdrops, text untouched (re-scoped) | M | 062, 063 | ✅ | [#126](https://github.com/din-prajapati/infographic.io/pull/126), [#127](https://github.com/din-prajapati/infographic.io/pull/127) |
 
 Lanes: one lane. 062 and 063 both change `generations.service.ts`; 051 needs both contracts.
 
@@ -57,16 +57,16 @@ Lanes: one lane. 062 and 063 both change `generations.service.ts`; 051 needs bot
 
 ## Acceptance (Milestone Done When…)
 
-- [ ] The **Generate a background** pill is visible (`GENERATE_BACKGROUND_ENABLED` removed) and a typed request routes to `generate-background`
-- [ ] Three backdrops preview on the canvas; Keep changes only the background layer; one Undo reverses it
-- [ ] Every text element (linked and free) is byte-identical before and after Keep (TC-EDIT-051-03)
-- [ ] The backdrop uses the listing's saved photo with no URL or `data:` URL sent from the browser
-- [ ] The confirm bar shows **5 credits** before the run; the result card shows "5 credits used · N left" after it
-- [ ] A failed run charges nothing; a retried request with the same request id starts one generation and charges once
-- [ ] Requests without the new backdrop fields behave exactly as before (poster path regression tests green)
-- [ ] All stories merged to the milestone branch · Gate 1 (`npm run check`, `npm run test:unit`) green · Assistant e2e green
-- [ ] TC-EDIT-051-07: one real paid backdrop run on local dev, approved by the owner
-- [ ] Whole-milestone review by Codex; owner demo on staging: listing → Generate a background → Keep → Undo → Keep
+- [x] The **Generate a background** pill is visible (`GENERATE_BACKGROUND_ENABLED` removed) and a typed request routes to `generate-background`
+- [x] Three backdrops preview on the canvas; Keep changes only the background layer; one Undo reverses it
+- [x] Every text element (linked and free) is byte-identical before and after Keep (TC-EDIT-051-03)
+- [x] The backdrop uses the listing's saved photo with no URL or `data:` URL sent from the browser
+- [x] The confirm bar shows **5 credits** before the run; the result card shows "5 credits used · N left" after it
+- [x] A failed run charges nothing; a retried request with the same request id starts one generation and charges once
+- [x] Requests without the new backdrop fields behave exactly as before (poster path regression tests green)
+- [x] All stories merged to the milestone branch · Gate 1 (`npm run check`, `npm run test:unit`) green · Assistant e2e green (merged to `main` in PR #126)
+- [x] TC-EDIT-051-07: one real paid backdrop run on local dev, approved by the owner (no-photo runs 2026-12-16; photo-path runs 2026-12-19/20, report on `test/edit/m-13-paid-run`; fixes in PR #127)
+- [ ] Whole-milestone review by Codex; owner demo on staging: listing → Generate a background → Keep → Undo → Keep *(not recorded in the repo as of 2026-12-29)*
 
 ---
 
