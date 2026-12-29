@@ -1477,3 +1477,67 @@ describe('US-EDIT-060 Ask handoff', () => {
     expect(posts().filter(([u]) => String(u).endsWith('/assistant/runs'))).toHaveLength(0);
   });
 });
+
+// US-EDIT-082 — live progress: steps show as they arrive, with a Working timer, then fold into one Done line.
+describe('US-EDIT-082 live progress', () => {
+  const controlled = () => {
+    let push: (event: object) => void = () => {};
+    let end: () => void = () => {};
+    const response = new Response(new ReadableStream({
+      start(c) { const enc = new TextEncoder(); push = e => c.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`)); end = () => c.close(); },
+    }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    return { response, push: (e: object) => push(e), end: () => end() };
+  };
+  const stepTexts = () => Array.from(node.querySelectorAll('.v3-assistant-steps li')).map(li => li.textContent?.trim());
+
+  it('TC-EDIT-082-01 each step shows before the run ends, with a Working timer that counts up', async () => {
+    const stream = controlled();
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : stream.response));
+    type('Make it warmer'); send(); await flush();
+    stream.push({ type: 'step', label: 'Reading your request' }); await flush();
+    expect(stepTexts()).toEqual(['Reading your request']);
+    expect(node.querySelector('.v3-assistant-working')?.textContent).toMatch(/^Working · \d+s$/);
+    stream.push({ type: 'step', label: 'Picking a palette' }); await flush();
+    expect(stepTexts()).toEqual(['Reading your request', 'Picking a palette']);
+    expect(node.querySelector('.v3-assistant-steps li[data-working] .v3-assistant-spinner')).not.toBeNull();
+    stream.push({ type: 'text', text: 'Here is a warmer take' }); stream.push({ type: 'done', modelCalls: 1 }); stream.end(); await flush();
+    expect(node.querySelector('.v3-assistant-working')).toBeNull();
+    expect(node.querySelector('.v3-assistant-steps-done summary')?.textContent).toMatch(/^Done · 2 steps · \d+s · 1 AI request$/);
+  });
+
+  it('TC-EDIT-082-02 the Done line counts model calls from the done event; none reads "no AI request"', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([
+      { type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Finding templates' }, { type: 'step', label: 'Picking three' },
+      { type: 'text', text: 'Here are three' }, { type: 'done', modelCalls: 0 }])));
+    type('Design ideas please'); send(); await flush();
+    expect(node.querySelector('.v3-assistant-steps-done summary')?.textContent).toMatch(/^Done · 3 steps · \d+s · no AI request$/);
+  });
+
+  it('TC-EDIT-082-03 "Reading your request" is shown once even if the server repeats it', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([
+      { type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Reading your request' }, { type: 'step', label: 'Writing' },
+      { type: 'text', text: 'Done' }, { type: 'done' }])));
+    type('Make it warmer'); send(); await flush();
+    const labels = Array.from(node.querySelectorAll('.v3-assistant-steps li')).map(li => li.textContent?.trim());
+    expect(labels.filter(label => label === 'Reading your request')).toHaveLength(1);
+  });
+
+  it('TC-EDIT-082-05 an error mid-run stops the timer and shows no Done line', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([
+      { type: 'step', label: 'Reading your request' }, { type: 'error', code: 'internal', message: 'Something went wrong. Try again.' }, { type: 'done' }])));
+    type('Make it warmer'); send(); await flush();
+    expect(node.querySelector('.v3-assistant-working')).toBeNull();
+    expect(node.querySelector('.v3-assistant-steps-done')).toBeNull();
+    expect(node.querySelector('.v3-assistant-failed')?.textContent).toContain("Didn't finish");
+  });
+
+  it('TC-EDIT-082-04 an unsupported request offers what the Assistant can do, with Export for posting', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([
+      { type: 'step', label: 'Reading your request' }, { type: 'error', code: 'unsupported', message: "I can't do that yet." }, { type: 'done' }])));
+    type('Post this to Instagram'); send(); await flush();
+    expect(node.textContent).toContain("I can't do that yet.");
+    expect(node.textContent).not.toContain("I can't do that here yet.");
+    const offers = Array.from(node.querySelectorAll('.v3-assistant-cant button')).map(b => b.textContent?.trim());
+    expect(offers).toEqual(['Check before I send', 'Design ideas', 'Make a version', 'Export']);
+  });
+});

@@ -200,7 +200,8 @@ describe('design-ideas through AssistantService', () => {
     expect(llm.route).not.toHaveBeenCalled();
     expect(llm.streamText).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(events.at(-1)).toEqual({ type: 'done' });
+    // Contract change (owner decision 2026-12-29, US-EDIT-082): the run's done event carries its model-call count.
+    expect(events.at(-1)).toEqual({ type: 'done', modelCalls: 0 });
   });
 
   it.each([

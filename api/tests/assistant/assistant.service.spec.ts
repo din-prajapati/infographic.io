@@ -826,3 +826,17 @@ describe('message sourceText', () => {
     expect(events.some((e: any) => e.type === 'text' && /listing/i.test(e.text))).toBe(true);
   });
 });
+
+describe('US-EDIT-082 progress and dead ends (server)', () => {
+  it('TC-EDIT-082-03 a typed message shows "Reading your request" once and done counts the model call', async () => {
+    llm.route.mockResolvedValue({ type: 'question', text: 'Which room?' });
+    const events = await collect(await run(msg('make it nicer')));
+    expect(events.filter((e: any) => e.type === 'step' && e.label === 'Reading your request')).toHaveLength(1);
+    expect(events.at(-1)).toEqual({ type: 'done', modelCalls: 1 });
+  });
+  it('TC-EDIT-082-04 an unsupported request answers "I can\'t do that yet."', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'post-to-instagram', args: {} });
+    const events = await collect(await run(msg('Post this to Instagram')));
+    expect(events.find(e => e.type === 'error')).toEqual({ type: 'error', code: 'unsupported', message: "I can't do that yet." });
+  });
+});

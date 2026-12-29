@@ -61,7 +61,8 @@ describe('ask surface', () => {
     llm.route.mockResolvedValue({ type: 'action', actionId, args: {} });
     const events = await collect(await run(ask({ kind: 'message', text: 'a new look' })));
     expect(events.find(e => e.type === 'handover')).toMatchObject({ type: 'handover', text: 'a new look', actionId });
-    expect(events.at(-1)).toEqual({ type: 'done' });
+    // Contract change (owner decision 2026-12-29, US-EDIT-082): the run's done event carries its model-call count.
+    expect(events.at(-1)).toEqual({ type: 'done', modelCalls: 1 });
   });
 
   it('hands over beyond-element wording without a model call', async () => {
