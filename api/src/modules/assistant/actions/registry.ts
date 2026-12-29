@@ -39,7 +39,8 @@ export interface ResolvedMention {
 export interface AssistantContext {
   surface: AssistantSurface;
   property?: AssistantPropertyFacts;
-  design?: { id: string; canvasWidth?: number; canvasHeight?: number };
+  /** `sourceTemplateId`: the template the owned design was made from (US-EDIT-083 leaves it out of design ideas). */
+  design?: { id: string; canvasWidth?: number; canvasHeight?: number; sourceTemplateId?: string };
   selection: AssistantSelectionItem[];
   /** Present only when the request mentioned something that resolved. */
   mentions?: ResolvedMention[];

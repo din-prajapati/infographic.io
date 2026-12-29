@@ -118,7 +118,8 @@ const shortText = (max: number) => z.string().trim().min(1).max(max);
  * args parse here. Each action story may tighten its own entry.
  */
 export const assistantActionArgsSchemas = {
-  'design-ideas': z.object({ count: z.number().int().min(1).max(4).optional() }),
+  // US-EDIT-083: the template the design came from, when the panel knows it; never offered as an idea.
+  'design-ideas': z.object({ count: z.number().int().min(1).max(4).optional(), currentTemplateId: z.string().max(200).optional() }),
   'make-version': z.object({
     // Older router responses use instruction (or {}); the handler reports an unavailable version.
     instruction: z.string().max(500).optional(),
