@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { prisma } from '../../../database/prisma.client';
 import { CreateDesignDto } from '../dto/create-design.dto';
 import type { MarketId, PhotoSetId } from '@shared/locale';
+import { normalizeTemplateTransactions } from '@shared/templateTransactions';
 import { resolveTemplateForMarket } from './template-market';
 import { hasTemporaryImage, swapImageUrls, type SavedImage } from '../../ai-generation/services/temporary-image-url';
 import { LISTING_COUNTRIES } from '@shared/listingWorkflow';
@@ -215,6 +216,7 @@ export class DesignsService {
       if (!canvasDesign) return null;
       // Rows predating market metadata remain available in every market.
       if (market && Array.isArray(canvasDesign.markets) && !canvasDesign.markets.includes(market)) return null;
+      const transactions = normalizeTemplateTransactions(canvasDesign.transactions);
 
       return resolveTemplateForMarket({
         id: inf.id,
@@ -231,6 +233,7 @@ export class DesignsService {
         badge: canvasDesign.badge as string | undefined,
         markets: canvasDesign.markets as MarketId[] | undefined,
         photoSets: canvasDesign.photoSets as Partial<Record<PhotoSetId, Record<string, string>>> | undefined,
+        ...(transactions ? { transactions } : {}),
         createdAt: inf.createdAt instanceof Date ? inf.createdAt.toISOString() : String(inf.createdAt),
         updatedAt: inf.updatedAt instanceof Date ? inf.updatedAt.toISOString() : String(inf.updatedAt),
       }, market);
@@ -283,10 +286,12 @@ export class DesignsService {
       updatedAt: infographic.updatedAt instanceof Date ? infographic.updatedAt.toISOString() : String(infographic.updatedAt),
     };
     if (infographic.aiModel !== 'canvas-template') return template;
+    const transactions = normalizeTemplateTransactions(canvasDesign.transactions);
     return resolveTemplateForMarket({
       ...template,
       markets: canvasDesign.markets as MarketId[] | undefined,
       photoSets: canvasDesign.photoSets as Partial<Record<PhotoSetId, Record<string, string>>> | undefined,
+      ...(transactions ? { transactions } : {}),
     }, market);
   }
 

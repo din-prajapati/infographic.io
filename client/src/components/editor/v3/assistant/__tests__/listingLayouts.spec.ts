@@ -16,7 +16,7 @@ import { createTextElement } from '../../../../../lib/canvasUtils';
 import type { ImageElement, TextElement } from '../../../../../lib/canvasTypes';
 import type { ResultVariation } from '../../../../../lib/api';
 import {
-  HERO_SLOT, PLACEHOLDER_PHOTO, buildListingLayouts, heroRequestShape, layoutPreview, rankLayoutTemplates, resolveLayoutResult,
+  HERO_SLOT, PLACEHOLDER_PHOTO, buildListingLayouts, heroRequestShape, layoutPreview, layoutScore, rankLayoutTemplates, resolveLayoutResult,
   variationPicture, type LayoutTemplate,
 } from '../resolvers/listingLayouts';
 
@@ -253,4 +253,44 @@ describe('TC-EDIT-074-13 text in a layout', () => {
       .find(l => l.templateId === 'premium-square-listing')!;
     expect((broken.elements.find(el => el.slot === 'agent.name') as TextElement).fontSize).toBe(original);
   });
+});
+
+describe('US-TPL-011 transaction metadata and ranking', () => {
+  const source = () => structuredClone(TEMPLATES.find(t => t.id === 'premium-square-listing')!);
+  const withTransactions = (id: string, transactions: unknown): LayoutTemplate => ({
+    ...source(), id, transactions,
+  } as unknown as LayoutTemplate);
+  const canvas = { width: 1080, height: 1080 };
+
+  // Contract: matching transaction scores above a generic layout; explicit other transaction scores below it.
+  it.each(['sale', 'rent'] as const)('TC-TPL-011-02: %s receives a matching bonus and an opposite penalty', transaction => {
+    const record = listing({ transaction });
+    const baseline = layoutScore(source(), record);
+    const opposite = transaction === 'sale' ? 'rent' : 'sale';
+    expect(layoutScore(withTransactions('match', [transaction]), record)).toBeGreaterThan(baseline);
+    expect(layoutScore(withTransactions('other', [opposite]), record)).toBeLessThan(baseline);
+    expect(rankLayoutTemplates([
+      withTransactions('other', [opposite]), source(), withTransactions('match', [transaction]),
+    ], record, canvas).map(template => template.id)).toEqual(['match', 'premium-square-listing', 'other']);
+  });
+
+  // Contract: the same-size gallery produces a different first finished layout for sale and rent.
+  it('TC-TPL-011-02: sale and rental listings choose different first layouts', () => {
+    const templates = [withTransactions('sale-layout', ['sale']), withTransactions('rental-layout', ['rent'])];
+    expect(buildListingLayouts(templates, listing({ transaction: 'sale' }), { canvas })[0].templateId).toBe('sale-layout');
+    expect(buildListingLayouts(templates, listing({ transaction: 'rent' }), { canvas })[0].templateId).toBe('rental-layout');
+  });
+
+  // Contract: absent or invalid metadata is neutral, and the gallery continues producing usable layouts.
+  it.each([undefined, null, [], 'rent', {}, ['lease'], ['rent', 'lease'], [null], [1]].map(transactions => ({ transactions })))(
+    'TC-TPL-011-03/06: metadata $transactions fits both without throwing', ({ transactions }) => {
+      const template = withTransactions('metadata-layout', transactions);
+      for (const transaction of ['sale', 'rent'] as const) {
+        const record = listing({ transaction });
+        expect(layoutScore(template, record)).toBe(layoutScore(source(), record));
+        expect(buildListingLayouts([template], record, { canvas }).map(layout => layout.templateId)).toEqual(['metadata-layout']);
+      }
+    },
+  );
+
 });

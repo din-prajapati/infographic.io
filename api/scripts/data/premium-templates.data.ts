@@ -53,6 +53,7 @@ export interface StarterCanvasTemplate {
   // Market keys match shared/locale.ts; photo-set IDs use its canonical type.
   markets?: Array<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>;
   photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
+  transactions?: ('sale' | 'rent')[];
   badge: string;
   premium?: boolean;
   platformTag?: string;
