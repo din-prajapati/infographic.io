@@ -108,6 +108,7 @@ before export. The full fix is US-TPL-008/009.
 | — | [US-TPL-008](stories/US-TPL-008/STORY.md) | Licence numbers per market | F-TPL-05 | M-TPL-03 | M | brainstorm | ⏸ | — |
 | — | [US-TPL-009](stories/US-TPL-009/STORY.md) | Cross-market compliance checks in Export review | F-TPL-05 | M-TPL-03 | S | US-TPL-008 | ⏸ | — |
 | — | [US-TPL-010](stories/US-TPL-010/STORY.md) | Assistant card for cross-market licences | F-TPL-05 | M-TPL-03 | M | US-TPL-009 | ⏸ | — |
+| — | [US-TPL-011](stories/US-TPL-011/STORY.md) | 4:5 and rental versions of the curated layouts | — | M-TPL-02 | M | US-EDIT-074 | 🔲 | — |
 
 **Estimate (in scope):** ~20–26h — 6 stories, one Codex session each. On-hold stories are not estimated until re-planned.
 

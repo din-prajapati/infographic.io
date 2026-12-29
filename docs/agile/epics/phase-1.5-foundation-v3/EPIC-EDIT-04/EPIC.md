@@ -121,6 +121,9 @@ facts, generate a background without touching the text, and is stopped at Export
 | 54 | [US-EDIT-074](stories/US-EDIT-074/STORY.md) | Design from my listing: pick a layout, then the picture; confirm before paying | M-EDIT-16 | M | ✅ Done |
 | 55 | [US-EDIT-075](stories/US-EDIT-075/STORY.md) | Ideogram 4.6 Remix for photo designs, behind a switch (off) | M-EDIT-16 | S | ✅ Done |
 | 56 | [US-EDIT-076](stories/US-EDIT-076/STORY.md) | No-photo prompt: the home fills the frame, greenery, no bare walls | M-EDIT-16 | S | ✅ Done |
+| 57 | [US-EDIT-077](stories/US-EDIT-077/STORY.md) | Plan layouts for a listing photo (server, metered, cached) | M-EDIT-17 | M | 🔲 |
+| 58 | [US-EDIT-078](stories/US-EDIT-078/STORY.md) | Build a linked design from a layout plan at any canvas shape | M-EDIT-17 | M | 🔲 |
+| 59 | [US-EDIT-079](stories/US-EDIT-079/STORY.md) | "Made for your photo" layouts in Design from my listing | M-EDIT-17 | S | 🔲 |
 
 ---
 
