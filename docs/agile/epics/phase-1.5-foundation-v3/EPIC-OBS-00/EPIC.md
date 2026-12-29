@@ -43,7 +43,7 @@
 | [US-OBS-003](stories/US-OBS-003/STORY.md) | Sentry React frontend integration | M-OBS-01 | S | 🔲 |
 | [US-OBS-004](stories/US-OBS-004/STORY.md) | AI generation metrics + alerting | M-OBS-02 | M | 🔲 |
 | [US-OBS-005](stories/US-OBS-005/STORY.md) | External availability monitoring (uptime tripwire) | M-OBS-01 | S | 🟡 |
-| [US-OBS-006](stories/US-OBS-006/STORY.md) | Generation logs carry no listing text, prompts or signed links | — | S | 🔲 |
+| [US-OBS-006](stories/US-OBS-006/STORY.md) | Generation logs carry no listing text, prompts or signed links | — | S | 🟡 |
 | [US-OBS-007](stories/US-OBS-007/STORY.md) | The image request log shows the size actually sent | — | XS | 🔲 |
 
 ---
@@ -86,3 +86,7 @@ Sentry v8+ (`@sentry/nestjs`) is OpenTelemetry-based internally — migrating to
 ---
 
 *Epic created: 2026-06-17*
+
+## Implementation Update
+
+- **2026-12-29 — US-OBS-006:** implemented on `hotfix/obs/generation-log-privacy`; awaiting owner review and merge. Logs use headline/repair counts, image hostnames, and error names with optional HTTP status. The three-module audit covers 65 changed log calls. Tests-first privacy suite: 30 passed. Gate 1: type checks pass, 2,539 backend and 1,982 client tests pass (one existing client skip). Task scope passes. No paid calls or merge; local API health was unavailable (optional Gate 4).

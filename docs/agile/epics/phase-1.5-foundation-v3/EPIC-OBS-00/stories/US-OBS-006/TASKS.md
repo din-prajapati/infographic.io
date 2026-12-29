@@ -6,7 +6,7 @@ updated: 2026-12-29
 
 # Tasks — US-OBS-006
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `hotfix/obs/generation-log-privacy` (from `main`) · **PR:** into `main`
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `hotfix/obs/generation-log-privacy` (from `main`) · **PR:** [#134](https://github.com/din-prajapati/infographic.io/pull/134) into `main` (not merged)
 
 ## Four Pillars Pre-flight
 
@@ -27,15 +27,15 @@ updated: 2026-12-29
 ## Task Breakdown
 
 ### T1 — Tests that catch leaking log lines
-- [ ] TC-OBS-006-01 to 05 written and failing for the right reason.
+- [x] TC-OBS-006-01 to 05 written and failing for the right reason.
 - **Commit:** `test(obs): T1 generation logs carry no listing text — US-OBS-006`
 
 ### T2 — Fix the log calls
-- [ ] AC1–AC4: change the fields; audit the three modules and list every changed line.
+- [x] AC1–AC4: change the fields; audit the three modules and list every changed line.
 - **Commit:** `fix(obs): T2 log counts and hosts instead of text and links — US-OBS-006`
 
 ### T3 — Verify and record
-- [ ] Gate 1 green; tick ACs and TCs in STORY.md with evidence.
+- [x] Gate 1 green; tick ACs and TCs in STORY.md with evidence.
 - **Commit:** `docs(obs): T3 record verification — US-OBS-006`
 
 ## File → Task Map
