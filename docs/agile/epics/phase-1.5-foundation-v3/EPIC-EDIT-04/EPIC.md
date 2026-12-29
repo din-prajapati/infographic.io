@@ -58,6 +58,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | [M-EDIT-12-assistant-quick-edit-v2](milestones/M-EDIT-12-assistant-quick-edit-v2.md) | Design \| ✦ AI toolbar, canvas preview, ✦ Ask with Assistant handoff, message storage (ADR-005) | ✅ Done (PR #114, 2026-12-05) |
 | [M-EDIT-13-generate-background](milestones/M-EDIT-13-generate-background.md) | Generate a background: server backdrop path, 5-credit charge, three text-free backdrops in the Assistant (BL-66) | 🔲 Planned 2026-12-14 |
 | [M-EDIT-15-ai-design-without-photo](milestones/M-EDIT-15-ai-design-without-photo.md) | AI design without a photo (photo first, then an illustrative image from the listing) + shared AI image label and audit record ([ADR-007](../../../decisions/ADR-007-ai-imagery-and-listings.md)) | 🔲 Planned 2026-12-15 |
+| [M-EDIT-18-check-before-you-send](milestones/M-EDIT-18-check-before-you-send.md) | Check before you send: listing facts and placeholders first, one-tap fixes, live progress, no dead ends, design ideas that fit the listing | 🔲 Written 2026-12-29 |
 
 ---
 
@@ -124,6 +125,10 @@ facts, generate a background without touching the text, and is stopped at Export
 | 57 | [US-EDIT-077](stories/US-EDIT-077/STORY.md) | Plan layouts for a listing photo (server, metered, cached) | M-EDIT-17 | M | 🔲 |
 | 58 | [US-EDIT-078](stories/US-EDIT-078/STORY.md) | Build a linked design from a layout plan at any canvas shape | M-EDIT-17 | M | 🔲 |
 | 59 | [US-EDIT-079](stories/US-EDIT-079/STORY.md) | "Made for your photo" layouts in Design from my listing | M-EDIT-17 | S | 🔲 |
+| 60 | [US-EDIT-080](stories/US-EDIT-080/STORY.md) | The design check: listing facts, placeholders and layout, worded in one AI request | M-EDIT-18 | M | 🔲 |
+| 61 | [US-EDIT-081](stories/US-EDIT-081/STORY.md) | Check before you send in the panel: numbered problems, canvas dots, one-tap fixes | M-EDIT-18 | L | 🔲 |
+| 62 | [US-EDIT-082](stories/US-EDIT-082/STORY.md) | Live progress while the Assistant works, and no dead ends | M-EDIT-18 | S | 🔲 |
+| 63 | [US-EDIT-083](stories/US-EDIT-083/STORY.md) | Design ideas that fit the listing, not the first three templates | M-EDIT-18 | S | 🔲 |
 
 ---
 
