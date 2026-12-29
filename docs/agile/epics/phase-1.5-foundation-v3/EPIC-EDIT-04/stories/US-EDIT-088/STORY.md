@@ -31,10 +31,10 @@ updated: 2026-12-29
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When a template's tags are shown (card, detail dialog, More like this), each value appears once, compared without case and spacing, keeping the first spelling. A tag that names the template's own market ("India", "IN", "United States", "US", and so on) is not shown, because the country tag already shows it. Filtering by a tag chip still matches templates whatever the case.
-- [ ] **AC2 [happy-path]:** When either template list is still loading, the gallery shows only the loading state. "No templates found matching your criteria" and Clear Filters appear only after both lists have loaded and the filtered list is empty.
-- [ ] **AC3 [error-path]:** When a template list fails to load, the gallery shows its existing error message, not the "No templates found" empty state.
-- [ ] **AC4 [happy-path]:** When the Saved properties list shows cards, the first card starts no more than 8px below the count line. Each card's cover has a tinted background while its photo loads, so a loading card never looks like a gap.
+- [x] **AC1 [happy-path]:** When a template's tags are shown (card, detail dialog, More like this), each value appears once, compared without case and spacing, keeping the first spelling. A tag that names the template's own market ("India", "IN", "United States", "US", and so on) is not shown, because the country tag already shows it. Filtering by a tag chip still matches templates whatever the case.
+- [x] **AC2 [happy-path]:** When either template list is still loading, the gallery shows only the loading state. "No templates found matching your criteria" and Clear Filters appear only after both lists have loaded and the filtered list is empty.
+- [x] **AC3 [error-path]:** When a template list fails to load, the gallery shows its existing error message, not the "No templates found" empty state.
+- [x] **AC4 [happy-path]:** When the Saved properties list shows cards, the first card starts no more than 8px below the count line. Each card's cover has a tinted background while its photo loads, so a loading card never looks like a gap.
 
 ---
 
@@ -57,10 +57,10 @@ updated: 2026-12-29
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-088-01 | Unit | P1 | Tags ["WhatsApp Status","Whatsapp Status","India"] on an IN template → shows "WhatsApp Status" once, no "India" | 🔲 | |
-| TC-EDIT-088-02 | Unit | P1 | Loading lists → no empty state text; loaded and empty → empty state with Clear Filters | 🔲 | |
-| TC-EDIT-088-03 | Unit | P1 | List fails → error message, no empty state | 🔲 | |
-| TC-EDIT-088-04 | Unit | P2 | Saved properties: first card's top margin ≤ 8px; cover has a background while loading | 🔲 | |
+| TC-EDIT-088-01 | Unit | P1 | Tags ["WhatsApp Status","Whatsapp Status","India"] on an IN template → shows "WhatsApp Status" once, no "India" | ✅ | unit, 2026-12-29 |
+| TC-EDIT-088-02 | Unit | P1 | Loading lists → no empty state text; loaded and empty → empty state with Clear Filters | ✅ | unit, 2026-12-29 |
+| TC-EDIT-088-03 | Unit | P1 | List fails → error message, no empty state | ✅ | unit, 2026-12-29 |
+| TC-EDIT-088-04 | Unit | P2 | Saved properties: first card's top margin ≤ 8px; cover has a background while loading | ✅ | unit, 2026-12-29 |
 
 ---
 

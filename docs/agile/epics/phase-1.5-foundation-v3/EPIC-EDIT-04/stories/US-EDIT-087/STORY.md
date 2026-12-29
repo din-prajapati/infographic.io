@@ -29,11 +29,11 @@ updated: 2026-12-29
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When the toolbar is placed for a selected element, it picks above or below the element, whichever covers fewer other visible elements on screen. When both are equal, it keeps above. It still stays inside the canvas viewport as today.
-- [ ] **AC2 [edge-case]:** When both places cover other elements by the same amount, it goes above as today. The toolbar never covers the selected element itself.
-- [ ] **AC3 [happy-path]:** When the user has changed the zoom (buttons, menu, keyboard or pinch) and then opens or closes the Assistant, the Fields panel or a side panel, the zoom stays at the user's value.
-- [ ] **AC4 [edge-case]:** When the user has not changed the zoom since the last fit, a viewport resize fits the canvas again as today. Fit to Screen, Shift+1, a new canvas size and leaving Preview always fit, and they clear the user's zoom.
-- [ ] **AC5 [error-path]:** When the viewport or an element cannot be measured (zero size, hidden or detached), the zoom is left as it is and the toolbar goes above as today. Nothing throws.
+- [x] **AC1 [happy-path]:** When the toolbar is placed for a selected element, it picks above or below the element, whichever covers fewer other visible elements on screen. When both are equal, it keeps above. It still stays inside the canvas viewport as today.
+- [x] **AC2 [edge-case]:** When both places cover other elements by the same amount, it goes above as today. The toolbar never covers the selected element itself.
+- [x] **AC3 [happy-path]:** When the user has changed the zoom (buttons, menu, keyboard or pinch) and then opens or closes the Assistant, the Fields panel or a side panel, the zoom stays at the user's value.
+- [x] **AC4 [edge-case]:** When the user has not changed the zoom since the last fit, a viewport resize fits the canvas again as today. Fit to Screen, Shift+1, a new canvas size and leaving Preview always fit, and they clear the user's zoom.
+- [x] **AC5 [error-path]:** When the viewport or an element cannot be measured (zero size, hidden or detached), the zoom is left as it is and the toolbar goes above as today. Nothing throws.
 
 ---
 
@@ -55,11 +55,11 @@ updated: 2026-12-29
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-087-01 | Unit | P1 | A text right above the selected headline → toolbar placed below | 🔲 | |
-| TC-EDIT-087-02 | Unit | P1 | Nothing above → toolbar above as today; both sides equal → above | 🔲 | |
-| TC-EDIT-087-03 | Unit | P1 | Zoom set to 36%, viewport narrows → zoom stays 36% | 🔲 | |
-| TC-EDIT-087-04 | Unit | P1 | No manual zoom, viewport narrows → fits again; Fit to Screen after manual zoom → fits and later resizes fit | 🔲 | |
-| TC-EDIT-087-05 | Unit | P1 | Viewport of zero size, or an element with no box → zoom unchanged, toolbar above, no error | 🔲 | |
+| TC-EDIT-087-01 | Unit | P1 | A text right above the selected headline → toolbar placed below | ✅ | unit, 2026-12-29 |
+| TC-EDIT-087-02 | Unit | P1 | Nothing above → toolbar above as today; both sides equal → above | ✅ | unit, 2026-12-29 |
+| TC-EDIT-087-03 | Unit | P1 | Zoom set to 36%, viewport narrows → zoom stays 36% | ✅ | unit, 2026-12-29 |
+| TC-EDIT-087-04 | Unit | P1 | No manual zoom, viewport narrows → fits again; Fit to Screen after manual zoom → fits and later resizes fit | ✅ | unit, 2026-12-29 |
+| TC-EDIT-087-05 | Unit | P1 | Viewport of zero size, or an element with no box → zoom unchanged, toolbar above, no error | ✅ | unit, 2026-12-29 |
 
 ---
 
