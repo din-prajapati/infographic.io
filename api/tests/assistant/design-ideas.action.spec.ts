@@ -219,3 +219,85 @@ describe('design-ideas through AssistantService', () => {
     expect(llm.route.mock.calls[0][1].design).toEqual({ id: 'd1' });
   });
 });
+
+// US-EDIT-083 — ideas ranked by listing fit, the current template left out, and a plain sentence built in code.
+describe('US-EDIT-083 design ideas fit the listing', () => {
+  const MARKETS = ['IN', 'US', 'GB', 'CA', 'AE', 'EU'];
+  const tpl = (id: string, name: string, w: number, h: number, markets = MARKETS) => {
+    const r = row(id, name, { w, h });
+    Object.assign(r.propertyData.canvasDesign, { markets });
+    return r;
+  };
+  const LIBRARY = [
+    tpl('luxury', 'Luxury Home Showcase', 1080, 1920),
+    tpl('story', 'Premium Listing — Story', 1080, 1920),
+    tpl('status', 'WhatsApp Listing Status', 1080, 1920),
+    tpl('tower', 'India Tower Story', 1080, 1920, ['IN']),
+    tpl('post', 'WhatsApp Listing Post', 1080, 1080),
+  ];
+  const apartment = { id: 'p1', name: 'Sunrise Residency', address: 'Baner, Pune', type: 'Apartment', transaction: 'sale', currency: 'INR', amount: '12000000', beds: '3', baths: '2', area: '1450', features: [], country: 'IN' };
+  const withListing = (property: object | undefined, design: object = { id: 'd1', canvasWidth: 1080, canvasHeight: 1920 }) =>
+    ({ surface: 'panel' as const, selection: [], design, ...(property ? { property } : {}) });
+
+  it('TC-EDIT-083-01 an apartment for sale in India at 1080 × 1920 ranks apartment templates above the villa one', async () => {
+    const ev = await run(LIBRARY, withListing(apartment));
+    expect(ids(ev)).toEqual(['story', 'status', 'tower']);
+    expect(ids(ev)).not.toContain('luxury');
+  });
+
+  it('a villa for rent prefers templates that fit villas and rentals; unknown names score neutral', async () => {
+    const villa = { ...apartment, type: 'Villa', transaction: 'rent', beds: '4' };
+    const ev = await run([tpl('mystery', 'Mystery Layout', 1080, 1920), tpl('tower', 'India Tower Story', 1080, 1920, ['IN']), tpl('post', 'WhatsApp Listing Post', 1080, 1920)], withListing(villa));
+    expect(ids(ev)).toEqual(['post', 'mystery', 'tower']);
+  });
+
+  it('TC-EDIT-083-02 the template the design was made from is never an idea (design record or panel argument)', async () => {
+    const fromDesign = await run(LIBRARY, withListing(apartment, { id: 'd1', canvasWidth: 1080, canvasHeight: 1920, sourceTemplateId: 'story' }));
+    expect(ids(fromDesign)).not.toContain('story');
+    expect(ids(fromDesign)).toEqual(['status', 'tower', 'luxury']);
+    const fromArgs = await run(LIBRARY, withListing(apartment), { currentTemplateId: 'status' });
+    expect(ids(fromArgs)).not.toContain('status');
+  });
+
+  it('TC-EDIT-083-03 the sentence names the home, deal, market and size; no model is touched', async () => {
+    const ev = await run(LIBRARY, withListing(apartment));
+    expect((result(ev)!.data as any).assumed).toBe('Picked for a 3 BHK apartment for sale in India, at your 1080 × 1920 size.');
+    const us = await run(LIBRARY, withListing({ ...apartment, type: 'House', country: 'US', transaction: 'rent' }));
+    expect((result(us)!.data as any).assumed).toBe('Picked for a 3-bedroom house for rent in the US, at your 1080 × 1920 size.');
+  });
+
+  it('TC-EDIT-083-04 no listing ranks by size only and says so; no size says size was not used', async () => {
+    const ev = await run(LIBRARY, withListing(undefined, { id: 'd1', canvasWidth: 1080, canvasHeight: 1080 }));
+    expect(ids(ev)[0]).toBe('post');
+    expect((result(ev)!.data as any).assumed).toBe('No listing applied, so these fit your canvas size only.');
+    const noSize = await run(LIBRARY, withListing(apartment, { id: 'd1' }));
+    expect((result(noSize)!.data as any).assumed).toBe('Picked for a 3 BHK apartment for sale in India. Your canvas size is unknown, so size was not used.');
+  });
+
+  it('TC-EDIT-083-05 two templates left after leaving out the current one: both are returned', async () => {
+    const ev = await run(LIBRARY.slice(0, 3), withListing(apartment, { id: 'd1', canvasWidth: 1080, canvasHeight: 1920, sourceTemplateId: 'luxury' }));
+    expect(ids(ev)).toEqual(['story', 'status']);
+  });
+
+  it('TC-EDIT-083-06 a template query that throws answers unavailable and logs ids only', async () => {
+    db.infographic.findMany.mockRejectedValue(new Error('db down for Sunrise Residency'));
+    const errorLog = vi.spyOn((await import('@nestjs/common')).Logger.prototype, 'error').mockImplementation(() => {});
+    const events: AssistantEvent[] = [];
+    for await (const e of designIdeasAction({ args: {}, context: withListing(apartment), user, signal: new AbortController().signal } as any)) events.push(e);
+    expect(events.find(e => e.type === 'error')).toEqual({ type: 'error', code: 'unavailable', message: 'Design ideas could not load templates. Please try again.' });
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain('Sunrise');
+    errorLog.mockRestore();
+  });
+
+  it('reads the source template from the owned design through the service, with no model call', async () => {
+    const llm = { route: vi.fn(), streamText: vi.fn() };
+    db.infographic.findFirst.mockResolvedValue({ id: 'd1', propertyData: { canvasDesign: { sourceTemplateId: 'story', canvasData: { canvasWidth: 1080, canvasHeight: 1920 } } } });
+    db.infographic.findMany.mockResolvedValue(LIBRARY);
+    const stream = await new AssistantService(llm).run({ user, body: { designId: 'd1', surface: 'panel', selection: [], idempotencyKey: 'ideas-083', request: { kind: 'action', actionId: 'design-ideas', args: {} } } as any, signal: new AbortController().signal });
+    const events: AssistantEvent[] = [];
+    for await (const event of stream) events.push(event);
+    expect(ids(events)).not.toContain('story');
+    expect(llm.streamText).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual({ type: 'done', modelCalls: 0 });
+  });
+});
