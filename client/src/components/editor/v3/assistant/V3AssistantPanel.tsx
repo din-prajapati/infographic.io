@@ -9,7 +9,7 @@ import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
-import { ASSISTANT_ACTION_IDS, BACKDROP_UNLISTED_ANSWERS, type BackdropUnlistedAnswer, ASSISTANT_CREDITS, type AssistantActionId, type AssistantMention } from '@shared/assistant';
+import { ASSISTANT_ACTION_IDS, BACKDROP_UNLISTED_ANSWERS, type BackdropUnlistedAnswer, ASSISTANT_CREDITS, type AssistantActionId, type AssistantMention, LISTING_CHANGE_ANSWERS, type ListingChangeAnswer } from '@shared/assistant';
 import { costLabelFor, detectTypedCost, isPaidAction } from './assistantCost';
 import { creditsLeftLabel, invalidateCredits, notifyOutOfCredits, useCredits, usePaidGate } from '../../../../hooks/useAssistantQuota';
 import { createAssistantAdapter, toChatModelAdapter, type AssistantPart, type AssistantRequestInfo, type AssistantRunConfigCustom } from './assistantAdapter';
@@ -63,6 +63,9 @@ const openHouseAnswer = (args: Record<string, unknown>) => ({ role: 'user' as co
 /** An answer to "that isn't in your listing, do you still want it?": the same background request plus the choice. */
 const backgroundAnswer = (args: Record<string, unknown> | undefined, unlisted: BackdropUnlistedAnswer) =>
   ({ custom: { actionId: 'generate-background' as const, args: { ...args, unlisted } } });
+/** An answer to "this text is your listing's {field} — change it there too?": the same rewrite plus the choice. */
+const listingChangeAnswer = (args: Record<string, unknown> | undefined, listingChange: ListingChangeAnswer) =>
+  ({ custom: { actionId: 'rewrite-text' as const, args: { ...args, listingChange } } });
 /** A typed yes or no to that question; anything longer is a new request. */
 function typedUnlistedAnswer(text: string): BackdropUnlistedAnswer | null {
   const said = text.trim().toLowerCase().replace(/[.!]+$/, '');
@@ -209,13 +212,19 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
   const source = questionSource(thread.messages, thread.messages.findIndex(message => message.id === messageId), origin.current);
   const askingTime = source === 'make-version';
   const askingUnlisted = source === 'generate-background';
+  const listingAnswerOf = (option: string) =>
+    (Object.keys(LISTING_CHANGE_ANSWERS) as ListingChangeAnswer[]).find(key => LISTING_CHANGE_ANSWERS[key] === option);
+  const askingListing = source === 'rewrite-text' && (data.options ?? []).some((option: string) => !!listingAnswerOf(option));
   // The open-house answer is an action request, not a chat message to be re-routed.
   const reply = (text: string, args?: Record<string, unknown>) => runtime.thread.append(askingTime && args
     ? { ...openHouseAnswer(args), content: [{ type: 'text', text }] }
     : { role: 'user', content: [{ type: 'text', text }] });
   const choose = (option: string) => {
     const unlisted = (Object.keys(BACKDROP_UNLISTED_ANSWERS) as BackdropUnlistedAnswer[]).find(key => BACKDROP_UNLISTED_ANSWERS[key] === option);
+    const listingChange = askingListing ? listingAnswerOf(option) : undefined;
     if (askingUnlisted && unlisted) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: option }], runConfig: backgroundAnswer(data.args, unlisted) });
+    // Both answers go back as the rewrite action, never as chat text, so "No" never reaches a model.
+    else if (listingChange) runtime.thread.append({ role: 'user', content: [{ type: 'text', text: option }], runConfig: listingChangeAnswer(data.args, listingChange) });
     else reply(option, { time: option });
   };
   // Only the latest message's question is answerable; earlier (even identical) questions show no chips.
@@ -236,7 +245,7 @@ function QuestionPart({ data }: DataMessagePartProps<{ text: string; options?: s
     {open && !thread.isRunning && <div className="v3-assistant-chips">
       {(data.options ?? []).map((option: string, index: number) => <button type="button" key={index} onClick={() => choose(option)}><AssistantText text={option} />{paidAnswer && cost(costLabelFor(source as AssistantActionId))}</button>)}
       {askingTime && <button type="button" onClick={() => document.querySelector<HTMLTextAreaElement>('.v3-assistant-composer textarea')?.focus()}>Type a time</button>}
-      {!askingUnlisted && <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip this question</button>}
+      {!askingUnlisted && !askingListing && <button type="button" onClick={() => reply('Skip this question', { skip: true })}>Skip this question</button>}
     </div>}
   </div>;
 }
@@ -906,6 +915,26 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     const unsubscribe = composer.subscribe(sync);
     return () => { unsubscribe(); composer.setRunConfig({}); };
   }, [awaitingUnlisted, runtime]);
+  // The "change it in Listing too?" question (owner decision 2026-12-29) takes a typed yes or no the same way.
+  const awaitingListing = awaiting === 'rewrite-text';
+  useEffect(() => {
+    if (!awaitingListing) return;
+    const composer = runtime.thread.composer;
+    const question = runtime.thread.getState().messages.at(-1)?.content.find(part => part.type === 'data' && part.name === 'question');
+    const data = (question as { data?: { args?: Record<string, unknown>; options?: string[] } } | undefined)?.data;
+    if (!data?.options?.includes(LISTING_CHANGE_ANSWERS.confirmed)) return;
+    let last: ListingChangeAnswer | null = null;
+    const sync = () => {
+      const typed = typedUnlistedAnswer(composer.getState().text);
+      const answer: ListingChangeAnswer | null = typed === 'include' ? 'confirmed' : typed === 'leave-out' ? 'declined' : null;
+      if (answer === last) return;
+      last = answer;
+      composer.setRunConfig(answer ? listingChangeAnswer(data.args, answer) : {});
+    };
+    sync();
+    const unsubscribe = composer.subscribe(sync);
+    return () => { unsubscribe(); composer.setRunConfig({}); };
+  }, [awaitingListing, runtime]);
 
   const lastAssistant = [...thread.messages].reverse().find(message => message.role === 'assistant');
   const latestParts = lastAssistant?.content ?? [];
@@ -1009,7 +1038,12 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       suggestLabel = `For the selected ${noun}`;
       translatable = !linkedSlot;
       const ask = (text: string) => runtime.thread.append({ role: 'user', content: [{ type: 'text', text }] });
+      // Linked wording is rewritten through the panel: the server asks before the listing field changes (2026-12-29).
+      const rewrite = (label: string, tone: 'shorter' | 'premium') =>
+        ({ label, run: () => runStarter({ label: `${label} ${noun}`, actionId: 'rewrite-text', args: { targetId: selected.id, tone } }) });
       suggestions = linkedSlot ? [
+        rewrite('Shorter', 'shorter'),
+        rewrite('More premium', 'premium'),
         { label: 'Fit to box', run: () => quick('Fit to box') },
         { label: 'Make it stand out', run: () => ask(`Make the ${noun} stand out (style only, keep the wording)`) },
         { label: 'Match brand colour', run: () => ask(`Match the ${noun} to the brand colour (style only)`) },

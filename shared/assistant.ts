@@ -74,6 +74,12 @@ export const assistantActionArgsSchemas = {
     /** Current full text of the target, including unsaved edits (Quick edit). */
     sourceText: z.string().max(5000).optional(),
     tone: z.string().max(50).refine(isRewriteTone, 'Unsupported tone').optional(),
+    /**
+     * Owner decision 2026-12-29: a rewrite aimed at listing-linked text asks first. Absent = not asked yet (the server
+     * asks, free); 'confirmed' = the agent said yes (the paid rewrite runs and Keep writes the wording to Listing);
+     * 'declined' = the agent said no (free reply, nothing changes).
+     */
+    listingChange: z.enum(['confirmed', 'declined']).optional(),
   }),
   'photo-adjust': z.object({
     elementId: z.string().max(200).optional(),
@@ -89,6 +95,20 @@ export const assistantActionArgsSchemas = {
   }),
 } satisfies Record<AssistantActionId, z.ZodTypeAny>;
 export type AssistantActionArgs<T extends AssistantActionId> = z.infer<(typeof assistantActionArgsSchemas)[T]>;
+
+/** The two answers to "this text comes from your listing — change it there too?". */
+export const LISTING_CHANGE_ANSWERS = { confirmed: 'Yes, change the listing', declined: 'No, keep the listing' } as const;
+export type ListingChangeAnswer = keyof typeof LISTING_CHANGE_ANSWERS;
+export const LISTING_KEPT_REPLY = 'Okay, your listing stays as it is. Nothing was changed or charged.';
+/** Listing field names for the question, from a slot such as property.headline or agent.phone. */
+export function listingFieldLabel(slot: string): string {
+  const key = slot.replace(/^(property|agent|brand)\./, '');
+  const names: Record<string, string> = { amount: 'price', price: 'price', location: 'address', rera: 'licence number', cta: 'call to action' };
+  return names[key] ?? key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+}
+export const listingChangeQuestion = (slot: string): string =>
+  `This text is your listing's ${listingFieldLabel(slot)}. If you keep a new version, I'll change the ${listingFieldLabel(slot)} `
+  + 'in Listing too, so the text stays linked. Go ahead?';
 
 export const ASSISTANT_SELECTION_MAX = 20;
 

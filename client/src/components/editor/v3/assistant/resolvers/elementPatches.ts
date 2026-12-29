@@ -1,5 +1,7 @@
 import type { CanvasElement } from '../../../../../lib/canvasTypes';
 import { isValidElementPatch } from '../../../../../hooks/useV3ElementPreview';
+import { listingFieldLabel } from '@shared/assistant';
+import { keepInListing } from '../../../../../lib/v3AssistantListingKeep';
 import { unavailableResult, type ResolvedResult, type ResultResolver } from './index';
 
 /**
@@ -22,7 +24,7 @@ function readPatch(raw: unknown): Patch | null {
 }
 
 export const resolveElementPatches: ResultResolver = (data: unknown): ResolvedResult => {
-  const result = data as { kind?: unknown; variants?: unknown } | null;
+  const result = data as { kind?: unknown; variants?: unknown; listingSlot?: unknown } | null;
   if (result?.kind !== 'element-patches' || !Array.isArray(result.variants)) return unavailableResult();
   const options = result.variants.flatMap((variant, index) => {
     const patches = ((variant as { patches?: unknown } | null)?.patches ?? []) as { id?: unknown; patch?: unknown }[];
@@ -38,6 +40,19 @@ export const resolveElementPatches: ResultResolver = (data: unknown): ResolvedRe
   const all = options.flatMap(option => option.patches.map(item => item.patch as Patch));
   const wording = all.some(patch => patch.content !== undefined);
   const weight = all.some(patch => patch.fontWeight !== undefined);
+  // A confirmed listing-field rewrite (owner decision 2026-12-29): Keep writes the wording to Listing and applies it.
+  const listingSlot = typeof result.listingSlot === 'string' && result.listingSlot ? result.listingSlot : null;
+  if (listingSlot && wording) return {
+    status: 'ready',
+    title: `New ${listingFieldLabel(listingSlot)}`,
+    candidates: options.map(option => ({ kind: 'patches' as const, patches: option.patches })),
+    variants: options.map(option => ({ name: option.name })),
+    changed: ['wording', `Listing ${listingFieldLabel(listingSlot)}`],
+    notTouched: ['font', 'colour', 'position', 'other listing facts'],
+    note: `Keep also changes the ${listingFieldLabel(listingSlot)} in Listing, so this text stays linked.`,
+    costLabel: 'Free',
+    commit: () => keepInListing(listingSlot),
+  };
   return {
     status: 'ready',
     title: weight && !wording ? 'Text weight' : weight ? 'New wording and weight' : 'New wording',
