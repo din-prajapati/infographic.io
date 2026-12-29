@@ -8,7 +8,7 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
 
 # Story Card — US-EDIT-068 — "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results
 
-> **Status:** 🟡 Merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17) and [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) (2026-12-28) — 7 acceptance criteria not yet ticked; needs a verification pass before Done.
+> **Status:** ✅ Done — merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17), changes in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127); acceptance criteria verified 2026-12-29: unit TCs pass, TC-EDIT-068-05/08 pass in the browser test; paid runs 2026-12-17/20/26.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M
@@ -29,14 +29,14 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [entry]:** The Assistant panel home shows **Design from my listing** (with "10 credits" from
+- [x] **AC1 [entry]:** The Assistant panel home shows **Design from my listing** (with "10 credits" from
   `CREDIT_COSTS['ai-design']`) when the design has a saved Property. Without a saved Property it asks the agent to
   save the listing first and starts nothing.
-- [ ] **AC2 [photo first]:** If the Property has a durable listing photo, the run uses it (the existing real-photo
+- [x] **AC2 [photo first]:** If the Property has a durable listing photo, the run uses it (the existing real-photo
   path) and no question card appears. If it has none, the Assistant shows "Add a listing photo for the best result"
   with **Upload photo** (opens the Listing panel's photo upload) and **Generate an image instead**. Nothing is
   generated until the agent picks one.
-- [ ] **AC3 [question card]:** **Generate an image instead** opens one card with three questions, each answered in one
+- [x] **AC3 [question card]:** **Generate an image instead** opens one card with three questions, each answered in one
   tap, pre-filled where the Listing knows (beds; features), with **Skip** (uses defaults: exterior, home type asked as
   apartment, modern):
   1. *What should buyers see?* Exterior · Living room · Bedroom · Balcony or view · Amenities
@@ -47,18 +47,18 @@ revised: 2026-12-15 — unlisted features are left out, not flagged (owner decis
      a feature the Listing doesn't have shows under the note as "Your listing doesn't have a pool, so it won't be in
      the image." with **Add pool to Listing** (saves it to the Property, then the chip appears). Generate stays
      enabled; nothing is blocked.
-- [ ] **AC4 [acknowledgement and cost]:** The card's Generate button shows "10 credits" and, directly above it, the line
+- [x] **AC4 [acknowledgement and cost]:** The card's Generate button shows "10 credits" and, directly above it, the line
   "This creates an illustrative image, not a photo of the property. I'll disclose it where required." Pressing
   Generate sends `illustrativeProperty` with `acknowledged: true` (US-EDIT-067). There is no separate checkbox; the
   button is the act.
-- [ ] **AC5 [results]:** Three options preview through `ResultCard`; each image carries
+- [x] **AC5 [results]:** Three options preview through `ResultCard`; each image carries
   `aiLabel: { kind: 'illustrative-property', on: true }` (US-EDIT-066). If `leftOutFeatures` is not empty, the
   result says "I left out the pool: it isn't in your listing." with **Add pool to Listing**. Keep = one undo step.
   All text elements stay linked to Listing.
-- [ ] **AC6 [replace later]:** After Keep (never during the preview), selecting a generated property image shows
+- [x] **AC6 [replace later]:** After Keep (never during the preview), selecting a generated property image shows
   **Replace with real photo** in its toolbar;
   replacing it removes the `aiLabel` and records nothing further.
-- [ ] **AC7 [errors]:** 402 → "Not enough credits · See plans"; 422 `photo_or_choice_required` cannot occur from this
+- [x] **AC7 [errors]:** 402 → "Not enough credits · See plans"; 422 `photo_or_choice_required` cannot occur from this
   flow (guard test); a failed run → "The designs didn't finish. Your design is unchanged. No credits were used."
 
 ---
@@ -100,16 +100,16 @@ Rules: tests first; touch only mapped files; the acknowledgement line text is ex
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-068-01 | Unit | P0 | Property with photo → real-photo path, no card | 🔲 | |
-| TC-EDIT-068-02 | Unit | P0 | No photo → Upload / Generate choice; nothing sent before a choice | 🔲 | |
-| TC-EDIT-068-03 | Unit | P0 | Generate sends `illustrativeProperty` with answers and `acknowledged: true` | 🔲 | |
-| TC-EDIT-068-04 | Unit | P0 | Feature chips come only from the Listing | 🔲 | |
-| TC-EDIT-068-04b | Unit | P0 | Note names an unlisted feature → inline message + Add to Listing; Generate still enabled | 🔲 | |
-| TC-EDIT-068-04c | Unit | P1 | `leftOutFeatures` in the result → "I left out …" line with Add to Listing | 🔲 | |
-| TC-EDIT-068-05 | E2E | P0 | Pill → Generate instead → 3 taps → 10 credits → 3 labelled options → Keep → Undo | 🔲 | |
-| TC-EDIT-068-06 | Unit | P1 | Skip sends defaults | 🔲 | |
-| TC-EDIT-068-07 | Unit | P1 | Replace with real photo removes the label | 🔲 | |
-| TC-EDIT-068-08 | E2E | P1 | 402 → See plans, no preview | 🔲 | |
+| TC-EDIT-068-01 | Unit | P0 | Property with photo → real-photo path, no card | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-02 | Unit | P0 | No photo → Upload / Generate choice; nothing sent before a choice | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-03 | Unit | P0 | Generate sends `illustrativeProperty` with answers and `acknowledged: true` | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-04 | Unit | P0 | Feature chips come only from the Listing | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-04b | Unit | P0 | Note names an unlisted feature → inline message + Add to Listing; Generate still enabled | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-04c | Unit | P1 | `leftOutFeatures` in the result → "I left out …" line with Add to Listing | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-05 | E2E | P0 | Pill → Generate instead → 3 taps → 10 credits → 3 labelled options → Keep → Undo | ✅ | Passes (verified 2026-12-29, Playwright headless on local, all API calls mocked) |
+| TC-EDIT-068-06 | Unit | P1 | Skip sends defaults | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-07 | Unit | P1 | Replace with real photo removes the label | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-068-08 | E2E | P1 | 402 → See plans, no preview | ✅ | Passes (verified 2026-12-29, Playwright headless on local, all API calls mocked) |
 | TC-EDIT-068-09 | Manual | P1 | One real paid run on local dev (owner approves the spend) | ✅ PASS (attempt 3, 2026-12-17) | 3 labelled options in 9.4 s; 10 credits once, ledger + provider cost $0.184; audit + acknowledged + Terms 2026-07-08; Keep/Undo/Redo; export XMP; no text in logs. Finding: letter-like marks on car number plates (see 067 AC10 note). [Evidence](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-3.md). Earlier: attempt 1 ([socket hang up](../../../../../../testing/reports/2026-12-tc-edit-068-09/REPORT.md)) and attempt 2 ([stall before preview](../../../../../../testing/reports/2026-12-tc-edit-068-09/ATTEMPT-2.md), fixed by US-EDIT-073) failed 2026-12-16. |
 | TC-EDIT-068-10 | Unit | P0 | Photo prompt: same building, one light per option, no brand colours, typography or feature names; the type becomes a fixed word | ✅ | Owner decision 2026-12-20; label deferred (ADR-007 §2a) |
 | TC-EDIT-068-11 | Unit | P1 | Three photo options get three prompts and names; a 4:5 canvas crops the photo to 4:5 | ✅ | |

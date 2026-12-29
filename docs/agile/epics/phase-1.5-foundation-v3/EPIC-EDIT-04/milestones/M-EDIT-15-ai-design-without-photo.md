@@ -8,7 +8,7 @@ updated: 2026-12-15
 # M-EDIT-15-ai-design-without-photo — AI design without a photo
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🟡 Merged to `main` ([PR #125](https://github.com/din-prajapati/infographic.io/pull/125) 2026-12-17) — US-EDIT-071/072/073 Done; US-EDIT-065 to 070 need an acceptance-criteria verification pass.
+> **Status:** ✅ Done — merged to `main` ([PR #125](https://github.com/din-prajapati/infographic.io/pull/125) 2026-12-17); every story verified verified 2026-12-29 (US-EDIT-065 to 073).
 > **Milestone branch:** `feat/edit/m-15-ai-design-without-photo` (from `main`)
 > **Decision record:** [ADR-007 — AI imagery and listings](../../../../decisions/ADR-007-ai-imagery-and-listings.md)
 > **Mockup:** canvas "AI imagery: permissive by default, protective by design" (artifact `320179fd-c97f-4189-89de-151b2ddc4927`)
