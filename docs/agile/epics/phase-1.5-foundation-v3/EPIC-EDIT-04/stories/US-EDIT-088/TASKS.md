@@ -53,10 +53,10 @@ Only these paths may change. Add a row before touching any other file.
 |------|------|--------|
 | `client/src/lib/templateTags.ts` | T2 | new: tag normalising |
 | `client/src/components/pages/TemplatesPage.tsx` | T2, T3 | tags, loading, empty and error states |
-| `client/src/components/editor/v3/V3ListingPanel.tsx` | T4 | only if the markup needs a class (TBC) |
+| `client/src/components/editor/v3/V3ListingPanel.tsx` | T4 | not changed: the markup needed no class |
 | `client/src/components/editor/v3/v3-listing-panel.css` | T4 | card spacing, cover background |
 | `client/src/lib/__tests__/templateTags.spec.ts` | T1 | new |
-| `client/src/components/pages/__tests__/TemplatesPage.spec.tsx` | T1 | cases (TBC: file name) |
+| `client/src/components/pages/__tests__/TemplatesPage.spec.tsx` | T1 | cases |
 | `client/src/components/editor/v3/__tests__/V3ListingPanel.spec.tsx` | T1 | cases |
 
 ## Test commands

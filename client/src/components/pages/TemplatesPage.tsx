@@ -21,6 +21,7 @@ import { timezoneDesignMarket } from "../../lib/v3ListingWorkflow";
 import { MARKETS, type MarketId } from "@shared/locale";
 import { CountryTag } from "../templates/CountryTag";
 import type { DesignMetadata } from "../../lib/storage";
+import { displayTags, hasTag, tagKey } from "../../lib/templateTags";
 
 interface TemplatesPageProps {
   onOpenEditor?: (templateId?: string, market?: MarketId) => void;
@@ -58,7 +59,7 @@ function shareAnyTag(a: TemplateItem, b: TemplateItem): boolean {
   const aTags = a.tags ?? [];
   const bTags = b.tags ?? [];
   if (aTags.length === 0 || bTags.length === 0) return false;
-  return aTags.some((tag) => bTags.includes(tag));
+  return aTags.some((tag) => hasTag(bTags, tag));
 }
 
 const starterTemplates: TemplateItem[] = STARTER_CANVAS_TEMPLATES.map((template) => ({
@@ -137,7 +138,8 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
     image: t.thumbnail || '',
     isCustom: true,
     market: t.market,
-    tags: Array.isArray(t.tags) ? t.tags : [],
+    // US-EDIT-088 AC1: each tag once, and not the template's own country.
+    tags: displayTags(t.tags, t.market),
     canvasWidth: t.canvasData?.canvasWidth,
     canvasHeight: t.canvasData?.canvasHeight,
   }));
@@ -165,7 +167,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
     image: t.thumbnail || '',
     isPremium: true,
     market: t.market,
-    tags: Array.isArray(t.tags) ? t.tags : [],
+    tags: displayTags(t.tags, t.market),
     canvasWidth: t.canvasData?.canvasWidth,
     canvasHeight: t.canvasData?.canvasHeight,
   }));
@@ -177,13 +179,13 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
   ];
 
   const availableChips = useMemo(() => {
-    const set = new Set<string>();
+    const chips = new Map<string, string>();
     for (const template of allTemplates) {
       for (const tag of template.tags ?? []) {
-        if (tag) set.add(tag);
+        if (tag && !chips.has(tagKey(tag))) chips.set(tagKey(tag), tag);
       }
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    return Array.from(chips.values()).sort((a, b) => a.localeCompare(b));
   }, [allTemplates]);
 
   // Filter My Templates based on search
@@ -200,7 +202,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
 
     const matchesChips =
       activeChips.length === 0 ||
-      activeChips.every((chip) => template.tags?.includes(chip));
+      activeChips.every((chip) => hasTag(template.tags, chip));
 
     return matchesSearch && matchesChips;
   });
@@ -403,7 +405,10 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
 
         {/* Gallery Grid — Premium (from DB) + Starter templates */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-stretch">
-          {filteredTemplates.length > 0 ? (
+          {/* US-EDIT-088 AC2/AC3: no empty state while a list loads, or when one failed (its error shows above). */}
+          {premiumLoading || myTemplatesLoading ? (
+            <p className="col-span-full text-sm text-muted-foreground py-16 text-center" data-testid="templates-loading">Loading templates…</p>
+          ) : filteredTemplates.length > 0 ? (
             filteredTemplates.map((template) => (
               <div
                 key={template.id}
@@ -454,7 +459,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                 </div>
               </div>
             ))
-          ) : (
+          ) : premiumError && filteredTemplates.length === 0 ? null : (
             <div className="col-span-full flex flex-col items-center justify-center py-16" data-testid="templates-empty-state">
               <p className="text-muted-foreground mb-4">
                 No templates found matching your criteria

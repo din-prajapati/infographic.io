@@ -88,11 +88,13 @@
 .v3-lp-empty { padding: 15px 12px; border: 1px dashed var(--v3-border); border-radius: 8px; margin-top: 10px; }
 .v3-lp-empty strong { font-size: 12px; }
 .v3-lp-empty p { margin-top: 6px; font-size: 11px; color: var(--v3-muted); line-height: 1.55; }
-.v3-editor .v3-lp-result { display: block; width: 100%; padding: 0; border: 0; text-align: left; margin: 14px 0 18px; border-radius: 7px; overflow: hidden; background: none; color: var(--v3-ink); }
+.v3-editor .v3-lp-result { display: block; width: 100%; padding: 0; border: 0; text-align: left; margin: 0 0 18px; border-radius: 7px; overflow: hidden; background: none; color: var(--v3-ink); }
 .v3-editor .v3-lp-result:hover { background: var(--v3-tint); }
 .v3-lp-result > strong { display: block; font-size: 12px; margin-top: 7px; line-height: 1.4; }
 .v3-lp-result > small { display: block; font-size: 10px; margin-top: 3px; color: var(--v3-muted); }
-.v3-lp-result-cover { display: block; height: 157px; position: relative; border-radius: 7px; overflow: hidden; }
+.v3-lp-result-cover { display: block; height: 157px; position: relative; border-radius: 7px; overflow: hidden; background: var(--v3-workspace); }
+/* US-EDIT-088 AC4: the first card sits right under the count line (the margins collapse to 4px), and a loading cover is tinted, not a gap. */
+.v3-editor .v3-lp-search-summary + .v3-lp-result { margin-top: 4px; }
 .v3-lp-result-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .v3-lp-result-cover span { position: absolute; top: 8px; left: 8px; padding: 3px 7px; background: #ffffffdf; color: #0b6e5e; border-radius: 4px; font-size: 9px; }
 .v3-lp-result-empty { display: grid; place-items: center; height: 80px; background: var(--v3-workspace); color: var(--v3-muted); font-size: 11px; border-radius: 7px; }
