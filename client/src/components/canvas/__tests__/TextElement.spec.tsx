@@ -56,3 +56,16 @@ describe('M-EDIT-08 final verify: bound empty text shows no placeholder',()=>{
     try{expect(node.textContent).toContain('Double click to edit');}finally{done();}
   });
 });
+
+// US-EDIT-084 AC2 — linked text with nothing in it is an empty outlined box, never "Double click to edit".
+describe('US-EDIT-084 empty linked text', () => {
+  it('TC-EDIT-084-03 an empty linked headline shows no placeholder words and is marked as empty', () => {
+    const element = { ...createTextElement(), content: '', slot: 'property.headline' };
+    const node = document.createElement('div'); document.body.append(node); const root = createRoot(node);
+    try {
+      act(() => root.render(<TextElement element={element} isSelected={false} onSelect={() => {}} />));
+      expect(node.textContent).not.toContain('Double click to edit');
+      expect(node.querySelector('[data-empty-linked]')).not.toBeNull();
+    } finally { act(() => root.unmount()); node.remove(); }
+  });
+});

@@ -220,3 +220,27 @@ describe('US-EDIT-081 check before you send', () => {
     expect(dots()).toEqual([]);
   });
 });
+
+// US-EDIT-084 — the bedroom fix and empty linked text.
+describe('US-EDIT-084 in the panel', () => {
+  it('TC-EDIT-084-05 Use the listing value replaces only the bedroom phrase, as one undoable change', async () => {
+    useCanvasStore.setState({ elements: [text('sky', undefined, '3 & 4 BHK SKY RESIDENCES', 40)], history: { past: [], future: [] } } as never);
+    runResponse = () => checkReply({ ...RESULT, matched: [], found: 1, problems: [{ n: 1, code: 'wrong-fact', group: 'fact', fact: 'beds', elementId: 'sky', found: '3 & 4 BHK', listingValue: '3 BHK', title: "The bedroom count doesn't match your listing", text: 'The design says 3 & 4 BHK, but your listing is a 3 BHK.', fix: 'use-listing-value' }] });
+    await runCheck();
+    await click(find('1 · Use the listing value'));
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: '3 BHK SKY RESIDENCES' });
+    await click(Array.from(node.querySelectorAll<HTMLButtonElement>('.v3-check-notice button')).find(b => b.textContent === 'Undo'));
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: '3 & 4 BHK SKY RESIDENCES' });
+  });
+
+  it('TC-EDIT-084-03 an empty linked text is sent with its slot and no text, so the server can name it', () => {
+    const args = buildCheckArgs({ elements: [text('h', 'property.headline', '', 72)], canvasWidth: 1080, canvasHeight: 1920 } as never, []);
+    expect(args.elements).toEqual([{ id: 'h', type: 'text', slot: 'property.headline', name: 'h' }]);
+  });
+
+  it('the matched line names bedrooms', async () => {
+    runResponse = () => checkReply({ ...CLEAN, matched: ['price', 'beds'] });
+    await runCheck();
+    expect(node.querySelector('.v3-check-matched')?.textContent).toBe('Price and bedrooms match your listing.');
+  });
+});

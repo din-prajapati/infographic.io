@@ -205,3 +205,26 @@ describe('M-EDIT-08 verify: replacing a cropped AI image', () => {
     expect(e.aiSourceUrl).toBeUndefined();
   });
 });
+
+// US-EDIT-084 — Apply on a listing with no headline, and Apply when text cannot be measured.
+describe('US-EDIT-084 apply', () => {
+  it('TC-EDIT-084-01 Apply writes the headline built from facts; the pending listing keeps an empty headline; one Undo takes it back', () => {
+    const record = createEmptyListing();
+    Object.assign(record.property, { beds: '3', type: 'Apartment', address: 'Powai, Mumbai', country: 'IN' });
+    v3ListingActions.selectListing(record, 'listing-a', 1);
+    expect(v3ListingActions.applyToDesign()).toMatchObject({ ok: true });
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: '3 BHK Apartment in Powai' });
+    expect(useV3ListingStore.getState().snapshot.pending.property.headline).toBe('');
+    useCanvasStore.getState().undo();
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Old' });
+  });
+  it('TC-EDIT-084-08 Apply succeeds and keeps the font size when the text cannot be measured', () => {
+    useCanvasStore.setState({ elements: [{ id: 'headline', type: 'text', slot: 'property.headline', content: 'Old', fontSize: 60, lineHeight: 1.2, width: 10, height: 10 } as CanvasElement] });
+    deactivateV3ListingWorkflow(); activateV3ListingWorkflow();
+    const record = createEmptyListing(); record.property.headline = 'A very long headline that cannot fit in a ten pixel box';
+    v3ListingActions.selectListing(record, 'listing-a', 1);
+    expect(v3ListingActions.applyToDesign()).toMatchObject({ ok: true });
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: record.property.headline });
+    expect((useCanvasStore.getState().elements[0] as { fontSize: number }).fontSize).toBeGreaterThanOrEqual(36);
+  });
+});
