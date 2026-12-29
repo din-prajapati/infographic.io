@@ -3,7 +3,7 @@ import {
   ActionBarPrimitive, AssistantRuntimeProvider, BranchPickerPrimitive, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState, useLocalRuntime,
   type AssistantRuntime, type DataMessagePartProps, type ExportedMessageRepository, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import { ArrowUp, Check, ChevronDown, CircleAlert, RotateCcw, Search, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, RotateCcw, Search, Type, ChevronLeft, ChevronRight, Copy, History, House, LayoutGrid, LayoutTemplate, Layers, PanelRightClose, Pencil, Plus, ShieldCheck, Sparkles, Square, Trash2, Upload, X } from 'lucide-react';
 import { formatListingPrice } from '@shared/listingWorkflow';
 import { useCanvasStore } from '../../../../hooks/useCanvasStore';
 import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
@@ -28,7 +28,7 @@ import { setAssistantActivity } from './assistantActivity';
 import { FeedbackBar } from './FeedbackBar';
 import { resolveResult, type ResolvedResult } from './resolvers';
 import { setConversationStatus } from '../../../../hooks/useV3Assistant';
-import { closeAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, takeAssistantHandoff, useV3Assistant } from '../../../../hooks/useV3Assistant';
+import { closeAssistant, openAssistant, getConversationThread, mergeConversations, newConversation, removeConversation, saveConversationThread, selectConversation, setAssistantDesign, setAssistantDraft, startConversation, takeAssistantHandoff, useV3Assistant } from '../../../../hooks/useV3Assistant';
 import { assistantConversationsApi } from '../../../../lib/assistantApi';
 import { createConversationSync, fromServerMessages, type ExportedThread } from './conversationSync';
 import { QuickEditsHistory } from './QuickEditsHistory';
@@ -42,7 +42,8 @@ import { AI_DESIGN_COST_LABEL } from './resolvers/designFromListing';
 import { keepCandidate } from '../../../../lib/v3AssistantApply';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from './quickEditEvents';
 import { useFairUse, notifyDailyLimit, notifyBurstLimit } from './useFairUse';
-import { buildCheckArgs, CHECK_REQUEST_TEXT, openExportReview } from './designCheck';
+import { buildCheckArgs, CHECK_BEFORE_EXPORT_EVENT, CHECK_REQUEST_TEXT, currentRevision, isDesignCheckResult, openExportReview, useDesignCheck } from './designCheck';
+import { DesignCheckResult, type CheckPanel, type DesignCheckHandlers } from './DesignCheckResult';
 import './v3-assistant.css';
 
 /** US-PAY-129: the cheapest paid Assistant action — a balance below it can pay for nothing in the panel. */
@@ -56,7 +57,7 @@ export interface V3AssistantPanelProps {
   emptyCanvas: boolean;
   onPickTemplate: () => void;
   /** Opens an editor side panel (the composer's + menu and the listing card use it). */
-  onOpenPanel?: (panel: 'Uploads' | 'Listing') => void;
+  onOpenPanel?: (panel: 'Uploads' | 'Listing' | 'Agent' | 'Brand') => void;
 }
 
 
@@ -98,8 +99,11 @@ function versionStarter(version: (typeof VERSIONS)[number], label: string = vers
   return { label, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } };
 }
 /** US-EDIT-081: "Check before you send" — the design's text and measured layout go to the free check-design action. */
-function runDesignCheck(runtime: AssistantRuntime | null | undefined) {
+function runDesignCheck(runtime: AssistantRuntime | null | undefined, exportWhenDone = false) {
   if (!runtime) return;
+  // A new check replaces the last one's dots and remembers the design revision it looked at.
+  useDesignCheck.getState().clear();
+  useDesignCheck.setState({ revision: currentRevision(), exportWhenDone });
   runtime.thread.append({ role: 'user', content: [{ type: 'text', text: CHECK_REQUEST_TEXT }],
     runConfig: { custom: { actionId: 'check-design', args: buildCheckArgs() } } });
 }
@@ -330,7 +334,21 @@ function useReplay(messageId: string | null) {
   };
 }
 
-function ResultPart({ toolName, result }: ToolCallMessagePartProps) {
+/** US-EDIT-081: the check renders its own answer, never a preview card. */
+const CheckHandlersContext = React.createContext<DesignCheckHandlers>({ openPanel: () => {}, shorterHeadline: () => {} });
+function ResultPart(props: ToolCallMessagePartProps) {
+  if (props.toolName === 'check-design' && isDesignCheckResult(props.result)) return <CheckResultPart data={props.result} />;
+  return <PreviewResultPart {...props} />;
+}
+function CheckResultPart({ data }: { data: import('@shared/assistant').DesignCheckResultData }) {
+  const messageId = React.useContext(MessageIdContext);
+  const handlers = React.useContext(CheckHandlersContext);
+  const runtime = useRuntime();
+  const thread = useThreadState(runtime);
+  const last = [...thread.messages].reverse().find(message => message.role === 'assistant');
+  return <DesignCheckResult data={data} messageId={messageId} latest={!!last && last.id === messageId} handlers={handlers} />;
+}
+function PreviewResultPart({ toolName, result }: ToolCallMessagePartProps) {
   const owner = useRef({}).current;
   const messageId = React.useContext(MessageIdContext);
   const requests = React.useContext(RequestsContext);
@@ -1045,6 +1063,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     // Switch first: until the new thread is main, the old messages would be read as a fresh conversation.
     await runtime.threads.switchToNewThread();
     newConversation();
+    useDesignCheck.getState().clear();
     setMentions([]);
     setListingRemoved(false);
     excludeListing.current = false;
@@ -1148,7 +1167,47 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   // AC3 (US-PAY-122): daily limit blocks free sends; paid sends stay enabled per AC5.
   const sendBlocked = (outOfCredits && sendPaid) || (fairUse.dailyLimitReached && !sendPaid);
 
-  return <StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
+  // US-EDIT-081: fixes open the editor's own panels and reuse the rewrite action.
+  const checkHandlers: DesignCheckHandlers = {
+    openPanel: (name: CheckPanel) => { closeAssistant(); onOpenPanel?.(name); },
+    shorterHeadline: (elementId: string) => {
+      const element = useCanvasStore.getState().elements.find(item => item.id === elementId);
+      runStarter({ label: 'Make the headline shorter', actionId: 'rewrite-text', args: { elementId, tone: 'shorter', ...(element?.type === 'text' ? { sourceText: element.content } : {}) } });
+    },
+  };
+  // US-EDIT-081 AC5: Review & export runs the check first. An unchanged design is not checked again: a clean one
+  // opens the export dialog, one with problems shows its answer. A check that finds nothing, or fails, opens the dialog.
+  useEffect(() => {
+    const onCheck = () => {
+      const check = useDesignCheck.getState();
+      const thread = runtime.thread.getState();
+      if (thread.isRunning) { openExportReview(); return; }
+      if (check.messageId && check.revision === currentRevision()) {
+        if (check.clean) openExportReview();
+        else { setView('chat'); openAssistant(); }
+        return;
+      }
+      setView('chat');
+      openAssistant();
+      let started = false;
+      const stop = runtime.thread.subscribe(() => {
+        const state = runtime.thread.getState();
+        if (state.isRunning) { started = true; return; }
+        if (!started) return;
+        stop();
+        if (!useDesignCheck.getState().exportWhenDone) return;
+        useDesignCheck.setState({ exportWhenDone: false });
+        const content = state.messages[state.messages.length - 1]?.content ?? [];
+        const failed = content.some(part => part.type === 'data' && part.name === 'error');
+        const result = content.find(part => part.type === 'tool-call' && part.toolName === 'check-design') as { result?: unknown } | undefined;
+        if (failed || (isDesignCheckResult(result?.result) && !result!.result.problems.length)) openExportReview();
+      });
+      runDesignCheck(runtime, true);
+    };
+    window.addEventListener(CHECK_BEFORE_EXPORT_EVENT, onCheck);
+    return () => window.removeEventListener(CHECK_BEFORE_EXPORT_EVENT, onCheck);
+  }, [runtime]);
+  return <CheckHandlersContext.Provider value={checkHandlers}><StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
       <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'AI Assistant'}</span></h2>
       {/* US-PAY-129 AC1: the balance in credits, with designs' worth. */}
@@ -1207,6 +1266,10 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       {!emptyCanvas && <ExportCheckCard onOpenListing={() => actions['open-listing']()} />}
       <p className="v3-assistant-section">Suggested</p>
       <div className="v3-assistant-cards">
+        {!emptyCanvas && <button type="button" className="v3-assistant-card v3-assistant-card-check" onClick={() => runDesignCheck(runtime)}>
+          <span className="v3-assistant-card-icon" aria-hidden="true"><ShieldCheck /></span>
+          <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Check before you send</span><span className="v3-assistant-card-desc">Listing facts, placeholders and layout. Also runs when you press Review &amp; export · Free</span></span>
+        </button>}
         {emptyCanvas ? <>
           {<button type="button" className="v3-assistant-card" onClick={() => setDesignFromListing(true)} disabled={outOfCredits}>
             <span className="v3-assistant-card-icon" aria-hidden="true"><Sparkles /></span>
@@ -1357,5 +1420,5 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
         </div>
       </ComposerPrimitive.Root>
     </div>
-  </aside></StarterContext.Provider>;
+  </aside></StarterContext.Provider></CheckHandlersContext.Provider>;
 }

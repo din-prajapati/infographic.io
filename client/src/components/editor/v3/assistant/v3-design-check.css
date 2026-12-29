@@ -1,0 +1,28 @@
+/* US-EDIT-081 — "Check before you send": the answer in the panel and its numbered dots on the canvas. */
+.v3-check{display:grid;gap:10px;font-size:13px;color:var(--v3-ink)}
+.v3-check-matched{display:flex;align-items:center;gap:6px;margin:0;color:var(--v3-pass-ink,#15803d)}
+.v3-check-matched svg{width:14px;height:14px;flex-shrink:0}
+.v3-check-clean,.v3-check-more,.v3-check-progress{margin:0;color:var(--v3-muted)}
+.v3-check-progress{font-weight:600;color:var(--v3-ink)}
+.v3-check-problems{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.v3-check-problems li{display:flex;gap:8px;align-items:flex-start}
+.v3-check-problems li[data-handled]{opacity:.6}
+.v3-check-number,.v3-check-dot{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--v3-warn,#d97706);color:#fff;font-size:11px;font-weight:700;flex-shrink:0;font-variant-numeric:tabular-nums}
+.v3-check-problems li[data-group="layout"] .v3-check-number{background:var(--v3-accent,#4f46e5)}
+.v3-check-problems li[data-handled] .v3-check-number{background:var(--v3-pass-ink,#15803d)}
+.v3-check-number svg{width:12px;height:12px}
+.v3-check-text{display:grid;gap:2px}
+.v3-check-text span{color:var(--v3-muted)}
+.v3-check-looked{font-size:12px;color:var(--v3-muted)}
+.v3-check-looked summary{display:inline-flex;align-items:center;gap:4px;cursor:pointer;list-style:none}
+.v3-check-looked summary::-webkit-details-marker{display:none}
+.v3-check-looked summary svg{width:13px;height:13px}
+.v3-check-looked ul{margin:6px 0 0;padding-left:16px;display:grid;gap:2px}
+.v3-check-notice{display:flex;align-items:center;gap:8px;margin:0;font-size:12px;color:var(--v3-muted)}
+.v3-check-notice button,.v3-check-anyway{border:0;background:none;padding:0;color:var(--v3-accent);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;justify-self:start}
+.v3-check-ready{display:grid;gap:6px}
+.v3-check-ready p{margin:0;font-weight:600}
+.v3-check-export{display:inline-flex;align-items:center;gap:6px;justify-self:start;border:0;border-radius:8px;padding:7px 12px;background:var(--v3-accent,#4f46e5);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.v3-check-export svg{width:14px;height:14px}
+.v3-check-dots{position:absolute;inset:0;pointer-events:none;z-index:23}
+.v3-check-dot{position:absolute;margin:-10px 0 0 -10px;box-shadow:0 0 0 2px #fff}

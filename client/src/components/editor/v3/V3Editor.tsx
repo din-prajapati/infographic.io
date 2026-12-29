@@ -31,6 +31,7 @@ import { propertiesApi } from '../../../lib/listingApi';
 import { listingRefreshOnReopen } from '../../../lib/v3ListingWorkflow';
 import type { SavedProperty } from '@shared/listingWorkflow';
 import { V3AssistantPanel } from './assistant/V3AssistantPanel';
+import { CHECK_BEFORE_EXPORT_EVENT, OPEN_EXPORT_REVIEW_EVENT } from './assistant/designCheck';
 import { closeAssistant, resetAssistantSession, toggleAssistant, useV3Assistant } from '../../../hooks/useV3Assistant';
 import { resetAsks } from './assistant/asks/askStore';
 import { useAsksForDesign } from './assistant/asks/askSync';
@@ -194,7 +195,11 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
   },[ready,save,undo,redo,isPreviewMode,effectsActive,layersOpen,panelVisible]);
   async function exportDesign(){if(!ready||exportStatus==='exporting')return;setExportStatus('exporting');try{setExportStatus(await downloadCanvas(session.title||'design','png',planTier)?'exported':'error');}catch{setExportStatus('error');}}
   const listingArtwork=!!(listing.pending.property.address||listing.pending.property.headline||listing.selectedListingId||Object.keys(listing.bindings).length);
-  const requestExport=()=>{if(listingArtwork)setReviewOpen(true);else void exportDesign();};
+  // US-EDIT-081 AC5: a listing design is checked first (the Assistant opens the review when the check is clean).
+  const requestExport=()=>{if(listingArtwork&&!isPreviewMode)window.dispatchEvent(new CustomEvent(CHECK_BEFORE_EXPORT_EVENT));else if(listingArtwork)setReviewOpen(true);else void exportDesign();};
+  const openReviewRef=useRef<()=>void>(()=>{});
+  openReviewRef.current=()=>{if(listingArtwork)setReviewOpen(true);else void exportDesign();};
+  useEffect(()=>{const open=()=>openReviewRef.current();window.addEventListener(OPEN_EXPORT_REVIEW_EVENT,open);return()=>window.removeEventListener(OPEN_EXPORT_REVIEW_EVENT,open);},[]);
   async function submitSave(values:V3SaveValues){
     const owner=user?.id,sourceUrl=window.location.href,intent=saveIntent.current;
     const sameIntent=()=>editorMounted.current&&account.current===owner&&saveIntent.current===intent;

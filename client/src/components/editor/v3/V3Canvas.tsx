@@ -16,6 +16,7 @@ import { RotationHandle } from '../../canvas/RotationHandle';
 import { V3ElementToolbar } from './V3ElementToolbar';
 import { AiImageLabel } from './AiImageLabel';
 import { AskHint, AskLayer, useAskCanvasEntry } from './assistant/asks/AskLayer';
+import { CheckDots } from './assistant/CheckDots';
 import { disarmAsk } from './assistant/asks/askStore';
 import { AskStatus } from './assistant/asks/AskStatus';
 import { createLineElement, linePath, snapLineEnd, type LinePoint } from '../../../lib/lineGeometry';
@@ -108,6 +109,7 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
         {!isPreviewMode&&toolbarElement&&<V3ElementToolbar element={toolbarElement} onEditImage={onEditImage??(()=>{})} onEditEffects={onEditEffects} onBrowseElements={onBrowseElements} onLinkField={onLinkField}/>}
         {!isPreviewMode&&selected&&<RotationHandle element={selected} onPreview={onRotationPreview}/>}
         {!isPreviewMode&&<AskLayer zoom={zoom}/>}
+        {!isPreviewMode&&<CheckDots zoom={zoom}/>}
       </div></div>
     </div>
     {!isPreviewMode&&<><div className="v3-canvas-bottom">{selectedElementIds.length>0?<output aria-label="Selection geometry">{selectedElementIds.length===1&&geometry?`${Math.round(geometry.width)} × ${Math.round(geometry.height)} px · x ${Math.round(geometry.x)}, y ${Math.round(geometry.y)}`:`${selectedElementIds.length} elements selected`}</output>:<span/>}</div>
