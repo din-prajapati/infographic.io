@@ -114,7 +114,7 @@ describe('US-EDIT-080 check-design action', () => {
     await vi.advanceTimersByTimeAsync(CHECK_MODEL_TIMEOUT_MS + 10);
     const events = await pending;
     expect(resultOf(events).worded).toBe(false);
-    expect(events.at(-1)).toEqual({ type: 'done' });
+    expect(events.at(-1)).toEqual({ type: 'done', modelCalls: 1 });
   });
 
   it('TC-EDIT-080-06 a model line with a number not in the listing keeps the fixed wording for that line', async () => {
