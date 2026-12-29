@@ -7,8 +7,9 @@ updated: 2026-12-29
 
 # Story Card — US-TPL-011 — 4:5 and rental versions of the curated layouts
 
-> **Status:** Implemented - awaiting owner design review and merge; verified 2026-12-29.
-> **PR:** [#136](https://github.com/din-prajapati/infographic.io/pull/136) into `main` (not merged).
+> **Status:** ✅ Done — merged into `main` on 2026-12-29.
+> **PR:** [#136](https://github.com/din-prajapati/infographic.io/pull/136) — merged into `main`.
+> **Closed:** 2026-12-29
 > **Epic:** [EPIC-TPL-01](../../EPIC.md) · **Milestone:** M-TPL-02 · **Size:** M · **Estimate:** 4–6 h · **Created:** 2026-12-29
 > **Depends on:** US-EDIT-074 (layouts in Design from my listing, merged 2026-12-28)
 
@@ -119,3 +120,14 @@ No paid calls, no AI images. Attach screenshots to the PR. Gate 1 + scope check;
 - The first full backend attempt hit ECONNRESET in an unrelated localhost oversized-request test. That unchanged file passed 6/6 alone; the full backend rerun then passed with lower parallelism. The full client suite also encountered the existing quality-picker cold-import timeout, then passed with one automatic retry per test (--retry=1). No assertions or timeouts changed.
 - Local browser rerun: **4/4 passed**, using bundled seed data with mocked API responses. All four screenshot files above were refreshed and visually inspected. No paid endpoint requests or remote seed.
 - PR #136 updated for owner review; no merge performed.
+
+## Final closeout — 2026-12-29
+
+- [x] All acceptance criteria and task checklists verified against the recorded implementation evidence.
+- [x] Gate 1 passed on the merged implementation PR; existing verification details and limitations above are retained.
+- [x] PR #136 merged into `main` with owner authorization.
+- [x] ORION typed-AC audit complete; harden lock refreshed and verified matching before closeout.
+- [x] Story, task record, parent trackers and team/index/roadmap entries reconciled.
+- Owner-approved viewing invitations are plain text; four refreshed screenshots and four passing local browser cases remain linked above.
+- Staging/production template seeding and production promotion remain owner operations; they were not performed and are outside this story.
+- Earlier verification entries describe the pre-merge state; this dated closeout supersedes their awaiting-merge statements. No paid provider calls or remote database writes.

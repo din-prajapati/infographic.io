@@ -7,8 +7,9 @@ updated: 2026-12-29
 
 # Story Card — US-OBS-007 — The image request log shows the size actually sent
 
-> **Status:** Implemented - awaiting owner review and merge; verified 2026-12-29.
-> **PR:** [#135](https://github.com/din-prajapati/infographic.io/pull/135) into `main` (not merged).
+> **Status:** ✅ Done — merged into `main` on 2026-12-29.
+> **PR:** [#135](https://github.com/din-prajapati/infographic.io/pull/135) — merged into `main`.
+> **Closed:** 2026-12-29
 > **Epic:** [EPIC-OBS-00](../../EPIC.md) · **Size:** XS · **Estimate:** 1 h · **Created:** 2026-12-29
 
 ---
@@ -79,3 +80,13 @@ Story US-OBS-007. Read AGENTS.md, STORY.md, TASKS.md. Write TC-OBS-007-01/02 fir
 - Gates 2/3 not applicable (no UI change). Optional local API smoke was not run: no local API server; the affected service is exercised with mocked transports.
 - PR #134 (US-OBS-006) remains separate. This branch contains only US-OBS-007's size changes from main; review/merge #134 first and rebase if needed to retain its privacy fixes.
 - No paid provider calls, remote database writes, deployments or merges.
+
+## Final closeout — 2026-12-29
+
+- [x] All acceptance criteria and task checklists verified against the recorded implementation evidence.
+- [x] Gate 1 passed on the merged implementation PR; existing verification details and limitations above are retained.
+- [x] PR #135 merged into `main` with owner authorization.
+- [x] ORION typed-AC audit complete; harden lock refreshed and verified matching before closeout.
+- [x] Story, task record, parent trackers and team/index/roadmap entries reconciled.
+- OBS audit warning retained: no domain-specific coverage entry exists; the default happy-path/error-path requirements pass. No coverage settings changed.
+- Earlier verification entries describe the pre-merge state; this dated closeout supersedes their awaiting-merge statements. No paid provider calls or remote database writes.

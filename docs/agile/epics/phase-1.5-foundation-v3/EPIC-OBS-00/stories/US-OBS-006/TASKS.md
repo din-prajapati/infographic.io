@@ -6,7 +6,7 @@ updated: 2026-12-29
 
 # Tasks — US-OBS-006
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `hotfix/obs/generation-log-privacy` (from `main`) · **PR:** [#134](https://github.com/din-prajapati/infographic.io/pull/134) into `main` (not merged)
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `hotfix/obs/generation-log-privacy` (from `main`) · **PR:** [#134](https://github.com/din-prajapati/infographic.io/pull/134) into `main` (merged 2026-12-29)
 
 ## Four Pillars Pre-flight
 
@@ -82,3 +82,8 @@ node scripts/check-task-scope.mjs --base origin/main --title "US-OBS-006"
 - Don't delete useful log events; change their fields.
 - Don't only mask text at the logger level; fix the call sites (a logger-level guard may be added in addition).
 - Don't log `imageUrl` in any new code.
+
+## Final closeout — 2026-12-29
+
+- [x] All implementation tasks complete; verification evidence is retained in STORY.md.
+- [x] PR #134 merged into `main`; final documentation and parent trackers reconciled.

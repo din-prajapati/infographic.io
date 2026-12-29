@@ -1,5 +1,7 @@
 # Phase Tracker — InfographicAI Product Delivery
 
+> **Closeout — 2026-12-29:** US-OBS-006 ([#134](https://github.com/din-prajapati/infographic.io/pull/134)), US-OBS-007 ([#135](https://github.com/din-prajapati/infographic.io/pull/135)) and US-TPL-011 ([#136](https://github.com/din-prajapati/infographic.io/pull/136)) are Done and merged into `main`. OBS: **2/7 Done, 5 remaining**; M-OBS-01/02 remain open, including US-OBS-005 T5 / BL-34. TPL: **7/7 active stories Done, 4 on hold**; M-TPL-02 is complete at **3/3**. Four reviewed portrait/rental screenshots and the plain-text invitation change are in US-TPL-011. Staging/production template seeding and production promotion remain owner operations. No paid calls.
+
 > **Audience:** Executives, product owners, stakeholders  
 > **Purpose:** Single-page view of delivery progress across all product phases — from MVP to B2B scale.  
 > **Update cadence:** After each milestone closes or phase gate decision.  
@@ -147,7 +149,7 @@ far past this point). **Full detail, all phases: [HUMAN_TASKS.md](HUMAN_TASKS.md
 
 | # | Epic | Domain | Focus | Status |
 |---|------|--------|-------|--------|
-| 0 | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) | INFRA | Observability — M-OBS-01 first; reconcile the partly-built Sentry cards; US-OBS-005 T5 closes BL-34 | 🟡 0/5 |
+| 0 | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) | INFRA | Observability — M-OBS-01 first; reconcile the partly-built Sentry cards; US-OBS-005 T5 closes BL-34 | 🟡 2/7 Done (5 remaining; #134, #135) |
 | 1 | [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) | PROP | Property record · structured price + intent · Auto-Fill · Brand profile · template contract | 🟡3/12 implementation candidates;0 formally Done |
 | 2 | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) | EDIT | Single editable path (BL-26) · linked editing · Design tab · AI Assistant · export review · V3 shell (light + dark) · Property/Contact tabs · autosave · Edit Elements review | 🟡 40/52 Done — M-EDIT-03/06/07/09/11 (PR #91) · M-EDIT-08 merged (PR #110, demo pending) · M-EDIT-12 (PR #114); left: US-EDIT-026; M-EDIT-13 Generate a background planned (US-EDIT-062, 063, 051); M-EDIT-15 AI design without a photo planned (US-EDIT-065–072) |
 | 3 | [EPIC-PAY-06](epics/phase-1.5-foundation-v3/EPIC-PAY-06/EPIC.md) | PAY | Usage ledger (tier, model, cost) · fair-use caps · free actions on a small model · Standard / HD / Ultra tiers · credit plans at a ~80% full-use margin floor | 🟡 In Progress — M-PAY-06 ✅ (#116) and M-PAY-07 ✅ (#117) merged 2026-12-10; spike US-PAY-124 and owner setup open |
@@ -165,7 +167,7 @@ far past this point). **Full detail, all phases: [HUMAN_TASKS.md](HUMAN_TASKS.md
 
 | Epic | Domain | Focus | Status |
 |------|--------|-------|--------|
-| [EPIC-TPL-01](epics/phase-2-ai-refine/EPIC-TPL-01/EPIC.md) | TPL | Market-Ready Templates — **first in Phase 2** (added 2026-12-08): real photos, market photo sets, locales, listing property country sets the market, country tags, market wording, WhatsApp templates; multi-market ⏸ on hold (2026-12-09) | ✅ 6/6 (+4 ⏸) — merged #121–#123, 2026-12-15 |
+| [EPIC-TPL-01](epics/phase-2-ai-refine/EPIC-TPL-01/EPIC.md) | TPL | Market-Ready Templates — **first in Phase 2** (added 2026-12-08): real photos, market photo sets, locales, listing property country sets the market, country tags, market wording, WhatsApp templates; multi-market ⏸ on hold (2026-12-09) | ✅ 7/7 active (+4 ⏸) — merged #121–#123, #136; 2026-12-29 |
 | [EPIC-KIT-01](epics/phase-2-ai-refine/EPIC-KIT-01/EPIC.md) | KIT | Listing Marketing Kits — moved from Phase 1; after EPIC-TPL-01; ⚠️ re-scope on Property + proven templates first | 🔲 0/6 |
 | ~~EPIC-AI-01~~ | AI | Conversational AI Core — ➡️ moved to the [backlog](epics/phase-4-backlog/EPIC-AI-01/EPIC.md) | — |
 | [EPIC-AI-03](epics/phase-2-ai-refine/EPIC-AI-03/EPIC.md) | AI | Asset quality — element edit (US-AI-017), semantic layer remainder (US-AI-019), background removal (US-AI-021), print upscale (US-AI-022). US-AI-015 → Phase 1.5; 016/018/020 superseded | 🔲 0/4 |

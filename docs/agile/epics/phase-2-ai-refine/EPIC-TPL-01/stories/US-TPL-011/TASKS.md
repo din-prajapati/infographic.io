@@ -6,7 +6,7 @@ updated: 2026-12-29
 
 # Tasks — US-TPL-011
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/tpl/us-tpl-011-4x5-rental-layouts` (from `main`) · **PR:** [#136](https://github.com/din-prajapati/infographic.io/pull/136) into `main` (not merged)
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/tpl/us-tpl-011-4x5-rental-layouts` (from `main`) · **PR:** [#136](https://github.com/din-prajapati/infographic.io/pull/136) into `main` (merged 2026-12-29)
 
 ## Four Pillars Pre-flight
 
@@ -68,7 +68,7 @@ Only these paths may change (the CI scope check reads this table). Add a row bef
 | `e2e/editor/v3-portrait-rental-layouts.spec.ts` | T3 | mocked local browser ranking, free layout previews and review screenshots |
 | `docs/agile/epics/phase-2-ai-refine/EPIC-TPL-01/stories/US-TPL-011/STORY.md` | T3 | evidence |
 | `docs/agile/epics/phase-2-ai-refine/EPIC-TPL-01/stories/US-TPL-011/TASKS.md` | T3 | status |
-| `docs/agile/epics/phase-2-ai-refine/EPIC-TPL-01/EPIC.md` | T3 | implementation update; awaiting review |
+| `docs/agile/epics/phase-2-ai-refine/EPIC-TPL-01/EPIC.md` | T3 | implementation update and final closure |
 | `docs/agile/epics/phase-2-ai-refine/EPIC-TPL-01/stories/US-TPL-011/screenshots/luxury-portrait.png` | T3, T4 | local browser screenshot filled with sample sale listing |
 | `docs/agile/epics/phase-2-ai-refine/EPIC-TPL-01/stories/US-TPL-011/screenshots/whatsapp-portrait.png` | T3, T4 | local browser screenshot filled with sample sale listing |
 | `docs/agile/epics/phase-2-ai-refine/EPIC-TPL-01/stories/US-TPL-011/screenshots/luxury-rental.png` | T3, T4 | local browser screenshot filled with sample rental |
@@ -89,3 +89,8 @@ node scripts/check-task-scope.mjs --base origin/main --title "US-TPL-011"
 - Don't scale a square layout to 4:5 and call it a new layout.
 - Don't run the seed unless `DATABASE_URL` points at a local Postgres.
 - Don't change the existing templates' ids or geometry.
+
+## Final closeout — 2026-12-29
+
+- [x] All implementation tasks complete; verification evidence is retained in STORY.md.
+- [x] PR #136 merged into `main`; final documentation and parent trackers reconciled.
