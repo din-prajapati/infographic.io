@@ -44,7 +44,7 @@
 | [US-OBS-004](stories/US-OBS-004/STORY.md) | AI generation metrics + alerting | M-OBS-02 | M | 🔲 |
 | [US-OBS-005](stories/US-OBS-005/STORY.md) | External availability monitoring (uptime tripwire) | M-OBS-01 | S | 🟡 |
 | [US-OBS-006](stories/US-OBS-006/STORY.md) | Generation logs carry no listing text, prompts or signed links | — | S | 🔲 |
-| [US-OBS-007](stories/US-OBS-007/STORY.md) | The image request log shows the size actually sent | — | XS | 🔲 |
+| [US-OBS-007](stories/US-OBS-007/STORY.md) | The image request log shows the size actually sent | — | XS | Awaiting review |
 
 ---
 
@@ -86,3 +86,7 @@ Sentry v8+ (`@sentry/nestjs`) is OpenTelemetry-based internally — migrating to
 ---
 
 *Epic created: 2026-06-17*
+
+## Implementation Update - US-OBS-007
+
+- **2026-12-29:** image-size log fix implemented on `hotfix/obs/image-size-log`, awaiting owner review/merge. Exact V3 resolution or actual V2/V3 aspect ratio now appears in start and error events. Tests first, 10 targeted tests pass; type checks, full unit suite and scope pass. No provider payload change, paid call or merge.
