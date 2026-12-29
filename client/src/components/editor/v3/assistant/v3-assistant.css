@@ -364,3 +364,8 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-composer-hint kbd{padding:0 4px;border:1px solid var(--v3-border);border-radius:4px;font:inherit;font-size:10px}
 [data-v3-mention-label]::before{content:attr(data-v3-mention-label);position:absolute;left:-6px;top:-30px;z-index:5;padding:2px 6px;border-radius:5px;background:#7c3aed;color:#fff;font:600 11px/1.4 var(--v3-font,system-ui);white-space:nowrap;pointer-events:none}
 @media(max-width:400px){.v3-assistant-composer-hint{display:none}}
+
+/* US-EDIT-086 AC4 — a pressed action reads as an action line, and its result as a card without the avatar bubble. */
+.v3-assistant-user--action{display:inline-flex;align-items:center;gap:6px;padding:2px 0;border-radius:0;background:none;color:var(--v3-muted);font-size:12px;font-weight:600}
+.v3-assistant-action-mark{color:var(--v3-accent)}
+.v3-assistant-message--action .v3-assistant-body{margin-left:0}

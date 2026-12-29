@@ -28,7 +28,8 @@ export function propertyKind(type: string | undefined | null): PropertyKind | nu
   return null;
 }
 
-export interface IdeaCandidate { id: string; name: string; width?: unknown; height?: unknown; markets?: unknown }
+/** `deals`: the template's own sale/rent metadata (US-TPL-011 `transactions`), which wins over the table (US-EDIT-086). */
+export interface IdeaCandidate { id: string; name: string; width?: unknown; height?: unknown; markets?: unknown; deals?: readonly DealKind[] }
 export interface IdeaListing { kind: PropertyKind | null; deal: DealKind | null; country: string | null }
 export interface IdeaSize { width: number; height: number }
 
@@ -39,7 +40,8 @@ export function ideaScore(template: IdeaCandidate, listing: IdeaListing | null, 
   if (!listing) return score;
   const fit = DESIGN_IDEAS_FIT[template.name];
   if (listing.kind) score += !fit ? 1 : fit.kinds.includes(listing.kind) ? 2 : 0;
-  if (listing.deal) score += !fit ? 1 : fit.deals.includes(listing.deal) ? 2 : 0;
+  const deals = template.deals?.length ? template.deals : fit?.deals;
+  if (listing.deal) score += !deals ? 1 : deals.includes(listing.deal) ? 2 : 0;
   if (listing.country && Array.isArray(template.markets) && template.markets.includes(listing.country)) score += 1;
   return score;
 }
@@ -71,4 +73,10 @@ export function ideasSentence(listing: (IdeaListing & { type?: string; beds?: st
   const market = listing.country && COUNTRY_NAMES[listing.country] ? ` in ${COUNTRY_NAMES[listing.country]}` : '';
   const picked = `Picked for ${article(subject)} ${subject}${deal}${market}`;
   return size ? `${picked}, at ${at}.` : `${picked}. Your canvas size is unknown, so size was not used.`;
+}
+
+/** Template sale/rent metadata as US-TPL-011 stores it; anything malformed is treated as missing. */
+export function templateDeals(value: unknown): DealKind[] | undefined {
+  if (!Array.isArray(value) || !value.length || !value.every(item => item === 'sale' || item === 'rent')) return undefined;
+  return [...new Set(value as DealKind[])];
 }

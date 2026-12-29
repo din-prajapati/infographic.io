@@ -3,7 +3,7 @@ import './v3-assistant-result.css';
 
 export interface ResultCardProps {
   title: string;
-  variants: { name: string; thumbnail?: string }[];
+  variants: { name: string; thumbnail?: string; changed?: string[] }[];
   activeIndex: number;
   changed: string[];
   notTouched: string[];
@@ -81,9 +81,11 @@ export function ResultCard({ title, variants, activeIndex, changed, notTouched, 
           <span>{variant.name}</span>
         </button>)}
       </div>
-      {changed.length > 0 && <p className="v3-result-line"><strong>Changed:</strong> {changed.join(', ')}</p>}
+      {/* US-EDIT-086 AC1: each option can say what it changes; the card's list is the fallback. */}
+      {(variants[activeIndex]?.changed ?? changed).length > 0 && <p className="v3-result-line"><strong>Changed:</strong> {(variants[activeIndex]?.changed ?? changed).join(', ')}</p>}
       {notTouched.length > 0 && <p className="v3-result-line">Not touched: {notTouched.join(', ')}</p>}
-      {assumed && <p>I assumed {assumed}</p>}
+      {/* US-EDIT-086 AC2: the reason is its own plain sentence. */}
+      {assumed && <p className="v3-result-reason">{assumed}</p>}
       {meta ? <p className="v3-result-meta">{meta}</p> : costLabel && costLabel !== 'Free' && <p className="v3-result-cost">{costLabel}</p>}
       {steps.length > 0 && <details><summary>How I did it · {steps.length} steps</summary><ol>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol></details>}
     </>}

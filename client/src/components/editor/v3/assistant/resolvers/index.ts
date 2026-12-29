@@ -15,7 +15,7 @@ export type ResolvedResult =
     status: 'ready';
     title: string;
     candidates: AssistantCandidate[];
-    variants: { name: string; thumbnail?: string }[];
+    variants: { name: string; thumbnail?: string; changed?: string[] }[];
     changed: string[];
     notTouched: string[];
     assumed?: string;

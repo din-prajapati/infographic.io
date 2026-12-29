@@ -474,6 +474,8 @@ function UserMessage() {
   const id = useAuiState(state => state.message.id);
   const edited = useAuiState(state => state.message.branchCount > 1);
   const request = useRequestInfo(id);
+  // US-EDIT-086 AC4: a pressed pill, card, chip or fix is an action, not something the user said.
+  const action = !!React.useContext(RequestsContext).current.get(id)?.actionId;
   const chips = [
     ...(request?.skill ? [{ key: 'skill', className: 'v3-assistant-chip-skill', label: `/ ${SKILLS.find(skill => skill.id === request.skill)?.name ?? request.skill}` }] : []),
     ...(request?.selection ? [{ key: 'selection', className: 'v3-assistant-chip-target', label: request.selection }] : []),
@@ -483,7 +485,9 @@ function UserMessage() {
   return <MessagePrimitive.Root className="v3-assistant-user-row">
     {chips.length > 0 && <div className="v3-assistant-user-context" aria-label="Sent with">{chips.map(chip => <span key={chip.key} className={`v3-assistant-chip ${chip.className}`}>
       {chip.key === 'listing' && <House aria-hidden="true" />}{chip.label}</span>)}</div>}
-    <div className="v3-assistant-user"><MessagePrimitive.Parts components={{ Text: textComponent }} /></div>
+    <div className={`v3-assistant-user${action ? ' v3-assistant-user--action' : ''}`} data-action={action || undefined}>
+      {action && <span className="v3-assistant-action-mark" aria-hidden="true">▸</span>}<MessagePrimitive.Parts components={{ Text: textComponent }} />
+    </div>
     <div className="v3-assistant-user-meta">
       {edited && <span className="v3-assistant-edited">Edited</span>}
       <BranchPickerPrimitive.Root hideWhenSingleBranch className="v3-assistant-branches" aria-label="Versions of this message">
@@ -525,8 +529,15 @@ function AssistantMessage() {
   const createdAt = useAuiState(state => state.message.createdAt?.getTime?.());
   const isLast = useAuiState(state => state.message.isLast);
   const regenerate = useReplay(id);
-  return <MessageIdContext.Provider value={id}><MessagePrimitive.Root className="v3-assistant-message">
-    <span className="v3-assistant-mark" aria-hidden="true"><AssistantIcon /></span>
+  const hasResult = useAuiState(state => state.message.content.some(part => part.type === 'tool-call'));
+  // US-EDIT-086 AC4: the result of a pressed action is a card on its own, without the Assistant's avatar bubble.
+  const requests = React.useContext(RequestsContext);
+  const thread = useThreadState(useRuntime());
+  const at = thread.messages.findIndex(message => message.id === id);
+  const asker = at > 0 ? [...thread.messages.slice(0, at)].reverse().find(message => message.role === 'user') : undefined;
+  const actionResult = hasResult && !!asker && !!requests.current.get(asker.id)?.actionId;
+  return <MessageIdContext.Provider value={id}><MessagePrimitive.Root className={`v3-assistant-message${actionResult ? ' v3-assistant-message--action' : ''}`} data-action-result={actionResult || undefined}>
+    {!actionResult && <span className="v3-assistant-mark" aria-hidden="true"><AssistantIcon /></span>}
     <div className="v3-assistant-body">
       {!settled && !hasSteps && <WorkingHeader from={createdAt} />}
       <MessagePrimitive.Parts components={{
