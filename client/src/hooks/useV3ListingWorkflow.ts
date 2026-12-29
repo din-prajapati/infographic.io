@@ -15,7 +15,13 @@ let artworkSnapshots = new WeakMap<CanvasElement[], V3ListingSnapshot>();
 function rememberArtwork(elements = useCanvasStore.getState().elements) {
   artworkSnapshots.set(elements, cloned(useV3ListingStore.getState().snapshot));
 }
+/**
+ * US-EDIT-085: a typed edit on linked text writes the canvas and the pending listing field in one step. Keyed by the
+ * canvas array the edit produced, so Undo takes the pending field back to `before` and Redo puts `after` back.
+ */
+let linkedEdits = new WeakMap<CanvasElement[], { before: ListingRecord; after: ListingRecord }>();
 function resetArtworkHistory() {
+  linkedEdits = new WeakMap();
   artworkSnapshots = new WeakMap();
   rememberArtwork();
 }
@@ -149,6 +155,7 @@ export function stageV3LinkedTextEdit(id: string, value: string, format?: string
   if (!state.active || state.snapshot.detached.includes(id) || Object.prototype.hasOwnProperty.call(state.snapshot.overrides, id)) return null;
   const slot = state.snapshot.bindings[id]?.slot;
   if (!slot) return null;
+  const typed = value;
   if (['property.specs', 'property.facts', 'property.area', 'property.intent'].includes(slot)) return failure('Edit separate specification or sale/rent fields in Listing, then Apply listing updates.');
   if (format?.includes('{}')) {
     const [prefix, suffix] = format.split('{}');
@@ -167,7 +174,11 @@ export function stageV3LinkedTextEdit(id: string, value: string, format?: string
     if (!path) return failure('Edit this field through the Listing panel.');
     (pending[path[0]] as unknown as Record<string, unknown>)[path[1]] = path[1] === 'features' ? value.split('\n').filter(Boolean) : value;
   }
-  v3ListingActions.setPending(pending);
+  // US-EDIT-085 AC1: the canvas shows what was typed at once; the element stays linked (no override, not detached).
+  const before = cloned(state.snapshot.pending);
+  const elements = useCanvasStore.getState().elements.map(element => element.id === id && element.type === 'text' ? { ...element, content: typed } : element);
+  writeCanvas(elements, { ...state.snapshot, pending });
+  linkedEdits.set(elements, { before, after: cloned(pending) });
   return success();
 }
 
@@ -187,7 +198,10 @@ useCanvasStore.subscribe((next, previous) => {
       const unreviewedOverrides = historical.selectedListingId !== state.snapshot.selectedListingId
         ? Array.from(new Set([...(historical.unreviewedOverrides ?? []), ...next.elements.filter(element => element.type === 'image' && Object.prototype.hasOwnProperty.call(historical.overrides, element.id)).map(element => element.id)]))
         : historical.unreviewedOverrides;
-      useV3ListingStore.setState({ snapshot: { ...cloned(historical), pending: state.snapshot.pending, selectedListingId: state.snapshot.selectedListingId, selectedListingVersion: state.snapshot.selectedListingVersion, unreviewedOverrides } });
+      // US-EDIT-085 AC4: undoing a typed linked edit also takes back the pending field it set; Redo puts it back.
+      const edit = undoing ? linkedEdits.get(previous.elements) : linkedEdits.get(next.elements);
+      const pending = edit ? cloned(undoing ? edit.before : edit.after) : state.snapshot.pending;
+      useV3ListingStore.setState({ snapshot: { ...cloned(historical), pending, selectedListingId: state.snapshot.selectedListingId, selectedListingVersion: state.snapshot.selectedListingVersion, unreviewedOverrides } });
     }
     return;
   }
