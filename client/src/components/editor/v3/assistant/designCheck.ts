@@ -70,22 +70,23 @@ interface DesignCheckState {
   messageId: string | null;
   dots: CheckDot[];
   handled: number[];
+  /** The design revision the latest check was sent with, and whether it found nothing. */
   revision: string | null;
   clean: boolean | null;
-  /** Set by Review & export: open the export dialog when this check finds nothing. */
-  exportWhenClean: boolean;
-  show: (messageId: string, dots: CheckDot[], revision: string | null, clean: boolean) => void;
+  /** Set by Review & export: open the export dialog when this check finds nothing (or fails). */
+  exportWhenDone: boolean;
+  show: (messageId: string, dots: CheckDot[], clean: boolean) => void;
   handle: (n: number) => void;
   clear: () => void;
 }
 export const useDesignCheck = create<DesignCheckState>((set, get) => ({
-  messageId: null, dots: [], handled: [], revision: null, clean: null, exportWhenClean: false,
-  show: (messageId, dots, revision, clean) => {
+  messageId: null, dots: [], handled: [], revision: null, clean: null, exportWhenDone: false,
+  show: (messageId, dots, clean) => {
     if (get().messageId === messageId) return;
-    set({ messageId, dots, handled: [], revision, clean });
+    set({ messageId, dots, handled: [], clean });
   },
   handle: n => set(state => state.handled.includes(n) ? state : { handled: [...state.handled, n], dots: state.dots.filter(dot => dot.n !== n) }),
-  clear: () => set({ messageId: null, dots: [], handled: [], revision: null, clean: null, exportWhenClean: false }),
+  clear: () => set({ messageId: null, dots: [], handled: [], revision: null, clean: null, exportWhenDone: false }),
 }));
 
 /** The revision of the design as it is now, for comparing with the last check. */
