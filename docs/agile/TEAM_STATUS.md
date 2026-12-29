@@ -1,5 +1,7 @@
 # Team Status Board — InfographicAI
 
+> **Closeout — 2026-12-29:** US-OBS-006 ([#134](https://github.com/din-prajapati/infographic.io/pull/134)), US-OBS-007 ([#135](https://github.com/din-prajapati/infographic.io/pull/135)) and US-TPL-011 ([#136](https://github.com/din-prajapati/infographic.io/pull/136)) are Done and merged into `main`. OBS: **2/7 Done, 5 remaining**; M-OBS-01/02 remain open, including US-OBS-005 T5 / BL-34. TPL: **7/7 active stories Done, 4 on hold**; M-TPL-02 is complete at **3/3**. Four reviewed portrait/rental screenshots and the plain-text invitation change are in US-TPL-011. Staging/production template seeding and production promotion remain owner operations. No paid calls.
+
 > **Update — 2026-12-29 (later):** US-EDIT-065 to 070 verified — their acceptance criteria are covered by passing tests (unit, plus the mocked browser tests TC-EDIT-066-04, 068-05 and 068-08) and the US-EDIT-070 findings. M-EDIT-15 is done; EPIC-EDIT-04 is at 55/56 stories Done. One gap is recorded, not hidden: the user-delete cascade integration test TC-EDIT-065-07 was never written (the cascade is in the schema).
 
 > **Update — 2026-12-29:** EPIC-EDIT-04: M-EDIT-13 (Generate a background) and M-EDIT-16 (Design from my listing makes finished designs) are done — merged to `main` in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) (with #128, rebase) on 2026-12-28 and live on staging (`dad75c4`). M-EDIT-15 is merged; US-EDIT-065 to 070 still need their acceptance criteria verified. EPIC-EDIT-04 is at 49/56 stories Done. Open: Ideogram 4.6 for photo designs stays switched off until its price with a photo is confirmed; production is not yet promoted.
@@ -16,7 +18,7 @@
 > **Audience:** Engineering leads and domain teams  
 > **Purpose:** Per-domain view of what's in progress, what's next, and what's blocked — mapped to epics and stories.  
 > **Update cadence:** When a story status changes (start / block / complete).  
-> **Last updated:** 2026-11-30 — PR #91 merged (V3 editor + Listing Workspace, 26 stories closed); production paused on `release/production`. Older dated domain history remains below.
+> **Last updated:** 2026-12-29 — OBS/TPL merged-story closeout; older dated domain history remains below.
 > places: it called EPIC-PAY-05 "scaffolded, not started" when 11 of its 12 stories are
 > code-complete, and it showed INFRA at "Task 3 next" when M-INFRA-01's three stories shipped
 > 2026-08-31. Refreshed against the actual story cards, not against this board's own history.
@@ -32,6 +34,14 @@
 
 V3 work is committed on isolated branches, not merged to main. Current candidate: `codex/v3-arrange-opus`; protected checkpoint:b69074b; Arrange reference styling:3b8a150. M-EDIT-11 has13 locally verified story cards, with Arrange tracked under the approved no-new-card exception. Arrange review repairs `7ae0fe0` are independently approved; fresh type/unit/build checks pass, and133 browser cases are covered across the full run and a Preview rerun (one initial timeout retained). US-EDIT-027 remains7/8 ACs because same-document navigation confirmation is missing. No formal milestone/story closure or deployment. Other domain rows below retain their earlier dated status; this update does not claim a new cross-domain audit. Current checklist/draft review package: `Mockups/approved-v3-editor/V3_DELIVERY_PACKET.md`.
 
+## Recently Closed — 2026-12-29
+
+| Story | PR | Closed |
+|---|---|---|
+| US-OBS-006 — generation log privacy | [#134](https://github.com/din-prajapati/infographic.io/pull/134) | 2026-12-29 |
+| US-OBS-007 — actual image request size | [#135](https://github.com/din-prajapati/infographic.io/pull/135) | 2026-12-29 |
+| US-TPL-011 — portrait/rental layouts | [#136](https://github.com/din-prajapati/infographic.io/pull/136) | 2026-12-29 |
+
 ## Board Summary (All Domains)
 
 > **Rewritten 2026-10-29** after Phase 1 closed and Phase 1.5 opened ([ADR-003](decisions/ADR-003-phase-1-close-and-phase-1.5.md)). The domain sections below keep their history; each now
@@ -41,7 +51,7 @@ V3 work is committed on isolated branches, not merged to main. Current candidate
 |--------|-------------|--------|---------|----------|
 | [Property (PROP)](#-property--brand-prop) | [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) — Phase 1.5 | 🟡 7/12 Done — M-PROP-01 and M-PROP-03 closed (US-PROP-005 verified on staging 2026-12-01) | M-PROP-02 Brand profile not started | Start M-PROP-02 (all 5 stories hardened) |
 | [Canvas Editor (EDIT)](#-canvas-editor-edit) | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) — Phase 1.5 | 🟡 55/56 Done (2026-12-29) — M-EDIT-03/06/07/09/11 (PR #91), M-EDIT-08 merged (PR #110, demo pending), M-EDIT-12 (PR #114) | Production promotion gated by BL-56 / BL-57 | M-EDIT-08 AI Assistant (harden US-EDIT-023 first) · M-EDIT-10 |
-| [Infrastructure (INFRA)](#-infrastructure-infra) | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) — Phase 1.5 Wave 0 | 🟡 0/5 — US-OBS-005 merged; US-OBS-002/003 partly built outside their cards | **US-OBS-005 T5 (HUMAN)** — closes **BL-34 (P1)** | Reconcile US-OBS-002/003 · US-OBS-001 · BL-35/36/37/48 |
+| [Infrastructure (INFRA)](#-infrastructure-infra) | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) — Phase 1.5 Wave 0 | 🟡 2/7 Done (5 remaining; #134, #135) — US-OBS-005 merged; US-OBS-002/003 partly built outside their cards | **US-OBS-005 T5 (HUMAN)** — closes **BL-34 (P1)** | Reconcile US-OBS-002/003 · US-OBS-001 · BL-35/36/37/48 |
 | [AI Generation (AI)](#-ai-generation-ai) | none in flight | ✅ Phase 1 AI work closed (EPIC-AI-02, EPIC-AI-06) | — | AI Assistant + refine chips live in EPIC-EDIT-04 (Phase 1.5); EPIC-AI-03 asset quality (Phase 2) |
 | [Payments (PAY)](#-payments-pay) | none in flight | ✅ EPIC-PAY-05 closed at Phase 1 scope (V1) | M-PAY-05 ⏸ on hold by decision (backlog B-24) | EPIC-PAY-02/03 placeholders (Phase 2) |
 | [Launch Readiness (LAUNCH)](#-launch-readiness-launch) | none in flight | ✅ EPIC-LAUNCH-01 15/15 — beta live, revenue on | — | US-LAUNCH-016/017 moved to EPIC-PROP-01 (M-PROP-02) |

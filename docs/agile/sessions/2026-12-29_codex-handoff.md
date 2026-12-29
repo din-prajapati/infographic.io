@@ -27,6 +27,10 @@ Codex has been idle for a week. This note is the starting point; read it togethe
 4. `git add` by exact path; never commit `Mockups/` or `docs/agile/PRD/`; never touch `.vscode/settings.json`.
 5. No AI attribution in commits or PRs. Logs: ids, counts, sizes and durations only.
 
+## Assignment closeout — 2026-12-29
+
+Assignments 1–3 are complete and merged: US-OBS-006 #134, US-OBS-007 #135 and US-TPL-011 #136. The story cards, tasks and parent trackers record closure. Assignment 4 (M-EDIT-17 / US-EDIT-077–079) is not included in these PRs and remains pending. Remote template seeds and production promotion remain owner operations. The original assignment instructions below are retained as history.
+
 ## Assignments, in order
 
 | # | Story | Size | Branch | Notes |

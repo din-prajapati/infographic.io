@@ -6,7 +6,7 @@ updated: 2026-12-29
 
 # Tasks — US-OBS-007
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `hotfix/obs/image-size-log` (from `main`) · **PR:** [#135](https://github.com/din-prajapati/infographic.io/pull/135) into `main` (not merged)
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `hotfix/obs/image-size-log` (from `main`) · **PR:** [#135](https://github.com/din-prajapati/infographic.io/pull/135) into `main` (merged 2026-12-29)
 
 ## Four Pillars Pre-flight
 
@@ -42,7 +42,7 @@ Only these paths may change (the CI scope check reads this table). Add a row bef
 |------|------|--------|
 | `api/src/modules/ai-generation/services/ideogram.service.ts` | T1 | log field |
 | `api/tests/ai-generation/ideogram-style-options.spec.ts` | T1 | add cases only |
-| `docs/agile/epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md` | T2 | implementation update; awaiting owner merge |
+| `docs/agile/epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md` | T2 | implementation update and final closure |
 | `docs/agile/epics/phase-1.5-foundation-v3/EPIC-OBS-00/stories/US-OBS-007/STORY.md` | T2 | evidence |
 | `docs/agile/epics/phase-1.5-foundation-v3/EPIC-OBS-00/stories/US-OBS-007/TASKS.md` | T2 | status |
 
@@ -58,3 +58,8 @@ node scripts/check-task-scope.mjs --base origin/main --title "US-OBS-007"
 ## Anti-patterns
 
 - Don't change the multipart form sent to Ideogram.
+
+## Final closeout — 2026-12-29
+
+- [x] All implementation tasks complete; verification evidence is retained in STORY.md.
+- [x] PR #135 merged into `main`; final documentation and parent trackers reconciled.

@@ -7,8 +7,9 @@ updated: 2026-12-29
 
 # Story Card — US-OBS-006 — Generation logs carry no listing text, prompts or signed links
 
-> **Status:** 🟡 Implemented — awaiting review and owner merge; verified 2026-12-29 ([handoff](../../../../../sessions/2026-12-29_codex-handoff.md))
-> **PR:** [#134](https://github.com/din-prajapati/infographic.io/pull/134) into `main` — open, not merged.
+> **Status:** ✅ Done — merged into `main` on 2026-12-29.
+> **PR:** [#134](https://github.com/din-prajapati/infographic.io/pull/134) — merged into `main`.
+> **Closed:** 2026-12-29
 > **Epic:** [EPIC-OBS-00](../../EPIC.md) · **Size:** S · **Estimate:** 2–3 h · **Created:** 2026-12-29
 
 ---
@@ -97,3 +98,13 @@ List every changed log line in the PR body (event, old fields, new fields). Run 
 ### Audit follow-ups outside this story's modules
 
 The PR records existing raw-error logging in `api/src/modules/storage/controllers/media.controller.ts` (`media:r2-upload-failed`), `api/src/modules/storage/magic-bytes-file-type.validator.ts` (`file_type_detection_failed`) and the uncaught-exception/unhandled-rejection handlers in `server/index.ts`. These are outside AC4's three modules and remain follow-up work.
+
+## Final closeout — 2026-12-29
+
+- [x] All acceptance criteria and task checklists verified against the recorded implementation evidence.
+- [x] Gate 1 passed on the merged implementation PR; existing verification details and limitations above are retained.
+- [x] PR #134 merged into `main` with owner authorization.
+- [x] ORION typed-AC audit complete; harden lock refreshed and verified matching before closeout.
+- [x] Story, task record, parent trackers and team/index/roadmap entries reconciled.
+- OBS audit warning retained: no domain-specific coverage entry exists; the default happy-path/error-path requirements pass. No coverage settings changed.
+- Earlier verification entries describe the pre-merge state; this dated closeout supersedes their awaiting-merge statements. No paid provider calls or remote database writes.

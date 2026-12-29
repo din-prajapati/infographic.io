@@ -1,7 +1,7 @@
 # EPIC-OBS-00 — Structured Observability Pipeline
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor (moved 2026-10-29 from Phase 1; M-OBS-01 is the phase's first gate — [ADR-003](../../../decisions/ADR-003-phase-1-close-and-phase-1.5.md))
-> **Status:** 🟡 In Progress — US-OBS-005 merged (PR #57), waiting on its T5 operator step (BL-34).
+> **Status:** 🟡 In Progress — 2/7 stories Done (US-OBS-006 #134, US-OBS-007 #135); US-OBS-005 merged (PR #57), waiting on its T5 operator step (BL-34).
 > ⚠️ **Reconcile before implementing:** Sentry is already partly wired outside these cards — `Sentry.init` + `SentryModule`/`SentryGlobalFilter` in `api/` (`instrument.ts`, `app.module.ts`), `Sentry.init` + an `ErrorBoundary` in `client/` (`main.tsx`, `App.tsx`), and source maps verified on production 2026-07-26 (P-21–P-24). Check US-OBS-002/003's ACs against the code and close what is already true; the `TelemetryService` abstraction (US-OBS-001) does not exist yet.
 > **Depends on:** EPIC-AI-00 complete (structured logs from `ai-gen-logger.ts` already in place)
 > **Linear Project:** LIN-EPIC-OBS-00
@@ -43,8 +43,8 @@
 | [US-OBS-003](stories/US-OBS-003/STORY.md) | Sentry React frontend integration | M-OBS-01 | S | 🔲 |
 | [US-OBS-004](stories/US-OBS-004/STORY.md) | AI generation metrics + alerting | M-OBS-02 | M | 🔲 |
 | [US-OBS-005](stories/US-OBS-005/STORY.md) | External availability monitoring (uptime tripwire) | M-OBS-01 | S | 🟡 |
-| [US-OBS-006](stories/US-OBS-006/STORY.md) | Generation logs carry no listing text, prompts or signed links | — | S | 🟡 |
-| [US-OBS-007](stories/US-OBS-007/STORY.md) | The image request log shows the size actually sent | — | XS | Done (PR #135) |
+| [US-OBS-006](stories/US-OBS-006/STORY.md) | Generation logs carry no listing text, prompts or signed links | — | S | ✅ Done (#134) |
+| [US-OBS-007](stories/US-OBS-007/STORY.md) | The image request log shows the size actually sent | — | XS | ✅ Done (#135) |
 
 ---
 
@@ -89,8 +89,15 @@ Sentry v8+ (`@sentry/nestjs`) is OpenTelemetry-based internally — migrating to
 
 ## Implementation Update
 
-- **2026-12-29 — US-OBS-006:** implemented on `hotfix/obs/generation-log-privacy`; awaiting owner review and merge. Logs use headline/repair counts, image hostnames, and error names with optional HTTP status. The three-module audit covers 65 changed log calls. Tests-first privacy suite: 30 passed. Gate 1: type checks pass, 2,539 backend and 1,982 client tests pass (one existing client skip). Task scope passes. No paid calls or merge; local API health was unavailable (optional Gate 4).
+- **2026-12-29 — US-OBS-006:** implemented on `hotfix/obs/generation-log-privacy`; merged in PR #134. Logs use headline/repair counts, image hostnames, and error names with optional HTTP status. The three-module audit covers 65 changed log calls. Tests-first privacy suite: 30 passed. Gate 1: type checks pass, 2,539 backend and 1,982 client tests pass (one existing client skip). Task scope passes. No paid calls; local API health was unavailable (optional Gate 4).
 
 ## Implementation Update - US-OBS-007
 
-- **2026-12-29:** image-size log fix implemented on `hotfix/obs/image-size-log`, merged in PR #135. Exact V3 resolution or actual V2/V3 aspect ratio now appears in start and error events. Tests first, 10 targeted tests pass; type checks, full unit suite and scope pass. No provider payload change, paid call or merge.
+- **2026-12-29:** image-size log fix implemented on `hotfix/obs/image-size-log`, merged in PR #135. Exact V3 resolution or actual V2/V3 aspect ratio now appears in start and error events. Tests first, 10 targeted tests pass; type checks, full unit suite and scope pass. No provider payload change or paid call.
+
+## Final closeout — 2026-12-29
+
+- **US-OBS-006:** closed after [PR #134](https://github.com/din-prajapati/infographic.io/pull/134) merged. All ACs and tasks complete; privacy and behavior regression evidence retained in the story.
+- **US-OBS-007:** closed after [PR #135](https://github.com/din-prajapati/infographic.io/pull/135) merged. All ACs and tasks complete; request/log size parity evidence retained in the story.
+- **Progress:** 2/7 stories Done, 5 remaining. These two stories are outside M-OBS-01/02; both milestones and the epic remain open. US-OBS-005 T5 / BL-34 remains an operator action.
+- **Closed by:** /close-story; ORION lock checks passed after deterministic refresh.
