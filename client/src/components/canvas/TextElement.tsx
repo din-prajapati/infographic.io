@@ -7,7 +7,13 @@ import { useCanvasStore } from '../../hooks/useCanvasStore';
 import { writeCanvasToField } from '../../lib/listingBindings';
 import { getElementPaint, paintDecorationColor, paintToCss } from '../../lib/paint';
 import { formatTextContent, textLetterSpacingPx } from '../../lib/textLayout';
-import { stageV3LinkedTextEdit } from '../../hooks/useV3ListingWorkflow';
+import { stageV3LinkedTextEdit, useV3ListingStore } from '../../hooks/useV3ListingWorkflow';
+import { V3_SLOT_CATALOG } from '../../lib/v3ListingWorkflow';
+
+const linkedFieldLabel = (slot: string | undefined) => {
+  const bound = slot ?? '';
+  return V3_SLOT_CATALOG.find(item => item.slot === bound)?.label ?? 'this field';
+};
 import { toast } from 'sonner';
 
 /**
@@ -23,7 +29,8 @@ export function commitEdit(
   const staged = stageV3LinkedTextEdit(element.id, value, element.slotFormat);
   if (staged) {
     if (!staged.ok) toast.error(staged.error);
-    else toast.info('Listing change is pending. Apply listing updates to update artwork.');
+    // US-EDIT-085 AC2: the canvas already shows the text; say which Listing field it also changed.
+    else toast.info(`Also changed in Listing → ${linkedFieldLabel(useV3ListingStore.getState().snapshot.bindings[element.id]?.slot ?? element.slot)}. Apply listing updates to use it on other designs.`);
     return;
   }
   updateFn(element.id, { content: value });
