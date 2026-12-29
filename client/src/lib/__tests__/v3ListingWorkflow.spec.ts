@@ -512,3 +512,45 @@ describe('US-PROP-006 AC5 — reopening a design picks up its shared listing', (
     expect(listingRefreshOnReopen(older, latest(1, '8500000'))).toBe('none');
   });
 });
+
+// US-EDIT-084 — an applied listing leaves no sample text: a headline from the facts, and linked text fitted on Apply.
+import { addressLocality, headlineFromFacts } from '@shared/listingWorkflow';
+import { fitAppliedText, resolveSlot as resolveSlot084 } from '../v3ListingWorkflow';
+describe('US-EDIT-084 headline from facts and fit on apply', () => {
+  const property = (patch: Record<string, unknown>) => ({ ...createEmptyListing().property, ...patch });
+  it('TC-EDIT-084-01 no headline: "3 BHK Apartment in Powai" for India, and the listing record is not changed', () => {
+    const record = createEmptyListing();
+    Object.assign(record.property, { beds: '3', type: 'Apartment', address: 'Hiranandani Gardens, Powai, Mumbai 400076', country: 'IN' });
+    expect(resolveSlot084(record, 'property.headline')).toBe('3 BHK Apartment in Powai');
+    expect(record.property.headline).toBe('');
+    expect(headlineFromFacts(property({ beds: '3', address: 'Powai, Mumbai', country: 'IN' }))).toBe('3 BHK in Powai');
+  });
+  it('TC-EDIT-084-02 a typed headline is used as typed; other markets and fewer facts', () => {
+    const record = createEmptyListing();
+    Object.assign(record.property, { headline: 'Lake-view living', beds: '3', type: 'Apartment', address: 'Powai, Mumbai' });
+    expect(resolveSlot084(record, 'property.headline')).toBe('Lake-view living');
+    expect(headlineFromFacts(property({ type: 'House', address: '12 Elm St, Austin, TX 78701', country: 'US' }))).toBe('House in Austin');
+    expect(headlineFromFacts(property({ beds: '3', address: '12 Elm St, Austin, TX', country: 'US' }))).toBe('3-bed home in Austin');
+    expect(headlineFromFacts(property({ name: 'Sunrise Residency', country: 'IN' }))).toBe('Sunrise Residency');
+    expect(headlineFromFacts(property({ address: 'Powai, Mumbai' }))).toBe('Powai');
+    expect(addressLocality('Mumbai')).toBe('Mumbai');
+  });
+  const text = (id: string, content: string, fontSize: number, extra: Record<string, unknown> = {}) =>
+    ({ id, type: 'text', slot: 'property.headline', content, fontSize, lineHeight: 1.2, width: 400, height: 100, ...extra }) as never;
+  // A measure that needs fontSize ≤ 40 to fit.
+  const measure = (element: { fontSize: number }) => element.fontSize <= 40 ? 90 : 200;
+  it('TC-EDIT-084-07 overflowing linked text Apply changed is shrunk to fit, never below 60% of its size', () => {
+    const [fitted] = fitAppliedText([text('h', 'Old', 60)], [text('h', 'Elevated lake-view living in Powai', 60)], measure as never) as { fontSize: number }[];
+    expect(fitted.fontSize).toBe(40);
+    const [kept] = fitAppliedText([text('h', 'Old', 80)], [text('h', 'Elevated lake-view living in Powai', 80)], measure as never) as { fontSize: number }[];
+    expect(kept.fontSize).toBe(80); // 40 is under 60% of 80: keep the size, the check reports the overflow.
+    const [same] = fitAppliedText([text('h', 'Same', 60)], [text('h', 'Same', 60)], measure as never) as { fontSize: number }[];
+    expect(same.fontSize).toBe(60); // Apply did not change this text.
+  });
+  it('TC-EDIT-084-08 locked text and text that cannot be measured keep their size', () => {
+    const [locked] = fitAppliedText([text('h', 'Old', 60, { locked: true })], [text('h', 'Long new text', 60, { locked: true })], measure as never) as { fontSize: number }[];
+    expect(locked.fontSize).toBe(60);
+    const [broken] = fitAppliedText([text('h', 'Old', 60)], [text('h', 'Long new text', 60)], (() => { throw new Error('no canvas'); }) as never) as { fontSize: number }[];
+    expect(broken.fontSize).toBe(60);
+  });
+});

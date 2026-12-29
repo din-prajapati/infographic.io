@@ -72,7 +72,8 @@ describe('US-EDIT-080 check-design action', () => {
     ]);
     expect(data.worded).toBe(true);
     expect(events.filter(e => e.type === 'step').map((e: any) => e.label)).toEqual([
-      'Reading your request', 'Checking listing facts: price, RERA, address, phone', 'Finding anything left as a placeholder',
+      // Contract change (owner decision 2026-12-29, US-EDIT-084): the facts step names bedrooms too.
+      'Reading your request', 'Checking listing facts: price, RERA, address, phone, bedrooms', 'Finding anything left as a placeholder',
       'Checking the layout of 3 elements', 'Writing the fix list',
     ]);
     expect(ledgerRows()[0]).toMatchObject({ actionId: 'check-design', credits: 0, providerCalled: true, outcome: 'ok' });

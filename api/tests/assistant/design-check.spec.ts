@@ -103,3 +103,39 @@ describe('US-EDIT-080 design check (code)', () => {
     expect(assistantActionArgsSchemas['check-design'].safeParse({ elements: [{ id: 'a', type: 'text', text: 'x'.repeat(501) }] }).success).toBe(false);
   });
 });
+
+// US-EDIT-084 — editor placeholders, empty linked text and a wrong bedroom count.
+describe('US-EDIT-084 the check finds what an applied listing left behind', () => {
+  it('TC-EDIT-084-04 "Double click to edit" and other editor words are placeholders', () => {
+    for (const text of ['Double click to edit', 'double-click to edit', 'Click to edit', 'Your text here', 'Add a heading']) {
+      const check = checkDesign(args([{ id: 't', type: 'text', name: 'Title', text }]), listing);
+      expect(check.all.map(problem => problem.code)).toEqual(['placeholder-text']);
+    }
+  });
+
+  it('TC-EDIT-084-03 linked text sent empty is reported as an empty placeholder with Open Listing', () => {
+    const check = checkDesign(args([{ id: 'h', type: 'text', slot: 'property.headline', name: 'Project Name' }]), listing);
+    expect(check.all[0]).toMatchObject({ code: 'placeholder-text', elementId: 'h', fix: 'open-listing', title: 'The headline is empty', text: 'Nothing is filled in, so this box would go out blank.' });
+    // Empty text that is not linked is a design choice, not a problem.
+    expect(checkDesign(args([{ id: 'x', type: 'text', name: 'Spacer' }]), listing).all).toEqual([]);
+  });
+
+  it('TC-EDIT-084-05 "3 & 4 BHK" on a 3 BHK listing is a wrong bedroom count with the listing value to put in', () => {
+    const check = checkDesign(args([{ id: 'sky', type: 'text', name: 'Tag line', text: '3 & 4 BHK SKY RESIDENCES' }]), listing);
+    expect(check.all[0]).toMatchObject({
+      code: 'wrong-fact', fact: 'beds', elementId: 'sky', found: '3 & 4 BHK', listingValue: '3 BHK', fix: 'use-listing-value',
+      title: "The bedroom count doesn't match your listing", text: 'The design says 3 & 4 BHK, but your listing is a 3 BHK.',
+    });
+    const us = checkDesign(args([{ id: 'b', type: 'text', name: 'Specs', text: '4 bedrooms · 2 baths' }]), { ...listing, country: 'US' });
+    expect(us.all[0]).toMatchObject({ fact: 'beds', found: '4 bedrooms', listingValue: '3-bed' });
+    const linkedSpecs = checkDesign(args([{ id: 's', type: 'text', slot: 'property.specs', name: 'Specs', text: '2 BHK · 2 Bath' }]), listing);
+    expect(linkedSpecs.all[0]).toMatchObject({ fact: 'beds', fix: 'open-listing' });
+  });
+
+  it('TC-EDIT-084-06 a matching bedroom count is counted as matched, and no listing beds means no bedroom check', () => {
+    const check = checkDesign(args([{ id: 'b', type: 'text', name: 'Badge', text: '3 BHK' }]), listing);
+    expect(check.all).toEqual([]);
+    expect(check.matched).toEqual(['beds']);
+    expect(checkDesign(args([{ id: 'b', type: 'text', name: 'Badge', text: '4 BHK' }]), { ...listing, beds: '' }).all).toEqual([]);
+  });
+});
