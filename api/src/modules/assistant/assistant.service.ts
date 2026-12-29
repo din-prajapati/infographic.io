@@ -463,7 +463,8 @@ export class AssistantService {
     // call, on every surface. Typed text, action args and skill answers are all checked. Nothing is charged.
     const asked = [
       ...(message !== null ? [message] : []),
-      ...requestStrings(body.request.kind === 'action' ? body.request.args : body.request.kind === 'skill' ? body.request.inputs : undefined),
+      // US-EDIT-080: check-design args carry the design's own text, not a request; they ask for nothing to be generated.
+      ...requestStrings(body.request.kind === 'action' ? (body.request.actionId === 'check-design' ? undefined : body.request.args) : body.request.kind === 'skill' ? body.request.inputs : undefined),
     ];
     if (asked.some(isDeceptiveImageRequest)) {
       state.outcome = 'refused';
@@ -651,6 +652,10 @@ function propertyFacts(row: PropertyRow): AssistantPropertyFacts {
   };
   if (record.agent) {
     facts.agent = { name: str(record.agent.name), phone: str(record.agent.phone), email: str(record.agent.email) };
+    // US-EDIT-080: the licence (RERA) number, for the design check. Added only when saved, so older contexts stay equal.
+    if (str(record.agent.license).trim()) facts.agent.license = str(record.agent.license);
   }
+  if (str(p.country).trim()) facts.country = str(p.country);
+  if (str(p.rentalPeriod).trim()) facts.rentalPeriod = str(p.rentalPeriod);
   return facts;
 }

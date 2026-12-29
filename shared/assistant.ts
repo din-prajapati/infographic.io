@@ -6,7 +6,7 @@ import { CREDIT_COSTS } from './credits';
  * NestJS `assistant` module. Neither side redeclares these types.
  */
 
-export const ASSISTANT_ACTION_IDS = ['design-ideas', 'make-version', 'rewrite-text', 'photo-adjust', 'generate-background'] as const;
+export const ASSISTANT_ACTION_IDS = ['design-ideas', 'make-version', 'rewrite-text', 'photo-adjust', 'generate-background', 'check-design'] as const;
 export type AssistantActionId = (typeof ASSISTANT_ACTION_IDS)[number];
 export const assistantActionIdSchema = z.enum(ASSISTANT_ACTION_IDS);
 
@@ -20,10 +20,71 @@ export const ASSISTANT_CREDITS: Readonly<Record<AssistantActionId, number>> = {
   'rewrite-text': 0,
   'photo-adjust': 0,
   'generate-background': CREDIT_COSTS['background-image'],
+  'check-design': 0,
 };
 
+/**
+ * US-EDIT-080 — "Check before you send". The browser sends the design's text and the layout findings only it can
+ * measure; the server compares the text with the saved listing, finds placeholders and orders the problems. Only
+ * the wording of each problem comes from the model.
+ */
+export const DESIGN_CHECK_LAYOUT_CODES = ['overflow', 'small-price', 'empty-image', 'sample-photo', 'pending', 'stale'] as const;
+export type DesignCheckLayoutCode = (typeof DESIGN_CHECK_LAYOUT_CODES)[number];
+export const DESIGN_CHECK_FACTS = ['price', 'rera', 'address', 'phone'] as const;
+export type DesignCheckFact = (typeof DESIGN_CHECK_FACTS)[number];
+export const DESIGN_CHECK_FIXES = [
+  'apply-listing', 'use-listing-value', 'shorter-headline', 'fit-to-box', 'price-stand-out',
+  'open-agent', 'open-brand', 'open-uploads', 'open-listing', 'show',
+] as const;
+export type DesignCheckFix = (typeof DESIGN_CHECK_FIXES)[number];
+export const DESIGN_CHECK_CODES = ['wrong-fact', 'listing-updates', 'placeholder-text', 'empty-image', 'sample-photo', 'overflow', 'small-price'] as const;
+export type DesignCheckCode = (typeof DESIGN_CHECK_CODES)[number];
+export type DesignCheckGroup = 'fact' | 'placeholder' | 'layout';
+export const DESIGN_CHECK_MAX_PROBLEMS = 5;
+export const DESIGN_CHECK_MAX_ELEMENTS = 120;
+export const DESIGN_CHECK_MAX_LAYOUT = 60;
+export const DESIGN_CHECK_TEXT_MAX = 500;
+/** The button label for each fix, shown as "{n} · {label}". */
+export const DESIGN_CHECK_FIX_LABELS: Readonly<Record<DesignCheckFix, string>> = {
+  'apply-listing': 'Apply listing updates',
+  'use-listing-value': 'Use the listing value',
+  'shorter-headline': 'Shorter headline',
+  'fit-to-box': 'Fit text to its box',
+  'price-stand-out': 'Make the price stand out',
+  'open-agent': 'Open Agent',
+  'open-brand': 'Open Brand',
+  'open-uploads': 'Open Uploads',
+  'open-listing': 'Open Listing',
+  show: 'Show me',
+};
+export const DESIGN_CHECK_FACT_LABELS: Readonly<Record<DesignCheckFact, string>> = { price: 'Price', rera: 'RERA number', address: 'address', phone: 'phone' };
+
+export interface DesignCheckProblem {
+  n: number;
+  code: DesignCheckCode;
+  group: DesignCheckGroup;
+  elementId?: string;
+  fact?: DesignCheckFact;
+  /** For a wrong fact: the value the listing has, and what the design shows instead. */
+  listingValue?: string;
+  found?: string;
+  title: string;
+  text: string;
+  fix: DesignCheckFix;
+}
+export interface DesignCheckResultData {
+  kind: 'design-check';
+  matched: DesignCheckFact[];
+  problems: DesignCheckProblem[];
+  /** How many problems were found before the list was cut to DESIGN_CHECK_MAX_PROBLEMS. */
+  found: number;
+  looked: { listing: string; design: string; checks: string; notUsed?: string };
+  /** True when the model's wording was used for at least one problem. */
+  worded: boolean;
+}
+
 /** Actions that change the whole design; Quick edit hands these over to the panel instead of running them. */
-export const ASSISTANT_WHOLE_DESIGN_ACTIONS: ReadonlySet<AssistantActionId> = new Set(['design-ideas', 'make-version', 'generate-background']);
+export const ASSISTANT_WHOLE_DESIGN_ACTIONS: ReadonlySet<AssistantActionId> = new Set(['design-ideas', 'make-version', 'generate-background', 'check-design']);
 
 /** The two answers to "that isn't in your listing, do you still want it?" for a generated background. */
 export const BACKDROP_UNLISTED_ANSWERS = { include: 'Yes, include it', 'leave-out': 'No, leave it out' } as const;
@@ -92,6 +153,19 @@ export const assistantActionArgsSchemas = {
     instruction: z.string().max(500).optional(),
     /** The agent's answer about features the Listing doesn't have (owner decision 2026-12-19). Absent = not asked yet. */
     unlisted: z.enum(['include', 'leave-out']).optional(),
+  }),
+  'check-design': z.object({
+    elements: z.array(z.object({
+      id: shortText(200),
+      type: shortText(50),
+      slot: z.string().max(100).optional(),
+      name: z.string().max(80).optional(),
+      text: z.string().max(DESIGN_CHECK_TEXT_MAX).optional(),
+    })).max(DESIGN_CHECK_MAX_ELEMENTS).default([]),
+    layout: z.array(z.object({ code: z.enum(DESIGN_CHECK_LAYOUT_CODES), elementId: z.string().max(200).optional() })).max(DESIGN_CHECK_MAX_LAYOUT).default([]),
+    canvasWidth: z.number().int().positive().max(20000).optional(),
+    canvasHeight: z.number().int().positive().max(20000).optional(),
+    templateId: z.string().max(100).optional(),
   }),
 } satisfies Record<AssistantActionId, z.ZodTypeAny>;
 export type AssistantActionArgs<T extends AssistantActionId> = z.infer<(typeof assistantActionArgsSchemas)[T]>;

@@ -36,6 +36,8 @@ export const RESULT_RESOLVERS: Readonly<Record<AssistantActionId, ResultResolver
   'generate-background': resolveBackground,
   'rewrite-text': resolveElementPatches,
   'photo-adjust': resolveElementPatches,
+  // US-EDIT-081: the design check renders its own answer (DesignCheckPart), never a preview card.
+  'check-design': unavailableResult,
 };
 
 export function resolveResult(actionId: string, data: unknown, onProgress?: (step: string) => void): ResolvedResult | Promise<ResolvedResult> {
