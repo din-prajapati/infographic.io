@@ -6,6 +6,7 @@ describe('US-EDIT-088 template tags', () => {
   it('TC-EDIT-088-01 repeats in any case or spacing show once with the first spelling; the market tag is gone', () => {
     expect(displayTags(['Luxury', 'luxury', 'Real Estate', 'real-estate', ' LUXURY ', 'India', 'IN', 'Story'], 'IN')).toEqual(['Luxury', 'Real Estate', 'Story']);
     expect(displayTags(['United States', 'USA', 'Open House'], 'US')).toEqual(['Open House']);
+    expect(displayTags(['WhatsApp Status', 'Whatsapp Status', 'India'], 'IN')).toEqual(['WhatsApp Status']);
     // A country that is not the template's own market stays.
     expect(displayTags(['India', 'Story'], 'US')).toEqual(['India', 'Story']);
     expect(displayTags(['India'], undefined)).toEqual(['India']);
