@@ -16,8 +16,8 @@
  *   Org:  "Buildographic Curated Templates (System)"  [api_enterprise, limit -1]
  *   User: templates-system@buildographic.internal      [no-login account]
  *
- * Idempotent: skips any template whose name already exists in the system user's
- * canvas-template rows. Safe to run multiple times.
+ * Idempotent: matches stable template ids, with name fallback for legacy rows.
+ * Safe to run multiple times; --refresh updates the same rows.
  *
  * Seed data lives in `./data/premium-templates.data.ts` and is imported
  * statically. It was previously an *optional* dynamic import of
@@ -35,7 +35,8 @@
  * create, skip and tag, without issuing a single write. Use it to inspect an
  * environment you are not ready to touch.
  *
- * Requires: DATABASE_URL in environment (or root .env file).
+ * Requires: local PostgreSQL DATABASE_URL (localhost or 127.0.0.1).
+ * The owner may explicitly pass --allow-remote for a hosted target; agents seed locally only.
  */
 
 import path from 'path';
@@ -65,6 +66,7 @@ if (fs.existsSync(rootEnv)) {
 import { PrismaClient } from '@prisma/client';
 import { PREMIUM_CANVAS_TEMPLATES } from './data/premium-templates.data';
 import { templateImageFields, validateTemplateImages } from './lib/template-images';
+import { assertSeedTarget, seedTemplateTransactions } from './lib/template-seed-policy';
 
 // ---------------------------------------------------------------------------
 // System account constants (owning account for admin_curated rows)
@@ -116,6 +118,7 @@ const REFRESH = process.argv.includes('--refresh');
  * and which has been returning nothing because every row shipped with tags: [].
  */
 const BADGE_TO_FORMAT_TAG: Record<string, string> = {
+  'instagram post': 'instagram-post',
   '9:16': 'instagram-story',
   '1:1': 'instagram-post',
   '3:1': 'email-header-banner',
@@ -270,7 +273,7 @@ async function getDefaultTemplateId() {
 // Main
 // ---------------------------------------------------------------------------
 
-async function main() {
+export async function main() {
   const imageProblems = validateTemplateImages(
     PREMIUM_CANVAS_TEMPLATES,
     path.resolve(__dirname, '../../client/public/template-assets'),
@@ -281,6 +284,8 @@ async function main() {
     }
     process.exit(1);
   }
+
+  assertSeedTarget(process.env.DATABASE_URL, process.argv.includes('--allow-remote'));
 
   console.log('\n🌱 seed-premium-templates — migrating premium gallery to DB...\n');
   if (DRY_RUN) {
@@ -318,9 +323,6 @@ async function main() {
   const existing = await prisma.infographic.findMany({
     where: { userId: systemUser.id, aiModel: 'canvas-template' },
   });
-  const existingNames = new Set(
-    existing.map((e) => (e.propertyData as any)?.canvasDesign?.name as string | undefined),
-  );
 
   // 4. Create each premium template from the bundled seed data.
   //
@@ -340,7 +342,10 @@ async function main() {
 
   for (const tpl of premiumTemplates) {
     const { imageUrl, thumbnail } = templateImageFields(tpl);
-    if (existingNames.has(tpl.name)) {
+    const transactions = seedTemplateTransactions(tpl);
+    const row = existing.find(e => e.id === tpl.id || (e.propertyData as any)?.canvasDesign?.id === tpl.id)
+      ?? existing.find(e => !(e.propertyData as any)?.canvasDesign?.id && (e.propertyData as any)?.canvasDesign?.name === tpl.name);
+    if (row) {
       if (!REFRESH) {
         console.log(`  ⏭  Already migrated: "${tpl.name}"`);
         skipped++;
@@ -350,14 +355,6 @@ async function main() {
       // --refresh: the row exists but its content is stale. Rewrite the canvas
       // from the data file so a correction to template copy actually reaches an
       // environment that was seeded before the correction was made.
-      const row = existing.find(
-        (e) => (e.propertyData as any)?.canvasDesign?.name === tpl.name,
-      );
-      if (!row) {
-        console.log(`  ⚠  Cannot refresh "${tpl.name}" — name matched but row not found`);
-        continue;
-      }
-
       const existingPd = (row.propertyData ?? {}) as Record<string, any>;
       const previousVersion = existingPd.canvasDesign?.version ?? 1;
       const nextVersion = previousVersion + 1;
@@ -375,6 +372,8 @@ async function main() {
             ...existingPd,
             canvasDesign: {
               ...(existingPd.canvasDesign ?? {}),
+              id: tpl.id,
+              transactions,
               name: tpl.name,
               type: 'template',
               category: tpl.category,
@@ -407,6 +406,7 @@ async function main() {
 
     await prisma.infographic.create({
       data: {
+        id: tpl.id,
         userId: systemUser.id,
         organizationId: systemOrg.id,
         templateId: defaultTemplateId,
@@ -415,6 +415,8 @@ async function main() {
         imageUrl,
         propertyData: {
           canvasDesign: {
+            id: tpl.id,
+            transactions,
             name: tpl.name,
             type: 'template',
             category: tpl.category,
@@ -530,11 +532,18 @@ async function main() {
   );
 }
 
-main()
-  .catch((e) => {
-    console.error('❌ Migration failed:', e);
-    process.exit(1);
-  })
-  .finally(async () => {
+export async function runSeedCli(): Promise<void> {
+  try {
+    await main();
+  } finally {
     await prisma.$disconnect();
-  });
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  runSeedCli()
+    .catch((e) => {
+      console.error('❌ Migration failed:', e);
+      process.exit(1);
+    });
+}

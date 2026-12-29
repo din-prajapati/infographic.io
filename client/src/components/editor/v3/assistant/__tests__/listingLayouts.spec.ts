@@ -16,11 +16,16 @@ import { createTextElement } from '../../../../../lib/canvasUtils';
 import type { ImageElement, TextElement } from '../../../../../lib/canvasTypes';
 import type { ResultVariation } from '../../../../../lib/api';
 import {
-  HERO_SLOT, PLACEHOLDER_PHOTO, buildListingLayouts, heroRequestShape, layoutPreview, rankLayoutTemplates, resolveLayoutResult,
+  HERO_SLOT, PLACEHOLDER_PHOTO, buildListingLayouts, heroRequestShape, layoutPreview, layoutScore, rankLayoutTemplates, resolveLayoutResult,
   variationPicture, type LayoutTemplate,
 } from '../resolvers/listingLayouts';
 
-const TEMPLATES: LayoutTemplate[] = PREMIUM_CANVAS_TEMPLATES.map(t => ({ id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven }));
+// Contract change (owner decision 2026-12-29): preserve the original gallery's regression fixture; the new full gallery
+// is exercised below by US-TPL-011's sale/rental and exact-shape contracts.
+const ORIGINAL_IDS = ['premium-ig-story-listing', 'premium-square-listing', 'premium-open-house-flyer', 'premium-market-report',
+  'premium-mls-listing-sheet', 'premium-whatsapp-listing-post', 'premium-whatsapp-listing-status', 'premium-in-tower-story'];
+const TEMPLATES: LayoutTemplate[] = PREMIUM_CANVAS_TEMPLATES.filter(t => ORIGINAL_IDS.includes(t.id))
+  .map(t => ({ id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven }));
 const listing = (patch: Partial<ListingRecord['property']> = {}): ListingRecord => {
   const record = createEmptyListing();
   Object.assign(record.property, { name: 'Sea Breeze', headline: 'Sunlit home', address: '12 Carter Road', amount: '42000000', currency: 'INR', ...patch });
@@ -252,5 +257,89 @@ describe('TC-EDIT-074-13 text in a layout', () => {
     const broken = buildListingLayouts(TEMPLATES, long, { canvas: { width: 1080, height: 1080 }, measure: () => { throw new Error('fonts loading'); } })
       .find(l => l.templateId === 'premium-square-listing')!;
     expect((broken.elements.find(el => el.slot === 'agent.name') as TextElement).fontSize).toBe(original);
+  });
+});
+
+describe('US-TPL-011 transaction metadata and ranking', () => {
+  const source = () => structuredClone(TEMPLATES.find(t => t.id === 'premium-square-listing')!);
+  const withTransactions = (id: string, transactions: unknown): LayoutTemplate => ({
+    ...source(), id, transactions,
+  } as unknown as LayoutTemplate);
+  const canvas = { width: 1080, height: 1080 };
+
+  // Contract: matching transaction scores above a generic layout; explicit other transaction scores below it.
+  it.each(['sale', 'rent'] as const)('TC-TPL-011-02: %s receives a matching bonus and an opposite penalty', transaction => {
+    const record = listing({ transaction });
+    const baseline = layoutScore(source(), record);
+    const opposite = transaction === 'sale' ? 'rent' : 'sale';
+    expect(layoutScore(withTransactions('match', [transaction]), record)).toBeGreaterThan(baseline);
+    expect(layoutScore(withTransactions('other', [opposite]), record)).toBeLessThan(baseline);
+    expect(rankLayoutTemplates([
+      withTransactions('other', [opposite]), source(), withTransactions('match', [transaction]),
+    ], record, canvas).map(template => template.id)).toEqual(['match', 'premium-square-listing', 'other']);
+  });
+
+  // Contract: the same-size gallery produces a different first finished layout for sale and rent.
+  it('TC-TPL-011-02: sale and rental listings choose different first layouts', () => {
+    const templates = [withTransactions('sale-layout', ['sale']), withTransactions('rental-layout', ['rent'])];
+    expect(buildListingLayouts(templates, listing({ transaction: 'sale' }), { canvas })[0].templateId).toBe('sale-layout');
+    expect(buildListingLayouts(templates, listing({ transaction: 'rent' }), { canvas })[0].templateId).toBe('rental-layout');
+  });
+
+  // Contract: absent or invalid metadata is neutral, and the gallery continues producing usable layouts.
+  it.each([undefined, null, [], 'rent', {}, ['lease'], ['rent', 'lease'], [null], [1]].map(transactions => ({ transactions })))(
+    'TC-TPL-011-03/06: metadata $transactions fits both without throwing', ({ transactions }) => {
+      const template = withTransactions('metadata-layout', transactions);
+      for (const transaction of ['sale', 'rent'] as const) {
+        const record = listing({ transaction });
+        expect(layoutScore(template, record)).toBe(layoutScore(source(), record));
+        expect(buildListingLayouts([template], record, { canvas }).map(layout => layout.templateId)).toEqual(['metadata-layout']);
+      }
+    },
+  );
+
+});
+
+describe('US-TPL-011 shipped portrait and rental layouts', () => {
+  const portraitIds = ['premium-portrait-listing', 'premium-whatsapp-portrait-post'];
+  const rentalIds = ['premium-rental-portrait-listing', 'premium-whatsapp-rental-portrait-post'];
+  const canvas = { width: 1080, height: 1350 };
+  beforeEach(() => useCanvasStore.setState({ canvasWidth: canvas.width, canvasHeight: canvas.height } as never));
+  const gallery = (): LayoutTemplate[] => PREMIUM_CANVAS_TEMPLATES.map(t => ({
+    id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven, transactions: t.transactions,
+  }));
+
+  // Contract: both new generic portrait layouts precede square ones on the matching canvas, without geometry fitting.
+  it('TC-TPL-011-01: the matching portrait layouts rank ahead of squares and keep their designed geometry', () => {
+    const record = listing({ transaction: 'sale' });
+    const ranked = rankLayoutTemplates(gallery(), record, canvas).map(t => t.id);
+    expect(ranked.slice(0, 2)).toEqual(portraitIds);
+    const built = buildListingLayouts(gallery(), record, { canvas });
+    expect(built.slice(0, 2).map(layout => layout.templateId)).toEqual(portraitIds);
+    for (const layout of built.filter(layout => portraitIds.includes(layout.templateId))) {
+      expect([layout.document.canvasWidth, layout.document.canvasHeight]).toEqual([1080, 1350]);
+      expect(layout.elements.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })))
+        .toEqual(layout.document.elements.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })));
+    }
+  });
+
+  // Contract: using the complete seeded gallery on one canvas changes the first suggestion with the listing transaction.
+  it('TC-TPL-011-02: a rental receives a rental first; a sale receives its generic portrait counterpart', () => {
+    expect(buildListingLayouts(gallery(), listing({ transaction: 'sale' }), { canvas })[0].templateId).toBe(portraitIds[0]);
+    expect(buildListingLayouts(gallery(), listing({ transaction: 'rent' }), { canvas })[0].templateId).toBe(rentalIds[0]);
+    const topRental = rankLayoutTemplates(gallery(), listing({ transaction: 'rent' }), canvas).slice(0, 2).map(t => t.id);
+    expect(topRental).toEqual(rentalIds);
+  });
+
+  // Contract: existing listing binding formats both rental prices and intent; the viewing CTA survives as static copy.
+  it.each(rentalIds)('TC-TPL-011-04: %s displays monthly rent, FOR RENT and a viewing CTA', id => {
+    const record = listing({ transaction: 'rent', amount: '60000', rentalPeriod: 'month', status: 'Available' });
+    const layout = buildListingLayouts(gallery().filter(t => t.id === id), record, { canvas })[0];
+    expect(layout, `seeded rental layout ${id}`).toBeDefined();
+    expect((layout.elements.find(e => e.slot === 'property.price') as TextElement).content).toBe(formatListingPrice(record.property));
+    expect((layout.elements.find(e => e.slot === 'property.price') as TextElement).content).toContain('/ month');
+    expect((layout.elements.find(e => e.slot === 'property.intent') as TextElement).content).toBe('FOR RENT');
+    expect(layout.elements.find(e => e.type === 'text' && e.content === 'Book a viewing'))
+      .toMatchObject({ type: 'text', visible: true });
   });
 });

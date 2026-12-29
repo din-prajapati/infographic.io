@@ -647,3 +647,68 @@ describe('India Tower Story existing market transport', () => {
     expect(input).toEqual(before);
   });
 });
+
+describe('US-TPL-011 curated template transaction transport', () => {
+  const row = (transactions?: unknown) => ({
+    id: 'transaction-template', aiModel: 'canvas-template', userId: 'curated-owner',
+    createdAt: new Date('2026-12-29T10:00:00.000Z'), updatedAt: new Date('2026-12-29T10:00:00.000Z'),
+    propertyData: { canvasDesign: { ...storyFixture(), transactions } },
+  });
+
+  beforeEach(() => {
+    mockPrisma.infographic.findMany.mockReset();
+    mockPrisma.infographic.findFirst.mockReset();
+  });
+
+  // Contract: valid transaction metadata survives gallery and individual fetch, without modifying persisted data.
+  it.each([['rent'], ['sale'], ['sale', 'rent'], ['rent', 'sale', 'rent']].map(transactions => ({ transactions })))(
+    'TC-TPL-011-03: $transactions reaches both curated API projections', async ({ transactions }) => {
+      const input = deepFreeze(row(transactions));
+      const before = structuredClone(input);
+      mockPrisma.infographic.findMany.mockResolvedValue([input]);
+      mockPrisma.infographic.findFirst.mockResolvedValue(input);
+      const service = new DesignsService();
+      const [template] = await service.findAdminCuratedTemplates('IN');
+      const individual = await service.findOne('transaction-template', 'requesting-user', 'IN');
+      expect(template).toMatchObject({ id: 'transaction-template', transactions: [...new Set(transactions)] });
+      expect(individual).toMatchObject({ id: 'transaction-template', transactions: [...new Set(transactions)] });
+      expect(template!.thumbnail).toBe('/template-assets/in/luxury-portrait-alt.jpg');
+      expect(input).toEqual(before);
+    },
+  );
+
+  // Contract: absent/malformed metadata is omitted in transport, so consumers treat it as fitting both transactions.
+  it.each([undefined, null, [], 'rent', {}, ['lease'], ['rent', 'lease'], [null]].map(transactions => ({ transactions })))(
+    'TC-TPL-011-03/06: malformed transaction metadata $transactions never breaks either API', async ({ transactions }) => {
+      mockPrisma.infographic.findMany.mockResolvedValue([row(transactions)]);
+      mockPrisma.infographic.findFirst.mockResolvedValue(row(transactions));
+      const service = new DesignsService();
+      const [template] = await service.findAdminCuratedTemplates();
+      const individual = await service.findOne('transaction-template', 'requesting-user');
+      expect(template!.id).toBe('transaction-template');
+      expect(individual.id).toBe('transaction-template');
+      expect(Object.prototype.hasOwnProperty.call(template, 'transactions')).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(individual, 'transactions')).toBe(false);
+    },
+  );
+});
+
+describe('US-TPL-011 shared transaction normalization', () => {
+  // Contract: valid unique transactions survive normalization; any malformed member makes the metadata neutral.
+  it.each([
+    { input: ['sale'], expected: ['sale'] },
+    { input: ['rent'], expected: ['rent'] },
+    { input: ['rent', 'sale', 'rent'], expected: ['rent', 'sale'] },
+    { input: undefined, expected: undefined },
+    { input: null, expected: undefined },
+    { input: [], expected: undefined },
+    { input: 'rent', expected: undefined },
+    { input: { rent: true }, expected: undefined },
+    { input: ['rent', 'lease'], expected: undefined },
+    { input: [null], expected: undefined },
+    { input: new Array(1), expected: undefined },
+  ])('TC-TPL-011-03/06: shared normalization of $input gives $expected', async ({ input, expected }) => {
+    const { normalizeTemplateTransactions } = await import('../../../shared/templateTransactions');
+    expect(normalizeTemplateTransactions(input)).toEqual(expected);
+  });
+});

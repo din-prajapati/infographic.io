@@ -199,3 +199,7 @@ Key files relevant to this epic:
 ---
 
 *Epic created: 2026-12-08 | Last updated: 2026-12-09 (multi-market put on hold)*
+
+## Implementation Update - US-TPL-011
+
+- **2026-12-29:** four native portrait layouts (including two rental versions), transaction metadata/ranking and local-only idempotent seeding implemented on `feat/tpl/us-tpl-011-4x5-rental-layouts`. Original eight definitions remain unchanged. Four real-editor browser cases and screenshots are recorded in the story for owner design review. Type checks, unit tests and task scope pass. No paid calls or remote seed. Awaiting owner review/merge.

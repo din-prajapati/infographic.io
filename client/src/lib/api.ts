@@ -1,5 +1,6 @@
 import type { PrintedListing } from './listingBindings';
 import type { LocaleId, MarketId, PhotoSetId } from '@shared/locale';
+import type { TemplateTransaction } from '@shared/templateTransactions';
 import { apiRequest } from './queryClient';
 import type { RegisterInput, LoginInput, GenerateInfographicInput, AuthResponse, Template, Infographic, PlanTier } from '@shared/schema';
 import type { DesignMetadata } from './storage';
@@ -710,6 +711,7 @@ export interface AdminCuratedTemplate extends DesignMetadata {
   badge?: string;
   markets?: MarketId[];
   photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
+  transactions?: TemplateTransaction[];
   market?: MarketId;
 }
 

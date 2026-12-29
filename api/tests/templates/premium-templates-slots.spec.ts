@@ -3,6 +3,91 @@ import { PREMIUM_CANVAS_TEMPLATES } from '../../scripts/data/premium-templates.d
 import { createEmptyListing } from '../../../shared/listingWorkflow';
 import { applyListingSnapshot, createListingSnapshot } from '../../../client/src/lib/v3ListingWorkflow';
 import type { CanvasElement } from '../../../client/src/lib/canvasTypes';
+import { createHash } from 'node:crypto';
+
+const ORIGINAL_TEMPLATE_HASHES = {
+  'premium-ig-story-listing': '86262af0856ba5f26add77a22c9ca4de365b64e1a6386a8edcef9bdfce6be285',
+  'premium-square-listing': '1458228a103c12b9f0bc0ebe83fd00cafb91ec6f0deaed4ee342e1f5e24aac60',
+  'premium-open-house-flyer': 'e3b3917be6be5825221e7ee4ea3495cad611098a283da78e6bc798c215979647',
+  'premium-market-report': '486fb6a46b3ceca8b608ba66458fdfecee549179dc2101c088fc195e73d5cc85',
+  'premium-mls-listing-sheet': '408b6d0784603b50d0e419bfef3c26463024267b1a7041f0a384f166f63555a7',
+  'premium-whatsapp-listing-post': 'c401a3116af383be3d8c07031f952e2c5d790fe5634f1bb9ceaebcd76da0fa49',
+  'premium-whatsapp-listing-status': 'e89240787e17dbfff3ea89143f1609f0e5301fd96119f9b9bd58bdf9701d3f1f',
+  'premium-in-tower-story': 'c663bc19725d25ee0dc625c9725b3463239fca4db33e2752a7d6e9c55e1fac1d',
+};
+
+describe('US-TPL-011 portrait adaptations', () => {
+  const variants = [
+    { id: 'premium-portrait-listing', base: 'premium-square-listing', prefix: 'p45-sq-', rental: false },
+    { id: 'premium-whatsapp-portrait-post', base: 'premium-whatsapp-listing-post', prefix: 'p45-wp-', rental: false },
+    { id: 'premium-rental-portrait-listing', base: 'premium-square-listing', prefix: 'r45-sq-', rental: true },
+    { id: 'premium-whatsapp-rental-portrait-post', base: 'premium-whatsapp-listing-post', prefix: 'r45-wp-', rental: true },
+  ];
+
+  // Contract change (owner decision 2026-12-29): viewing invitations are plain contact copy, without button styling.
+  it.each(variants)('$id places a plain viewing invitation near agent contact without a CTA rectangle', ({ id, base, prefix, rental }) => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === id)!;
+    const elements = template.canvasData.elements;
+    const luxury = base === 'premium-square-listing';
+    const invitation = elements.find(e => e.id === `${prefix}ctatext`);
+    expect(invitation).toMatchObject({
+      type: 'text', content: rental ? 'Book a viewing' : 'Arrange a viewing',
+      x: luxury ? 580 : 48, y: luxury ? 1090 : 1140,
+      width: luxury ? 440 : 984, height: luxury ? 28 : 30,
+      fontSize: luxury ? 20 : 22, fontWeight: 500, color: '#475569', align: 'left',
+    });
+    expect(invitation!.slot).toBeUndefined();
+    expect(elements.find(e => e.id === `${prefix}cta`)).toBeUndefined();
+    const contact = elements.find(e => e.id === `${prefix}${luxury ? 'agentcard' : 'agentbg'}`)!;
+    expect(Number(contact.y) - (Number(invitation!.y) + Number(invitation!.height))).toBe(luxury ? 10 : 20);
+  });
+
+  // Contract: adding variants leaves every property of the original eight definitions byte-for-byte equivalent as JSON.
+  it('preserves the original eight complete definitions, including ids, geometry, slots and photo sets', () => {
+    for (const [id, digest] of Object.entries(ORIGINAL_TEMPLATE_HASHES)) {
+      const source = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === id);
+      expect(source, id).toBeDefined();
+      expect(createHash('sha256').update(JSON.stringify(source)).digest('hex'), id).toBe(digest);
+    }
+  });
+
+  // Contract: each new layout is a native portrait artboard with the same source slots and existing regional photos.
+  it.each(variants)('TC-TPL-011-01/06: $id is an adapted proven portrait using existing assets', ({ id, base, prefix, rental }) => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === id);
+    expect(template, id).toBeDefined();
+    const original = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === base)!;
+    expect(template).toMatchObject({ version: 1, proven: true, premium: true,
+      canvasData: { canvasWidth: 1080, canvasHeight: 1350, zoom: 1 } });
+    expect(template!.markets).toEqual(original.markets);
+    expect(template!.image).toBe(original.image);
+    expect(template!.transactions).toEqual(rental ? ['rent'] : undefined);
+    const elements = template!.canvasData.elements;
+    const originalSlots = original.canvasData.elements.filter(e => e.slot !== undefined).map(e => e.slot).sort();
+    expect(elements.filter(e => e.slot !== undefined).map(e => e.slot).sort()).toEqual(originalSlots);
+    for (const [set, sources] of Object.entries(original.photoSets!)) {
+      expect(Object.values(template!.photoSets![set as keyof typeof original.photoSets]!).sort())
+        .toEqual(Object.values(sources!).sort());
+      expect(template!.photoSets![set as keyof typeof original.photoSets]![`${prefix}hero`])
+        .toBe(sources![base === 'premium-square-listing' ? 'sq-hero' : 'wp-hero']);
+    }
+    expect(elements.every(e => String(e.id).startsWith(prefix))).toBe(true);
+    expect(elements.find(e => e.slot === 'property.heroImage')).toMatchObject({ type: 'image', objectFit: 'cover' });
+    for (const e of elements) {
+      expect(e.x, `${id}/${e.id} left`).toBeGreaterThanOrEqual(0);
+      expect(e.y, `${id}/${e.id} top`).toBeGreaterThanOrEqual(0);
+      expect(Number(e.x) + Number(e.width), `${id}/${e.id} right`).toBeLessThanOrEqual(1080);
+      expect(Number(e.y) + Number(e.height), `${id}/${e.id} bottom`).toBeLessThanOrEqual(1350);
+      if (e.type === 'text') expect(e.fontSize, `${id}/${e.id} readable size`).toBeGreaterThanOrEqual(18);
+    }
+    // Reflow changes relative positions and sizes rather than multiplying every Y/height/font by 1.25.
+    const hero = elements.find(e => e.slot === 'property.heroImage')!;
+    const oldHero = original.canvasData.elements.find(e => e.slot === 'property.heroImage')!;
+    expect([hero.width, hero.height]).not.toEqual([oldHero.width, Number(oldHero.height) * 1.25]);
+    const cta = elements.find(e => e.type === 'text' && e.content === (rental ? 'Book a viewing' : 'Arrange a viewing'));
+    expect(cta).toBeDefined();
+    expect(cta!.slot).toBeUndefined();
+  });
+});
 
 // US-EDIT-052 (BL-58) contract
 // AC1/TC-01: every listing template has exactly one `property.intent` and one
@@ -64,6 +149,12 @@ const BASELINE: Record<string, Record<string, number>> = {
   },
 };
 
+// Contract change (owner decision 2026-12-29): portrait derivatives preserve their source's exact bound-slot contract.
+BASELINE['premium-portrait-listing'] = { ...BASELINE['premium-square-listing'] };
+BASELINE['premium-rental-portrait-listing'] = { ...BASELINE['premium-square-listing'] };
+BASELINE['premium-whatsapp-portrait-post'] = { ...BASELINE['premium-whatsapp-listing-post'] };
+BASELINE['premium-whatsapp-rental-portrait-post'] = { ...BASELINE['premium-whatsapp-listing-post'] };
+
 type El = Record<string, any>;
 const listingTemplates = PREMIUM_CANVAS_TEMPLATES.filter((t) => t.id !== MARKET_REPORT_ID);
 
@@ -112,12 +203,14 @@ describe('premium templates property.intent / property.status (US-EDIT-052)', ()
 
   // TC-05 / AC5 (orchestrator-added 2026-12-01): before any listing is applied the new elements
   // print no placeholder — status is empty, intent is FOR SALE, no [bracketed] text.
-  it('default contents: status empty, intent FOR SALE, no bracket placeholders', () => {
+  it('default contents: status empty, intent FOR SALE or rental-only FOR RENT, no bracket placeholders', () => {
     for (const t of listingTemplates) {
       const els = t.canvasData.elements as unknown as { slot?: string; content?: string }[];
       if (t.id === FLYER_EXCEPTION_ID) expect(els.find((e) => e.slot === 'property.status'), t.id).toBeUndefined(); // US-EDIT-053 AC3
       else expect(els.find((e) => e.slot === 'property.status')?.content, t.id).toBe('');
-      expect(els.find((e) => e.slot === 'property.intent')?.content, t.id).toBe('FOR SALE');
+      // Contract change (owner decision 2026-12-29): rental-only variants default to FOR RENT; existing defaults stay FOR SALE.
+      expect(els.find((e) => e.slot === 'property.intent')?.content, t.id)
+        .toBe(t.transactions?.length === 1 && t.transactions[0] === 'rent' ? 'FOR RENT' : 'FOR SALE');
       for (const e of els.filter((x) => x.slot === 'property.status' || x.slot === 'property.intent')) {
         expect(e.content ?? '', t.id).not.toMatch(/\[.*\]/);
       }
@@ -260,6 +353,11 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
     'premium-whatsapp-listing-post': 66,
     'premium-whatsapp-listing-status': 36,
     'premium-in-tower-story': 39,
+    // Contract change (owner decision 2026-12-29): native portrait status boxes retain the 32-character guarantee.
+    'premium-portrait-listing': 32,
+    'premium-rental-portrait-listing': 32,
+    'premium-whatsapp-portrait-post': 66,
+    'premium-whatsapp-rental-portrait-post': 66,
   };
   const LONG_STATUS = 'OPEN HOUSE · Sunday, 15 November · 4–6 pm · RSVP';
   const TWO_LINE_TEMPLATES = ['premium-ig-story-listing', 'premium-square-listing'];
