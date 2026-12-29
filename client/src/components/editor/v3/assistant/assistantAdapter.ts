@@ -6,7 +6,11 @@ import {
 import { getApiUrl } from '../../../../lib/api';
 
 export type AssistantPart =
-  | { type: 'steps'; steps: string[] }
+  /**
+   * US-EDIT-082: `startedAt` is when the request was sent; `endedAt`, `modelCalls` and `outcome: 'done'` are set by
+   * the `done` event of a run that ended without an error. Older saved messages have only `steps`.
+   */
+  | { type: 'steps'; steps: string[]; startedAt?: number; endedAt?: number; modelCalls?: number; outcome?: 'done' }
   | { type: 'text'; text: string }
   | { type: 'question'; text: string; options?: string[]; actionId?: AssistantActionId; args?: Record<string, unknown> }
   | { type: 'handover'; text: string; actionId?: AssistantActionId }
@@ -42,6 +46,7 @@ const newId = (prefix: string) => `${prefix}-${typeof crypto !== 'undefined' && 
 class PartsBuilder {
   private order: string[] = [];
   private parts = new Map<string, AssistantPart>();
+  constructor(private readonly startedAt: number = Date.now()) {}
   private set(key: string, part: AssistantPart) {
     if (!this.parts.has(key)) this.order.push(key);
     this.parts.set(key, part);
@@ -49,7 +54,17 @@ class PartsBuilder {
   get(key: string) { return this.parts.get(key); }
   step(label: string) {
     const current = this.parts.get('steps');
-    this.set('steps', { type: 'steps', steps: [...(current?.type === 'steps' ? current.steps : []), label] });
+    const steps = current?.type === 'steps' ? current.steps : [];
+    // US-EDIT-082 AC3: a label the run already showed is not shown twice.
+    if (steps.includes(label)) return false;
+    this.set('steps', { ...(current?.type === 'steps' ? current : { type: 'steps' as const, startedAt: this.startedAt }), steps: [...steps, label] });
+    return true;
+  }
+  /** The run ended: steps fold into one Done line, unless the run ended with an error. */
+  finish(modelCalls?: number) {
+    const current = this.parts.get('steps');
+    if (current?.type !== 'steps' || this.parts.has('error')) return;
+    this.set('steps', { ...current, endedAt: Date.now(), outcome: 'done', ...(modelCalls !== undefined ? { modelCalls } : {}) });
   }
   text(text: string) {
     const current = this.parts.get('text');
@@ -102,7 +117,7 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('auth_token') : null;
   if (token) headers.Authorization = `Bearer ${token}`;
-  const parts = new PartsBuilder();
+  const parts = new PartsBuilder(Date.now());
 
   let response: Response;
   try {
@@ -177,10 +192,10 @@ export async function* streamAssistantRun(body: AssistantRunRequestInput, opts: 
         const parsed = assistantEventSchema.safeParse(raw);
         if (!parsed.success) { parts.error('unreadable', ASSISTANT_MESSAGES.unreadable); yield parts.snapshot(); continue; }
         const event = parsed.data;
-        if (event.type === 'done') { done = true; break; }
+        if (event.type === 'done') { if (parts.get('steps')) { parts.finish(event.modelCalls); yield parts.snapshot(); } done = true; break; }
         if (event.type === 'cost') continue; // Quota display belongs to US-EDIT-008.
         if (event.type === 'meta') { parts.run(event.runId, event.messageId); continue; }
-        if (event.type === 'step') parts.step(event.label);
+        if (event.type === 'step') { if (!parts.step(event.label)) continue; }
         else if (event.type === 'text') parts.text(event.text);
         else if (event.type === 'question') parts.question(event.text, event.options, event);
         else if (event.type === 'handover') parts.handover(event.text, event.actionId);

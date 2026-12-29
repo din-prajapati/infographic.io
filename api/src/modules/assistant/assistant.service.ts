@@ -13,7 +13,7 @@ import {
   type AssistantEvent,
   type AssistantRunRequest,
   type AssistantSelectionItem, quickEditVariantOf, ASSISTANT_ELEMENT_SURFACES, reachesBeyondElement, isRewriteTone,
-  LISTING_CHANGE_ANSWERS, LISTING_KEPT_REPLY, listingChangeQuestion } from '@shared/assistant';
+  LISTING_CHANGE_ANSWERS, LISTING_KEPT_REPLY, listingChangeQuestion, ASSISTANT_CANT_DO } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { UsageLedgerService } from '../usage/usage-ledger.service';
@@ -142,7 +142,8 @@ interface RunState {
 /** US-PAY-120: where each LLM method takes its optional usage sink (after planTier). */
 const USAGE_ARG_INDEX: Record<string, number> = { route: 4, streamText: 3, vision: 4 };
 
-const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
+// US-EDIT-082: the panel follows this with buttons for what the Assistant can do.
+const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: ASSISTANT_CANT_DO };
 
 const MODEL_UNAVAILABLE: AssistantEvent = {
   type: 'error',
@@ -416,11 +417,13 @@ export class AssistantService {
           break;
         }
         if (event.type === 'cost') state.credits = (state.credits ?? 0) + event.credits;
-        yield event;
         if (event.type === 'done') {
+          // US-EDIT-082: the panel's Done line counts the run's model calls.
+          yield { type: 'done', modelCalls: state.modelCalls ?? 0 };
           doneSent = true;
           break;
         }
+        yield event;
       }
     } catch (err) {
       if (isAbort(err, signal)) {
@@ -445,7 +448,7 @@ export class AssistantService {
       release();
     }
 
-    if (!doneSent && !signal.aborted) yield { type: 'done' };
+    if (!doneSent && !signal.aborted) yield { type: 'done', modelCalls: state.modelCalls ?? 0 };
   }
 
   private async *execute(

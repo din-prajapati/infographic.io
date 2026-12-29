@@ -85,6 +85,8 @@ button.v3-assistant-card:hover{background:var(--v3-hover)}
 .v3-assistant-steps li svg{width:13px;height:13px;flex-shrink:0;color:var(--v3-pass-ink)}
 .v3-assistant-steps li[data-working]{color:var(--v3-ink)}
 .v3-assistant-spinner{width:12px;height:12px;flex-shrink:0;border:2px solid var(--v3-border);border-top-color:var(--v3-accent);border-radius:50%;animation:v3-assistant-spin .8s linear infinite}
+.v3-assistant-working{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:12px;color:var(--v3-muted);font-variant-numeric:tabular-nums}
+.v3-assistant-cant .v3-assistant-chips + .v3-assistant-chips{margin-top:6px}
 @keyframes v3-assistant-spin{to{transform:rotate(360deg)}}
 .v3-assistant-error{margin:0;padding:8px 10px;border-radius:8px;background:var(--v3-warn-bg);color:var(--v3-warn-ink);font-size:13px}
 .v3-assistant-next{display:grid;gap:6px}
