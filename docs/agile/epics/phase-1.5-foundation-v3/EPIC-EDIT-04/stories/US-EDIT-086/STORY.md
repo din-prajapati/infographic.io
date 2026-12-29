@@ -7,7 +7,7 @@ updated: 2026-12-29
 
 # Story Card — US-EDIT-086 — Results say what changed, in plain words; the panel reads as actions, not a chat
 
-> **Status:** 🔲 Proposed — waiting for the owner's approval
+> **Status:** 🟡 In progress — approved by the owner 2026-12-29
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md) · **Milestone:** [M-EDIT-18](../../milestones/M-EDIT-18-check-before-you-send.md) · **Size:** S · **Estimate:** 3 h · **Created:** 2026-12-29
 
 ---

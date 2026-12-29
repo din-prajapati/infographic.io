@@ -49,11 +49,11 @@ never ends in a dead end.
 | 2 | [US-EDIT-081](../stories/US-EDIT-081/STORY.md) | Check before you send in the panel: numbered problems, canvas dots, one-tap fixes | L | 🔲 |
 | 3 | [US-EDIT-082](../stories/US-EDIT-082/STORY.md) | Live progress while the Assistant works, and no dead ends | S | 🔲 |
 | 4 | [US-EDIT-083](../stories/US-EDIT-083/STORY.md) | Design ideas that fit the listing, not the first three templates | S | 🔲 |
-| 5 | [US-EDIT-084](../stories/US-EDIT-084/STORY.md) | An applied listing leaves no sample text behind (QA 2026-12-29, proposed) | M | 🔲 |
-| 6 | [US-EDIT-085](../stories/US-EDIT-085/STORY.md) | Typing in a listing-linked text shows at once (QA 2026-12-29, proposed) | S | 🔲 |
-| 7 | [US-EDIT-086](../stories/US-EDIT-086/STORY.md) | Results say what changed, in plain words; the panel reads as actions, not a chat (QA 2026-12-29, proposed) | S | 🔲 |
-| 8 | [US-EDIT-087](../stories/US-EDIT-087/STORY.md) | The text toolbar keeps clear of nearby text, and opening the Assistant keeps the zoom (QA 2026-12-29, proposed) | S | 🔲 |
-| 9 | [US-EDIT-088](../stories/US-EDIT-088/STORY.md) | Template gallery and saved properties: no duplicate tags, no false empty state, no gap (QA 2026-12-29, proposed) | S | 🔲 |
+| 5 | [US-EDIT-084](../stories/US-EDIT-084/STORY.md) | An applied listing leaves no sample text behind (QA 2026-12-29) | M | 🔲 |
+| 6 | [US-EDIT-085](../stories/US-EDIT-085/STORY.md) | Typing in a listing-linked text shows at once (QA 2026-12-29) | S | 🔲 |
+| 7 | [US-EDIT-086](../stories/US-EDIT-086/STORY.md) | Results say what changed, in plain words; the panel reads as actions, not a chat (QA 2026-12-29) | S | 🔲 |
+| 8 | [US-EDIT-087](../stories/US-EDIT-087/STORY.md) | The text toolbar keeps clear of nearby text, and opening the Assistant keeps the zoom (QA 2026-12-29) | S | 🔲 |
+| 9 | [US-EDIT-088](../stories/US-EDIT-088/STORY.md) | Template gallery and saved properties: no duplicate tags, no false empty state, no gap (QA 2026-12-29) | S | 🔲 |
 
 Order: 080 → 081 (081 renders 080's result). 082 and 083 are independent of both.
 
