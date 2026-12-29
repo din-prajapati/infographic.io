@@ -89,7 +89,7 @@ No paid calls, no AI images. Attach screenshots to the PR. Gate 1 + scope check;
 - Tests first: transaction ranking and API projection failures reproduced before T1; missing native portrait/rental definitions reproduced before T2. Seed guard and stable-id tests were also written first. Existing geometry, asset and provenance assertions remain intact; dataset/ranking changes carry owner-decision comments.
 - Targeted results: listing layout unit suite **34 passed**; API image/slot/seed-data suites **358 passed**; seed policy/idempotency suite **20 passed**. The one-fact-per-element regression also passes after using a bound price placeholder (the real rent comes from formatListingPrice).
 - Gate 1: `npm run check` passed; `npm run test:unit` passed with **2,664 backend** and **2,003 client tests**, plus one pre-existing skipped client test. Max 4/min 1 threads and forks; no timeout increases, removed assertions or added skips.
-- Gate 2/3: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5181 CI=true npx playwright test -c e2e/mocked.config.ts editor/v3-portrait-rental-layouts.spec.ts` - **4 passed**. Real V3 editor, actual locally seeded template payload, sale/rent first-choice assertions, pointer selection of every new layout, and zero paid endpoint requests. The browser check exposed overlapping thumbnail cards; their layout rules were corrected rather than forcing clicks.
+- Gate 2/3: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5181 CI=true npx playwright test -c e2e/mocked.config.ts editor/v3-portrait-rental-layouts.spec.ts` - **4 passed**. Real V3 editor, bundled seed-template payload, sale/rent first-choice assertions, pointer selection of every new layout, and zero paid endpoint requests. The browser check exposed overlapping thumbnail cards; their layout rules were corrected rather than forcing clicks.
 - All four screenshot PNGs below were captured from the local browser artboard and visually inspected. Existing photos only; the listing/contact details are synthetic review fixtures.
 - Actual PostgreSQL verification used a disposable Docker database bound to `127.0.0.1:55432`. Existing migrations applied locally. Baseline seed created 8 rows; new seed created 4/skipped 8; repeat created 0/skipped 12. Refresh updated the same 12 ids. Stored original-eight canvas geometry hashes remained identical. No staging or production seed, and no --allow-remote run.
 - Optional API health was not exercised (no Nest API server); actual local DB seed/read smoke and mock-based API tests passed. No schema change.
@@ -109,3 +109,13 @@ No paid calls, no AI images. Attach screenshots to the PR. Gate 1 + scope check;
 
 ### WhatsApp portrait - rent
 ![WhatsApp rental](screenshots/whatsapp-rental.png)
+
+## Owner Design Review - T4, 2026-12-29
+
+- Owner requested that Book a viewing and Arrange a viewing read as text invitations rather than clickable buttons in static artwork.
+- Removed the filled CTA rectangles in all four new layouts. Invitations now use smaller, left-aligned slate text immediately above the agent contact area. Their wording and listing bindings remain unchanged.
+- Tests first: four new design-contract cases failed on the previous button treatment, then all **195 template geometry/slot tests passed**. Original eight full-definition hashes remain unchanged.
+- Gate 1 rerun (max 2/min 1 workers): type checks passed; **2,668 backend / 2,003 client unit tests passed** (one pre-existing client skip).
+- The first full backend attempt hit ECONNRESET in an unrelated localhost oversized-request test. That unchanged file passed 6/6 alone; the full backend rerun then passed with lower parallelism. The full client suite also encountered the existing quality-picker cold-import timeout, then passed with one automatic retry per test (--retry=1). No assertions or timeouts changed.
+- Local browser rerun: **4/4 passed**, using bundled seed data with mocked API responses. All four screenshot files above were refreshed and visually inspected. No paid endpoint requests or remote seed.
+- PR #136 updated for owner review; no merge performed.

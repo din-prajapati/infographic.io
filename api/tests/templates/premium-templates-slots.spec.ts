@@ -24,6 +24,24 @@ describe('US-TPL-011 portrait adaptations', () => {
     { id: 'premium-whatsapp-rental-portrait-post', base: 'premium-whatsapp-listing-post', prefix: 'r45-wp-', rental: true },
   ];
 
+  // Contract change (owner decision 2026-12-29): viewing invitations are plain contact copy, without button styling.
+  it.each(variants)('$id places a plain viewing invitation near agent contact without a CTA rectangle', ({ id, base, prefix, rental }) => {
+    const template = PREMIUM_CANVAS_TEMPLATES.find(t => t.id === id)!;
+    const elements = template.canvasData.elements;
+    const luxury = base === 'premium-square-listing';
+    const invitation = elements.find(e => e.id === `${prefix}ctatext`);
+    expect(invitation).toMatchObject({
+      type: 'text', content: rental ? 'Book a viewing' : 'Arrange a viewing',
+      x: luxury ? 580 : 48, y: luxury ? 1090 : 1140,
+      width: luxury ? 440 : 984, height: luxury ? 28 : 30,
+      fontSize: luxury ? 20 : 22, fontWeight: 500, color: '#475569', align: 'left',
+    });
+    expect(invitation!.slot).toBeUndefined();
+    expect(elements.find(e => e.id === `${prefix}cta`)).toBeUndefined();
+    const contact = elements.find(e => e.id === `${prefix}${luxury ? 'agentcard' : 'agentbg'}`)!;
+    expect(Number(contact.y) - (Number(invitation!.y) + Number(invitation!.height))).toBe(luxury ? 10 : 20);
+  });
+
   // Contract: adding variants leaves every property of the original eight definitions byte-for-byte equivalent as JSON.
   it('preserves the original eight complete definitions, including ids, geometry, slots and photo sets', () => {
     for (const [id, digest] of Object.entries(ORIGINAL_TEMPLATE_HASHES)) {
