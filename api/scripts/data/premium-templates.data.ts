@@ -53,6 +53,7 @@ export interface StarterCanvasTemplate {
   // Market keys match shared/locale.ts; photo-set IDs use its canonical type.
   markets?: Array<'IN' | 'US' | 'GB' | 'CA' | 'AE' | 'EU'>;
   photoSets?: Partial<Record<PhotoSetId, Record<string, string>>>;
+  transactions?: ('sale' | 'rent')[];
   badge: string;
   premium?: boolean;
   platformTag?: string;
@@ -755,3 +756,74 @@ export const PREMIUM_CANVAS_TEMPLATES: StarterCanvasTemplate[] = [
     },
   },
 ];
+
+/** Portrait reflow keeps the source's bound fields and photos; coordinates are designed for the taller artboard. */
+function portraitListingElements(prefix: string, rental: boolean): Array<Record<string, unknown>> {
+  return [
+    img(`${prefix}hero`, "Hero Image", "/template-assets/us/sq-hero.jpg", 0, 0, 540, 1350, { slot: "property.heroImage", zIndex: 0 }),
+    box(`${prefix}panel`, "Info Panel", 540, 0, 540, 1350, { frameOf: "property.headline", fill: "#ffffff", zIndex: 1 }),
+    img(`${prefix}logo`, "Brand Logo", "/template-assets/logo-placeholder.svg", 580, 60, 400, 80, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+    text(`${prefix}brand`, "Brand Name", "[YOUR BRAND]", 580, 164, 440, 36, 24, "#0ca0eb", { slot: "brand.name", weight: 700, zIndex: 2 }),
+    box(`${prefix}accent`, "Accent", 580, 220, 88, 6, { fill: "#0ca0eb", slot: "brand.accentColor", zIndex: 2 }),
+    text(`${prefix}headline`, "Headline", "[Property\nname]", 580, 260, 440, 220, 52, "#0f172a", { slot: "property.headline", weight: 800, lineHeight: 1.05, zIndex: 2 }),
+    text(`${prefix}intent`, "Sale / Rent", rental ? "FOR RENT" : "FOR SALE", 580, 526, 220, 36, 24, "#0369a1", { slot: "property.intent", weight: 800, zIndex: 2 }),
+    text(`${prefix}status`, "Listing Status", "", 580, 580, 440, 44, 22, "#0f172a", { slot: "property.status", weight: 700, align: "right", zIndex: 2 }),
+    box(`${prefix}pricechip`, "Price Chip", 580, 654, 440, 84, { frameOf: "property.price", fill: "#fde68a", cornerRadius: 28, zIndex: 2 }),
+    text(`${prefix}price`, "Price", "[Price]", 600, 672, 400, 48, 32, "#1f2937", { slot: "property.price", weight: 800, align: "center", zIndex: 3 }),
+    text(`${prefix}features`, "Features", "• [Feature]\n• [Feature]\n• [Feature]\n• [Feature]", 580, 788, 440, 202, 26, "#475569", { slot: "property.features", slotFormat: "• {}", weight: 500, lineHeight: 1.5, zIndex: 2 }),
+    text(`${prefix}ctatext`, "Viewing Invitation", rental ? "Book a viewing" : "Arrange a viewing", 580, 1090, 440, 28, 20, "#475569", { weight: 500, align: "left", zIndex: 3 }),
+    box(`${prefix}agentcard`, "Agent Card", 580, 1128, 440, 182, { frameOf: "agent.name", fill: "#f1f5f9", cornerRadius: 16, zIndex: 2 }),
+    img(`${prefix}photo`, "Agent Photo", "/template-assets/agent-3.jpg", 602, 1150, 100, 100, { slot: "agent.photo", objectFit: "cover", cornerRadius: 50, zIndex: 3 }),
+    text(`${prefix}agentname`, "Agent Name", "[Your name]", 724, 1148, 274, 38, 26, "#0f172a", { slot: "agent.name", weight: 700, zIndex: 3 }),
+    text(`${prefix}agentphone`, "Agent Phone", "[Your phone]", 724, 1194, 274, 32, 22, "#475569", { slot: "agent.phone", weight: 500, zIndex: 3 }),
+    text(`${prefix}agentrera`, "Agent RERA", "RERA [Your RERA number]", 602, 1270, 396, 26, 18, "#0ca0eb", { slot: "agent.rera", slotFormat: "{label} {}", weight: 600, zIndex: 3 }),
+  ];
+}
+
+function portraitWhatsAppElements(prefix: string, rental: boolean): Array<Record<string, unknown>> {
+  return [
+    img(`${prefix}hero`, "Hero Image", "/template-assets/us/warm-daytime-square.jpg", 0, 0, 1080, 760, { slot: "property.heroImage", zIndex: 0 }),
+    box(`${prefix}logobg`, "Logo Backing", 744, 36, 288, 96, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 16, zIndex: 1 }),
+    img(`${prefix}logo`, "Brand Logo", "/template-assets/logo-placeholder.svg", 768, 56, 240, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+    box(`${prefix}intentbg`, "Intent Badge", 48, 48, 280, 64, { frameOf: "property.intent", fill: "#0f172a", cornerRadius: 32, zIndex: 1 }),
+    text(`${prefix}intent`, "Sale / Rent", rental ? "FOR RENT" : "FOR SALE", 72, 62, 232, 36, 28, "#ffffff", { slot: "property.intent", weight: 800, align: "center", zIndex: 2 }),
+    box(`${prefix}panel`, "Listing Panel", 0, 760, 1080, 590, { frameOf: "property.price", fill: "#ffffff", cornerRadius: 0, zIndex: 1 }),
+    text(`${prefix}status`, "Listing Status", "", 48, 782, 984, 36, 24, "#0f172a", { slot: "property.status", weight: 700, align: "right", zIndex: 2 }),
+    box(`${prefix}accent`, "Accent Strip", 48, 838, 88, 6, { frameOf: "property.price", fill: "#0ca0eb", cornerRadius: 0, zIndex: 2 }),
+    text(`${prefix}price`, "Price", "[Price]", 48, 866, 984, 72, 52, "#0f172a", { slot: "property.price", weight: 800, zIndex: 2 }),
+    text(`${prefix}facts`, "Key Facts", "[Beds · Baths · Area]", 48, 958, 984, 40, 28, "#475569", { slot: "property.facts", weight: 600, zIndex: 2 }),
+    text(`${prefix}location`, "Location", "[Location]", 48, 1018, 984, 48, 28, "#0f766e", { slot: "property.location", weight: 500, zIndex: 2 }),
+    text(`${prefix}ctatext`, "Viewing Invitation", rental ? "Book a viewing" : "Arrange a viewing", 48, 1140, 984, 30, 22, "#475569", { weight: 500, align: "left", zIndex: 3 }),
+    box(`${prefix}agentbg`, "Agent Footer", 0, 1190, 1080, 160, { frameOf: "agent.name", fill: "#0f172a", cornerRadius: 0, zIndex: 2 }),
+    text(`${prefix}agentname`, "Agent Name", "[Your name]", 48, 1212, 460, 40, 28, "#ffffff", { slot: "agent.name", weight: 700, zIndex: 3 }),
+    text(`${prefix}agentphone`, "Agent Phone", "[Your phone]", 552, 1212, 480, 40, 28, "#ffffff", { slot: "agent.phone", weight: 600, align: "right", zIndex: 3 }),
+    text(`${prefix}agentrera`, "Agent RERA", "RERA [Your RERA number]", 48, 1284, 984, 36, 24, "#cbd5e1", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 3 }),
+  ];
+}
+
+function portraitTemplate(sourceId: string, id: string, name: string, prefix: string, rental: boolean): StarterCanvasTemplate {
+  const source = PREMIUM_CANVAS_TEMPLATES.find(template => template.id === sourceId)!;
+  const luxury = sourceId === 'premium-square-listing';
+  const transactions: StarterCanvasTemplate['transactions'] = rental ? ['rent'] : undefined;
+  const photoSets = Object.fromEntries(Object.entries(source.photoSets!).map(([set, sources]) => [set,
+    Object.fromEntries(Object.entries(sources!).map(([key, value]) => [key === 'thumbnail' ? key : key.replace(/^(sq|wp)-/, prefix), value])),
+  ])) as StarterCanvasTemplate['photoSets'];
+  return {
+    ...source, id, name,
+    description: rental ? 'A portrait rental post with monthly pricing and an invitation to book a viewing'
+      : 'A portrait listing post with a reflowed photo, clear pricing and space for agent details',
+    badge: luxury ? 'Instagram Post' : 'WhatsApp Post',
+    markets: source.markets ? [...source.markets] : undefined,
+    photoSets,
+    ...(transactions ? { transactions } : {}),
+    canvasData: { ...source.canvasData, canvasHeight: 1350,
+      elements: luxury ? portraitListingElements(prefix, rental) : portraitWhatsAppElements(prefix, rental) },
+  };
+}
+
+PREMIUM_CANVAS_TEMPLATES.push(
+  portraitTemplate('premium-square-listing', 'premium-portrait-listing', 'Luxury Home Showcase — Portrait Post', 'p45-sq-', false),
+  portraitTemplate('premium-whatsapp-listing-post', 'premium-whatsapp-portrait-post', 'WhatsApp Listing — Portrait Post', 'p45-wp-', false),
+  portraitTemplate('premium-square-listing', 'premium-rental-portrait-listing', 'Luxury Rental Showcase', 'r45-sq-', true),
+  portraitTemplate('premium-whatsapp-listing-post', 'premium-whatsapp-rental-portrait-post', 'WhatsApp Rental — Portrait Post', 'r45-wp-', true),
+);

@@ -1,4 +1,5 @@
 import type { ListingRecord } from '@shared/listingWorkflow';
+import { normalizeTemplateTransactions, type TemplateTransaction } from '@shared/templateTransactions';
 import type { ResultVariation } from '../../../../../lib/api';
 import type { CanvasElement, ImageElement, TextElement } from '../../../../../lib/canvasTypes';
 import { fitTextToBox } from '../../../../../lib/v3FitText';
@@ -19,7 +20,7 @@ export const PLACEHOLDER_PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<sv
 const MAX_LAYOUTS = 3;
 
 /** A curated template as the gallery returns it (`canvasTemplatesApi.getAdminCurated`). */
-export interface LayoutTemplate { id: string; name: string; thumbnail?: string; canvasData?: unknown; proven?: unknown }
+export interface LayoutTemplate { id: string; name: string; thumbnail?: string; canvasData?: unknown; proven?: unknown; transactions?: TemplateTransaction[] }
 export interface ListingLayout {
   templateId: string;
   name: string;
@@ -49,6 +50,7 @@ const isHero = (element: CanvasElement) => element.type === 'image' && element.s
  *  - a price field, when the listing has a price: +1 (sale) / +2 (rent: the rent is what renters look for);
  *  - a status field, when the listing has a status: +1;
  *  - an open-house layout: +3 when the status says "open house", otherwise −2 (its date would stay empty).
+ *  - declared transactions: +2 when matching the listing, −2 when only the other transaction is supported.
  */
 export function layoutScore(template: LayoutTemplate, record: ListingRecord): number {
   const slots = new Set(elementsOf(template.canvasData).map(element => element.slot).filter(Boolean));
@@ -60,6 +62,8 @@ export function layoutScore(template: LayoutTemplate, record: ListingRecord): nu
   if (slots.has('property.price') && p.amount !== null && p.amount !== undefined && String(p.amount).trim() !== '') score += rent ? 2 : 1;
   if (status && slots.has('property.status')) score += 1;
   if ([...slots].some(slot => slot!.startsWith('openHouse.'))) score += openHouse ? 3 : -2;
+  const transactions = normalizeTemplateTransactions(template.transactions);
+  if (transactions) score += transactions.includes(p.transaction) ? 2 : -2;
   return score;
 }
 

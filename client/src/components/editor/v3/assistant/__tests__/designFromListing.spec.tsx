@@ -364,7 +364,8 @@ describe('US-EDIT-074 layouts, picture choice and confirmation', () => {
     withPhoto();
     await render();
     expect(loadLayouts).toHaveBeenCalledTimes(1);
-    expect(layoutNames()).toEqual(['Luxury Home Showcase', 'WhatsApp Listing Post', 'MLS Listing Sheet']);
+    // Contract change (owner decision 2026-12-29): the new portrait post is closer to square than the MLS sheet.
+    expect(layoutNames()).toEqual(['Luxury Home Showcase', 'WhatsApp Listing Post', 'Luxury Home Showcase — Portrait Post']);
     expect(document.querySelectorAll('[aria-label="Layouts"] img')).toHaveLength(3);
     const preview = useV3DesignPreview.getState();
     expect(preview.variants).toHaveLength(3);

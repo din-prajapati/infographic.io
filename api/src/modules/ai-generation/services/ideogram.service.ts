@@ -122,7 +122,10 @@ export class IdeogramService {
       ? orientationToIdeogramAspect(orientation)   // 'ASPECT_16_9' format (old API)
       : orientationToIdeogramAspectV3(orientation); // '16x9' format (V3 API)
 
-    logGen({ generationId: generationId ?? 'unknown', event: 'image:api:start', imageModel: resolvedModel, aspectRatio });
+    const requestSize = !isV2Legacy && styleOptions?.resolution
+      ? { resolution: styleOptions.resolution }
+      : { aspectRatio };
+    logGen({ generationId: generationId ?? 'unknown', event: 'image:api:start', imageModel: resolvedModel, ...requestSize });
 
     try {
       let imageUrl: string | undefined;
@@ -182,6 +185,7 @@ export class IdeogramService {
         generationId: generationId ?? 'unknown',
         event: 'image:api:error',
         imageModel: resolvedModel,
+        ...requestSize,
         durationMs: elapsed(t0),
         ...errorLogFields(error),
       }, 'error');
