@@ -383,3 +383,25 @@ describe('Replace image stores the R2 URL', () => {
     expect((useCanvasStore.getState().elements[0] as { src?: string }).src).toBe('https://media.example.test/old.png');
   });
 });
+
+// US-EDIT-087 AC1/AC2/AC5 — the toolbar goes where it covers less of the design.
+import { pickToolbarSide } from '../V3ElementToolbar';
+describe('US-EDIT-087 toolbar above or below', () => {
+  const bounds = { top: 0, bottom: 1000 };
+  const toolbar = { left: 100, width: 300, height: 40 };
+  const headline = { top: 400, bottom: 460 };
+  it('TC-EDIT-087-01 a text right above the selected headline puts the toolbar below', () => {
+    expect(pickToolbarSide(headline, [{ left: 100, top: 330, width: 300, height: 60 }], toolbar, bounds)).toBe('below');
+  });
+  it('TC-EDIT-087-02 nothing above stays above; equal cover on both sides stays above', () => {
+    expect(pickToolbarSide(headline, [], toolbar, bounds)).toBe('above');
+    expect(pickToolbarSide(headline, [{ left: 100, top: 346, width: 300, height: 40 }, { left: 100, top: 474, width: 300, height: 40 }], toolbar, bounds)).toBe('above');
+    // Below does not fit in the viewport: above, whatever it covers.
+    expect(pickToolbarSide({ top: 400, bottom: 960 }, [{ left: 100, top: 346, width: 300, height: 40 }], toolbar, bounds)).toBe('above');
+  });
+  it('TC-EDIT-087-05 hidden elements and boxes it cannot measure leave it above, and nothing throws', () => {
+    expect(pickToolbarSide(headline, [{ left: 100, top: 346, width: 0, height: 0 }], toolbar, bounds)).toBe('above');
+    expect(pickToolbarSide({ top: NaN, bottom: NaN }, [], toolbar, bounds)).toBe('above');
+    expect(pickToolbarSide(headline, [], { left: 0, width: 0, height: 0 }, bounds)).toBe('above');
+  });
+});
