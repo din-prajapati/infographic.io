@@ -30,10 +30,11 @@ still logs `aspectRatio: "9x16"` for those requests, which misled a debugging se
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** When `styleOptions.resolution` is set, `image:api:start` logs `resolution` (e.g. `"896x1120"`) and no `aspectRatio`.
-- [ ] **AC2:** When it is not set, the log is unchanged (`aspectRatio` as today).
-- [ ] **AC3:** The request sent to Ideogram is unchanged in both cases (existing tests in `ideogram-style-options.spec.ts` pass untouched).
+- [ ] **AC1 [happy-path]:** When `styleOptions.resolution` is set, `image:api:start` logs `resolution` (e.g. `"896x1120"`) and no `aspectRatio`.
+- [ ] **AC2 [regression]:** When it is not set, the log is unchanged (`aspectRatio` as today).
+- [ ] **AC3 [regression]:** The request sent to Ideogram is unchanged in both cases (existing tests in `ideogram-style-options.spec.ts` pass untouched).
 
+- [ ] **AC4 [error-path]:** **Failed call:** when the Ideogram call fails, the `image:api:error` log carries the same size field as the start line (`resolution` or `aspectRatio`), so a failed 4:5 request can be told apart from a 9:16 one.
 ---
 
 ## Out of Scope
@@ -56,6 +57,7 @@ still logs `aspectRatio: "9x16"` for those requests, which misled a debugging se
 |---|---|---|---|---|---|
 | TC-OBS-007-01 | Unit | P1 | 4:5 request logs `resolution: 896x1120`, no `aspectRatio` | 🔲 | |
 | TC-OBS-007-02 | Unit | P1 | Plain portrait request logs `aspectRatio: 9x16` as before | 🔲 | |
+| TC-OBS-007-03 | Unit | P1 | A failed 4:5 request logs `resolution` on the error line too | 🔲 | |
 
 ---
 

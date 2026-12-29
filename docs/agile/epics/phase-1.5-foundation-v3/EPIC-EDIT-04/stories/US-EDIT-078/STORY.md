@@ -28,12 +28,13 @@ updated: 2026-12-29
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [build]:** `buildPlannedLayout(intent, record, { canvas, photo, brand })` returns a `ListingLayout`-compatible object: the photo full-bleed as `property.heroImage`, plus text elements bound to listing slots (`property.headline`, `property.price`, `property.location`, `property.facts`, `agent.name`, `agent.phone`) with a V3 listing snapshot, so Keep links them (reuse `keepTemplateDesign`).
-- [ ] **AC2 [shapes]:** Works at 1080×1080, 1080×1350, 1080×1920 and 1920×1080: every element inside the canvas and no text box overlapping another (reuse the engine's own overlap checks).
-- [ ] **AC3 [colours]:** The listing's brand accent, when set, replaces the planner's accent. Text on the scrim must reach WCAG 4.5:1 contrast; otherwise the default palette (`DEFAULT_PALETTE`) is used.
-- [ ] **AC4 [empty fields]:** Empty listing fields are hidden (as `tidyText` does for curated layouts) and long text is shrunk with `fitTextToBox`.
-- [ ] **AC5 [scrim side]:** `left` and `right` put the text panel on that side; the photo is never covered beyond the scrim region of the chosen style.
+- [ ] **AC1 [happy-path]:** **Build:** `buildPlannedLayout(intent, record, { canvas, photo, brand })` returns a `ListingLayout`-compatible object: the photo full-bleed as `property.heroImage`, plus text elements bound to listing slots (`property.headline`, `property.price`, `property.location`, `property.facts`, `agent.name`, `agent.phone`) with a V3 listing snapshot, so Keep links them (reuse `keepTemplateDesign`).
+- [ ] **AC2 [edge-case]:** **Shapes:** Works at 1080×1080, 1080×1350, 1080×1920 and 1920×1080: every element inside the canvas and no text box overlapping another (reuse the engine's own overlap checks).
+- [ ] **AC3 [edge-case]:** **Colours:** The listing's brand accent, when set, replaces the planner's accent. Text on the scrim must reach WCAG 4.5:1 contrast; otherwise the default palette (`DEFAULT_PALETTE`) is used.
+- [ ] **AC4 [null-input]:** **Empty fields:** Empty listing fields are hidden (as `tidyText` does for curated layouts) and long text is shrunk with `fitTextToBox`.
+- [ ] **AC5 [contract]:** **Scrim side:** `left` and `right` put the text panel on that side; the photo is never covered beyond the scrim region of the chosen style.
 
+- [ ] **AC6 [error-path]:** **Bad plan:** an unknown `templateId`, an invalid palette colour or a canvas of zero size makes `buildPlannedLayout` return `null` (never throw), so the card falls back to curated layouts.
 ---
 
 ## Out of Scope
@@ -58,6 +59,7 @@ updated: 2026-12-29
 | TC-EDIT-078-02 | Unit | P0 | 4 canvas shapes × 3 styles: in bounds, no text overlap | 🔲 | |
 | TC-EDIT-078-03 | Unit | P1 | Brand accent wins; a low-contrast palette → default palette | 🔲 | |
 | TC-EDIT-078-04 | Unit | P1 | Empty fields hidden; long text shrunk | 🔲 | |
+| TC-EDIT-078-05 | Unit | P1 | Unknown template, bad colour or zero canvas → `null`, no throw | 🔲 | |
 
 ---
 

@@ -28,10 +28,10 @@ Joins 077 (plans) and 078 (builder) into the existing layout step of `DesignFrom
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** With a durable listing photo, the layout step requests plans once and shows up to three "Made for your photo" layouts before the curated ones, each with a thumbnail and the same preview and keep behaviour. Without a photo the step is unchanged.
-- [ ] **AC2:** While planning, the curated layouts are already usable; the planned ones appear when ready (no blocking spinner). A planning failure or `fallback: true` shows curated layouts only, with no error message.
-- [ ] **AC3:** The rest of the flow (picture choice, confirm before paying, result, Keep as one undo step) is unchanged and works with a planned layout.
-- [ ] **AC4:** A mocked Playwright test: photo listing → planned + curated layouts → pick a planned one → "Your photo as it is" → Keep → Undo, with every `/api` call answered inside the test (pattern: `e2e/editor/v3-design-from-listing.spec.ts`). Run headless against local: `CI=true PLAYWRIGHT_BASE_URL=http://localhost:5000`.
+- [ ] **AC1 [happy-path]:** With a durable listing photo, the layout step requests plans once and shows up to three "Made for your photo" layouts before the curated ones, each with a thumbnail and the same preview and keep behaviour. Without a photo the step is unchanged.
+- [ ] **AC2 [error-path]:** While planning, the curated layouts are already usable; the planned ones appear when ready (no blocking spinner). A planning failure or `fallback: true` shows curated layouts only, with no error message.
+- [ ] **AC3 [regression]:** The rest of the flow (picture choice, confirm before paying, result, Keep as one undo step) is unchanged and works with a planned layout.
+- [ ] **AC4 [contract]:** A mocked Playwright test: photo listing → planned + curated layouts → pick a planned one → "Your photo as it is" → Keep → Undo, with every `/api` call answered inside the test (pattern: `e2e/editor/v3-design-from-listing.spec.ts`). Run headless against local: `CI=true PLAYWRIGHT_BASE_URL=http://localhost:5000`.
 
 ---
 
