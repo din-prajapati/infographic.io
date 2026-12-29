@@ -35,12 +35,12 @@ Our observability rule says logs carry ids, counts, sizes and durations only. A 
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [headline]:** `gen:headline:user-provided` logs `headlineChars` (the length) and never the text.
-- [ ] **AC2 [repairs]:** `v4:jsonprompt:repaired` logs `repairCount` and never the repair strings; `invented-text-removed` keeps logging only its count.
-- [ ] **AC3 [links]:** `edit:extract:start` and `extract:start` log the image host only (e.g. `imageHost: "ideogram.ai"`), never the path or query string.
-- [ ] **AC4 [errors]:** In `api/src/modules/ai-generation/**`, `api/src/modules/infographics/**` and `api/src/modules/assistant/**`, error events log the error name and HTTP status (when present), not the free-text message, unless the message is a fixed string written by us. Every changed line is listed in the PR with its old and new fields.
-- [ ] **AC5 [regression test]:** A test runs a generation (providers mocked) with unique marker strings in the headline, address, agent name, mood and note, captures every Nest `Logger` and `console` call, and asserts no marker appears. It also covers a repaired V4 prompt and an extraction start.
-- [ ] **AC6 [no behaviour change]:** Apart from log fields, behaviour is unchanged: all existing tests pass without changes to their assertions.
+- [ ] **AC1 [happy-path]:** **Headline:** `gen:headline:user-provided` logs `headlineChars` (the length) and never the text.
+- [ ] **AC2 [happy-path]:** **Repairs:** `v4:jsonprompt:repaired` logs `repairCount` and never the repair strings; `invented-text-removed` keeps logging only its count.
+- [ ] **AC3 [security]:** **Links:** `edit:extract:start` and `extract:start` log the image host only (e.g. `imageHost: "ideogram.ai"`), never the path or query string.
+- [ ] **AC4 [error-path]:** **Errors:** In `api/src/modules/ai-generation/**`, `api/src/modules/infographics/**` and `api/src/modules/assistant/**`, error events log the error name and HTTP status (when present), not the free-text message, unless the message is a fixed string written by us. Every changed line is listed in the PR with its old and new fields.
+- [ ] **AC5 [regression]:** **Regression test:** A test runs a generation (providers mocked) with unique marker strings in the headline, address, agent name, mood and note, captures every Nest `Logger` and `console` call, and asserts no marker appears. It also covers a repaired V4 prompt and an extraction start.
+- [ ] **AC6 [regression]:** **No behaviour change:** Apart from log fields, behaviour is unchanged: all existing tests pass without changes to their assertions.
 
 ---
 

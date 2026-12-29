@@ -28,12 +28,12 @@ updated: 2026-12-29
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [endpoint]:** `POST /api/v1/layouts/plan` with `{ propertyId }` (JWT) returns up to three distinct plans `{ templateId, scrimSide, palette }` for the property's first durable listing photo. Distinct means a different `templateId` or `scrimSide`; the first is the planner's choice and the others are the next-best options (extend the prompt to return a ranked list of up to 3, each validated with the existing `isValidPlannerIntent`).
-- [ ] **AC2 [ownership]:** A property outside the caller's organization → 404 before any provider call. No durable photo → 400 `{ code: 'no_photo' }`. The photo is resolved on the server the way `api/src/modules/infographics/services/backdrop-photo.ts` does it (`firstListingPhoto` + `ownStorageKey`); a photo hosted elsewhere is never fetched.
-- [ ] **AC3 [cache]:** Plans are stored per photo (key: the photo's storage key) and returned without a provider call on repeat requests, for every user of the same organization.
-- [ ] **AC4 [metering]:** Each provider call writes one usage-ledger row (provider, model, tokens/cost, outcome) like other Assistant calls; credits charged: 0 (owner default, see the milestone). It counts toward fair use (`FAIR_USE` in `shared/credits.ts`) and is refused with the existing fair-use error when over the limit.
-- [ ] **AC5 [failure]:** A provider failure returns `{ plans: [DEFAULT_INTENT], fallback: true }`, never a 500; nothing is cached.
-- [ ] **AC6 [privacy]:** Logs carry ids, counts and durations only (no photo URL, no reasoning text).
+- [ ] **AC1 [happy-path]:** **Endpoint:** `POST /api/v1/layouts/plan` with `{ propertyId }` (JWT) returns up to three distinct plans `{ templateId, scrimSide, palette }` for the property's first durable listing photo. Distinct means a different `templateId` or `scrimSide`; the first is the planner's choice and the others are the next-best options (extend the prompt to return a ranked list of up to 3, each validated with the existing `isValidPlannerIntent`).
+- [ ] **AC2 [security]:** **Ownership:** A property outside the caller's organization → 404 before any provider call. No durable photo → 400 `{ code: 'no_photo' }`. The photo is resolved on the server the way `api/src/modules/infographics/services/backdrop-photo.ts` does it (`firstListingPhoto` + `ownStorageKey`); a photo hosted elsewhere is never fetched.
+- [ ] **AC3 [idempotency]:** **Cache:** Plans are stored per photo (key: the photo's storage key) and returned without a provider call on repeat requests, for every user of the same organization.
+- [ ] **AC4 [contract]:** **Metering:** Each provider call writes one usage-ledger row (provider, model, tokens/cost, outcome) like other Assistant calls; credits charged: 0 (owner default, see the milestone). It counts toward fair use (`FAIR_USE` in `shared/credits.ts`) and is refused with the existing fair-use error when over the limit.
+- [ ] **AC5 [error-path]:** **Failure:** A provider failure returns `{ plans: [DEFAULT_INTENT], fallback: true }`, never a 500; nothing is cached.
+- [ ] **AC6 [security]:** **Privacy:** Logs carry ids, counts and durations only (no photo URL, no reasoning text).
 
 ---
 

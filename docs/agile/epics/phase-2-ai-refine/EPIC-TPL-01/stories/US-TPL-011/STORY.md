@@ -32,14 +32,15 @@ check a rental and a sale listing were offered the same three layouts, and squar
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [4:5 layouts]:** Two new proven templates at **1080×1350**, adapted (not stretched) from "Luxury Home Showcase" (`premium-square-listing`) and "WhatsApp Listing Post" (`premium-whatsapp-listing-post`): same slots, including `property.heroImage`, same markets and photo sets, readable at the new size. On a 1080×1350 canvas they rank ahead of the square ones.
-- [ ] **AC2 [rental flag]:** Template data gains an optional `transactions?: ('sale' | 'rent')[]`, carried through `findAdminCuratedTemplates` to the client `LayoutTemplate`. Templates without it fit both.
-- [ ] **AC3 [rental layouts]:** At least two proven layouts marked `transactions: ['rent']` (for example a rental version of each 4:5 layout): the price reads as rent (e.g. "₹60,000 / month" via the existing `formatListingPrice`), the intent badge says FOR RENT, and the call to action suits renters (e.g. "Book a viewing").
-- [ ] **AC4 [ranking]:** `layoutScore` adds a bonus when a template's `transactions` includes the listing's transaction and a penalty when it lists only the other one. A rental and a sale listing on the same canvas now get different first layouts (tested with the seeded data).
-- [ ] **AC5 [seed]:** `api/scripts/seed-premium-templates.ts` stays idempotent and inserts or updates the new templates by id. The agent runs it **only against a local database**; the owner runs it on staging and production.
-- [ ] **AC6 [no paid images]:** Pictures come from the existing `/template-assets/` photo sets; no AI-generated assets.
-- [ ] **AC7 [visual check]:** Screenshots of each new layout filled with a sample listing (local browser, no paid calls) are attached to the PR for the owner's design review.
+- [ ] **AC1 [happy-path]:** **4:5 layouts:** Two new proven templates at **1080×1350**, adapted (not stretched) from "Luxury Home Showcase" (`premium-square-listing`) and "WhatsApp Listing Post" (`premium-whatsapp-listing-post`): same slots, including `property.heroImage`, same markets and photo sets, readable at the new size. On a 1080×1350 canvas they rank ahead of the square ones.
+- [ ] **AC2 [null-input]:** **Rental flag:** Template data gains an optional `transactions?: ('sale' | 'rent')[]`, carried through `findAdminCuratedTemplates` to the client `LayoutTemplate`. Templates without it fit both.
+- [ ] **AC3 [happy-path]:** **Rental layouts:** At least two proven layouts marked `transactions: ['rent']` (for example a rental version of each 4:5 layout): the price reads as rent (e.g. "₹60,000 / month" via the existing `formatListingPrice`), the intent badge says FOR RENT, and the call to action suits renters (e.g. "Book a viewing").
+- [ ] **AC4 [happy-path]:** **Ranking:** `layoutScore` adds a bonus when a template's `transactions` includes the listing's transaction and a penalty when it lists only the other one. A rental and a sale listing on the same canvas now get different first layouts (tested with the seeded data).
+- [ ] **AC5 [security]:** **Seed:** `api/scripts/seed-premium-templates.ts` stays idempotent and inserts or updates the new templates by id. It refuses to run unless `DATABASE_URL` points at `localhost`/`127.0.0.1`, or the owner passes an explicit `--allow-remote` flag; the agent runs it only locally, the owner on staging and production.
+- [ ] **AC6 [regression]:** **No paid images:** Pictures come from the existing `/template-assets/` photo sets; no AI-generated assets.
+- [ ] **AC7 [regression]:** **Visual check:** Screenshots of each new layout filled with a sample listing (local browser, no paid calls) are attached to the PR for the owner's design review.
 
+- [ ] **AC8 [error-path]:** **Bad data:** a template whose `transactions` holds an unknown value is treated as fitting both and the seed script prints a warning naming the template id; the gallery never fails because of it.
 ---
 
 ## Out of Scope
@@ -68,6 +69,8 @@ check a rental and a sale listing were offered the same three layouts, and squar
 | TC-TPL-011-03 | Unit | P1 | `transactions` reaches the client; templates without it fit both | 🔲 | |
 | TC-TPL-011-04 | Unit | P1 | Rental layout shows a "/ month" price and FOR RENT | 🔲 | |
 | TC-TPL-011-05 | Manual | P1 | Screenshots of each new layout for owner review | 🔲 | |
+| TC-TPL-011-06 | Unit | P1 | Unknown `transactions` value → fits both; seed warns with the template id | 🔲 | |
+| TC-TPL-011-07 | Unit | P0 | Seed refuses a non-local `DATABASE_URL` without the owner's explicit flag | 🔲 | |
 
 ---
 
