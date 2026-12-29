@@ -61,16 +61,16 @@ comparison in code and makes one model call for the wording. US-EDIT-081 renders
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-080-01 | Unit | P0 | Linked price, phone, RERA and address equal to the listing → all four in `matched`, no fact problem | 🔲 | |
-| TC-EDIT-080-02 | Unit | P0 | Unlinked text "Call 98765 00000" with listing phone 98989 89898 → `wrong-fact`, text names 98989 89898, numbered 1 before a placeholder | 🔲 | |
-| TC-EDIT-080-03 | Unit | P0 | `[Your logo]` text and an `empty-image` code → two placeholder problems, ordered after facts, before layout | 🔲 | |
-| TC-EDIT-080-04 | Unit | P0 | Problems found → exactly one model call; model wording used; ledger row credits 0, providerCalled true | 🔲 | |
-| TC-EDIT-080-05 | Unit | P0 | Model throws, times out or returns non-JSON → fixed wording, outcome ok, no error event | 🔲 | |
-| TC-EDIT-080-06 | Unit | P1 | Model text with a number not in the listing → that line uses the fixed wording | 🔲 | |
-| TC-EDIT-080-07 | Unit | P0 | Another organization's propertyId → 404, no model call | 🔲 | |
-| TC-EDIT-080-08 | Unit | P1 | No problems → no model call, providerCalled false | 🔲 | |
-| TC-EDIT-080-09 | Unit | P1 | No propertyId → no fact check, `matched` empty, placeholders still found | 🔲 | |
-| TC-EDIT-080-10 | Unit | P1 | 7 problems → 5 returned, numbered 1–5 | 🔲 | |
+| TC-EDIT-080-01 | Unit | P0 | Linked price, phone, RERA and address equal to the listing → all four in `matched`, no fact problem | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-02 | Unit | P0 | Unlinked text "Call 98765 00000" with listing phone 98989 89898 → `wrong-fact`, text names 98989 89898, numbered 1 before a placeholder | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-03 | Unit | P0 | `[Your logo]` text and an `empty-image` code → two placeholder problems, ordered after facts, before layout | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-04 | Unit | P0 | Problems found → exactly one model call; model wording used; ledger row credits 0, providerCalled true | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-05 | Unit | P0 | Model throws, times out or returns non-JSON → fixed wording, outcome ok, no error event | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-06 | Unit | P1 | Model text with a number not in the listing → that line uses the fixed wording | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-07 | Unit | P0 | Another organization's propertyId → 404, no model call | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-08 | Unit | P1 | No problems → no model call, providerCalled false | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-09 | Unit | P1 | No propertyId → no fact check, `matched` empty, placeholders still found | ✅ | unit, 2026-12-29 |
+| TC-EDIT-080-10 | Unit | P1 | 7 problems → 5 returned, numbered 1–5 | ✅ | unit, 2026-12-29 |
 
 ---
 

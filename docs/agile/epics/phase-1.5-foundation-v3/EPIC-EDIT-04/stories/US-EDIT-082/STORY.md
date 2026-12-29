@@ -57,11 +57,11 @@ cannot do ends in "I can't do that here yet." (`UNSUPPORTED` in `assistant.servi
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-082-01 | Unit | P0 | Steps streamed with delays → each label visible before `done`; timer reads 0s, then 1s, 2s | 🔲 | |
-| TC-EDIT-082-02 | Unit | P0 | `done` with modelCalls 1 after 3 steps → "Done · 3 steps · Ns · 1 AI request" | 🔲 | |
-| TC-EDIT-082-03 | Unit | P1 | Server path for a typed message emits "Reading your request" once; panel shows it once, also after a Yes answer | 🔲 | |
-| TC-EDIT-082-04 | Unit | P0 | `unsupported` for "Post this to Instagram" → "I can't do that yet." + Check, Design ideas, Make a version, Export | 🔲 | |
-| TC-EDIT-082-05 | Unit | P1 | Error mid-run → timer stops, no Done line, Didn't finish card | 🔲 | |
+| TC-EDIT-082-01 | Unit | P0 | Steps streamed with delays → each label visible before `done`; timer reads 0s, then 1s, 2s | ✅ | unit, 2026-12-29 |
+| TC-EDIT-082-02 | Unit | P0 | `done` with modelCalls 1 after 3 steps → "Done · 3 steps · Ns · 1 AI request" | ✅ | unit, 2026-12-29 |
+| TC-EDIT-082-03 | Unit | P1 | Server path for a typed message emits "Reading your request" once; panel shows it once, also after a Yes answer | ✅ | unit, 2026-12-29 |
+| TC-EDIT-082-04 | Unit | P0 | `unsupported` for "Post this to Instagram" → "I can't do that yet." + Check, Design ideas, Make a version, Export | ✅ | unit, 2026-12-29 |
+| TC-EDIT-082-05 | Unit | P1 | Error mid-run → timer stops, no Done line, Didn't finish card | ✅ | unit, 2026-12-29 |
 
 ---
 

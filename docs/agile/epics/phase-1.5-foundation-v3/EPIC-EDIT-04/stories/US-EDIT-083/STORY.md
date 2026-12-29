@@ -59,12 +59,12 @@ in code; no seed or migration.
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-083-01 | Unit | P0 | Apartment for sale, IN, 1080×1920 → India Tower Story-type templates ranked above the villa template | 🔲 | |
-| TC-EDIT-083-02 | Unit | P0 | Design made from template X → X not returned | 🔲 | |
-| TC-EDIT-083-03 | Unit | P0 | Sentence names type, deal, market and size; no model call | 🔲 | |
-| TC-EDIT-083-04 | Unit | P1 | No listing → size-only ranking, sentence says no listing applied | 🔲 | |
-| TC-EDIT-083-05 | Unit | P1 | Two templates left after excluding the current one → both returned | 🔲 | |
-| TC-EDIT-083-06 | Unit | P1 | Template query throws → unavailable error, no model call | 🔲 | |
+| TC-EDIT-083-01 | Unit | P0 | Apartment for sale, IN, 1080×1920 → India Tower Story-type templates ranked above the villa template | ✅ | unit, 2026-12-29 |
+| TC-EDIT-083-02 | Unit | P0 | Design made from template X → X not returned | ✅ | unit, 2026-12-29 |
+| TC-EDIT-083-03 | Unit | P0 | Sentence names type, deal, market and size; no model call | ✅ | unit, 2026-12-29 |
+| TC-EDIT-083-04 | Unit | P1 | No listing → size-only ranking, sentence says no listing applied | ✅ | unit, 2026-12-29 |
+| TC-EDIT-083-05 | Unit | P1 | Two templates left after excluding the current one → both returned | ✅ | unit, 2026-12-29 |
+| TC-EDIT-083-06 | Unit | P1 | Template query throws → unavailable error, no model call | ✅ | unit, 2026-12-29 |
 
 ---
 
