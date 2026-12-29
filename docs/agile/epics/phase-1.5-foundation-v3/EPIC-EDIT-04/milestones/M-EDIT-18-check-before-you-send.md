@@ -1,0 +1,68 @@
+---
+title: M-EDIT-18-check-before-you-send — the Assistant checks a design before the agent sends it
+type: milestone
+tags: [orion, milestone, assistant, export]
+updated: 2026-12-29
+---
+
+# M-EDIT-18-check-before-you-send — the Assistant checks a design before the agent sends it
+
+> **Epic:** [EPIC-EDIT-04](../EPIC.md)
+> **Status:** 🟡 In progress — stories and ACs approved by the owner 2026-12-29
+> **Milestone branch:** `feat/edit/m-18-check-before-you-send` (from `main`); one PR into `main` (rebase-and-merge)
+> **Source:** browser QA 2026-12-29, QA-11 to QA-15 (`docs/agile/sessions/2026-12-29_chrome-qa-findings.md`, owner's
+> checkout), and the clickable mockup "Check before you send" the owner approved on 2026-12-29 (claude.ai artifact
+> `19c5c709-b28d-407f-a11f-1b938d12e079`, `project/Main.dc.html`).
+
+## Goal
+
+Today the AI Assistant is an action launcher with a chat skin: nothing visible happens while it works, its "smart"
+free action ignores the listing, and anything off-menu ends in "I can't do that here yet."
+
+An Indian agent who posts to WhatsApp does not want a chat. They want a **check before they send**: wrong facts and
+leftover placeholders first, then layout, each with a one-tap fix. This milestone makes that the Assistant's first
+card, runs the same check when the agent presses **Review & export**, shows live progress while any run works, and
+never ends in a dead end.
+
+> **Evidence:** this is still a guess until 2–3 real agents confirm it (questions in the mockup's note). The owner
+> approved building it on 2026-12-29 anyway. Validation with agents is a release task, not a story.
+
+## Design decisions (2026-12-29)
+
+- **Facts and problems come from code; only the wording comes from the model.** The server compares the design's
+  text with the saved listing it loads itself, finds placeholders, and orders the problems. One Gemini 2.5 Flash
+  call (through `assistant-llm.service.ts`) writes a title and one sentence per problem. If that call fails, times
+  out or returns something unusable, the check still answers with fixed wording. A design with no problems makes
+  no model call.
+- **Layout findings that need the rendered canvas stay in the browser.** Overflow and text size are measured
+  where the canvas is drawn (`v3ExportReview.ts`) and sent with the request as codes and element ids, never as
+  free text for the prompt.
+- **Fixes reuse what exists**: listing-linked rewrites go through the listing confirmation (commit `37f26eff`),
+  overflow uses Fit to box, out-of-date facts use Apply, missing images open Agent, Brand or Uploads.
+- **Free.** The check costs 0 credits and counts toward fair use like every other Assistant run.
+
+## Stories
+
+| # | Story | Title | Size | Status |
+|---|---|---|---|---|
+| 1 | [US-EDIT-080](../stories/US-EDIT-080/STORY.md) | The design check: listing facts, placeholders and layout, worded in one AI request | M | 🔲 |
+| 2 | [US-EDIT-081](../stories/US-EDIT-081/STORY.md) | Check before you send in the panel: numbered problems, canvas dots, one-tap fixes | L | 🔲 |
+| 3 | [US-EDIT-082](../stories/US-EDIT-082/STORY.md) | Live progress while the Assistant works, and no dead ends | S | 🔲 |
+| 4 | [US-EDIT-083](../stories/US-EDIT-083/STORY.md) | Design ideas that fit the listing, not the first three templates | S | 🔲 |
+
+Order: 080 → 081 (081 renders 080's result). 082 and 083 are independent of both.
+
+## Acceptance (milestone)
+
+- [ ] Every story's ACs pass and its TASKS.md is ticked.
+- [ ] Gate 1 green: `npm run check` + `npm run test:unit`.
+- [ ] Walked once in the browser pane on localhost: the free paths, plus at most one owner-approved paid run, with
+      its `UsageLedger` row checked afterwards.
+- [ ] PR into `main` with the stories' evidence.
+
+## Out of scope
+
+- Typed "check my design" messages routed by the model (the check runs from its card and from Review & export).
+- Posting or sharing to Instagram/WhatsApp from the app.
+- Writing captions.
+- Template metadata in the database (US-EDIT-083 keeps its fit table in code; no seed or migration).
