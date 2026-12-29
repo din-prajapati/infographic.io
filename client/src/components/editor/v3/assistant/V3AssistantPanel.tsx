@@ -42,6 +42,7 @@ import { AI_DESIGN_COST_LABEL } from './resolvers/designFromListing';
 import { keepCandidate } from '../../../../lib/v3AssistantApply';
 import { QUICK_EDIT_RUN_EVENT, type QuickEditRunDetail } from './quickEditEvents';
 import { useFairUse, notifyDailyLimit, notifyBurstLimit } from './useFairUse';
+import { buildCheckArgs, CHECK_REQUEST_TEXT, openExportReview } from './designCheck';
 import './v3-assistant.css';
 
 /** US-PAY-129: the cheapest paid Assistant action — a balance below it can pay for nothing in the panel. */
@@ -95,6 +96,12 @@ function versionStarter(version: (typeof VERSIONS)[number], label: string = vers
   const { pending, applied } = useV3ListingStore.getState().snapshot;
   const amount = pending.property.amount !== applied.property.amount ? pending.property.amount : null;
   return { label, actionId: 'make-version', args: { instruction: version, ...(version === 'Price improved' && amount ? { pendingPrice: amount } : {}) } };
+}
+/** US-EDIT-081: "Check before you send" — the design's text and measured layout go to the free check-design action. */
+function runDesignCheck(runtime: AssistantRuntime | null | undefined) {
+  if (!runtime) return;
+  runtime.thread.append({ role: 'user', content: [{ type: 'text', text: CHECK_REQUEST_TEXT }],
+    runConfig: { custom: { actionId: 'check-design', args: buildCheckArgs() } } });
 }
 const article = (word: string) => /^[aeiou]/i.test(word) ? 'an' : 'a';
 /** Follow-up suggestions under a result: the next steps that usually come after it. */
@@ -164,28 +171,82 @@ function useThreadState(runtime: AssistantRuntime) {
   return useSyncExternalStore(callback => runtime.thread.subscribe(callback), () => runtime.thread.getState());
 }
 
+/** US-EDIT-082: whole seconds since `from`, counting up once a second while `live`. */
+function useSeconds(from: number | undefined, live: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!live) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [live]);
+  return from ? Math.max(0, Math.floor((now - from) / 1000)) : 0;
+}
+const aiRequests = (count: number) => count === 0 ? 'no AI request' : `${count} AI ${count === 1 ? 'request' : 'requests'}`;
+/** "Working · Ns" while a run works; shown before the first step arrives too, so the reply is never an empty bubble. */
+function WorkingHeader({ from }: { from: number | undefined }) {
+  const seconds = useSeconds(from, true);
+  return <p className="v3-assistant-working" role="status"><span className="v3-assistant-spinner" aria-hidden="true" />{`Working · ${seconds}s`}</p>;
+}
 function StepsPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'steps' }>>) {
   const running = useAuiState(state => state.message.status?.type === 'running');
+  const createdAt = useAuiState(state => state.message.createdAt?.getTime?.());
   const steps = data.steps as string[];
-  // Settled steps fold into one line; the list stays one click away (mockup B).
-  if (!running && steps.length > 1) return <details className="v3-assistant-steps-done">
-    <summary><Check aria-hidden="true" />Done · {steps.length} steps<ChevronDown aria-hidden="true" /></summary>
-    <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => <li key={index}><Check aria-hidden="true" /><AssistantText text={step} /></li>)}</ol>
-  </details>;
-  return <>
-    <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => {
-      const working = running && index === steps.length - 1;
-      return <li key={index} data-working={working || undefined}>{working ? <span className="v3-assistant-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}<AssistantText text={step} /></li>;
-    })}</ol>
-    {running && <p className="v3-assistant-running-note">You can close the panel. The result waits here.</p>}
+  const list = (working: boolean) => <ol className="v3-assistant-steps" aria-label="Steps">{steps.map((step: string, index: number) => {
+    const current = working && index === steps.length - 1;
+    return <li key={index} data-working={current || undefined}>{current ? <span className="v3-assistant-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}<AssistantText text={step} /></li>;
+  })}</ol>;
+  if (running) return <>
+    <WorkingHeader from={data.startedAt ?? createdAt} />
+    {list(true)}
+    <p className="v3-assistant-running-note">You can close the panel. The result waits here.</p>
   </>;
+  // Settled steps fold into one line; the list stays one click away (mockup B). A run that failed keeps its plain list.
+  const finished = data.outcome === 'done' || (data.startedAt === undefined && steps.length > 1);
+  if (!finished) return list(false);
+  const seconds = data.startedAt !== undefined && data.endedAt !== undefined ? Math.max(0, Math.round((data.endedAt - data.startedAt) / 1000)) : undefined;
+  const summary = ['Done', `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`, ...(seconds !== undefined ? [`${seconds}s`] : []),
+    ...(typeof data.modelCalls === 'number' ? [aiRequests(data.modelCalls)] : [])].join(' · ');
+  return <details className="v3-assistant-steps-done">
+    <summary><Check aria-hidden="true" />{summary}<ChevronDown aria-hidden="true" /></summary>
+    {list(false)}
+  </details>;
 }
 function TextNotice({ data }: DataMessagePartProps<{ text: string }>) {
   return <p className="v3-assistant-reply"><AssistantText text={data.text} /></p>;
 }
 // Errors that end a run before it finished: the card says so, says nothing was charged, and offers Try again.
 const FAILED_RUN = new Set(['ended_early', 'http', 'model_unavailable', 'internal', 'unreadable', 'rate_limited']);
+/** US-EDIT-082 AC4: a request words describe as posting or sharing is offered Export as well. */
+const SHARING_WORDS = /\b(?:instagram|insta|whatsapp|facebook|fb|linkedin|post|share|publish|upload)\b/i;
+/** No dead end: what the Assistant can't do is followed by what it can. */
+function CantDoPart({ message }: { message: string }) {
+  const messageId = React.useContext(MessageIdContext);
+  const runtime = useRuntime();
+  const actions = React.useContext(ResultActionsContext);
+  const runStarter = React.useContext(StarterContext);
+  const [versions, setVersions] = useState(false);
+  const thread = useThreadState(runtime);
+  const at = thread.messages.findIndex(item => item.id === messageId);
+  const asked = at > 0 ? userText([...thread.messages.slice(0, at)].reverse().find(item => item.role === 'user')) : '';
+  return <div className="v3-assistant-question v3-assistant-cant" data-code="unsupported">
+    <p><AssistantText text={message} /> Here's what I can do:</p>
+    <div className="v3-assistant-chips">
+      <button type="button" onClick={() => actions['check-design']()}>Check before I send</button>
+      <button type="button" onClick={() => actions['design-ideas']()}>Design ideas</button>
+      <button type="button" aria-expanded={versions} onClick={() => setVersions(value => !value)}>Make a version</button>
+      {SHARING_WORDS.test(asked) && <button type="button" onClick={() => actions.export()}>Export</button>}
+    </div>
+    {versions && <div className="v3-assistant-chips" role="group" aria-label="Make a version">
+      {VERSIONS.map(version => <button type="button" key={version} onClick={() => runStarter(versionStarter(version))}>{version}</button>)}
+    </div>}
+  </div>;
+}
 function ErrorPart({ data }: DataMessagePartProps<Extract<AssistantPart, { type: 'error' }>>) {
+  if (data.code === 'unsupported') return <CantDoPart message={data.message} />;
+  return <RunErrorPart data={data} />;
+}
+function RunErrorPart({ data }: { data: Extract<AssistantPart, { type: 'error' }> }) {
   const messageId = React.useContext(MessageIdContext);
   const retry = useReplay(messageId);
   const isLast = useAuiState(state => state.message.isLast);
@@ -370,7 +431,9 @@ function SkillNext({ skillId, skillName }: { skillId: string; skillName: string 
 }
 
 const RuntimeContext = React.createContext<AssistantRuntime | null>(null);
-const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {}, 'see-plans': () => {} });
+const ResultActionsContext = React.createContext({ 'open-listing': () => {}, 'pick-template': () => {}, 'design-ideas': () => {}, 'see-plans': () => {},
+  /** US-EDIT-081: run "Check before you send"; US-EDIT-082: open Export from a dead end. */
+  'check-design': () => {}, export: () => {} });
 const RequestsContext = React.createContext<React.MutableRefObject<Map<string, AssistantRunConfigCustom | undefined>>>({ current: new Map() });
 const MessageIdContext = React.createContext<string | null>(null);
 const StarterContext = React.createContext<(starter: Starter) => void>(() => {});
@@ -440,11 +503,14 @@ function AssistantMessage() {
   const runId = useAuiState(state => (state.message.metadata?.custom as { runId?: unknown } | undefined)?.runId);
   const settled = useAuiState(state => state.message.status?.type !== 'running');
   const answered = useAuiState(state => state.message.content.some(part => part.type === 'text' || part.type === 'tool-call'));
+  const hasSteps = useAuiState(state => state.message.content.some(part => part.type === 'data' && part.name === 'steps'));
+  const createdAt = useAuiState(state => state.message.createdAt?.getTime?.());
   const isLast = useAuiState(state => state.message.isLast);
   const regenerate = useReplay(id);
   return <MessageIdContext.Provider value={id}><MessagePrimitive.Root className="v3-assistant-message">
     <span className="v3-assistant-mark" aria-hidden="true"><AssistantIcon /></span>
     <div className="v3-assistant-body">
+      {!settled && !hasSteps && <WorkingHeader from={createdAt} />}
       <MessagePrimitive.Parts components={{
         Text: ({ text }) => emptyDesignIdeas && text === 'No proven templates are available. Pick a template to get started.'
           ? null : <p className="v3-assistant-reply"><AssistantText text={text} /></p>,
@@ -533,6 +599,8 @@ export function V3AssistantPanel(props: V3AssistantPanelProps) {
         runtimeRef.current?.thread.append({ role: 'user', content: [{ type: 'text', text: 'Design ideas from my listing' }],
           runConfig: { custom: { actionId: 'design-ideas', args: {} } } });
       },
+      'check-design': () => runDesignCheck(runtimeRef.current),
+      export: openExportReview,
       'open-listing': () => {
         // Reuse the editor rail's existing navigation without extending this story's file scope.
         const listing = Array.from(document.querySelectorAll<HTMLButtonElement>('nav[aria-label="Editor sections"] button'))

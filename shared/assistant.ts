@@ -245,6 +245,9 @@ export const assistantRunRequestSchema = z.object({
 export type AssistantRunRequest = z.infer<typeof assistantRunRequestSchema>;
 export type AssistantRunRequestInput = z.input<typeof assistantRunRequestSchema>;
 
+/** US-EDIT-082: what the panel says when a request is not something the Assistant can do; it offers what it can. */
+export const ASSISTANT_CANT_DO = "I can't do that yet.";
+
 export const ASSISTANT_ERROR_CODES = ['unsupported', 'unavailable', 'model_unavailable', 'internal'] as const;
 export type AssistantErrorCode = (typeof ASSISTANT_ERROR_CODES)[number];
 
@@ -258,7 +261,8 @@ export const assistantEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('handover'), text: z.string(), actionId: assistantActionIdSchema.optional() }),
   z.object({ type: z.literal('cost'), actionId: assistantActionIdSchema, credits: z.number().int().min(0) }),
   z.object({ type: z.literal('error'), code: z.enum(ASSISTANT_ERROR_CODES), message: z.string() }),
-  z.object({ type: z.literal('done') }),
+  /** US-EDIT-082: how many model calls the run made, for the panel's "Done · … · 1 AI request" line. */
+  z.object({ type: z.literal('done'), modelCalls: z.number().int().min(0).optional() }),
 ]);
 export type AssistantEvent = z.infer<typeof assistantEventSchema>;
 export type AssistantEventType = AssistantEvent['type'];

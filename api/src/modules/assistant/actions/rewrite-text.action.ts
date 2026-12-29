@@ -1,4 +1,4 @@
-import { isRewriteTone, type AssistantEvent, type AssistantSelectionItem } from '@shared/assistant';
+import { ASSISTANT_CANT_DO, isRewriteTone, type AssistantEvent, type AssistantSelectionItem } from '@shared/assistant';
 import { prisma } from '../../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from '../assistant-llm.service';
 import type { AssistantActionHandler, AssistantActionInput } from './registry';
@@ -13,7 +13,7 @@ const MODEL_TIMEOUT_MS = 30_000;
 const MAX_VARIANT_CHARS = 5000;
 const MAX_SOURCE_CHARS = 5000;
 
-const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: "I can't do that here yet." };
+const UNSUPPORTED: AssistantEvent = { type: 'error', code: 'unsupported', message: ASSISTANT_CANT_DO };
 // Kept local: importing assistant.service here would create an import cycle through the action registry.
 const LISTING_REFUSAL =
   'Listing facts like price, size and contact details come from Listing. Change them in Listing and the design updates.';
