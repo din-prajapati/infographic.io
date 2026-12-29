@@ -129,6 +129,11 @@ facts, generate a background without touching the text, and is stopped at Export
 | 61 | [US-EDIT-081](stories/US-EDIT-081/STORY.md) | Check before you send in the panel: numbered problems, canvas dots, one-tap fixes | M-EDIT-18 | L | 🔲 |
 | 62 | [US-EDIT-082](stories/US-EDIT-082/STORY.md) | Live progress while the Assistant works, and no dead ends | M-EDIT-18 | S | 🔲 |
 | 63 | [US-EDIT-083](stories/US-EDIT-083/STORY.md) | Design ideas that fit the listing, not the first three templates | M-EDIT-18 | S | 🔲 |
+| 64 | [US-EDIT-084](stories/US-EDIT-084/STORY.md) | An applied listing leaves no sample text behind | M-EDIT-18 | M | 🔲 |
+| 65 | [US-EDIT-085](stories/US-EDIT-085/STORY.md) | Typing in a listing-linked text shows at once | M-EDIT-18 | S | 🔲 |
+| 66 | [US-EDIT-086](stories/US-EDIT-086/STORY.md) | Results say what changed, in plain words; the panel reads as actions, not a chat | M-EDIT-18 | S | 🔲 |
+| 67 | [US-EDIT-087](stories/US-EDIT-087/STORY.md) | The text toolbar keeps clear of nearby text, and opening the Assistant keeps the zoom | M-EDIT-18 | S | 🔲 |
+| 68 | [US-EDIT-088](stories/US-EDIT-088/STORY.md) | Template gallery and saved properties: no duplicate tags, no false empty state, no gap | M-EDIT-18 | S | 🔲 |
 
 ---
 
