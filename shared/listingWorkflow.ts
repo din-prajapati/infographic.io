@@ -289,3 +289,26 @@ export function applyReviewedFacts(current: ListingRecord, review: ListingTextRe
   const errors = validateListingRecord(record);
   return errors.length ? { ok: false, error: errors.join('; ') } : { ok: true, record };
 }
+
+/** US-EDIT-084: the locality in an address, the part before the city ("Hiranandani Gardens, Powai, Mumbai 400076" → "Powai"). */
+export function addressLocality(address: string): string {
+  const parts = address.split(',').map(part => part.replace(/\b\d{4,6}\b/g, '').replace(/\s+/g, ' ').trim()).filter(part => part && !/^\d+$/.test(part));
+  if (parts.length === 0) return '';
+  return parts.length === 1 ? parts[0] : parts[parts.length - 2];
+}
+
+/**
+ * US-EDIT-084: a headline built from the listing's facts when none was typed, so a linked headline never shows the
+ * editor's "Double click to edit". India: "3 BHK Apartment in Powai"; elsewhere: "3-bed House in Austin". With fewer
+ * facts it uses what is there, then the listing name, then the locality. Never written back to the listing.
+ */
+export function headlineFromFacts(property: ListingRecord['property']): string {
+  const beds = /^\d{1,2}$/.test(property.beds.trim()) ? property.beds.trim() : '';
+  const type = property.type.trim().replace(/^\d+\s*BHK\s*/i, '');
+  const place = addressLocality(property.address);
+  const india = (property.country || 'IN') === 'IN';
+  const rooms = beds ? (india ? `${beds} BHK` : `${beds}-bed`) : '';
+  const home = [rooms, type || (rooms && !india ? 'home' : '')].filter(Boolean).join(' ');
+  if (home) return place ? `${home} in ${place}` : home;
+  return property.name.trim() || place;
+}

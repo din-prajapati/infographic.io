@@ -1,8 +1,9 @@
-import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
+import { assertListingRecord, createEmptyListing, formatListingPrice, formatSpecifications, headlineFromFacts, validateListingRecord, type ListingRecord } from '@shared/listingWorkflow';
 import { designMarket, formatAreaForLocale, formatPriceForLocale, formatRoomsForLocale, groupDigits, localeForMarket, localeFromCurrencyToken, LOCALES, MARKETS, marketForLocale, resolveLocale, type MarketId } from '@shared/locale';
 import type { BindingDescriptor, CanvasElement } from './canvasTypes';
 import { isBuiltInPropertySamplePhoto } from './v3TemplatePhotos';
 import { applySlotFormat } from './slotFormatting';
+import { fitTextToBox } from './v3FitText';
 
 /** Infer only a timezone market, leaving unknown or unavailable zones unresolved. */
 export function timezoneDesignMarket(timezone?: string): MarketId | null {
@@ -76,7 +77,8 @@ export function resolveSlot(record: ListingRecord, slot: string): string {
     specs = [...rooms.split(' | '), area].filter(Boolean).join(' · ');
   }
   const values: Record<string, string> = {
-    'property.name': p.name, 'property.headline': p.headline, 'property.location': p.address, 'property.address': p.address,
+    'property.name': p.name, // US-EDIT-084: no typed headline → one built from the facts.
+    'property.headline': p.headline.trim() ? p.headline : headlineFromFacts(p), 'property.location': p.address, 'property.address': p.address,
     'property.price': rentalPrice, 'property.intent': p.transaction === 'rent' ? words?.rent ?? 'FOR RENT' : words?.sale ?? 'FOR SALE',
     'property.status': p.status, 'property.specs': specs, 'property.facts': specs,
     'property.beds': p.beds, 'property.baths': p.baths, 'property.area': area,
@@ -157,4 +159,21 @@ export function listingPendingChanges(snapshot: V3ListingSnapshot): number {
   if (JSON.stringify(snapshot.bindings) !== JSON.stringify(snapshot.appliedBindings)) count++;
   if (snapshot.selectedListingId !== snapshot.appliedListingId) count++;
   return count;
+}
+
+/** US-EDIT-084 AC5: Apply never shrinks linked text below this share of its size before Apply. */
+export const APPLY_FIT_FLOOR = 0.6;
+/**
+ * US-EDIT-084 AC5/AC6: linked text that Apply changed and that now overflows its box is shrunk to fit, down to 60% of
+ * its size before Apply. Text that still overflows there, locked text, and text that cannot be measured keep their size.
+ */
+export function fitAppliedText(before: CanvasElement[], after: CanvasElement[], measure?: (element: Extract<CanvasElement, { type: 'text' }>) => number): CanvasElement[] {
+  const previous = new Map(before.map(element => [element.id, element]));
+  return after.map(element => {
+    const old = previous.get(element.id);
+    if (element.type !== 'text' || old?.type !== 'text' || element.locked || !element.slot || old.content === element.content) return element;
+    const fit = measure ? fitTextToBox(element, measure) : fitTextToBox(element);
+    if (fit.status !== 'fitted' || fit.fontSize < old.fontSize * APPLY_FIT_FLOOR) return element;
+    return { ...element, fontSize: fit.fontSize };
+  });
 }

@@ -40,7 +40,15 @@ const PLACEHOLDER_TEXT = [
   /\byour [a-z' ]{1,30} here\b/i,
   /\blorem ipsum\b/i,
   /\b(?:add|insert|enter) (?:your|the) [a-z ]{1,30}\b/i,
+  // US-EDIT-084: the editor's own new-text words.
+  /\b(?:double[- ]?click|click|tap) to edit\b/i,
+  /\badd an? (?:heading|subheading|title|text|body text)\b/i,
 ];
+/** US-EDIT-084: a bedroom count ("3 & 4 BHK", "4 BHK", "2-bed", "4 bedrooms"); group 1 holds the numbers. */
+const BEDS_CANDIDATE = /\b(\d{1,2}(?:\s*(?:&|and|,|\/|or|to|-)\s*\d{1,2})*)\s*-?\s*(?:BHK|RK|bed(?:room)?s?|br)\b/gi;
+const BEDS_SLOTS = new Set(['property.beds', 'property.specs', 'property.facts']);
+/** What an empty linked text is called in the panel. */
+const SLOT_NAMES: Record<string, string> = { 'property.headline': 'The headline', 'property.name': 'The property name', 'property.description': 'The description', 'property.location': 'The address', 'property.address': 'The address', 'property.price': 'The price', 'agent.name': "The agent's name", 'agent.phone': 'The phone', 'agent.rera': 'The RERA number', 'brand.tagline': 'The tagline' };
 
 const digitsOf = (value: string) => value.replace(/\D/g, '');
 const compact = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -110,6 +118,15 @@ function factHits(element: CheckElement, property: AssistantPropertyFacts): Fact
     }
   }
 
+  // Bedrooms: every count the text states must be the listing's.
+  const beds = property.beds.trim();
+  if (/^\d{1,2}$/.test(beds)) {
+    for (const match of text.matchAll(BEDS_CANDIDATE)) {
+      const counts = match[1].match(/\d{1,2}/g) ?? [];
+      hits.push({ fact: 'beds', element, found: snippet(match[0].trim(), 40), ok: counts.every(count => Number(count) === Number(beds)), linked: BEDS_SLOTS.has(slot) });
+    }
+  }
+
   // An address is too free-form to find in other text: only linked address text is compared.
   if (ADDRESS_SLOTS.has(slot) && property.address.trim()) {
     const shown = words(text);
@@ -123,7 +140,13 @@ const listingValueOf = (fact: DesignCheckFact, property: AssistantPropertyFacts)
   fact === 'price' ? listingPrice(property)
     : fact === 'phone' ? property.agent?.phone ?? ''
       : fact === 'rera' ? property.agent?.license ?? ''
-        : property.address;
+        : fact === 'beds' ? bedsValue(property)
+          : property.address;
+/** How the listing's bedroom count is written: "3 BHK" in India, "3-bed" elsewhere. */
+function bedsValue(property: AssistantPropertyFacts): string {
+  const beds = property.beds.trim();
+  return !beds ? '' : (property.country ?? 'IN') === 'IN' ? `${beds} BHK` : `${beds}-bed`;
+}
 
 const nameOf = (element: CheckElement | undefined, fallback: string) => {
   const name = element?.name?.trim();
@@ -138,6 +161,9 @@ const textPlaceholderFix = (slot: string | undefined): DesignCheckFix =>
 export function fixedWording(problem: Omit<DesignCheckProblem, 'title' | 'text' | 'n'>, name: string): { title: string; text: string } {
   switch (problem.code) {
     case 'wrong-fact': {
+      if (problem.fact === 'beds') {
+        return { title: "The bedroom count doesn't match your listing", text: `The design says ${problem.found ?? ''}, but your listing is a ${problem.listingValue ?? ''}.` };
+      }
       const label = DESIGN_CHECK_FACT_LABELS[problem.fact ?? 'price'];
       const title = `The ${label.charAt(0).toLowerCase() + label.slice(1)} doesn't match your listing`;
       return { title, text: `The design shows "${problem.found ?? ''}", but your listing has ${problem.listingValue ?? ''}.` };
@@ -145,6 +171,7 @@ export function fixedWording(problem: Omit<DesignCheckProblem, 'title' | 'text' 
     case 'listing-updates':
       return { title: "Listing updates aren't applied yet", text: 'Some linked text still shows older listing details. Apply them so the design matches your listing.' };
     case 'placeholder-text':
+      if (!problem.found) return { title: `${name} is empty`, text: 'Nothing is filled in, so this box would go out blank.' };
       return { title: `${name} is still a placeholder`, text: `"${problem.found ?? ''}" would go out as it is.` };
     case 'empty-image':
       return { title: `${name} has no image`, text: 'An empty frame would go out as it is.' };
@@ -179,7 +206,7 @@ export function checkDesign(args: CheckArgs, property: AssistantPropertyFacts | 
   if (property) {
     const hits = elements.flatMap(element => factHits(element, property));
     const wrong = new Set(hits.filter(hit => !hit.ok).map(hit => hit.fact));
-    for (const fact of ['price', 'rera', 'address', 'phone'] as const) {
+    for (const fact of ['price', 'rera', 'address', 'phone', 'beds'] as const) {
       if (hits.some(hit => hit.fact === fact) && !wrong.has(fact)) matched.push(fact);
     }
     for (const hit of hits.filter(item => !item.ok)) {
@@ -200,6 +227,12 @@ export function checkDesign(args: CheckArgs, property: AssistantPropertyFacts | 
   const placeholderIds = new Set<string>();
   for (const element of elements) {
     const text = element.text ?? '';
+    // US-EDIT-084: linked text that is still empty would go out blank (the editor draws "Double click to edit").
+    if (element.type === 'text' && element.slot && !text.trim()) {
+      placeholderIds.add(element.id);
+      add({ code: 'placeholder-text', group: 'placeholder', elementId: element.id, found: '', fix: textPlaceholderFix(element.slot), name: SLOT_NAMES[element.slot] ?? nameOf(element, 'A text') });
+      continue;
+    }
     const match = PLACEHOLDER_TEXT.map(re => re.exec(text)).find(Boolean);
     if (!match) continue;
     placeholderIds.add(element.id);
@@ -260,5 +293,5 @@ export function topProblems(all: DesignCheckProblem[]): DesignCheckProblem[] {
   return all.slice(0, DESIGN_CHECK_MAX_PROBLEMS);
 }
 
-export const CHECK_FACT_ORDER: readonly DesignCheckFact[] = ['price', 'rera', 'address', 'phone'];
+export const CHECK_FACT_ORDER: readonly DesignCheckFact[] = ['price', 'rera', 'address', 'phone', 'beds'];
 export type { DesignCheckCode };

@@ -49,6 +49,7 @@ export function TextElement({ element, isSelected, onSelect, onGeometryChange }:
   const textPaint = getElementPaint(element, 'color');
   const gradientText = textPaint.type === 'linear' || textPaint.type === 'radial';
   const textColor = paintDecorationColor(textPaint);
+  const emptyLinked = !!element.slot && !formatTextContent(element);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(element.content);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -208,8 +209,11 @@ export function TextElement({ element, isSelected, onSelect, onGeometryChange }:
         ) : (
           <div
             data-text-content
+            // US-EDIT-084 AC2: linked text with nothing in it is an empty, outlined box, never the "Double click to edit" words.
+            data-empty-linked={emptyLinked || undefined}
             className="w-full px-2 whitespace-pre-wrap break-words"
             style={{
+              ...(emptyLinked ? { outline: '1px dashed rgba(100,116,139,.7)', outlineOffset: '-1px', minHeight: '100%' } : {}),
               fontFamily: element.fontFamily,
               fontSize: `${element.fontSize}px`,
               fontWeight: element.bold ? 700 : element.fontWeight,
@@ -224,7 +228,7 @@ export function TextElement({ element, isSelected, onSelect, onGeometryChange }:
               paddingLeft: element.listStyle !== 'none' ? '1.5rem' : '0.5rem',
             }}
           >
-            {formatTextContent(element) || (element.slot === 'property.status' ? '' : 'Double click to edit')}
+            {formatTextContent(element) || (element.slot ? '' : 'Double click to edit')}
           </div>
         )}
       </div>

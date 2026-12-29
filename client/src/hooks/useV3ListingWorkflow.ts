@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { assertListingRecord, createEmptyListing, isListingMedia, parseListingPrice, type ListingRecord } from '@shared/listingWorkflow';
 import { useCanvasStore } from './useCanvasStore';
 import type { CanvasElement } from '../lib/canvasTypes';
-import { applyListingSnapshot, createListingSnapshot, isCompatibleListingSlot, listingPendingChanges, resolveSlot, validateListingSnapshot, type V3ListingSnapshot } from '../lib/v3ListingWorkflow';
+import { applyListingSnapshot, createListingSnapshot, fitAppliedText, isCompatibleListingSlot, listingPendingChanges, resolveSlot, validateListingSnapshot, type V3ListingSnapshot } from '../lib/v3ListingWorkflow';
 
 interface LastApply { before: CanvasElement[]; after: CanvasElement[]; snapshot: V3ListingSnapshot; canvas: string }
 interface ListingWorkspace { active: boolean; snapshot: V3ListingSnapshot; lastApply: LastApply | null }
@@ -124,6 +124,8 @@ export const v3ListingActions = {
       if (!state.active) return failure('Listing workspace is unavailable.');
       const before = cloned(useCanvasStore.getState().elements);
       const result = applyListingSnapshot(state.snapshot, before);
+      // US-EDIT-084: overflowing linked text is fitted in the same step, so one Undo takes back both.
+      result.elements = fitAppliedText(before, result.elements);
       writeCanvas(result.elements, result.snapshot);
       useV3ListingStore.setState({ snapshot: result.snapshot, lastApply: { before, after: cloned(result.elements), snapshot: cloned(state.snapshot), canvas: canvasSignature() } });
       return success();
