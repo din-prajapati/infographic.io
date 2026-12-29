@@ -50,8 +50,9 @@ const run = (body: any, signal = new AbortController().signal) => service.run({ 
 
 describe('shared contract (AC1)', () => {
   // Contract: exact action ids and credit table
-  it('defines the five allowlisted action ids', () => {
-    expect([...ASSISTANT_ACTION_IDS].sort()).toEqual(['design-ideas', 'generate-background', 'make-version', 'photo-adjust', 'rewrite-text']);
+  // Contract change (owner decision 2026-12-29, US-EDIT-080): check-design ("Check before you send") is the sixth action.
+  it('defines the six allowlisted action ids', () => {
+    expect([...ASSISTANT_ACTION_IDS].sort()).toEqual(['check-design', 'design-ideas', 'generate-background', 'make-version', 'photo-adjust', 'rewrite-text']);
   });
   // US-EDIT-058: the background now reads the shared credit cost table (background image = 5); it was 1.
   it('charges 5 credits for generate-background and 0 for every other action', () => {
