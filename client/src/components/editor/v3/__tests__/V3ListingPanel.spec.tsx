@@ -738,3 +738,20 @@ describe("Listing panel contracts", () => {
     expect([...host.querySelectorAll('button')].filter(button => button.textContent === 'Confirm selected facts')).toHaveLength(0);
     expect(fixtures.setPending).toHaveBeenCalledTimes(0);
   });});
+
+// US-EDIT-088 AC4 — Saved properties: the first card is right under the count, and a loading cover is tinted.
+import { readFileSync as readCss } from 'fs';
+import { resolve as resolveCss } from 'path';
+describe('US-EDIT-088 saved properties spacing', () => {
+  it('TC-EDIT-088-04 the first card starts at most 8px under the count line; the cover has a background', () => {
+    const css = readCss(resolveCss(__dirname, '../v3-listing-panel.css'), 'utf8');
+    const px = (rule: RegExp) => { const match = css.match(rule); expect(match, String(rule)).not.toBeNull(); return match!; };
+    const summary = px(/\.v3-lp-search-summary \{[^}]*margin: (\d+)px 0 (\d+)px/);
+    const result = px(/\.v3-editor \.v3-lp-result \{[^}]*margin: (\d+) 0 (\d+)px/);
+    const first = px(/\.v3-lp-search-summary \+ \.v3-lp-result \{ margin-top: (\d+)px/);
+    expect(Number(result[1])).toBe(0);
+    // Vertical margins between two blocks collapse, so the gap is the larger of the two.
+    expect(Math.max(Number(summary[2]), Number(first[1]))).toBeLessThanOrEqual(8);
+    expect(px(/\.v3-lp-result-cover \{[^}]*\}/)[0]).toMatch(/background: var\(--v3-[a-z-]+\)/);
+  });
+});

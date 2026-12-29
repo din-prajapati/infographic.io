@@ -439,3 +439,46 @@ describe('US-TPL-004 D12 gallery callback market transport', () => {
     expect(onOpenEditor.mock.calls).toEqual([[]]);
   });
 });
+
+// US-EDIT-088 — tags once, and no empty state while a list loads or after one failed.
+describe('US-EDIT-088 gallery states and tags', () => {
+  const search = async (text: string) => {
+    const input = host.querySelector<HTMLInputElement>('input[placeholder="Search templates..."]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  it('TC-EDIT-088-02 while the premium list loads there is a loading state and no "No templates found"', async () => {
+    api.curated.mockImplementation(() => new Promise(() => {}));
+    await renderGallery();
+    expect(host.querySelector('[data-testid="templates-loading"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="templates-empty-state"]')).toBeNull();
+    expect(host.textContent).not.toContain('No templates found matching your criteria');
+  });
+  it('TC-EDIT-088-03 a failed list shows its error message, never the empty state', async () => {
+    api.curated.mockRejectedValue(new Error('offline'));
+    await renderGallery();
+    await vi.waitFor(() => expect(host.textContent).toContain('Premium templates could not be loaded'), { timeout: 5000 });
+    await search('zzz no match');
+    expect(host.querySelector('[data-testid="templates-empty-state"]')).toBeNull();
+  });
+  it('after both lists load, a search with no match shows the empty state with Clear Filters', async () => {
+    await renderGallery();
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="templates-loading"]')).toBeNull());
+    await search('zzz no match');
+    expect(host.querySelector('[data-testid="templates-empty-state"]')?.textContent).toContain('Clear Filters');
+  });
+  it('TC-EDIT-088-01 repeated tags become one chip, and the market tag is not a chip', async () => {
+    api.curated.mockResolvedValue([{
+      id: 'curated-story', name: 'Premium Listing — Story', type: 'template', category: 'listing',
+      tags: ['Luxury', 'luxury', 'united states', 'instagram-story'], visibility: 'admin_curated', market: 'US',
+      canvasData: { canvasWidth: 1080, canvasHeight: 1920, elements: [] },
+    }]);
+    await renderGallery();
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="template-filter-chip"][data-tag="Luxury"]')).not.toBeNull());
+    const chips = Array.from(host.querySelectorAll('[data-testid="template-filter-chip"]')).map(chip => chip.textContent?.trim());
+    expect(chips.filter(chip => chip?.toLowerCase() === 'luxury')).toHaveLength(1);
+    expect(chips.map(chip => chip?.toLowerCase())).not.toContain('united states');
+  });
+});
