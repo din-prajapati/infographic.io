@@ -30,7 +30,8 @@ export const ASSISTANT_CREDITS: Readonly<Record<AssistantActionId, number>> = {
  */
 export const DESIGN_CHECK_LAYOUT_CODES = ['overflow', 'small-price', 'empty-image', 'sample-photo', 'pending', 'stale'] as const;
 export type DesignCheckLayoutCode = (typeof DESIGN_CHECK_LAYOUT_CODES)[number];
-export const DESIGN_CHECK_FACTS = ['price', 'rera', 'address', 'phone'] as const;
+// US-EDIT-084: beds (a design that says "3 & 4 BHK" on a 3 BHK listing).
+export const DESIGN_CHECK_FACTS = ['price', 'rera', 'address', 'phone', 'beds'] as const;
 export type DesignCheckFact = (typeof DESIGN_CHECK_FACTS)[number];
 export const DESIGN_CHECK_FIXES = [
   'apply-listing', 'use-listing-value', 'shorter-headline', 'fit-to-box', 'price-stand-out',
@@ -57,7 +58,7 @@ export const DESIGN_CHECK_FIX_LABELS: Readonly<Record<DesignCheckFix, string>> =
   'open-listing': 'Open Listing',
   show: 'Show me',
 };
-export const DESIGN_CHECK_FACT_LABELS: Readonly<Record<DesignCheckFact, string>> = { price: 'Price', rera: 'RERA number', address: 'address', phone: 'phone' };
+export const DESIGN_CHECK_FACT_LABELS: Readonly<Record<DesignCheckFact, string>> = { price: 'Price', rera: 'RERA number', address: 'address', phone: 'phone', beds: 'bedrooms' };
 
 export interface DesignCheckProblem {
   n: number;

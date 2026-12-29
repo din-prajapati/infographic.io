@@ -54,7 +54,7 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/lib/v3ListingWorkflow.ts` | T2, T4 | headline fallback in resolveSlot; fit after apply |
 | `client/src/hooks/useV3ListingWorkflow.ts` | T4 | apply and fit as one undo step |
 | `client/src/components/canvas/TextElement.tsx` | T2 | empty-text fallback only while editing, never exported |
-| `client/src/lib/canvasExport.ts` | T2 | no placeholder in export (TBC) |
+| `client/src/lib/canvasExport.ts` | T2 | not changed: export draws from stored content (canvasExport.ts:256), so empty text already exports as nothing |
 | `client/src/lib/v3FitText.ts` | T4 | floor option, if needed |
 | `shared/listingWorkflow.ts` | T2 | headlineFromFacts helper (TBC: or in v3ListingWorkflow.ts) |
 | `shared/assistant.ts` | T3 | beds fact, empty flag on elements |
@@ -64,6 +64,10 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/lib/__tests__/v3ListingWorkflow.spec.ts` | T1 | cases (TBC: file name) |
 | `api/tests/assistant/design-check.spec.ts` | T1 | cases |
 | `client/src/components/editor/v3/assistant/__tests__/designCheck.spec.tsx` | T1 | cases |
+| `client/src/hooks/__tests__/useV3ListingWorkflow.spec.ts` | T1 | apply cases |
+| `client/src/components/canvas/__tests__/TextElement.spec.tsx` | T1 | empty linked text |
+| `api/src/modules/assistant/actions/check-design.action.ts` | T3 | the facts step names bedrooms |
+| `api/tests/assistant/check-design.action.spec.ts` | T1 | contract change: step label |
 
 ## Test commands
 

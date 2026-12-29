@@ -92,7 +92,7 @@ export const checkDesignAction: AssistantActionHandler = async function* (input:
   const property = context.property;
   const started = Date.now();
 
-  yield { type: 'step', label: property ? 'Checking listing facts: price, RERA, address, phone' : 'No listing applied, so skipping the facts' };
+  yield { type: 'step', label: property ? 'Checking listing facts: price, RERA, address, phone, bedrooms' : 'No listing applied, so skipping the facts' };
   const check = checkDesign(args, property);
   yield { type: 'step', label: 'Finding anything left as a placeholder' };
   yield { type: 'step', label: `Checking the layout of ${args.elements.length} ${args.elements.length === 1 ? 'element' : 'elements'}` };
