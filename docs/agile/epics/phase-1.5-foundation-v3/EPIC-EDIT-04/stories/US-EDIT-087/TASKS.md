@@ -50,10 +50,10 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/components/editor/v3/V3ElementToolbar.tsx` | T2 | above or below by overlap |
 | `client/src/components/editor/v3/V3Canvas.tsx` | T3 | refit on resize only while the zoom is the fitted one |
 | `client/src/lib/canvasState.ts` | T3 | mark the fitted zoom |
-| `client/src/hooks/useCanvasStore.ts` | T3 | user zoom flag (TBC) |
-| `client/src/hooks/useV3EditorShortcuts.ts` | T3 | keyboard zoom marks a user zoom |
-| `client/src/components/editor/v3/__tests__/V3ElementToolbar.spec.tsx` | T1 | cases (TBC: file name) |
-| `client/src/components/editor/v3/__tests__/V3Canvas.spec.tsx` | T1 | cases (TBC: file name) |
+| `client/src/hooks/useCanvasStore.ts` | T3 | not changed: the fitted zoom is kept in canvasState.ts |
+| `client/src/hooks/useV3EditorShortcuts.ts` | T3 | not changed: any zoom other than the fitted one counts as the user's |
+| `client/src/components/editor/v3/__tests__/V3ElementToolbar.spec.tsx` | T1 | cases |
+| `client/src/lib/__tests__/canvasState.zoom.spec.ts` | T1 | cases (new file; there is no V3Canvas.spec.tsx) |
 
 ## Test commands
 

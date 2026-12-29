@@ -264,7 +264,23 @@ export function restoreCanvasData(canvasData: any): boolean {
  * Scale canvas zoom so the full artboard fits in the visible editor viewport.
  * Preview mode hides sidebars so zoom 1 often works; edit mode needs auto-fit.
  */
+/**
+ * US-EDIT-087: the zoom the last fit produced. A zoom that differs from it was set by the user (buttons, menu, keys,
+ * pinch), and a panel opening or closing must not take it away. Any fit resets it.
+ */
+let fittedZoom: number | null = null;
+export function canvasZoomIsUserSet(): boolean {
+  return fittedZoom !== null && Math.abs(useCanvasStore.getState().zoom - fittedZoom) > 1e-6;
+}
+/** A viewport resize fits again only while the zoom is still the fitted one, and never from a box it cannot measure. */
+export function refitCanvasOnResize(viewport: { width: number; height: number } | null | undefined): void {
+  if (!viewport || !(viewport.width > 0) || !(viewport.height > 0) || canvasZoomIsUserSet()) return;
+  fitCanvasZoomToViewport();
+}
 export function fitCanvasZoomToViewport(): void {
+  try { fitZoom(); } finally { fittedZoom = useCanvasStore.getState().zoom; }
+}
+function fitZoom(): void {
   const viewport = document.querySelector('[data-canvas-viewport]') as HTMLElement | null;
   const { canvasWidth, canvasHeight, setZoom, resetPan } = useCanvasStore.getState();
 

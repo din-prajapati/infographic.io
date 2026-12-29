@@ -4,7 +4,7 @@ import { V3LinkOverlay } from './V3LinkOverlay';
 import { useCanvasStore } from '../../../hooks/useCanvasStore';
 import { clearElementPreview, useV3ElementPreview } from '../../../hooks/useV3ElementPreview';
 import { clearDesignPreviewOnUnmount, useV3DesignPreview } from '../../../hooks/useV3DesignPreview';
-import { fitCanvasZoomToViewport } from '../../../lib/canvasState';
+import { fitCanvasZoomToViewport, refitCanvasOnResize } from '../../../lib/canvasState';
 import {useV3ColorPanel,openColorPanel} from '../../../hooks/useV3ColorPanel';
 import {paintToCss} from '../../../lib/paint';
 import { useTheme } from '../../../lib/theme-provider';
@@ -67,7 +67,8 @@ export function V3Canvas({isPreviewMode:displayPreviewMode=false,onAssistant,onE
   useEffect(()=>{
     fitCanvasZoomToViewport();
     const viewport=document.querySelector('[data-canvas-viewport]');let bounds=viewport?.getBoundingClientRect();
-    const observer=new ResizeObserver(()=>{const next=viewport?.getBoundingClientRect();if(next && (next.width!==bounds?.width||next.height!==bounds?.height)){bounds=next;fitCanvasZoomToViewport();}});
+    // US-EDIT-087 AC3/AC4: a panel opening or closing keeps a zoom the user set; an untouched zoom fits again.
+    const observer=new ResizeObserver(()=>{const next=viewport?.getBoundingClientRect();if(next && (next.width!==bounds?.width||next.height!==bounds?.height)){bounds=next;refitCanvasOnResize(next);}});
     if(viewport)observer.observe(viewport);return()=>observer.disconnect();
   },[canvasWidth,canvasHeight,isPreviewMode]);
   const toggle=(name:typeof popover)=>{setPopover(popover===name?null:name);if(name==='settings')setSettings({width:canvasWidth,height:canvasHeight});};

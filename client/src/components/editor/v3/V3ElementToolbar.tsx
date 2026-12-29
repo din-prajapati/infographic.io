@@ -22,6 +22,24 @@ import { askOnElement, canAsk, ASK_SHORTCUT_LABEL } from './assistant/asks/askEn
 const Disabled = createContext(false);
 const fonts = ['Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Georgia', 'Times New Roman', 'Poppins', 'Playfair Display'];
 const previousBorderWeights=new Map<string,number>();
+type Box = { left: number; top: number; width: number; height: number };
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left))
+  * Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
+/**
+ * US-EDIT-087: where the element toolbar goes. Above by default; below only when it fits below and covers less of
+ * the other elements there. Ties, and anything it cannot measure, stay above.
+ */
+export function pickToolbarSide(target: { top: number; bottom: number }, others: Box[], toolbar: { left: number; width: number; height: number }, bounds: { top: number; bottom: number }): 'above' | 'below' {
+  const { left, width, height } = toolbar;
+  if (![target.top, target.bottom, left, width, height, bounds.top, bounds.bottom].every(Number.isFinite) || !(width > 0) || !(height > 0)) return 'above';
+  const aboveTop = target.top - height - 14, belowTop = target.bottom + 14;
+  if (belowTop + height > bounds.bottom - 12) return 'above';
+  if (aboveTop < bounds.top + 12) return 'below';
+  const visible = others.filter(box => box.width > 0 && box.height > 0);
+  const cover = (top: number) => visible.reduce((sum, box) => sum + overlap({ left, top, width, height }, box), 0);
+  return cover(belowTop) < cover(aboveTop) ? 'below' : 'above';
+}
+
 export function clearV3StrokeMemory(){previousBorderWeights.clear();}
 type ElementPatch = Parameters<typeof commitElementPatch>[1];
 const Divider = () => <span className="v3-toolbar-divider" aria-hidden="true"/>;
@@ -336,7 +354,13 @@ export function V3ElementToolbar({ element, onEditImage,onEditEffects,onBrowseEl
       const width = Math.min(toolbar.getBoundingClientRect().width, Math.max(1, bounds.width - 24));
       const height = toolbar.getBoundingClientRect().height;
       const above = target.top - height - 14;
-      const next = { width: Math.max(1, bounds.width - 24), left: Math.max(bounds.left + 12, Math.min(target.left + target.width / 2 - width / 2, bounds.right - width - 12)), top: Math.max(bounds.top + 12, Math.min(above >= bounds.top + 12 ? above : target.bottom + 14, bounds.bottom - height - 12)) };
+      const left = Math.max(bounds.left + 12, Math.min(target.left + target.width / 2 - width / 2, bounds.right - width - 12));
+      // US-EDIT-087 AC1/AC2: above, unless below covers fewer of the other elements on screen.
+      const others = Array.from(viewport.querySelectorAll<HTMLElement>('[data-element-id]'))
+        .filter(node => node.dataset.elementId !== element.id && !node.contains(selection ?? null) && !selection?.contains(node))
+        .map(node => node.getBoundingClientRect());
+      const side = pickToolbarSide({ top: target.top, bottom: target.bottom }, others, { left, width, height }, { top: bounds.top, bottom: bounds.bottom });
+      const next = { width: Math.max(1, bounds.width - 24), left, top: Math.max(bounds.top + 12, Math.min(side === 'below' ? target.bottom + 14 : above >= bounds.top + 12 ? above : target.bottom + 14, bounds.bottom - height - 12)) };
       setPosition(previous => previous.left === next.left && previous.top === next.top && previous.width === next.width ? previous : next);
     };
     measure(); const observer = new ResizeObserver(measure); observer.observe(toolbar); observer.observe(viewport);
