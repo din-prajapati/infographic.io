@@ -59,6 +59,10 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/components/editor/v3/V3Editor.tsx` | T4 | Review & export runs the check |
 | `client/src/hooks/useV3Assistant.ts` | T4 | request a check from the header (TBC: store location) |
 | `client/src/components/editor/v3/assistant/__tests__/designCheck.spec.tsx` | T1 | new |
+| `client/src/components/editor/v3/V3Canvas.tsx` | T2 | mount the dots beside the Ask markers |
+| `client/src/lib/v3AssistantListingKeep.ts` | T0 | listing confirmation before rewriting listing-linked text (owner decision 2026-12-29, commit 37f26eff); Shorter headline relies on it |
+| `client/src/lib/__tests__/v3AssistantListingKeep.spec.ts` | T0 | same |
+| `api/tests/assistant/rewrite-text.action.spec.ts` | T0 | same |
 
 ## Test commands
 

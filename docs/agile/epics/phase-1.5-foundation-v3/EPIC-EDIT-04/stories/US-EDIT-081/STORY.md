@@ -62,15 +62,15 @@ that answer in `V3AssistantPanel.tsx` from US-EDIT-080's result, and makes **Rev
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-081-01 | Unit | P0 | Start card is first on a non-empty canvas; pressing it sends check-design with elements and layout codes | 🔲 | |
-| TC-EDIT-081-02 | Unit | P0 | A result with 3 problems renders matched line, numbered problems, folded What I looked at, 3 fix buttons, 3 canvas dots | 🔲 | |
-| TC-EDIT-081-03 | Unit | P0 | Shorter headline on a listing-linked headline → listing question, no paid run until Yes | 🔲 | |
-| TC-EDIT-081-04 | Unit | P0 | Make the price stand out → price larger and bold; Undo restores it; no request sent | 🔲 | |
-| TC-EDIT-081-05 | Unit | P0 | After one fix → "1 of 3 suggestions handled" with the other two buttons; after all → ready + Review & export | 🔲 | |
-| TC-EDIT-081-06 | Unit | P0 | Header Review & export → check runs; no problems → Export review opens | 🔲 | |
-| TC-EDIT-081-07 | Unit | P1 | Header Review & export twice with no change → one run only | 🔲 | |
-| TC-EDIT-081-08 | Unit | P1 | Failed check → Didn't finish card, no dots; header export still opens the dialog | 🔲 | |
-| TC-EDIT-081-09 | Unit | P1 | New conversation removes the dots | 🔲 | |
+| TC-EDIT-081-01 | Unit | P0 | Start card is first on a non-empty canvas; pressing it sends check-design with elements and layout codes | ✅ | unit, 2026-12-29 |
+| TC-EDIT-081-02 | Unit | P0 | A result with 3 problems renders matched line, numbered problems, folded What I looked at, 3 fix buttons, 3 canvas dots | ✅ | unit, 2026-12-29 |
+| TC-EDIT-081-03 | Unit | P0 | Shorter headline on a listing-linked headline → listing question, no paid run until Yes | ✅ | unit, 2026-12-29 |
+| TC-EDIT-081-04 | Unit | P0 | Make the price stand out → price larger and bold; Undo restores it; no request sent | ✅ | unit, 2026-12-29 |
+| TC-EDIT-081-05 | Unit | P0 | After one fix → "1 of 3 suggestions handled" with the other two buttons; after all → ready + Review & export | ✅ | unit, 2026-12-29 |
+| TC-EDIT-081-06 | Unit | P0 | Header Review & export → check runs; no problems → Export review opens | ✅ | unit, 2026-12-29; header button itself is in the browser walk |
+| TC-EDIT-081-07 | Unit | P1 | Header Review & export twice with no change → one run only | ✅ | unit, 2026-12-29; header button itself is in the browser walk |
+| TC-EDIT-081-08 | Unit | P1 | Failed check → Didn't finish card, no dots; header export still opens the dialog | ✅ | unit, 2026-12-29; header button itself is in the browser walk |
+| TC-EDIT-081-09 | Unit | P1 | New conversation removes the dots | ✅ | unit, 2026-12-29 |
 
 ---
 

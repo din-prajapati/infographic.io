@@ -54,6 +54,9 @@ Only these paths may change. Add a row before touching any other file.
 | `api/src/modules/assistant/assistant-llm.service.ts` | T3 | only if streamText needs a JSON option |
 | `api/tests/assistant/design-check.spec.ts` | T1 | new |
 | `api/tests/assistant/check-design.action.spec.ts` | T1 | new |
+| `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | check-design entry (the panel draws its own answer, US-EDIT-081) |
+| `api/tests/assistant/assistant.service.spec.ts` | T1 | contract change: six action ids |
+| `PROJECT_CONTEXT.yaml` | T0 | EDIT story counter for US-EDIT-080 to 083 |
 
 ## Test commands
 

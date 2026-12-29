@@ -61,6 +61,11 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T2 | cases |
 | `client/src/components/editor/v3/assistant/__tests__/assistantAdapter.spec.ts` | T2 | cases |
 | `e2e/editor/v3-assistant-panel.spec.ts` | T3 | only if an existing assertion names the old wording |
+| `api/src/modules/assistant/actions/rewrite-text.action.ts` | T4 | its own unsupported line uses the new wording |
+| `api/tests/assistant/assistant-ask-surface.spec.ts` | T2 | contract change: done carries modelCalls |
+| `api/tests/assistant/design-ideas.action.spec.ts` | T2 | contract change: done carries modelCalls |
+| `api/tests/assistant/check-design.action.spec.ts` | T2 | contract change: done carries modelCalls |
+| `client/src/components/editor/v3/assistant/designCheck.ts` | T4 | Check before I send offer starts the check (shared with US-EDIT-081) |
 
 ## Test commands
 
