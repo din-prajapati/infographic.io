@@ -7,7 +7,7 @@ updated: 2026-12-16
 
 # Story Card — US-EDIT-062 — Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16 (Codex review pending)
+> **Status:** ✅ Done — merged to `main` in [PR #126](https://github.com/din-prajapati/infographic.io/pull/126) (2026-12-17); prompt, completion-order and 4:5 changes in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) (2026-12-28).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** M

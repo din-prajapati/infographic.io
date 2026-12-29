@@ -8,7 +8,7 @@ updated: 2026-12-16
 # M-EDIT-13-generate-background — Generate a background
 
 > **Epic:** [EPIC-EDIT-04](../EPIC.md)
-> **Status:** 🟡 In Progress (building since 2026-12-16; owner priority: first of the two image milestones)
+> **Status:** ✅ Done — US-EDIT-051, 058, 062, 063 merged to `main` ([PR #126](https://github.com/din-prajapati/infographic.io/pull/126) 2026-12-17, [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) 2026-12-28).
 > **Milestone branch:** `feat/edit/m-13-generate-background` (from `feat/edit/m-15-ai-design-without-photo` @ `7d15d6d`, not `main`: M-EDIT-15 changed the same generation start and is not merged yet)
 > **Closes:** [BL-66](../../../../BACKLOG.md) (server-backed backdrop path) and, for the backdrop path, [BL-63](../../../../BACKLOG.md) (generation start has no idempotency)
 > **Next milestone:** M-EDIT-14 — paid photo actions (remove background, upscale, day-to-dusk, sky, remove object, stage a room). Not planned in detail yet.

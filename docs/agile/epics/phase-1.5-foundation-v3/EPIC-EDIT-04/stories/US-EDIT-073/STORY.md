@@ -7,7 +7,7 @@ updated: 2026-12-16
 
 # Story Card — US-EDIT-073 — Bound generated-image processing and preserve provider spend
 
-> **Status:** 🟡 In Review — merged into milestone branch at b59580a1; TC-EDIT-068-09 paid re-run pending
+> **Status:** ✅ Done — merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17); AC6 background save retry in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) (2026-12-28), verified live (a run repaired after restart, 2026-12-20).
 > **Feature:** N/A — M-EDIT-15 repair
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)

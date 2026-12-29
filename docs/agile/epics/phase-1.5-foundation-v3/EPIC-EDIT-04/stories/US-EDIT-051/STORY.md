@@ -7,7 +7,7 @@ updated: 2026-12-16
 
 # Story Card — US-EDIT-051 — Generate a background: three text-free backdrops, text untouched
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16. Labels decided 2026-12-17 (AC7) and built. Open: a real photo-based run (needs R2 + approval). Re-scoped into M-EDIT-13 on 2026-12-14.
+> **Status:** ✅ Done — merged to `main` in [PR #126](https://github.com/din-prajapati/infographic.io/pull/126) (2026-12-17); paid-run fixes in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) (2026-12-28). Live checks with approved paid runs 2026-12-19/20 (TC-EDIT-051-07 report on `test/edit/m-13-paid-run`).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** M

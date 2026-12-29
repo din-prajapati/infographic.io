@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-072 — "Made with AI" metadata in exported PNGs (unsigned)
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-15
+> **Status:** ✅ Done — merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17); PNG export XMP verified live 2026-12-20.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** S

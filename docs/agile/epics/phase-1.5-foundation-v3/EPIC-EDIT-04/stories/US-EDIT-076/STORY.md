@@ -7,7 +7,7 @@ updated: 2026-12-24
 
 # Story Card — US-EDIT-076 — Stronger exterior prompt for "Design from my listing" without a photo
 
-> **Status:** 🟡 In Review — implemented and unit-tested (2026-12-24); the new prompt is **not yet confirmed by the owner on Ideogram's site**
+> **Status:** ✅ Done — merged to `main` in [PR #127](https://github.com/din-prajapati/infographic.io/pull/127) via #128 (2026-12-28); confirmed by an approved paid run 2026-12-26 (home fills the frame, greenery).
 > **Feature:** N/A — follow-up to US-EDIT-067 / M-EDIT-15
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** follow-up to [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)

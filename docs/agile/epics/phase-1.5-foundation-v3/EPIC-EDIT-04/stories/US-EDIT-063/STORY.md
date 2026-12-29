@@ -7,7 +7,7 @@ updated: 2026-12-16
 
 # Story Card — US-EDIT-063 — Backdrop pricing and charge: 5 credits, charged on success, once per request
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/m-13-generate-background` 2026-12-16 (Codex review pending)
+> **Status:** ✅ Done — merged to `main` in [PR #126](https://github.com/din-prajapati/infographic.io/pull/126) (2026-12-17); charge verified live (5 credits once per request).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-13-generate-background](../../milestones/M-EDIT-13-generate-background.md)
 > **Size:** S

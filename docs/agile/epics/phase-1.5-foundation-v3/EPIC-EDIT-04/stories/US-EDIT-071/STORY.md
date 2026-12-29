@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-071 — Old generate endpoint: no invented house
 
-> **Status:** 🟡 In Review — implemented on `feat/edit/m-15-ai-design-without-photo` 2026-12-15 (T1: `dto.photos` never reaches the image, so every request gets the 422)
+> **Status:** ✅ Done — merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** S
