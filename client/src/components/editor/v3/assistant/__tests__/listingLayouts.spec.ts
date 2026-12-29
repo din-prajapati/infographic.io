@@ -20,7 +20,12 @@ import {
   variationPicture, type LayoutTemplate,
 } from '../resolvers/listingLayouts';
 
-const TEMPLATES: LayoutTemplate[] = PREMIUM_CANVAS_TEMPLATES.map(t => ({ id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven }));
+// Contract change (owner decision 2026-12-29): preserve the original gallery's regression fixture; the new full gallery
+// is exercised below by US-TPL-011's sale/rental and exact-shape contracts.
+const ORIGINAL_IDS = ['premium-ig-story-listing', 'premium-square-listing', 'premium-open-house-flyer', 'premium-market-report',
+  'premium-mls-listing-sheet', 'premium-whatsapp-listing-post', 'premium-whatsapp-listing-status', 'premium-in-tower-story'];
+const TEMPLATES: LayoutTemplate[] = PREMIUM_CANVAS_TEMPLATES.filter(t => ORIGINAL_IDS.includes(t.id))
+  .map(t => ({ id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven }));
 const listing = (patch: Partial<ListingRecord['property']> = {}): ListingRecord => {
   const record = createEmptyListing();
   Object.assign(record.property, { name: 'Sea Breeze', headline: 'Sunlit home', address: '12 Carter Road', amount: '42000000', currency: 'INR', ...patch });
@@ -293,4 +298,48 @@ describe('US-TPL-011 transaction metadata and ranking', () => {
     },
   );
 
+});
+
+describe('US-TPL-011 shipped portrait and rental layouts', () => {
+  const portraitIds = ['premium-portrait-listing', 'premium-whatsapp-portrait-post'];
+  const rentalIds = ['premium-rental-portrait-listing', 'premium-whatsapp-rental-portrait-post'];
+  const canvas = { width: 1080, height: 1350 };
+  beforeEach(() => useCanvasStore.setState({ canvasWidth: canvas.width, canvasHeight: canvas.height } as never));
+  const gallery = (): LayoutTemplate[] => PREMIUM_CANVAS_TEMPLATES.map(t => ({
+    id: t.id, name: t.name, thumbnail: t.image, canvasData: structuredClone(t.canvasData), proven: t.proven, transactions: t.transactions,
+  }));
+
+  // Contract: both new generic portrait layouts precede square ones on the matching canvas, without geometry fitting.
+  it('TC-TPL-011-01: the matching portrait layouts rank ahead of squares and keep their designed geometry', () => {
+    const record = listing({ transaction: 'sale' });
+    const ranked = rankLayoutTemplates(gallery(), record, canvas).map(t => t.id);
+    expect(ranked.slice(0, 2)).toEqual(portraitIds);
+    const built = buildListingLayouts(gallery(), record, { canvas });
+    expect(built.slice(0, 2).map(layout => layout.templateId)).toEqual(portraitIds);
+    for (const layout of built.filter(layout => portraitIds.includes(layout.templateId))) {
+      expect([layout.document.canvasWidth, layout.document.canvasHeight]).toEqual([1080, 1350]);
+      expect(layout.elements.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })))
+        .toEqual(layout.document.elements.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })));
+    }
+  });
+
+  // Contract: using the complete seeded gallery on one canvas changes the first suggestion with the listing transaction.
+  it('TC-TPL-011-02: a rental receives a rental first; a sale receives its generic portrait counterpart', () => {
+    expect(buildListingLayouts(gallery(), listing({ transaction: 'sale' }), { canvas })[0].templateId).toBe(portraitIds[0]);
+    expect(buildListingLayouts(gallery(), listing({ transaction: 'rent' }), { canvas })[0].templateId).toBe(rentalIds[0]);
+    const topRental = rankLayoutTemplates(gallery(), listing({ transaction: 'rent' }), canvas).slice(0, 2).map(t => t.id);
+    expect(topRental).toEqual(rentalIds);
+  });
+
+  // Contract: existing listing binding formats both rental prices and intent; the viewing CTA survives as static copy.
+  it.each(rentalIds)('TC-TPL-011-04: %s displays monthly rent, FOR RENT and a viewing CTA', id => {
+    const record = listing({ transaction: 'rent', amount: '60000', rentalPeriod: 'month', status: 'Available' });
+    const layout = buildListingLayouts(gallery().filter(t => t.id === id), record, { canvas })[0];
+    expect(layout, `seeded rental layout ${id}`).toBeDefined();
+    expect((layout.elements.find(e => e.slot === 'property.price') as TextElement).content).toBe(formatListingPrice(record.property));
+    expect((layout.elements.find(e => e.slot === 'property.price') as TextElement).content).toContain('/ month');
+    expect((layout.elements.find(e => e.slot === 'property.intent') as TextElement).content).toBe('FOR RENT');
+    expect(layout.elements.find(e => e.type === 'text' && e.content === 'Book a viewing'))
+      .toMatchObject({ type: 'text', visible: true });
+  });
 });

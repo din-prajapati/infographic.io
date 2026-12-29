@@ -172,7 +172,8 @@ describe('US-PROP-005 — seed version behavior with a fully mocked database', (
   beforeEach(() => {
     vi.resetModules();
     vi.resetAllMocks();
-    vi.stubEnv('DATABASE_URL', 'postgresql://unit:unit@unit.invalid/unit');
+    // Contract change (owner decision 2026-12-29): seeds require a local target unless explicitly overridden.
+    vi.stubEnv('DATABASE_URL', 'postgresql://unit:unit@localhost/unit');
     seedDb.organization.findFirst.mockResolvedValue({ id: 'system-org' });
     seedDb.user.findUnique.mockResolvedValue({ id: 'system-user' });
     seedDb.template.findFirst.mockResolvedValue({ id: 'default-template' });
@@ -188,7 +189,9 @@ describe('US-PROP-005 — seed version behavior with a fully mocked database', (
   });
   async function runSeed(flags: string[]) {
     process.argv = ['node', 'seed-premium-templates.ts', ...flags];
-    await import('../../scripts/seed-premium-templates');
+    // Contract change (owner decision 2026-12-29): importing is side-effect free; invoke the CLI wrapper explicitly.
+    const { runSeedCli } = await import('../../scripts/seed-premium-templates');
+    await runSeedCli();
     await vi.waitFor(() => expect(seedDb.$disconnect).toHaveBeenCalledOnce());
   }
 

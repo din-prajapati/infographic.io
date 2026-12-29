@@ -33,13 +33,18 @@ const EXPECTED_NAMES = [
   'WhatsApp Listing Post',
   'WhatsApp Listing Status',
   'India Tower Story',
+  // Contract change (owner decision 2026-12-29): retain the original eight and append four portrait/rental layouts.
+  'Luxury Home Showcase — Portrait Post',
+  'WhatsApp Listing — Portrait Post',
+  'Luxury Rental Showcase',
+  'WhatsApp Rental — Portrait Post',
 ];
 
 describe('BL-25 — premium template seed data', () => {
-  it('exports exactly the 8 gallery templates', () => {
+  it('exports exactly the 12 gallery templates', () => {
     // The precise number matters: 0 was the production bug, and a silent drop
     // to 4 would empty a format's shelf just as invisibly.
-    expect(PREMIUM_CANVAS_TEMPLATES).toHaveLength(8);
+    expect(PREMIUM_CANVAS_TEMPLATES).toHaveLength(12);
     expect(PREMIUM_CANVAS_TEMPLATES.map((t) => t.name)).toEqual(EXPECTED_NAMES);
   });
 
@@ -83,7 +88,8 @@ describe('BL-25 — premium template seed data', () => {
     // buildTags() drops a template to <2 tags when the badge is unmapped, and
     // the seed then logs a warning and skips the retag — leaving a card that no
     // Format Picker query can reach.
-    const MAPPABLE = ['9:16', '1:1', '3:1', 'a4 · 300dpi', 'a4 300dpi', 'mls', 'whatsapp post', 'whatsapp status'];
+    // Contract change (owner decision 2026-12-29): Instagram Post is the human-readable portrait post badge.
+    const MAPPABLE = ['9:16', '1:1', '3:1', 'a4 · 300dpi', 'a4 300dpi', 'mls', 'whatsapp post', 'whatsapp status', 'instagram post'];
     for (const tpl of PREMIUM_CANVAS_TEMPLATES) {
       expect(MAPPABLE).toContain(tpl.badge.trim().toLowerCase());
     }

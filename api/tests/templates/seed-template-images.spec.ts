@@ -23,6 +23,11 @@ const EXPECTED_THUMBNAILS = [
   ['WhatsApp Listing Post', '/template-assets/us/warm-daytime-square.jpg'],
   ['WhatsApp Listing Status', '/template-assets/us/ps-hero.jpg'],
   ['India Tower Story', '/template-assets/in/tower-story-dusk.jpg'],
+  // Contract change (owner decision 2026-12-29): four portrait/rental derivatives extend the exact shipped gallery.
+  ['Luxury Home Showcase — Portrait Post', '/template-assets/us/sq-hero.jpg'],
+  ['WhatsApp Listing — Portrait Post', '/template-assets/us/warm-daytime-square.jpg'],
+  ['Luxury Rental Showcase', '/template-assets/us/sq-hero.jpg'],
+  ['WhatsApp Rental — Portrait Post', '/template-assets/us/warm-daytime-square.jpg'],
 ] as const;
 
 const EXPECTED_ELEMENT_SOURCES = [
@@ -45,6 +50,16 @@ const EXPECTED_ELEMENT_SOURCES = [
   ['WhatsApp Listing Status', 'ws-logo', '/template-assets/logo-placeholder.svg'],
   ['India Tower Story', 'its-hero', '/template-assets/in/tower-story-dusk.jpg'],
   ['India Tower Story', 'its-logo', '/template-assets/logo-placeholder.svg'],
+  ['Luxury Home Showcase — Portrait Post', 'p45-sq-hero', '/template-assets/us/sq-hero.jpg'],
+  ['Luxury Home Showcase — Portrait Post', 'p45-sq-logo', '/template-assets/logo-placeholder.svg'],
+  ['Luxury Home Showcase — Portrait Post', 'p45-sq-photo', '/template-assets/agent-3.jpg'],
+  ['WhatsApp Listing — Portrait Post', 'p45-wp-hero', '/template-assets/us/warm-daytime-square.jpg'],
+  ['WhatsApp Listing — Portrait Post', 'p45-wp-logo', '/template-assets/logo-placeholder.svg'],
+  ['Luxury Rental Showcase', 'r45-sq-hero', '/template-assets/us/sq-hero.jpg'],
+  ['Luxury Rental Showcase', 'r45-sq-logo', '/template-assets/logo-placeholder.svg'],
+  ['Luxury Rental Showcase', 'r45-sq-photo', '/template-assets/agent-3.jpg'],
+  ['WhatsApp Rental — Portrait Post', 'r45-wp-hero', '/template-assets/us/warm-daytime-square.jpg'],
+  ['WhatsApp Rental — Portrait Post', 'r45-wp-logo', '/template-assets/logo-placeholder.svg'],
 ] as const;
 
 type TemplateWithPhotoSets = StarterCanvasTemplate & {
@@ -189,7 +204,7 @@ describe('US-TPL-001 shipped template images', () => {
     expect(validateTemplateImages(PREMIUM_CANVAS_TEMPLATES, assetRoot)).toEqual([]);
   });
 
-  it('AC1/AC2 ships exactly the eight curated templates', () => {
+  it('AC1/AC2 ships exactly twelve curated templates, including portrait and rental variants', () => {
     expect(PREMIUM_CANVAS_TEMPLATES.map((tpl) => tpl.name)).toEqual(
       EXPECTED_THUMBNAILS.map(([name]) => name),
     );
