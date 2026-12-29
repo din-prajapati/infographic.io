@@ -301,3 +301,21 @@ describe('US-EDIT-083 design ideas fit the listing', () => {
     expect(events.at(-1)).toEqual({ type: 'done', modelCalls: 0 });
   });
 });
+
+// US-EDIT-086 AC3 — the template's own sale/rent metadata (US-TPL-011) wins over the fit table.
+describe('US-EDIT-086 template sale or rent', () => {
+  const withDeals = (id: string, name: string, transactions?: unknown) => {
+    const r = row(id, name, { w: 1080, h: 1920 });
+    Object.assign(r.propertyData.canvasDesign, { markets: ['IN'], ...(transactions !== undefined ? { transactions } : {}) });
+    return r;
+  };
+  const sale = { surface: 'panel' as const, selection: [], design: { id: 'd1', canvasWidth: 1080, canvasHeight: 1920 },
+    property: { id: 'p1', name: 'Sunrise', address: 'Powai, Mumbai', type: 'Apartment', transaction: 'sale', currency: 'INR', amount: '1', beds: '3', baths: '2', area: '', features: [], country: 'IN' } };
+  it('TC-EDIT-086-03 a rent-only template ranks below a sale one for a sale listing, whatever the table says', async () => {
+    // The table says Premium Listing — Story suits sale; its own metadata says rent only.
+    const ev = await run([withDeals('story', 'Premium Listing — Story', ['rent']), withDeals('status', 'WhatsApp Listing Status')], sale);
+    expect(ids(ev)).toEqual(['status', 'story']);
+    const malformed = await run([withDeals('story', 'Premium Listing — Story', ['lease']), withDeals('status', 'WhatsApp Listing Status')], sale);
+    expect(ids(malformed)).toEqual(['story', 'status']);
+  });
+});

@@ -1541,3 +1541,26 @@ describe('US-EDIT-082 live progress', () => {
     expect(offers).toEqual(['Check before I send', 'Design ideas', 'Make a version', 'Export']);
   });
 });
+
+// US-EDIT-086 AC4 — a pressed action reads as an action line; its result has no avatar bubble. Typed chat keeps the bubble.
+describe('US-EDIT-086 actions, not chat', () => {
+  it('TC-EDIT-086-04 a card press is an action line with a result card; a typed message stays a chat bubble', async () => {
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([
+      { type: 'step', label: 'Reading your request' }, { type: 'result', actionId: 'design-ideas', data: { kind: 'design-ideas', templates: [], assumed: 'x' } }, { type: 'done', modelCalls: 0 }])));
+    await act(async () => find('Design ideas from my listing')!.click());
+    await flush();
+    const user = node.querySelector('.v3-assistant-user');
+    expect(user?.classList.contains('v3-assistant-user--action')).toBe(true);
+    expect(user?.textContent).toContain('Design ideas from my listing');
+    const message = node.querySelector('.v3-assistant-message');
+    expect(message?.hasAttribute('data-action-result')).toBe(true);
+    expect(message?.querySelector('.v3-assistant-mark')).toBeNull();
+
+    fetchMock.mockImplementation(async (u: unknown) => (isQuotaUrl(u) ? quotaResponse() : sse([{ type: 'step', label: 'Reading your request' }, { type: 'text', text: 'Sure' }, { type: 'done', modelCalls: 1 }])));
+    type('Make it warmer'); send(); await flush();
+    const users = Array.from(node.querySelectorAll('.v3-assistant-user'));
+    expect(users.at(-1)?.classList.contains('v3-assistant-user--action')).toBe(false);
+    const messages = Array.from(node.querySelectorAll('.v3-assistant-message'));
+    expect(messages.at(-1)?.querySelector('.v3-assistant-mark')).not.toBeNull();
+  });
+});

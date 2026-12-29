@@ -51,7 +51,9 @@ describe('US-EDIT-046 ResultCard', () => {
     expect(text).toContain('Colours');
     expect(text).toContain('Headline');
     expect(text).toContain('Not touched: Photos, Price');
-    expect(text).toContain('I assumed brand blue');
+    // Contract change (owner decision 2026-12-29, US-EDIT-086): the reason shows as its own sentence, no "I assumed".
+    expect(text).toContain('brand blue');
+    expect(text).not.toContain('I assumed');
     expect(text).toContain('2 credits');
     expect(text).toContain('How I did it · 3 steps');
     expect(btn('Keep')).toBeDefined();
@@ -335,5 +337,15 @@ describe('US-EDIT-023 AC10/AC11 V3Canvas component behaviour', () => {
     expect(useV3DesignPreview.getState().stale).toBe(true);
     expect(node.querySelector('[data-element="proposed"]')).toBeNull();
     expect(node.querySelector('[data-element="original"]')?.getAttribute('data-fill')).toBe('#000001');
+  });
+});
+
+// US-EDIT-086 AC1/AC2 — the active option's own Changed list, and a reason without "I assumed".
+describe('US-EDIT-086 ResultCard', () => {
+  it('TC-EDIT-086-02 shows the reason as it is and the active option\'s changes', () => {
+    mount({ assumed: 'Picked for a 3 BHK apartment for sale in India, at your 1080 × 1920 size.', variants: [{ name: 'A', changed: ['Template: A'] }, { name: 'B', changed: ['Template: B'] }], changed: [] });
+    expect(node.querySelector('.v3-result-reason')?.textContent).toBe('Picked for a 3 BHK apartment for sale in India, at your 1080 × 1920 size.');
+    expect(node.textContent).toContain('Changed: Template: A');
+    expect(node.textContent).not.toContain('Template: B');
   });
 });
