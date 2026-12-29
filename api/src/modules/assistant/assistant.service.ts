@@ -379,8 +379,10 @@ export class AssistantService {
       if (!row) throw new NotFoundException(NOT_FOUND_MESSAGE);
       context.design = { id: row.id };
       // Read dimensions from the owned design, never from untrusted action args.
-      const canvas = (row.propertyData as { canvasDesign?: { canvasData?: Record<string, unknown> } } | null)
-        ?.canvasDesign?.canvasData;
+      const canvasDesign = (row.propertyData as { canvasDesign?: { canvasData?: Record<string, unknown>; sourceTemplateId?: unknown } } | null)
+        ?.canvasDesign;
+      const canvas = canvasDesign?.canvasData;
+      if (typeof canvasDesign?.sourceTemplateId === 'string' && canvasDesign.sourceTemplateId) context.design.sourceTemplateId = canvasDesign.sourceTemplateId;
       const width = canvas?.canvasWidth;
       const height = canvas?.canvasHeight;
       if (typeof width === 'number' && Number.isFinite(width) && width > 0
