@@ -1,7 +1,7 @@
 import { errorLogFields } from '../../../common/utils/log-privacy';
 import { Logger } from '@nestjs/common';
 import { prisma } from '../../../database/prisma.client';
-import { ideasSentence, propertyKind, rankIdeas, type IdeaListing } from '@shared/designIdeasFit';
+import { ideasSentence, propertyKind, rankIdeas, templateDeals, type IdeaListing } from '@shared/designIdeasFit';
 import type { AssistantActionHandler } from './registry';
 
 const logger = new Logger('DesignIdeasAction');
@@ -24,7 +24,7 @@ export const designIdeasAction: AssistantActionHandler = async function* ({ args
       const design = object(object(row.propertyData).canvasDesign);
       if (design.proven !== true || typeof design.name !== 'string' || !design.name.trim()) return [];
       const canvas = object(design.canvasData);
-      return [{ id: row.id, name: design.name, width: canvas.canvasWidth, height: canvas.canvasHeight, markets: design.markets }];
+      return [{ id: row.id, name: design.name, width: canvas.canvasWidth, height: canvas.canvasHeight, markets: design.markets, deals: templateDeals(design.transactions) }];
     });
     const { canvasWidth, canvasHeight } = context.design ?? {};
     const size = typeof canvasWidth === 'number' && Number.isFinite(canvasWidth) && canvasWidth > 0

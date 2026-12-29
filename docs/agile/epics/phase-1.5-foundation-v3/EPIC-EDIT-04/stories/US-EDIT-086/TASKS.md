@@ -60,6 +60,8 @@ Only these paths may change. Add a row before touching any other file.
 | `api/tests/assistant/design-ideas.action.spec.ts` | T1 | cases |
 | `client/src/components/editor/v3/assistant/__tests__/designIdeas.spec.ts` | T1 | cases |
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T1 | cases |
+| `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | an option can carry its own Changed list |
+| `client/src/components/editor/v3/__tests__/ResultCard.spec.tsx` | T1 | reason line; contract change for "I assumed" |
 
 ## Test commands
 
