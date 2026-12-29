@@ -1,3 +1,4 @@
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { Controller, Post, Get, Param, UseGuards, Req, Inject } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiSecurity } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
@@ -41,7 +42,7 @@ export class ExtractionsController {
       console.log(`✅ [ExtractionsController] Extraction completed: ${result.id}`);
       return result;
     } catch (error: any) {
-      console.error(`❌ [ExtractionsController] Extraction failed:`, error?.message || error);
+      console.error(`❌ [ExtractionsController] Extraction failed:`, errorLogFields(error));
       
       // Handle specific error types
       if (error?.message?.includes('OpenAI') || error?.message?.includes('API')) {

@@ -21,6 +21,7 @@
  */
 
 import { Injectable } from '@nestjs/common';
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import OpenAI from 'openai';
 import {
   DEFAULT_INTENT,
@@ -135,7 +136,8 @@ export class LayoutPlannerService {
         parsed = JSON.parse(raw);
       } catch {
         console.warn(
-          `[LayoutPlannerService] GPT-4o returned non-JSON — returning DEFAULT_INTENT. Raw: ${raw.slice(0, 120)}`,
+          `[LayoutPlannerService] GPT-4o returned non-JSON — returning DEFAULT_INTENT.`,
+          { responseChars: raw.length },
         );
         return DEFAULT_INTENT;
       }
@@ -143,7 +145,7 @@ export class LayoutPlannerService {
       if (!isValidPlannerIntent(parsed)) {
         console.warn(
           '[LayoutPlannerService] GPT-4o response failed validation — returning DEFAULT_INTENT.',
-          JSON.stringify(parsed).slice(0, 200),
+          { responseChars: raw.length },
         );
         return DEFAULT_INTENT;
       }
@@ -151,7 +153,7 @@ export class LayoutPlannerService {
       return parsed;
     } catch (err) {
       // AC4: network error, timeout, quota exceeded, etc.
-      console.error('[LayoutPlannerService] OpenAI call failed — returning DEFAULT_INTENT.', err);
+      console.error('[LayoutPlannerService] OpenAI call failed — returning DEFAULT_INTENT.', errorLogFields(err));
       return DEFAULT_INTENT;
     }
   }

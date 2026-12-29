@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy }
 import { PrismaService } from '../../../common/services/prisma.service';
 import { StorageService } from '../../storage/services/storage.service';
 import { logGen } from '../../../common/utils/ai-gen-logger';
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { storeGeneratedImage } from './generated-image-storage';
 import { composeCacheKey } from './compose-cache-key';
 import { hasTemporaryImage, isTemporaryImageUrl, swapImageUrls, type SavedImage } from './temporary-image-url';
@@ -60,7 +61,7 @@ export class GeneratedImageRescueService implements OnApplicationBootstrap, OnMo
       });
       for (const { id } of rows) this.schedule(id);
     } catch (err) {
-      logGen({ generationId: 'all', event: 'storage:rescue:resume-failed', error: (err as Error)?.name }, 'warn');
+      logGen({ generationId: 'all', event: 'storage:rescue:resume-failed', ...errorLogFields(err) }, 'warn');
     }
   }
 
@@ -72,7 +73,7 @@ export class GeneratedImageRescueService implements OnApplicationBootstrap, OnMo
       try {
         outcome = await this.rescue(generationId);
       } catch (err) {
-        logGen({ generationId, event: 'storage:rescue:error', error: (err as Error)?.name }, 'warn');
+        logGen({ generationId, event: 'storage:rescue:error', ...errorLogFields(err) }, 'warn');
       }
       this.timers.delete(generationId);
       if (outcome === 'retry') this.schedule(generationId, attempt + 1);
@@ -96,7 +97,7 @@ export class GeneratedImageRescueService implements OnApplicationBootstrap, OnMo
     }
     const results = await Promise.all(unsaved.map(async ({ index, url }) => {
       const stored = await storeGeneratedImage(this.storage, url, `infographics/${generationId}/image-v${index}.jpg`,
-        (err) => logGen({ generationId, event: 'storage:rescue:warn', image: index, error: err instanceof Error ? err.message : 'Storage failed' }, 'warn'),
+        (err) => logGen({ generationId, event: 'storage:rescue:warn', image: index, ...errorLogFields(err) }, 'warn'),
         undefined, RESCUE_IMAGE_TIMEOUT_MS);
       return stored.uploadedKey ? { from: url, to: stored.url } : null;
     }));

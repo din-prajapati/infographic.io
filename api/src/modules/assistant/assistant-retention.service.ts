@@ -1,3 +1,4 @@
+import { errorLogFields } from '../../common/utils/log-privacy';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { prisma } from '../../database/prisma.client';
@@ -15,7 +16,7 @@ export class AssistantRetentionService {
       this.logger.log(JSON.stringify({ msg: 'assistant_discarded_asks_purged', deleted: report.deleted, cutoff: report.cutoff }));
     } catch (err) {
       // Retried by the next day's run; the failure is logged without any content.
-      this.logger.warn(JSON.stringify({ msg: 'assistant_discarded_asks_purge_failed', error: (err as Error)?.name ?? 'Error' }));
+      this.logger.warn(JSON.stringify({ msg: 'assistant_discarded_asks_purge_failed', ...errorLogFields(err) }));
     }
   }
 }

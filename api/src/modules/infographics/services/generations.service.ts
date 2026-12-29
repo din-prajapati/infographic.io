@@ -24,6 +24,7 @@ import { modelForTier } from '../../../config/quality-tiers.config';
 import { CreditsService } from '../../usage/credits.service';
 import { CREDIT_COSTS, creditsFor } from '@shared/credits';
 import { ComposedDesign } from '../../ai-generation/types/composed-design.types';
+import { errorLogFields } from '../../../common/utils/log-privacy';
 
 export interface GenerationStatus {
   id: string;
@@ -229,7 +230,7 @@ export class GenerationsService {
         if (!progress || id !== generationId) return;
         chain = chain
           .then(() => this.prisma.infographic.update({ where: { id }, data: { progress } }))
-          .catch((err: any) => console.warn(`⚠️ [GenerationsService] progress write failed generation=${id} error=${err?.name ?? 'Error'}`));
+          .catch((err: any) => console.warn(`⚠️ [GenerationsService] progress write failed generation=${id}`, errorLogFields(err)));
       },
     };
   }
@@ -346,12 +347,12 @@ export class GenerationsService {
                 where: { id: dto.extractionId },
                 data: { conversationId: dto.conversationId },
               }).catch((err) => {
-                console.warn(`⚠️ [GenerationsService] Failed to link extraction to conversation:`, err);
+                console.warn(`⚠️ [GenerationsService] Failed to link extraction to conversation:`, errorLogFields(err));
               });
             }
           }
         } catch (extractionError: any) {
-          console.error(`❌ [GenerationsService] Extraction lookup failed:`, extractionError);
+          console.error(`❌ [GenerationsService] Extraction lookup failed:`, errorLogFields(extractionError));
           throw new BadRequestException(
             `Failed to retrieve extraction: ${extractionError?.message || 'Extraction not found'}. Please provide a prompt instead.`
           );
@@ -368,7 +369,7 @@ export class GenerationsService {
           );
           extractedData = extraction.extractedData;
         } catch (extractionError: any) {
-          console.error(`❌ [GenerationsService] Extraction failed:`, extractionError);
+          console.error(`❌ [GenerationsService] Extraction failed:`, errorLogFields(extractionError));
           throw new BadRequestException(
             `Failed to extract property data: ${extractionError?.message || 'Invalid prompt format'}. Please provide property details like address, price, beds, baths.`
           );
@@ -517,7 +518,7 @@ export class GenerationsService {
           );
           await this.audits.record(audit.id, { type: 'acknowledged', labelOn: true, clientEventId: infographic.id });
         } catch (auditErr: any) {
-          console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}: ${auditErr?.name ?? 'Error'}`);
+          console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}:`, errorLogFields(auditErr));
           await this.prisma.infographic.update({ where: { id: infographic.id }, data: { status: 'failed', errorMessage: 'Generation could not start — please try again.' } }).catch(() => undefined);
           throw new BadRequestException({ code: 'generation_not_started', message: 'Generation could not start — please try again.' });
         }
@@ -538,7 +539,7 @@ export class GenerationsService {
             },
           );
         } catch (auditErr: any) {
-          console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}: ${auditErr?.name ?? 'Error'}`);
+          console.error(`❌ [GenerationsService] Audit write failed for ${infographic.id}:`, errorLogFields(auditErr));
           await this.prisma.infographic.update({ where: { id: infographic.id }, data: { status: 'failed', errorMessage: 'Generation could not start — please try again.' } }).catch(() => undefined);
           throw new BadRequestException({ code: 'generation_not_started', message: 'Generation could not start — please try again.' });
         }
@@ -585,7 +586,7 @@ export class GenerationsService {
           // Check usage alerts after successful generation
           await this.usageAlertService.checkAndAlert(resolvedOrgId);
         } catch (error: any) {
-          console.error(`❌ [GenerationsService] Background generation failed:`, error);
+          console.error(`❌ [GenerationsService] Background generation failed:`, errorLogFields(error));
           release();
           let errorMessage = error?.message || 'Generation failed';
 
@@ -634,7 +635,7 @@ export class GenerationsService {
       }
       
       // Wrap other errors
-      console.error(`❌ [GenerationsService] Generation failed:`, error);
+      console.error(`❌ [GenerationsService] Generation failed:`, errorLogFields(error));
       throw new BadRequestException(
         `Failed to start generation: ${error?.message || 'Unknown error'}`
       );

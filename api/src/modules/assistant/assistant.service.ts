@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { errorLogFields } from '../../common/utils/log-privacy';
 import { DECEPTION_REFUSAL, isDeceptiveImageRequest, requestStrings } from '@shared/ai-image-policy';
 import { z } from 'zod';
 import {
@@ -333,7 +334,7 @@ export class AssistantService {
       });
       return row?.id ?? null;
     } catch (err) {
-      this.logger.warn(JSON.stringify({ msg: 'assistant_run_record_failed', userId: user.id, error: (err as Error)?.name ?? 'Error' }));
+      this.logger.warn(JSON.stringify({ msg: 'assistant_run_record_failed', userId: user.id, ...errorLogFields(err) }));
       return null;
     }
   }
@@ -345,7 +346,7 @@ export class AssistantService {
         data: { outcome: state.outcome, actionId: state.actionId ?? undefined, credits: state.credits ?? 0, latencyMs, finishedAt: new Date() },
       });
     } catch (err) {
-      this.logger.warn(JSON.stringify({ msg: 'assistant_run_finish_failed', runId, error: (err as Error)?.name ?? 'Error' }));
+      this.logger.warn(JSON.stringify({ msg: 'assistant_run_finish_failed', runId, ...errorLogFields(err) }));
     }
   }
 
@@ -426,7 +427,7 @@ export class AssistantService {
         // AC9: provider failure, timeout or misconfiguration. Nothing was dispatched past this point.
         state.outcome = 'model_unavailable';
         this.logger.error(
-          JSON.stringify({ msg: 'assistant_run_failed', actionId: state.actionId ?? null, userId: user.id, outcome: state.outcome }),
+          JSON.stringify({ msg: 'assistant_run_failed', actionId: state.actionId ?? null, userId: user.id, outcome: state.outcome, ...errorLogFields(err) }),
         );
         yield MODEL_UNAVAILABLE;
       }

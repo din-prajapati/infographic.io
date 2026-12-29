@@ -1,3 +1,4 @@
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import {
   Controller, Post, Get, Param, UseGuards, Req, Inject,
   UseInterceptors, UploadedFile, BadRequestException, ParseFilePipe,
@@ -82,7 +83,7 @@ export class InfographicsController {
         // Failing the upload request would be a worse outcome than a photo that is merely not
         // restart-proof.
         this.logger.warn(
-          `{ "event": "photo:r2-upload-failed", "photoId": "${photoId}", "error": ${JSON.stringify(err?.message ?? 'unknown')} }`,
+          JSON.stringify({ event: 'photo:r2-upload-failed', photoId, ...errorLogFields(err) }),
         );
       }
     }

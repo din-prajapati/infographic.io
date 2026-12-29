@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { prisma } from '../../../database/prisma.client';
 
 @Injectable()
@@ -56,7 +57,7 @@ export class UsageAlertService {
         // TODO: Send critical notification
       }
     } catch (error: any) {
-      console.error(`❌ [UsageAlert] Failed to check usage:`, error?.message || error);
+      console.error(`❌ [UsageAlert] Failed to check usage:`, errorLogFields(error));
       // Don't throw - usage alerts shouldn't block generation
     }
   }
@@ -101,7 +102,7 @@ export class UsageAlertService {
 
       return (usageCount / monthlyLimit) * 100;
     } catch (error: any) {
-      console.error(`❌ [UsageAlert] Failed to get usage percentage:`, error?.message || error);
+      console.error(`❌ [UsageAlert] Failed to get usage percentage:`, errorLogFields(error));
       return 0;
     }
   }

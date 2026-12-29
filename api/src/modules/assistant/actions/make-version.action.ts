@@ -1,3 +1,4 @@
+import { errorLogFields } from '../../../common/utils/log-privacy';
 import { Logger } from '@nestjs/common';
 import { assistantActionArgsSchemas } from '@shared/assistant';
 import { formatListingPrice } from '@shared/listingWorkflow';
@@ -80,7 +81,7 @@ export const makeVersionAction: AssistantActionHandler = async function* ({ args
     } catch (error) {
       if (signal.aborted) return;
       // Reason code only: an error message could echo listing text.
-      logger.warn(`make-version CTA failed: ${error instanceof Error && error.name === 'ModelTimeoutError' ? 'timeout' : 'model_error'}`);
+      logger.warn(`make-version CTA failed: ${error instanceof Error && error.name === 'ModelTimeoutError' ? 'timeout' : 'model_error'}`, errorLogFields(error));
       // No CTA replacement means the client retains the original text, including on timeout.
       data.note = 'Button wording left as it was';
     }
