@@ -130,7 +130,8 @@ describe('V3 listing workspace', () => {
   });
   it('stages direct linked text edits and keeps geometry independent from customization', () => {
     expect(stageV3LinkedTextEdit('headline', 'Pending text')).toEqual({ ok: true });
-    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Old' });
+    // Contract change (owner decision 2026-12-29, US-EDIT-085): the canvas shows a linked edit at once.
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Pending text' });
     expect(useV3ListingStore.getState().snapshot.pending.property.headline).toBe('Pending text');
     useCanvasStore.getState().updateElement('headline', { x: 100, rotation: 20 });
     expect(useV3ListingStore.getState().snapshot.overrides).toEqual({});
@@ -226,5 +227,42 @@ describe('US-EDIT-084 apply', () => {
     expect(v3ListingActions.applyToDesign()).toMatchObject({ ok: true });
     expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: record.property.headline });
     expect((useCanvasStore.getState().elements[0] as { fontSize: number }).fontSize).toBeGreaterThanOrEqual(36);
+  });
+});
+
+// US-EDIT-085 — typing in a listing-linked text shows at once, stays linked, and undoes cleanly.
+describe('US-EDIT-085 linked text edits', () => {
+  it('TC-EDIT-085-01 the canvas shows the typed text at once; the pending field has it; the element stays linked', () => {
+    expect(stageV3LinkedTextEdit('headline', 'Lake-view living in Powai')).toEqual({ ok: true });
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Lake-view living in Powai' });
+    const snapshot = useV3ListingStore.getState().snapshot;
+    expect(snapshot.pending.property.headline).toBe('Lake-view living in Powai');
+    expect(snapshot.overrides).toEqual({});
+    expect(snapshot.detached).toEqual([]);
+    expect(snapshot.bindings.headline).toEqual({ slot: 'property.headline' });
+  });
+  it('TC-EDIT-085-03 Apply after the edit keeps the typed text and leaves no pending change', () => {
+    stageV3LinkedTextEdit('headline', 'Lake-view living in Powai');
+    expect(v3ListingActions.applyToDesign()).toEqual({ ok: true });
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Lake-view living in Powai' });
+    expect(reviewV3Export({ elements: useCanvasStore.getState().elements, canvasWidth: 1080, canvasHeight: 1080, v3Listing: captureV3ListingWorkflow() } as never, []).map(finding => finding.code)).not.toContain('pending');
+  });
+  it('TC-EDIT-085-04 Undo takes back the text and the pending field; Redo puts both back', () => {
+    stageV3LinkedTextEdit('headline', 'Lake-view living in Powai');
+    useCanvasStore.getState().undo();
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Old' });
+    expect(useV3ListingStore.getState().snapshot.pending.property.headline).toBe('');
+    useCanvasStore.getState().redo();
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Lake-view living in Powai' });
+    expect(useV3ListingStore.getState().snapshot.pending.property.headline).toBe('Lake-view living in Powai');
+  });
+  it('TC-EDIT-085-05 a price that does not parse changes nothing', () => {
+    useCanvasStore.setState({ elements: [{ id: 'price', type: 'text', slot: 'property.price', content: '₹1.2 Cr' } as CanvasElement], history: { past: [], future: [] } });
+    deactivateV3ListingWorkflow(); activateV3ListingWorkflow();
+    const before = structuredClone(useV3ListingStore.getState().snapshot.pending);
+    expect(stageV3LinkedTextEdit('price', 'abc')).toMatchObject({ ok: false });
+    expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: '₹1.2 Cr' });
+    expect(useV3ListingStore.getState().snapshot.pending).toEqual(before);
+    expect(useCanvasStore.getState().history.past).toHaveLength(0);
   });
 });

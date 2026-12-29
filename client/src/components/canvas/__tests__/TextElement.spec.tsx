@@ -69,3 +69,26 @@ describe('US-EDIT-084 empty linked text', () => {
     } finally { act(() => root.unmount()); node.remove(); }
   });
 });
+
+// US-EDIT-085 AC2 — the toast after a linked edit names the Listing field it changed.
+import { vi } from 'vitest';
+import { toast } from 'sonner';
+import { commitEdit } from '../TextElement';
+import { useCanvasStore } from '../../../hooks/useCanvasStore';
+import { activateV3ListingWorkflow, deactivateV3ListingWorkflow } from '../../../hooks/useV3ListingWorkflow';
+describe('US-EDIT-085 linked edit toast', () => {
+  it('TC-EDIT-085-02 names Listing → Headline, and the old pending wording is gone', () => {
+    const info = vi.spyOn(toast, 'info').mockImplementation(() => 0 as never);
+    deactivateV3ListingWorkflow();
+    useCanvasStore.setState({ elements: [{ ...createTextElement(), id: 'headline', slot: 'property.headline', content: 'Old' }], history: { past: [], future: [] } } as never);
+    activateV3ListingWorkflow();
+    const update = vi.fn();
+    try {
+      commitEdit(update, { id: 'headline', slot: 'property.headline' }, 'Lake-view living in Powai');
+      expect(info).toHaveBeenCalledWith('Also changed in Listing → Headline. Apply listing updates to use it on other designs.');
+      expect(JSON.stringify(info.mock.calls)).not.toContain('Listing change is pending');
+      expect(useCanvasStore.getState().elements[0]).toMatchObject({ content: 'Lake-view living in Powai' });
+      expect(update).not.toHaveBeenCalled();
+    } finally { info.mockRestore(); deactivateV3ListingWorkflow(); }
+  });
+});
