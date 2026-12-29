@@ -28,11 +28,11 @@ updated: 2026-12-29
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When a linked text's edit is committed (blur or Enter), the canvas shows the typed text at once, and the listing field it is linked to is staged as a pending change, as today. The element stays linked, and is not counted as an override or detached.
-- [ ] **AC2 [happy-path]:** When that edit is committed, a toast reads "Also changed in Listing → Headline. Apply listing updates to use it on other designs.", naming the linked field. The old toast text "Listing change is pending. Apply listing updates to update artwork." no longer appears.
-- [ ] **AC3 [idempotency]:** When Apply listing runs after such an edit, the text keeps the typed value (the pending value is now applied), and the design check does not report it as "listing-updates" pending for that field.
-- [ ] **AC4 [rollback]:** When the user presses Undo after the edit, the canvas text returns to the earlier value, and the pending listing change made by that edit is cleared. Redo restores both.
-- [ ] **AC5 [error-path]:** When staging fails (a price that does not parse, or specs/facts/area/intent slots that are edited in Listing only), the canvas keeps the earlier text, the existing error toast is shown, and nothing is staged.
+- [x] **AC1 [happy-path]:** When a linked text's edit is committed (blur or Enter), the canvas shows the typed text at once, and the listing field it is linked to is staged as a pending change, as today. The element stays linked, and is not counted as an override or detached.
+- [x] **AC2 [happy-path]:** When that edit is committed, a toast reads "Also changed in Listing → Headline. Apply listing updates to use it on other designs.", naming the linked field. The old toast text "Listing change is pending. Apply listing updates to update artwork." no longer appears.
+- [x] **AC3 [idempotency]:** When Apply listing runs after such an edit, the text keeps the typed value (the pending value is now applied), and the design check does not report it as "listing-updates" pending for that field.
+- [x] **AC4 [rollback]:** When the user presses Undo after the edit, the canvas text returns to the earlier value, and the pending listing change made by that edit is cleared. Redo restores both.
+- [x] **AC5 [error-path]:** When staging fails (a price that does not parse, or specs/facts/area/intent slots that are edited in Listing only), the canvas keeps the earlier text, the existing error toast is shown, and nothing is staged.
 
 ---
 
@@ -55,11 +55,11 @@ updated: 2026-12-29
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-085-01 | Unit | P0 | Commit "Lake-view living in Powai" on the linked headline → canvas shows it at once; pending headline equals it; still linked | 🔲 | |
-| TC-EDIT-085-02 | Unit | P0 | Toast names Listing → Headline; old toast text never shown | 🔲 | |
-| TC-EDIT-085-03 | Unit | P1 | Apply after the edit → text unchanged; check sends no `pending` code for it | 🔲 | |
-| TC-EDIT-085-04 | Unit | P1 | Undo → old text and pending cleared; Redo → both back | 🔲 | |
-| TC-EDIT-085-05 | Unit | P1 | "abc" on a linked price → canvas unchanged, error toast, nothing staged | 🔲 | |
+| TC-EDIT-085-01 | Unit | P0 | Commit "Lake-view living in Powai" on the linked headline → canvas shows it at once; pending headline equals it; still linked | ✅ | unit, 2026-12-29 |
+| TC-EDIT-085-02 | Unit | P0 | Toast names Listing → Headline; old toast text never shown | ✅ | unit, 2026-12-29 |
+| TC-EDIT-085-03 | Unit | P1 | Apply after the edit → text unchanged; check sends no `pending` code for it | ✅ | unit, 2026-12-29 |
+| TC-EDIT-085-04 | Unit | P1 | Undo → old text and pending cleared; Redo → both back | ✅ | unit, 2026-12-29 |
+| TC-EDIT-085-05 | Unit | P1 | "abc" on a linked price → canvas unchanged, error toast, nothing staged | ✅ | unit, 2026-12-29 |
 
 ---
 

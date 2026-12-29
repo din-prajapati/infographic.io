@@ -33,12 +33,12 @@ Browser QA 2026-12-29 on India Tower Story with the listing "Sunrise Residency":
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When a listing with no headline is applied, every text linked to `property.headline` shows a headline built in code from the listing facts. With beds, type and a locality: "3 BHK Apartment in Powai" (India) or "3-bed House in Austin" (other markets). With fewer facts it uses what is there: "Apartment in Powai", then the listing name, then the locality. A listing headline that has been typed is always used as typed. The fallback is never written back to the listing record.
-- [ ] **AC2 [edge-case]:** When a linked text resolves to empty after Apply (no fallback is possible), the canvas shows the text box empty while editing, and the export renders nothing for it. "Double click to edit" is never drawn into an exported image. The design check reports the box as a placeholder problem ("The headline is empty") with the Open Listing fix.
-- [ ] **AC3 [happy-path]:** When the design check (US-EDIT-080) runs, it also reports these as placeholders: text that reads "Double click to edit", "Click to edit", "Your text here" or "Add a heading" (any case); and any linked text sent empty.
-- [ ] **AC4 [happy-path]:** When the listing has a bedroom count and unlinked text on the design states a different count ("3 & 4 BHK", "4 BHK", "2-bed", "4 bedrooms"), the design check reports a wrong fact `beds`: "The design says 3 & 4 BHK, but your listing is a 3 BHK." The fix "Use the listing value" replaces only that phrase with the listing's count ("3 BHK" in India, "3-bed" elsewhere) as one undoable change. Text that matches the listing is counted in the matched line ("Bedrooms").
-- [ ] **AC5 [happy-path]:** When Apply listing writes a linked text that overflows its box, the text is shrunk with `fitTextToBox`, but never below 60% of its font size before Apply. Apply and the shrink are one undo step. Text still overflowing at 60% keeps its size and stays in the design check's overflow list.
-- [ ] **AC6 [error-path]:** When the fit measurement fails (`status: 'error'`) or the element is locked, Apply still succeeds, the element keeps its size, and the overflow is reported by the check as before.
+- [x] **AC1 [happy-path]:** When a listing with no headline is applied, every text linked to `property.headline` shows a headline built in code from the listing facts. With beds, type and a locality: "3 BHK Apartment in Powai" (India) or "3-bed House in Austin" (other markets). With fewer facts it uses what is there: "Apartment in Powai", then the listing name, then the locality. A listing headline that has been typed is always used as typed. The fallback is never written back to the listing record.
+- [x] **AC2 [edge-case]:** When a linked text resolves to empty after Apply (no fallback is possible), the canvas shows the text box empty while editing, and the export renders nothing for it. "Double click to edit" is never drawn into an exported image. The design check reports the box as a placeholder problem ("The headline is empty") with the Open Listing fix.
+- [x] **AC3 [happy-path]:** When the design check (US-EDIT-080) runs, it also reports these as placeholders: text that reads "Double click to edit", "Click to edit", "Your text here" or "Add a heading" (any case); and any linked text sent empty.
+- [x] **AC4 [happy-path]:** When the listing has a bedroom count and unlinked text on the design states a different count ("3 & 4 BHK", "4 BHK", "2-bed", "4 bedrooms"), the design check reports a wrong fact `beds`: "The design says 3 & 4 BHK, but your listing is a 3 BHK." The fix "Use the listing value" replaces only that phrase with the listing's count ("3 BHK" in India, "3-bed" elsewhere) as one undoable change. Text that matches the listing is counted in the matched line ("Bedrooms").
+- [x] **AC5 [happy-path]:** When Apply listing writes a linked text that overflows its box, the text is shrunk with `fitTextToBox`, but never below 60% of its font size before Apply. Apply and the shrink are one undo step. Text still overflowing at 60% keeps its size and stays in the design check's overflow list.
+- [x] **AC6 [error-path]:** When the fit measurement fails (`status: 'error'`) or the element is locked, Apply still succeeds, the element keeps its size, and the overflow is reported by the check as before.
 
 ---
 
@@ -62,14 +62,14 @@ Browser QA 2026-12-29 on India Tower Story with the listing "Sunrise Residency":
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |---|---|---|---|---|---|
-| TC-EDIT-084-01 | Unit | P0 | No headline, 3 beds, Apartment, Powai, IN → headline reads "3 BHK Apartment in Powai"; listing record unchanged | 🔲 | |
-| TC-EDIT-084-02 | Unit | P0 | Typed headline → used as typed; US listing without beds → "House in Austin" | 🔲 | |
-| TC-EDIT-084-03 | Unit | P0 | Empty linked text → export draws nothing; check reports "The headline is empty" with Open Listing | 🔲 | |
-| TC-EDIT-084-04 | Unit | P0 | "Double click to edit" on the design → placeholder problem | 🔲 | |
-| TC-EDIT-084-05 | Unit | P0 | "3 & 4 BHK SKY RESIDENCES" with a 3 BHK listing → wrong fact beds; fix gives "3 BHK SKY RESIDENCES"; Undo restores | 🔲 | |
-| TC-EDIT-084-06 | Unit | P1 | "3 BHK" on a 3 BHK listing → no problem; Bedrooms in the matched line | 🔲 | |
-| TC-EDIT-084-07 | Unit | P0 | Long headline overflows on Apply → shrunk to fit, not below 60%; one Undo restores the pre-Apply design | 🔲 | |
-| TC-EDIT-084-08 | Unit | P1 | Fit measurement error or locked element → Apply succeeds, size kept, overflow still reported | 🔲 | |
+| TC-EDIT-084-01 | Unit | P0 | No headline, 3 beds, Apartment, Powai, IN → headline reads "3 BHK Apartment in Powai"; listing record unchanged | ✅ | unit, 2026-12-29 |
+| TC-EDIT-084-02 | Unit | P0 | Typed headline → used as typed; US listing without beds → "House in Austin" | ✅ | unit, 2026-12-29 |
+| TC-EDIT-084-03 | Unit | P0 | Empty linked text → export draws nothing; check reports "The headline is empty" with Open Listing | ✅ | unit, 2026-12-29; export draws stored content (canvasExport.ts:256), so empty text exports as nothing — not separately tested |
+| TC-EDIT-084-04 | Unit | P0 | "Double click to edit" on the design → placeholder problem | ✅ | unit, 2026-12-29 |
+| TC-EDIT-084-05 | Unit | P0 | "3 & 4 BHK SKY RESIDENCES" with a 3 BHK listing → wrong fact beds; fix gives "3 BHK SKY RESIDENCES"; Undo restores | ✅ | unit, 2026-12-29 |
+| TC-EDIT-084-06 | Unit | P1 | "3 BHK" on a 3 BHK listing → no problem; Bedrooms in the matched line | ✅ | unit, 2026-12-29 |
+| TC-EDIT-084-07 | Unit | P0 | Long headline overflows on Apply → shrunk to fit, not below 60%; one Undo restores the pre-Apply design | ✅ | unit, 2026-12-29 |
+| TC-EDIT-084-08 | Unit | P1 | Fit measurement error or locked element → Apply succeeds, size kept, overflow still reported | ✅ | unit, 2026-12-29; overflow reporting is the existing layout check, not retested here |
 
 ---
 
