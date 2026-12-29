@@ -5,7 +5,8 @@ import type { AssistantActionHandler, AssistantActionInput } from './registry';
 
 /**
  * Quick edit wording and language (US-AI-015). Targets one FREE text element: a listing-linked
- * element is refused here too, resolved from the stored design, not from the client selection.
+ * element is refused here too, resolved from the stored design, not from the client selection —
+ * unless the agent confirmed the listing change (`listingChange: 'confirmed'`, owner decision 2026-12-29).
  * Never logs element text or the model output (PII).
  */
 const MODEL_TIMEOUT_MS = 30_000;
@@ -21,7 +22,7 @@ const LISTING_REFUSAL =
 const isListingSlot = (slot: unknown): boolean =>
   typeof slot === 'string' && (/^(property|agent)\./.test(slot) || slot === 'brand.name' || slot === 'brand.tagline');
 
-interface RewriteArgs { targetId?: string; elementId?: string; instruction?: string; text?: string; tone?: string; sourceText?: string }
+interface RewriteArgs { targetId?: string; elementId?: string; instruction?: string; text?: string; tone?: string; sourceText?: string; listingChange?: string }
 
 const MODE_BRIEF: Record<string, string> = {
   shorter: 'Make it clearly shorter while keeping the meaning and every fact.',
@@ -53,11 +54,14 @@ function buildBrief(args: RewriteArgs): string | null {
   return instruction ? `Follow this request from the user about the wording: "${instruction}".` : null;
 }
 
-function buildPrompt(original: string, brief: string): string {
+function buildPrompt(original: string, brief: string, listingField = false): string {
   return [
     'You rewrite one short piece of text on a real estate poster.',
     brief,
-    'Give exactly 3 different options. Do not add facts, prices or contact details that are not in the original.',
+    // A confirmed listing change may carry a new value the agent typed ("make the price 1.1 Cr"); nothing else is invented.
+    listingField
+      ? 'Give exactly 3 different options. This text is a listing field and the user agreed to change it: use any new value the user gave, and do not invent any other facts, prices or contact details.'
+      : 'Give exactly 3 different options. Do not add facts, prices or contact details that are not in the original.',
     'Return ONLY a JSON array of 3 strings, no commentary.',
     `Original text: ${JSON.stringify(original)}`,
   ].join('\n');
@@ -129,6 +133,7 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
 
   let storedContent: string | undefined;
   let storedLinked = false;
+  let storedSlot: string | undefined;
   let detached = false;
   if (context.design) {
     const row = await prisma.infographic.findFirst({
@@ -141,13 +146,18 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
     const stored = Array.isArray(canvas.elements) ? canvas.elements.find(el => el?.id === target.id) : undefined;
     const bindings = canvas.v3Listing;
     // Each stored source is checked on its own: one listing binding is enough, whatever the others say.
-    storedLinked = [stored?.slot, bindings?.bindings?.[target.id]?.slot, bindings?.appliedBindings?.[target.id]?.slot].some(isListingSlot);
+    const slots = [stored?.slot, bindings?.bindings?.[target.id]?.slot, bindings?.appliedBindings?.[target.id]?.slot];
+    storedLinked = slots.some(isListingSlot);
+    storedSlot = slots.find((slot): slot is string => isListingSlot(slot));
     detached = Array.isArray(bindings?.detached) && bindings.detached.includes(target.id);
     if (typeof stored?.content === 'string') storedContent = stored.content;
   }
 
   // A detached element is free text again: a stale slot or binding no longer owns its wording.
-  if (!detached && (isListingSlot(target.slot) || storedLinked)) {
+  const linked = !detached && (isListingSlot(target.slot) || storedLinked);
+  // Owner decision 2026-12-29: linked text is rewritten only after the agent agreed to change the listing field.
+  const confirmed = linked && args.listingChange === 'confirmed';
+  if (linked && !confirmed) {
     yield { type: 'text', text: LISTING_REFUSAL };
     yield { type: 'done' };
     return;
@@ -163,7 +173,7 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
 
   yield { type: 'step', label: 'Rewriting your text' };
   const llm = input.llm ?? new AssistantLlmService();
-  const raw = await collect(llm, buildPrompt(original, brief), signal, user.planTier);
+  const raw = await collect(llm, buildPrompt(original, brief, confirmed), signal, user.planTier);
   if (raw === null) return;
 
   const variants = parseVariants(raw);
@@ -177,6 +187,8 @@ export const rewriteTextAction: AssistantActionHandler = async function* (input:
     actionId: 'rewrite-text',
     data: {
       kind: 'element-patches',
+      // The client writes the kept wording to this Listing field, so the text stays linked.
+      ...(confirmed ? { listingSlot: isListingSlot(target.slot) ? target.slot : storedSlot } : {}),
       variants: variants.map((content, index) => ({ name: `Option ${index + 1}`, patches: [{ id: target.id, patch: { content } }] })),
     },
   };

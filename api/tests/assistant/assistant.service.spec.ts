@@ -11,6 +11,7 @@ vi.mock('../../src/database/prisma.client', () => ({ prisma: db }));
 
 import {
   ASSISTANT_ACTION_IDS, ASSISTANT_CREDITS, assistantEventSchema, assistantRunRequestSchema, type AssistantEvent,
+  LISTING_CHANGE_ANSWERS, LISTING_KEPT_REPLY, listingChangeQuestion,
 } from '@shared/assistant';
 const { registryProbe } = vi.hoisted(() => ({ registryProbe: { calls: [] as string[] } }));
 vi.mock('../../src/modules/assistant/actions/registry', async importOriginal => {
@@ -381,31 +382,92 @@ describe('listing-fact guard — structural rule', () => {
     expect(types(events).at(-1)).toBe('done');
   };
 
-  // AC4 Contract: Expected: /listing/i text, no handler; Location: events + registry probe;
-  // Condition: direct rewrite-text whose targetId is a linked (slotted) element, any args shape.
+  // AC4 Contract (still holds off the panel): Expected: /listing/i text, no handler; Location: events + registry probe;
+  // Condition: direct rewrite-text from Quick edit whose targetId is a linked (slotted) element, any args shape.
   it.each([
     ['full args', { targetId: 'p1', instruction: 'make it 2 Cr' }],
     ['target only', { targetId: 'p1' }],
     ['style-only args', { targetId: 'p1', instruction: 'shorter' }],
-  ])('(a) refuses a direct rewrite-text on a linked price element (%s)', async (_n, args) => {
-    const body = { request: { kind: 'action', actionId: 'rewrite-text', args }, selection: [priceEl], idempotencyKey: 'k', surface: 'panel' };
+  ])('(a) refuses a direct rewrite-text on a linked price element from Quick edit (%s)', async (_n, args) => {
+    const body = { request: { kind: 'action', actionId: 'rewrite-text', args }, selection: [priceEl], idempotencyKey: 'k', surface: 'quick-edit' };
     const events = await collect(await run(body));
     expectRefused(events);
     expect(llm.route).not.toHaveBeenCalled();
   });
 
-  // Contract: message "change the price to 1.2 Cr" + route rewrite-text -> refused, no dispatch.
-  it('(b) refuses "change the price to 1.2 Cr" routed to rewrite-text', async () => {
-    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 'p1' } });
-    const events = await collect(await run(msg('change the price to 1.2 Cr', { selection: [priceEl] })));
-    expectRefused(events);
+  // Owner decision 2026-12-29 — on the panel, linked text asks first instead of being refused.
+  // Contract: Expected: one question with the two LISTING_CHANGE_ANSWERS, actionId rewrite-text, args.targetId = 'p1';
+  // Location: the question event; Condition: direct rewrite-text on a linked element, no listingChange yet.
+  it.each([
+    ['full args', { targetId: 'p1', instruction: 'make it 2 Cr' }],
+    ['target only', { targetId: 'p1' }],
+    ['tone', { targetId: 'p1', tone: 'shorter' }],
+  ])('(a2) asks before a panel rewrite-text on a linked price element (%s)', async (_n, args) => {
+    const body = { request: { kind: 'action', actionId: 'rewrite-text', args }, selection: [priceEl], idempotencyKey: 'k', surface: 'panel' };
+    const events = await collect(await run(body));
+    const question = events.find((e: any) => e.type === 'question') as any;
+    expect(question?.text).toBe(listingChangeQuestion('property.price'));
+    expect(question?.options).toEqual([LISTING_CHANGE_ANSWERS.confirmed, LISTING_CHANGE_ANSWERS.declined]);
+    expect(question?.actionId).toBe('rewrite-text');
+    expect(question?.args).toEqual({ ...args, targetId: 'p1' });
+    expect(registryProbe.calls).toEqual([]);
+    expect(llm.route).not.toHaveBeenCalled();
+    expect(types(events)).not.toContain('result');
+    expect(types(events).at(-1)).toBe('done');
   });
 
-  // Contract: "make it 4 BHK" + linked specs element + route rewrite-text -> refused.
-  it('(c) refuses "make it 4 BHK" when the selection has a linked specs element', async () => {
+  // Contract: listingChange 'confirmed' on the panel dispatches rewrite-text (handler probe), no Listing refusal.
+  it('(a3) dispatches a confirmed panel rewrite-text on a linked price element', async () => {
+    const body = { request: { kind: 'action', actionId: 'rewrite-text', args: { targetId: 'p1', instruction: 'make it 2 Cr', listingChange: 'confirmed' } }, selection: [priceEl], idempotencyKey: 'k', surface: 'panel' };
+    const events = await collect(await run(body));
+    expect(registryProbe.calls).toEqual(['rewrite-text']);
+    expect(listingText(events)).toEqual([]);
+    expect(types(events)).not.toContain('question');
+  });
+
+  // Contract: listingChange 'declined' -> exactly LISTING_KEPT_REPLY, no handler, no model call.
+  it('(a4) ends a declined panel rewrite-text with the kept reply and no model call', async () => {
+    const body = { request: { kind: 'action', actionId: 'rewrite-text', args: { targetId: 'p1', tone: 'shorter', listingChange: 'declined' } }, selection: [priceEl], idempotencyKey: 'k', surface: 'panel' };
+    const events = await collect(await run(body));
+    expect((events.find((e: any) => e.type === 'text') as any)?.text).toBe(LISTING_KEPT_REPLY);
+    expect(registryProbe.calls).toEqual([]);
+    expect(llm.route).not.toHaveBeenCalled();
+    expect(llm.streamText).not.toHaveBeenCalled();
+    expect(types(events).at(-1)).toBe('done');
+  });
+
+  // Contract: confirmed is ignored off the panel: a Quick edit request carrying it is still refused.
+  it('(a5) still refuses a Quick edit rewrite-text that carries listingChange confirmed', async () => {
+    const body = { request: { kind: 'action', actionId: 'rewrite-text', args: { targetId: 'p1', listingChange: 'confirmed' } }, selection: [priceEl], idempotencyKey: 'k', surface: 'quick-edit' };
+    expectRefused(await collect(await run(body)));
+  });
+
+  // Contract: message "change the price to 1.2 Cr" + route rewrite-text: Quick edit refuses; the panel asks and carries
+  // the typed words as the instruction (so "yes" rewrites what was asked).
+  it('(b) refuses "change the price to 1.2 Cr" routed to rewrite-text from Quick edit', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 'p1' } });
+    const events = await collect(await run(msg('change the price to 1.2 Cr', { surface: 'quick-edit', selection: [priceEl] })));
+    expectRefused(events);
+  });
+  it('(b2) asks before "change the price to 1.2 Cr" on the panel, carrying the request', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 'p1' } });
+    const events = await collect(await run(msg('change the price to 1.2 Cr', { selection: [priceEl] })));
+    const question = events.find((e: any) => e.type === 'question') as any;
+    expect(question?.args).toEqual({ targetId: 'p1', instruction: 'change the price to 1.2 Cr' });
+    expect(registryProbe.calls).toEqual([]);
+  });
+
+  // Contract: "make it 4 BHK" + linked specs element + route rewrite-text: refused from Quick edit, asked on the panel.
+  it('(c) refuses "make it 4 BHK" from Quick edit when the selection has a linked specs element', async () => {
+    llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 's1' } });
+    const events = await collect(await run(msg('make it 4 BHK', { surface: 'quick-edit', selection: [specsEl] })));
+    expectRefused(events);
+  });
+  it('(c2) asks before "make it 4 BHK" on the panel when the selection has a linked specs element', async () => {
     llm.route.mockResolvedValue({ type: 'action', actionId: 'rewrite-text', args: { targetId: 's1' } });
     const events = await collect(await run(msg('make it 4 BHK', { selection: [specsEl] })));
-    expectRefused(events);
+    expect((events.find((e: any) => e.type === 'question') as any)?.text).toBe(listingChangeQuestion('property.specs'));
+    expect(registryProbe.calls).toEqual([]);
   });
 
   // Contract: whole-design request carrying a BHK number is not a fact edit: quick-edit -> handover with original text.

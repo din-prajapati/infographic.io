@@ -9,9 +9,11 @@ import {
   assistantActionIdSchema,
   assistantRunRequestSchema,
   type AssistantActionId,
+  type AssistantActionArgs,
   type AssistantEvent,
   type AssistantRunRequest,
-  type AssistantSelectionItem, quickEditVariantOf, ASSISTANT_ELEMENT_SURFACES, reachesBeyondElement, isRewriteTone } from '@shared/assistant';
+  type AssistantSelectionItem, quickEditVariantOf, ASSISTANT_ELEMENT_SURFACES, reachesBeyondElement, isRewriteTone,
+  LISTING_CHANGE_ANSWERS, LISTING_KEPT_REPLY, listingChangeQuestion } from '@shared/assistant';
 import { prisma } from '../../database/prisma.client';
 import { AssistantLlmService, type AssistantLlm } from './assistant-llm.service';
 import { UsageLedgerService } from '../usage/usage-ledger.service';
@@ -103,12 +105,12 @@ const isListingSlot = (slot: string | undefined) => !!slot && (/^(property|agent
  * AC4 structural rule, part 1: rewrite-text aimed at a listing-linked element. The target is
  * args.targetId (or elementId); without one, the single selected element.
  */
-function rewritesLinkedFact(actionId: AssistantActionId, args: unknown, selection: AssistantSelectionItem[]): boolean {
-  if (actionId !== 'rewrite-text') return false;
+function linkedRewriteTarget(actionId: AssistantActionId, args: unknown, selection: AssistantSelectionItem[]): (AssistantSelectionItem & { slot: string }) | undefined {
+  if (actionId !== 'rewrite-text') return undefined;
   const a = (args && typeof args === 'object' ? args : {}) as { targetId?: unknown; elementId?: unknown };
   const targetId = typeof a.targetId === 'string' ? a.targetId : typeof a.elementId === 'string' ? a.elementId : undefined;
   const target = targetId !== undefined ? selection.find(el => el.id === targetId) : selection.length === 1 ? selection[0] : undefined;
-  return isListingSlot(target?.slot);
+  return target && isListingSlot(target.slot) ? target as AssistantSelectionItem & { slot: string } : undefined;
 }
 
 const routeResultSchema = z.discriminatedUnion('type', [
@@ -555,12 +557,35 @@ export class AssistantService {
     // Rule 3: broader wording check, only when the action writes text.
     // Skill answers are free text under any arg name, so each one gets the explicit fact-change check.
     const skillAnswers = body.request.kind === 'skill' ? Object.values(body.request.inputs ?? {}) : [];
-    const refuse =
+    // Owner decision 2026-12-29: on the panel, a rewrite aimed at listing-linked text asks before anything is changed
+    // or charged, instead of being refused. Yes runs the rewrite and Keep writes the wording to Listing; no ends free.
+    const linkedTarget = body.surface === 'panel' ? linkedRewriteTarget(id.data, requested.args, body.selection) : undefined;
+    if (linkedTarget) {
+      const rewriteArgs = args.data as AssistantActionArgs<'rewrite-text'>;
+      if (rewriteArgs.listingChange === 'declined') {
+        state.outcome = 'refused';
+        yield { type: 'text', text: LISTING_KEPT_REPLY };
+        return;
+      }
+      if (rewriteArgs.listingChange !== 'confirmed') {
+        state.outcome = 'question';
+        const { listingChange: _unset, ...rest } = rewriteArgs;
+        // A typed request carries its own words into the answer, so "yes" rewrites what was asked, not a guess.
+        const carried = rest.instruction === undefined && rest.tone === undefined && message !== null ? { instruction: message.slice(0, 1000) } : {};
+        yield {
+          type: 'question', text: listingChangeQuestion(linkedTarget.slot),
+          options: [LISTING_CHANGE_ANSWERS.confirmed, LISTING_CHANGE_ANSWERS.declined],
+          actionId: 'rewrite-text', args: { ...rest, ...carried, targetId: linkedTarget.id },
+        };
+        return;
+      }
+    }
+    const refuse = !linkedTarget && (
       skillAnswers.some(answer => isExplicitFactChange(answer)) ||
       (message !== null && isExplicitFactChange(message)) ||
       (message === null && isExplicitFactChangeInArgs(args.data)) ||
-      rewritesLinkedFact(id.data, requested.args, body.selection) ||
-      (id.data === 'rewrite-text' && message !== null && isFactValueChange(message));
+      !!linkedRewriteTarget(id.data, requested.args, body.selection) ||
+      (id.data === 'rewrite-text' && message !== null && isFactValueChange(message)));
     if (refuse) {
       state.outcome = 'refused';
       yield { type: 'text', text: LISTING_REFUSAL };

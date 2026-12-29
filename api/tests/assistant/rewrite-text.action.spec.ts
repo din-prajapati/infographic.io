@@ -191,6 +191,46 @@ describe('AC11 slot resolved from the stored design, not the client', () => {
   });
 });
 
+// Owner decision 2026-12-29 Contract:
+//   Expected: a stored-linked target runs ONE model call only with listingChange 'confirmed'; the result carries
+//   listingSlot = the stored slot and the prompt names it a listing field; 'declined' or absent stays refused.
+//   Location: result event data + streamText mock
+describe('confirmed listing-field rewrite', () => {
+  const priceDesign = () => storedDesign({
+    elements: [{ id: 't1', type: 'text', content: '₹1.45 Cr' }],
+    v3Listing: { bindings: { t1: { slot: 'property.price' } }, appliedBindings: { t1: { slot: 'property.price' } } },
+  });
+
+  it('confirmed: one model call, 3 variants, listingSlot property.price', async () => {
+    priceDesign();
+    const { results } = await run({ targetId: 't1', instruction: 'make the price 1.1 Cr', listingChange: 'confirmed' }, [{ id: 't1', type: 'text', text: '₹1.45 Cr' }]);
+    expect(h.streamText).toHaveBeenCalledTimes(1);
+    expect(String(h.streamText.mock.calls[0][0])).toMatch(/listing field and the user agreed/);
+    expect((results[0].data as any).listingSlot).toBe('property.price');
+    expect((results[0].data as any).variants).toHaveLength(3);
+  });
+
+  it('confirmed on an element-slot target reports that slot', async () => {
+    storedDesign({ elements: [{ id: 't1', type: 'text', content: 'Lake-view living', slot: 'property.headline' }] });
+    const { results } = await run({ targetId: 't1', tone: 'premium', listingChange: 'confirmed' }, [free]);
+    expect((results[0].data as any).listingSlot).toBe('property.headline');
+  });
+
+  it.each([['declined'], [undefined]])('listingChange %s on a linked target is still refused, no model call', async listingChange => {
+    priceDesign();
+    const { events, results } = await run({ targetId: 't1', tone: 'shorter', ...(listingChange ? { listingChange } : {}) }, [{ id: 't1', type: 'text', text: '₹1.45 Cr' }]);
+    expect(results).toHaveLength(0);
+    expect(events.some(e => e.type === 'text' && /listing/i.test(e.text))).toBe(true);
+    expect(h.streamText).not.toHaveBeenCalled();
+  });
+
+  it('negative: a free target never reports listingSlot, even with confirmed', async () => {
+    const { results } = await run({ targetId: 't1', tone: 'shorter', listingChange: 'confirmed' }, [free]);
+    expect((results[0].data as any).listingSlot).toBeUndefined();
+    expect(String(h.streamText.mock.calls[0][0])).toMatch(/Do not add facts/);
+  });
+});
+
 // Review gap 1 Contract: server uses stored FULL text; summary truncated at 500
 describe('long text (>500 chars) uses the stored full text', () => {
   it('prompt contains the tail of the stored 800-char text; selection summary is truncated', async () => {
