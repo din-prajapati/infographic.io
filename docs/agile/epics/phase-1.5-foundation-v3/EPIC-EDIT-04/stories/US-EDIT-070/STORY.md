@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-070 — Spike: provenance metadata (Content Credentials) in exported files
 
-> **Status:** 🟡 Merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17) — 3 acceptance criteria not yet ticked; needs a verification pass before Done.
+> **Status:** ✅ Done — spike; FINDINGS.md covers the comparison, the PNG proof (TC-EDIT-070-01/02 ✅) and the recommendation; the follow-up became US-EDIT-072 (Done). Checked verified 2026-12-29.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** S (time-boxed spike, ≤4h)
@@ -28,15 +28,15 @@ updated: 2026-12-15
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [findings]:** A short findings note in this folder (`FINDINGS.md`) compares, for PNG and PDF exports:
+- [x] **AC1 [findings]:** A short findings note in this folder (`FINDINGS.md`) compares, for PNG and PDF exports:
   (a) unsigned IPTC/XMP metadata with `DigitalSourceType` (`trainedAlgorithmicMedia` /
   `compositeWithTrainedAlgorithmicMedia`) written in the browser; (b) signed Content Credentials (C2PA) written on the
   server, including what a signing certificate costs and where its key would live; (c) whether exports today happen in
   the browser only (`canvasExport.ts`) and what moving signing to the server would change.
-- [ ] **AC2 [proof]:** One working proof for option (a) on PNG: an exported PNG with one `aiLabel` image carries the
+- [x] **AC2 [proof]:** One working proof for option (a) on PNG: an exported PNG with one `aiLabel` image carries the
   metadata, and a public verifier or `exiftool` reads it (command and output in FINDINGS.md). No provider or model
   name in the metadata (ADR-006 rule 9); "Buildographic" as the tool name.
-- [ ] **AC3 [decision]:** FINDINGS.md ends with a recommendation and, if positive, a follow-up story stub
+- [x] **AC3 [decision]:** FINDINGS.md ends with a recommendation and, if positive, a follow-up story stub
   (title, ACs, size) for production use. The spike's code is not merged unless the owner approves.
 
 ---

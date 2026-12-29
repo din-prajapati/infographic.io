@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-065 — AI image audit record: answers, acknowledgements, label changes, export state
 
-> **Status:** 🟡 Merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17) — 6 acceptance criteria not yet ticked; needs a verification pass before Done.
+> **Status:** ✅ Done — merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17); acceptance criteria verified 2026-12-29: TC-EDIT-065-01 to 06 pass; user-delete cascade checked in the schema (integration test TC-EDIT-065-07 not written). Audit records and events also seen live in paid runs 2026-12-20/26.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M
@@ -28,24 +28,24 @@ updated: 2026-12-15
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [contract, storage]:** A new Prisma model `AiImageAudit` (one row per AI image run) holds: `id`, `userId`,
+- [x] **AC1 [contract, storage]:** A new Prisma model `AiImageAudit` (one row per AI image run) holds: `id`, `userId`,
   `organizationId`, `designId?`, `propertyId?`, `runId` (generation or assistant run id, unique with `kind`), `kind`
   (`generated-property` | `background` | `photo-action` | `restyle`), `answers` (JSON, structured choices),
   `note` (string ≤ 300, optional free text), `termsVersion`, `createdAt`; and a child model `AiImageAuditEvent`
   (`auditId`, `type`: `acknowledged` | `label-removed` | `label-restored` | `exported`, `labelOn` boolean, `meta` JSON,
   `createdAt`). Added with a migration; `npm run check:migrations` passes.
-- [ ] **AC2 [contract, separation]:** No answer, note or prompt text is written to `UsageLedger` (ADR-006 rule 5); a
+- [x] **AC2 [contract, separation]:** No answer, note or prompt text is written to `UsageLedger` (ADR-006 rule 5); a
   unit test asserts the ledger write for an AI image run carries ids and amounts only.
-- [ ] **AC3 [API]:** `AiImageAuditService` exposes `open(run, answers, note)`, `record(auditId, event)` and
+- [x] **AC3 [API]:** `AiImageAuditService` exposes `open(run, answers, note)`, `record(auditId, event)` and
   `labelState(auditId)`. `record` is append-only (no update or delete from application code) and idempotent on
   `(auditId, type, clientEventId)`.
-- [ ] **AC4 [terms version]:** `termsVersion` is read from one server constant derived from
+- [x] **AC4 [terms version]:** `termsVersion` is read from one server constant derived from
   `client/src/data/legal/terms.json` `effectiveDate` (shared module, e.g. `shared/terms.ts`); a test fails if the two
   differ.
-- [ ] **AC5 [retention and deletion]:** Deleting a user cascades to their audit rows. A retention job deletes audit rows
+- [x] **AC5 [retention and deletion]:** Deleting a user cascades to their audit rows. A retention job deletes audit rows
   older than `AI_IMAGE_AUDIT_RETENTION_DAYS` (default 1095 = 3 years, configurable; value to be confirmed by the BL-72
   lawyer review). `note` is never logged; logs carry ids only.
-- [ ] **AC6 [access]:** Audit rows are readable only by the owning organization's admins through an internal endpoint
+- [x] **AC6 [access]:** Audit rows are readable only by the owning organization's admins through an internal endpoint
   `GET /api/v1/ai-image-audits/:id` (JWT, organization-scoped; 404 for others). No UI in this story.
   **Owner decision 2026-12-15:** there is no organization admin role yet, so the endpoint returns only the caller's
   own records within their organization. Admin access waits for organization roles (BL-74).
@@ -89,13 +89,13 @@ personal data). Report ≤10 lines.
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-065-01 | Unit | P0 | `open` + `record` write one audit row and append-only events | 🔲 | |
-| TC-EDIT-065-02 | Unit | P0 | Ledger write for the same run contains no answers or note | 🔲 | |
-| TC-EDIT-065-03 | Unit | P0 | Repeated event with the same `clientEventId` stored once | 🔲 | |
-| TC-EDIT-065-04 | Unit | P0 | Other organization → 404 on the read endpoint | 🔲 | |
-| TC-EDIT-065-05 | Unit | P1 | Retention job deletes only rows past the period | 🔲 | |
-| TC-EDIT-065-06 | Unit | P1 | `termsVersion` constant equals terms.json `effectiveDate` | 🔲 | |
-| TC-EDIT-065-07 | Integration | P1 | User delete cascades audit rows and events | 🔲 | |
+| TC-EDIT-065-01 | Unit | P0 | `open` + `record` write one audit row and append-only events | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-065-02 | Unit | P0 | Ledger write for the same run contains no answers or note | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-065-03 | Unit | P0 | Repeated event with the same `clientEventId` stored once | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-065-04 | Unit | P0 | Other organization → 404 on the read endpoint | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-065-05 | Unit | P1 | Retention job deletes only rows past the period | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-065-06 | Unit | P1 | `termsVersion` constant equals terms.json `effectiveDate` | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-065-07 | Integration | P1 | User delete cascades audit rows and events | 🔲 | Not written. The cascade itself is in the schema (`onDelete: Cascade` on AiImageAudit.user and AiImageAuditEvent.audit, migration `20261215000000_ai_image_audit`), checked verified 2026-12-29. |
 
 ---
 

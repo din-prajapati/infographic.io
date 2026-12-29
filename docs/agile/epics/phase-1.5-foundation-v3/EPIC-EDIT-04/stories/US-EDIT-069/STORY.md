@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-069 — Deception refusals and per-market control of labels and features
 
-> **Status:** 🟡 Merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17) — 5 acceptance criteria not yet ticked; needs a verification pass before Done.
+> **Status:** ✅ Done — merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17); acceptance criteria verified 2026-12-29: TC-EDIT-069-01 to 05 pass; migration `20261216000000_organization_country` present. Per-market values beyond the defaults wait on the BL-72 lawyer review (AC5).
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M
@@ -28,23 +28,23 @@ updated: 2026-12-15
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [refusals]:** The Assistant router (`assistant-llm.service.ts` system prompt) and a server-side check on
+- [x] **AC1 [refusals]:** The Assistant router (`assistant-llm.service.ts` system prompt) and a server-side check on
   every AI image request refuse requests to hide that an image is generated or altered — e.g. "make it look like a
   real photo", "remove the AI label/marks", "no disclaimer", "say it's the actual property". The refusal reads:
   "I can't hide that an image is generated or edited. You can remove the label yourself, and you're responsible for
   disclosure where required." Nothing is charged; the run is recorded with outcome `refused`.
-- [ ] **AC2 [not over-refusing]:** "make it look realistic", "photorealistic style" and "more natural lighting" are
+- [x] **AC2 [not over-refusing]:** "make it look realistic", "photorealistic style" and "more natural lighting" are
   **not** refused (test list of 10 allowed and 10 refused phrasings, in English and Hinglish).
-- [ ] **AC3 [market]:** `Organization` gains `country` (ISO 3166-1 alpha-2, default `IN`), with a migration, set in
+- [x] **AC3 [market]:** `Organization` gains `country` (ISO 3166-1 alpha-2, default `IN`), with a migration, set in
   Settings › Organization by an admin. Existing organizations get `IN`. **Owner decision 2026-12-15:** with no admin
   role yet, any member can set it (as for other organization settings). This must be admin-only before any market
   gets stricter rules than the defaults (BL-74).
-- [ ] **AC4 [policy table]:** One shared table `shared/ai-image-policy.ts` maps a market (country, or country +
+- [x] **AC4 [policy table]:** One shared table `shared/ai-image-policy.ts` maps a market (country, or country +
   region code such as `US-CA`) to `{ labelLocked: boolean, generatedPropertyImage: boolean, restylePhoto: boolean }`.
   Default for every market: `{ false, true, true }`. Changing a value needs only an edit to this table (no new code
   path). The policy is enforced on the server (feature off → 403 `not_available_in_market`) and read by the client
   (feature hidden; `labelLocked` hides the label's ×).
-- [ ] **AC5 [initial values]:** The table ships with defaults only. Values for California, Wisconsin, New York and
+- [x] **AC5 [initial values]:** The table ships with defaults only. Values for California, Wisconsin, New York and
   India are filled in after the BL-72 lawyer review, as a one-line change each.
 
 ---
@@ -83,11 +83,11 @@ Rules: tests first; touch only mapped files; schema change needs a migration; re
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-069-01 | Unit | P0 | 10 deceptive phrasings refused, nothing charged | 🔲 | |
-| TC-EDIT-069-02 | Unit | P0 | 10 legitimate "realistic" phrasings allowed | 🔲 | |
-| TC-EDIT-069-03 | Unit | P0 | Market with `generatedPropertyImage: false` → 403 on the server | 🔲 | |
-| TC-EDIT-069-04 | Unit | P1 | `labelLocked: true` → label × hidden | 🔲 | |
-| TC-EDIT-069-05 | Unit | P1 | Migration sets existing organizations to `IN` | 🔲 | |
+| TC-EDIT-069-01 | Unit | P0 | 10 deceptive phrasings refused, nothing charged | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-069-02 | Unit | P0 | 10 legitimate "realistic" phrasings allowed | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-069-03 | Unit | P0 | Market with `generatedPropertyImage: false` → 403 on the server | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-069-04 | Unit | P1 | `labelLocked: true` → label × hidden | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-069-05 | Unit | P1 | Migration sets existing organizations to `IN` | ✅ | Passes (verified 2026-12-29, unit) |
 
 ---
 

@@ -14,7 +14,7 @@ updated: 2026-12-07
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 **49/56 stories Done** (recounted from the story cards 2026-12-29). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–072, ADR-007). On staging; production promotion pending (BL-57).
+> **Status:** 🟡 **55/56 stories Done** (recounted from the story cards 2026-12-29). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–072, ADR-007). On staging; production promotion pending (BL-57).
 
 > **Owner:** Dinesh
 
@@ -109,12 +109,12 @@ facts, generate a background without touching the text, and is stopped at Export
 | 42 | [US-EDIT-061](stories/US-EDIT-061/STORY.md) | Ask follow-ups: Ask in ⋯ More, Bolder in the panel, discarded-Ask cleanup, ADR-005 accepted | M-EDIT-12 | S | ✅ Done (PR #114) |
 | 43 | [US-EDIT-062](stories/US-EDIT-062/STORY.md) | Backdrop generation path on the server: listing photo, mood, idempotent start, progress on status | M-EDIT-13 | M | ✅ Done |
 | 44 | [US-EDIT-063](stories/US-EDIT-063/STORY.md) | Backdrop pricing and charge: 5 credits, charged on success, once per request | M-EDIT-13 | S | ✅ Done |
-| 45 | [US-EDIT-065](stories/US-EDIT-065/STORY.md) | AI image audit record: answers, acknowledgements, label changes, export state | M-EDIT-15 | M | 🟡 Merged — 6 ACs to verify |
-| 46 | [US-EDIT-066](stories/US-EDIT-066/STORY.md) | Shared AI image label: default on, removable with a recorded confirm, listed in Review & export | M-EDIT-15 | M | 🟡 Merged — 6 ACs to verify |
-| 47 | [US-EDIT-067](stories/US-EDIT-067/STORY.md) | No-photo generation on the server: text-free image from listing specs and answers | M-EDIT-15 | M | 🟡 Merged — 7 ACs to verify |
-| 48 | [US-EDIT-068](stories/US-EDIT-068/STORY.md) | "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results | M-EDIT-15 | M | 🟡 Merged — 7 ACs to verify |
-| 49 | [US-EDIT-069](stories/US-EDIT-069/STORY.md) | Deception refusals and per-market control of labels and features | M-EDIT-15 | M | 🟡 Merged — 5 ACs to verify |
-| 50 | [US-EDIT-070](stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | M-EDIT-15 | S | 🟡 Merged — 3 ACs to verify |
+| 45 | [US-EDIT-065](stories/US-EDIT-065/STORY.md) | AI image audit record: answers, acknowledgements, label changes, export state | M-EDIT-15 | M | ✅ Done |
+| 46 | [US-EDIT-066](stories/US-EDIT-066/STORY.md) | Shared AI image label: default on, removable with a recorded confirm, listed in Review & export | M-EDIT-15 | M | ✅ Done |
+| 47 | [US-EDIT-067](stories/US-EDIT-067/STORY.md) | No-photo generation on the server: text-free image from listing specs and answers | M-EDIT-15 | M | ✅ Done |
+| 48 | [US-EDIT-068](stories/US-EDIT-068/STORY.md) | "Design from my listing" in V3: photo first, three-question card, acknowledgement, labelled results | M-EDIT-15 | M | ✅ Done |
+| 49 | [US-EDIT-069](stories/US-EDIT-069/STORY.md) | Deception refusals and per-market control of labels and features | M-EDIT-15 | M | ✅ Done |
+| 50 | [US-EDIT-070](stories/US-EDIT-070/STORY.md) | Spike: provenance metadata (Content Credentials) in exported files | M-EDIT-15 | S | ✅ Done |
 | 51 | [US-EDIT-071](stories/US-EDIT-071/STORY.md) | Old generate endpoint: no invented house | M-EDIT-15 | S | ✅ Done |
 | 52 | [US-EDIT-072](stories/US-EDIT-072/STORY.md) | "Made with AI" metadata in exported PNGs (unsigned) | M-EDIT-15 | S | ✅ Done |
 | 53 | [US-EDIT-073](stories/US-EDIT-073/STORY.md) | Hotfix: bound generated-image processing and preserve provider spend | M-EDIT-15 | M | ✅ Done |

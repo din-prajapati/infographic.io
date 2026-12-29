@@ -7,7 +7,7 @@ updated: 2026-12-15
 
 # Story Card — US-EDIT-066 — Shared AI image label: default on, removable with a recorded confirm, listed in Review & export
 
-> **Status:** 🟡 Merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17) — 6 acceptance criteria not yet ticked; needs a verification pass before Done.
+> **Status:** ✅ Done — merged to `main` in [PR #125](https://github.com/din-prajapati/infographic.io/pull/125) (2026-12-17); acceptance criteria verified 2026-12-29: TC-EDIT-066-01 to 07 pass, TC-EDIT-066-03/04/05 also in the browser test. Label, confirm, Review & export and PNG metadata also seen live 2026-12-20.
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md)
 > **Milestone:** [M-EDIT-15-ai-design-without-photo](../../milestones/M-EDIT-15-ai-design-without-photo.md)
 > **Size:** M
@@ -28,22 +28,22 @@ updated: 2026-12-15
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [contract]:** An image element can carry `aiLabel: { kind: 'illustrative' | 'illustrative-property' |
+- [x] **AC1 [contract]:** An image element can carry `aiLabel: { kind: 'illustrative' | 'illustrative-property' |
   'digitally-enhanced' | 'virtually-staged', on: boolean, auditId: string, note?: string }` in the V3 document. It
   saves, reloads and survives autosave. The visible text per kind is: "Illustrative image",
   "Illustrative image — not the actual property", "Digitally enhanced", "Virtually staged".
-- [ ] **AC2 [happy-path]:** When `on`, the label renders as a small chip at the image's lower-left corner, inside the
+- [x] **AC2 [happy-path]:** When `on`, the label renders as a small chip at the image's lower-left corner, inside the
   image bounds, readable on light and dark images (contrast ≥ 4.5:1), in the editor, the preview and every export
   (PNG, PDF).
-- [ ] **AC3 [remove with confirm]:** The chip's × opens one confirm: "I'll disclose this elsewhere where required."
+- [x] **AC3 [remove with confirm]:** The chip's × opens one confirm: "I'll disclose this elsewhere where required."
   Confirm sets `on: false` and records `label-removed` through `AiImageAuditService` with user and time; Cancel changes
   nothing. Restoring records `label-restored`. Both are one undo step.
-- [ ] **AC4 [Review & export]:** `V3ExportReview` lists every image with an `aiLabel` under "AI in this design" with its
+- [x] **AC4 [Review & export]:** `V3ExportReview` lists every image with an `aiLabel` under "AI in this design" with its
   kind and label state. A removed label shows one reminder ("Many listing rules ask you to disclose edited or
   generated images") and a **Turn label on** button. Nothing blocks export.
-- [ ] **AC5 [export record]:** Each export records one `exported` event per labelled image with `labelOn` at that
+- [x] **AC5 [export record]:** Each export records one `exported` event per labelled image with `labelOn` at that
   moment and the export format.
-- [ ] **AC6 [market lock hook]:** The label reads a `labelLocked` flag (default false; set by US-EDIT-069). When true,
+- [x] **AC6 [market lock hook]:** The label reads a `labelLocked` flag (default false; set by US-EDIT-069). When true,
   the × is hidden and the chip cannot be removed.
 
 ---
@@ -84,13 +84,13 @@ Rules: tests first; touch only mapped files; the chip must render identically in
 
 | TC ID | Type | Priority | Scenario | Status | Finding |
 |-------|------|:--------:|----------|:------:|---------|
-| TC-EDIT-066-01 | Unit | P0 | `aiLabel` round-trips through save, reload and autosave | 🔲 | |
-| TC-EDIT-066-02 | Unit | P0 | Export draws the chip when `on`, not when off | 🔲 | |
-| TC-EDIT-066-03 | Unit | P0 | Remove → confirm → `label-removed` recorded; Cancel records nothing | 🔲 | |
-| TC-EDIT-066-04 | E2E | P0 | Review & export lists labelled images; Turn label on restores it | 🔲 | |
-| TC-EDIT-066-05 | Unit | P1 | Each export records `exported` with `labelOn` | 🔲 | |
-| TC-EDIT-066-06 | Unit | P1 | `labelLocked` hides × | 🔲 | |
-| TC-EDIT-066-07 | Unit | P1 | Chip contrast ≥ 4.5:1 on a white and a black image | 🔲 | |
+| TC-EDIT-066-01 | Unit | P0 | `aiLabel` round-trips through save, reload and autosave | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-066-02 | Unit | P0 | Export draws the chip when `on`, not when off | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-066-03 | Unit | P0 | Remove → confirm → `label-removed` recorded; Cancel records nothing | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-066-04 | E2E | P0 | Review & export lists labelled images; Turn label on restores it | ✅ | Passes (verified 2026-12-29, Playwright headless on local, all API calls mocked) |
+| TC-EDIT-066-05 | Unit | P1 | Each export records `exported` with `labelOn` | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-066-06 | Unit | P1 | `labelLocked` hides × | ✅ | Passes (verified 2026-12-29, unit) |
+| TC-EDIT-066-07 | Unit | P1 | Chip contrast ≥ 4.5:1 on a white and a black image | ✅ | Passes (verified 2026-12-29, unit) |
 
 ---
 
