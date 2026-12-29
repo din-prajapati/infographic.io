@@ -66,7 +66,9 @@ describe('US-EDIT-047 design-ideas resolver', () => {
       expect(c.elements[0].content).toBe(expected);
       expect(c.elements[0].content).not.toContain('111');
     }
-    expect(r.changed).toEqual(['Layout', 'Colours']);
+    // Contract change (owner decision 2026-12-29, US-EDIT-086): each idea says what it changes; no fixed "Layout, Colours".
+    expect(r.changed).toEqual([]);
+    expect(r.variants[0].changed[0]).toBe('Template: Name t1');
     expect(r.notTouched).toEqual(['your listing facts']);
     expect(r.assumed).toBe('a Just Listed post');
   });
@@ -251,5 +253,22 @@ describe('M-EDIT-08 final verify: scaled corner radius stays valid', () => {
     const shape = r.candidates[0].elements.find((e: any) => e.id === 'rr-card');
     expect(shape.cornerRadius).toBeLessThanOrEqual(100);
     expect(shape.cornerRadius).toBeGreaterThan(0);
+  });
+});
+
+// US-EDIT-086 — what keeping an idea changes, worked out in code.
+import { ideaChanges } from '../resolvers/designIdeas';
+describe('US-EDIT-086 what an idea changes', () => {
+  const photo = (src: string) => ({ type: 'image', slot: 'property.heroImage', src });
+  it('TC-EDIT-086-01 names the template change and a size change, and never the fixed "Layout, Colours"', () => {
+    const lines = ideaChanges('Premium Listing — Story', { elements: [{ type: 'text', slot: 'property.price' }, photo('https://cdn.example.com/p1.jpg')], canvasWidth: 1080, canvasHeight: 1350 },
+      { templateName: 'India Tower Story', canvasWidth: 1080, canvasHeight: 1920 });
+    expect(lines).toEqual(['Template: India Tower Story → Premium Listing — Story', 'Layout fitted from 1080 × 1350 to your 1080 × 1920', 'Photos: from your listing', 'Listing text: filled from your listing']);
+    const sameSize = ideaChanges('Premium Listing — Story', { elements: [], canvasWidth: 1080, canvasHeight: 1920 }, { templateName: null, canvasWidth: 1080, canvasHeight: 1920 });
+    expect(sameSize).toEqual(['Template: Premium Listing — Story']);
+    expect(lines.join(' ')).not.toMatch(/Layout, Colours|Colours/);
+  });
+  it('TC-EDIT-086-05 a design that cannot be read names the template only', () => {
+    expect(ideaChanges('WhatsApp Listing Post', { elements: [{ type: 'text', slot: 'property.price' }] }, null)).toEqual(['Template: WhatsApp Listing Post']);
   });
 });
