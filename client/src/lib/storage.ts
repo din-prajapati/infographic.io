@@ -16,6 +16,8 @@ export interface DesignMetadata {
   createdAt: string;
   updatedAt: string;
   tags?: string[];
+  /** The canvas template this design was made from (US-EDIT-083/086). */
+  sourceTemplateId?: string;
 }
 
 const STORAGE_PREFIX = import.meta.env.VITE_STORAGE_PREFIX ?? 'buildographic';

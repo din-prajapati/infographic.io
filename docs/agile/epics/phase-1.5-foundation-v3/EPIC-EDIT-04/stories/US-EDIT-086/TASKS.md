@@ -62,6 +62,9 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/components/editor/v3/assistant/__tests__/V3AssistantPanel.spec.tsx` | T1 | cases |
 | `client/src/components/editor/v3/assistant/resolvers/index.ts` | T2 | an option can carry its own Changed list |
 | `client/src/components/editor/v3/__tests__/ResultCard.spec.tsx` | T1 | reason line; contract change for "I assumed" |
+| `client/src/components/editor/v3/V3Editor.tsx` | T2 | a design made from a template records `sourceTemplateId` (browser walk 2026-12-30) |
+| `client/src/lib/api.ts` | T2 | designs save sends `sourceTemplateId` |
+| `client/src/lib/storage.ts` | T2 | `DesignMetadata.sourceTemplateId` |
 
 ## Test commands
 

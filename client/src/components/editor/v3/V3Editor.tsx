@@ -15,7 +15,7 @@ import { generationsApi } from '../../../lib/api';
 import { createTextElement } from '../../../lib/canvasUtils';
 import { useTheme } from '../../../lib/theme-provider';
 import { useAuth } from '../../../lib/auth';
-import { captureCanvasData, loadAiVariationToCanvas, loadComposedDesignToCanvas, restoreCanvasData, scheduleFitCanvasZoomToViewport } from '../../../lib/canvasState';
+import { captureCanvasData, loadAiVariationToCanvas, loadComposedDesignToCanvas, restoreCanvasData, scheduleFitCanvasZoomToViewport, scheduleLayoutRefit } from '../../../lib/canvasState';
 import { canvasTemplatesApi, designsApi } from '../../../lib/api';
 import { createReusableTemplate, createDesignFromTemplate, type ListingCanvasDocument } from '../../../lib/v3TemplateWorkflow';
 import { useV3ListingWorkflow, useV3ListingStore } from '../../../hooks/useV3ListingWorkflow';
@@ -163,7 +163,9 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
     assistantWasOpen.current=assistant;
   },[assistant]);
   useEffect(()=>{if(fieldsOpen)setDockTab('fields');},[fieldsOpen]);
-  useEffect(()=>{if(ready)scheduleFitCanvasZoomToViewport();},[ready,assistant,fieldsOpen]);
+  // A design that becomes ready always fits; a panel opening or closing keeps a zoom the user set (US-EDIT-087 AC3).
+  const fittedReady=useRef(false);
+  useEffect(()=>{if(!ready){fittedReady.current=false;return;}if(!fittedReady.current){fittedReady.current=true;scheduleFitCanvasZoomToViewport();}else scheduleLayoutRefit();},[ready,assistant,fieldsOpen]);
   const save=()=>{if(!session.ready||session.status==='saving'||saveAction)return;if(!session.id){openSaveDialog('design');return;}return session.save();};
   useV3EditorShortcuts({enabled:ready&&!isPreviewMode});
   useEffect(()=>{setExportStatus('idle');setIsPreviewMode(false);setLayersOpen(false);setFieldsOpen(false);setSidebarTab('layers');beforeLayers.current=null;setEffectsId(null);setElementsReplaceId(null);beforeElements.current=null;closeColorPanel();clearV3StrokeMemory();clearV3Clipboard();},[designId]);
@@ -234,7 +236,7 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
     const owner=user?.id;const now=new Date().toISOString();
     const sourceListing=useV3ListingStore.getState().snapshot;
     const canvasData=createDesignFromTemplate(template.canvasData as ListingCanvasDocument,sourceListing.pending,sourceListing.selectedListingId,sourceListing.selectedListingVersion);
-    const saved=await designsApi.save({id:'',name:`${template.name} — ${sourceListing.pending.property.name||sourceListing.pending.property.address||'New design'}`,type:'design',canvasData,thumbnail:'',category:template.category,tags:template.tags,createdAt:now,updatedAt:now});
+    const saved=await designsApi.save({id:'',name:`${template.name} — ${sourceListing.pending.property.name||sourceListing.pending.property.address||'New design'}`,type:'design',canvasData,thumbnail:'',category:template.category,tags:template.tags,sourceTemplateId:template.id,createdAt:now,updatedAt:now});
     if(!editorMounted.current||account.current!==owner||window.location.href!==sourceUrl)return false;
     if(!/^c[a-z0-9]{24}$/.test(saved.id)||saved.id===session.id)throw new Error('The server did not acknowledge a separate design.');
     // A deep link that finished after the user left or opened something else must not pull them back.
