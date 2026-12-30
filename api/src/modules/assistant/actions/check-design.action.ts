@@ -52,7 +52,7 @@ function parseWording(raw: string): Worded[] | null {
 /** A line is usable when it is short and every number in it appears in the listing facts or the fixed wording. */
 function usable(line: string, allowed: string): boolean {
   if (!line || line.length > MAX_LINE) return false;
-  const numbers = line.match(/\d[\d,.]*/g) ?? [];
+  const numbers: string[] = line.match(/\d[\d,.]*/g) ?? [];
   const pool = allowed.replace(/,/g, '');
   return numbers.every(number => pool.includes(number.replace(/,/g, '').replace(/\.$/, '')));
 }
