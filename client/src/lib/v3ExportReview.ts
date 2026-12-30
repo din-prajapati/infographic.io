@@ -1,5 +1,5 @@
 import type { ListingRecord } from '@shared/listingWorkflow';
-import { validateListingRecord } from '@shared/listingWorkflow';
+import { headlineFromFacts, validateListingRecord } from '@shared/listingWorkflow';
 import { designMarket, MARKETS, type MarketId } from '@shared/locale';
 import type { CanvasElement } from './canvasTypes';
 import { resolveSlot } from './v3ListingWorkflow';
@@ -59,7 +59,9 @@ export function reviewV3Export(doc: ReviewDocument, overflowingIds: string[] = [
       add('pending', 'Apply pending listing updates before exporting.');
     }
     for (const error of validateListingRecord(record)) add('invalid', error);
-    if (!record.property.headline.trim()) add('headline', 'Add the property headline.');
+    // US-EDIT-084: with no typed headline the design shows one built from the facts, so only a listing with no facts
+    // to build one from asks for a headline. Keeps this review and "Check before you send" in agreement.
+    if (!record.property.headline.trim() && !headlineFromFacts(record.property)) add('headline', 'Add the property headline.');
     if (!record.property.address.trim()) add('address', 'Add the property address.');
     if (record.property.amount === null || record.property.amount === '') add('price', 'Enter a valid sale price or rent.');
     if (!record.agent.name.trim()) add('agent', 'Select or enter the agent name.');

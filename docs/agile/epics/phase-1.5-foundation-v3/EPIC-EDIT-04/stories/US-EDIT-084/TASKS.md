@@ -68,6 +68,8 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/components/canvas/__tests__/TextElement.spec.tsx` | T1 | empty linked text |
 | `api/src/modules/assistant/actions/check-design.action.ts` | T3 | the facts step names bedrooms |
 | `api/tests/assistant/check-design.action.spec.ts` | T1 | contract change: step label |
+| `client/src/lib/v3ExportReview.ts` | T2 | export review accepts a headline built from facts (owner request 2026-12-30) |
+| `client/src/lib/__tests__/v3ExportReview.spec.ts` | T1 | headline from facts; contract change: address-built headline |
 
 ## Test commands
 
