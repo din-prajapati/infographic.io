@@ -54,6 +54,8 @@ Only these paths may change. Add a row before touching any other file.
 | `client/src/hooks/useV3EditorShortcuts.ts` | T3 | not changed: any zoom other than the fitted one counts as the user's |
 | `client/src/components/editor/v3/__tests__/V3ElementToolbar.spec.tsx` | T1 | cases |
 | `client/src/lib/__tests__/canvasState.zoom.spec.ts` | T1 | cases (new file; there is no V3Canvas.spec.tsx) |
+| `client/src/components/editor/v3/V3Editor.tsx` | T3 | a panel opening or closing keeps a user zoom (browser walk 2026-12-30) |
+| `client/src/components/editor/v3/assistant/DockResizer.tsx` | T3 | resizing the dock keeps a user zoom (browser walk 2026-12-30) |
 
 ## Test commands
 

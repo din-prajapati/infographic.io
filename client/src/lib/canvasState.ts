@@ -314,6 +314,15 @@ function fitZoom(): void {
   resetPan();
 }
 
+/**
+ * US-EDIT-087 AC3: a panel opening, closing or being resized fits the canvas again only while the zoom is still the
+ * fitted one. A zoom the user set is kept.
+ */
+export function scheduleLayoutRefit(): void {
+  if (canvasZoomIsUserSet()) return;
+  scheduleFitCanvasZoomToViewport();
+}
+
 /** Run fit after layout settles (e.g. AI chat panel closing changes viewport width). */
 let scheduledFitGeneration = 0;
 export function scheduleFitCanvasZoomToViewport(): void {

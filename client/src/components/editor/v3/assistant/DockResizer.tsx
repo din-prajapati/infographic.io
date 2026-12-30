@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { scheduleFitCanvasZoomToViewport } from '../../../../lib/canvasState';
+import { scheduleLayoutRefit } from '../../../../lib/canvasState';
 
 export const DOCK_MIN = 320;
 export const DOCK_MAX = 560;
@@ -24,7 +24,8 @@ export function DockResizer() {
     if (!dock) return;
     dock.style.setProperty('--v3-dock-width', `${width}px`);
     try { localStorage.setItem(STORAGE_KEY, String(width)); } catch { /* storage unavailable: the width lasts this visit */ }
-    scheduleFitCanvasZoomToViewport();
+    // US-EDIT-087 AC3: resizing the dock keeps a zoom the user set.
+    scheduleLayoutRefit();
   }, [width]);
   const onPointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0) return;
