@@ -67,9 +67,13 @@ describe('US-EDIT-080 check-design action', () => {
     for (const event of events) expect(assistantEventSchema.safeParse(event).success).toBe(true);
     const data = resultOf(events);
     expect(data.matched).toEqual(['price']);
-    expect(data.problems.map(problem => [problem.n, problem.code, problem.title])).toEqual([
-      [1, 'wrong-fact', 'Wrong phone number'], [2, 'placeholder-text', 'Logo still a placeholder'],
+    // Contract change (owner decision 2026-12-30): titles stay the fixed ones from code; the model rewords only the text.
+    expect(data.problems.map(problem => [problem.n, problem.code, problem.text])).toEqual([
+      [1, 'wrong-fact', 'Buyers would call 98765 00000 instead of +91 98989 89898.'], [2, 'placeholder-text', 'Add your logo before you send it.'],
     ]);
+    expect(data.problems[0].title).toBe("The phone doesn't match your listing");
+    expect(data.problems.map(problem => problem.title)).not.toContain('Wrong phone number');
+    expect(data.problems.map(problem => problem.title)).not.toContain('Logo still a placeholder');
     expect(data.worded).toBe(true);
     expect(events.filter(e => e.type === 'step').map((e: any) => e.label)).toEqual([
       // Contract change (owner decision 2026-12-29, US-EDIT-084): the facts step names bedrooms too.
@@ -125,7 +129,10 @@ describe('US-EDIT-080 check-design action', () => {
     ] })));
     const data = resultOf(await collect(await run(check())));
     expect(data.problems[0].title).toBe("The phone doesn't match your listing");
-    expect(data.problems[1].title).toBe('Logo still a placeholder');
+    expect(data.problems[0].text).not.toContain('91234 56789');
+    // Contract change (owner decision 2026-12-30): a usable line changes only the text; the title stays fixed.
+    expect(data.problems[1].text).toBe('Add your logo before you send it.');
+    expect(data.problems[1].title).not.toBe('Logo still a placeholder');
   });
 
   it('TC-EDIT-080-07 another organization\'s listing → 404 before any model call', async () => {
@@ -158,5 +165,21 @@ describe('US-EDIT-080 check-design action', () => {
     const all = logs.join('\n');
     for (const secret of ['98765 00000', '[Your logo]', '98989 89898', 'Sunrise Residency', 'Lake View']) expect(all).not.toContain(secret);
     expect(all).toContain('design_check');
+  });
+});
+
+// Owner decision 2026-12-30 (localhost walk): the model inverted a title's meaning, so titles always come from code.
+describe('fixed titles, AI text', () => {
+  it('a model title is ignored even when usable, and the prompt carries the fixed wording and asks for text only', async () => {
+    llm.streamText.mockImplementation(stream(JSON.stringify({ items: [
+      { n: 1, title: 'Missing QR Placeholder', text: 'Buyers would call the wrong number, so use your listing phone.' },
+    ] })));
+    const data = resultOf(await collect(await run(check())));
+    expect(data.problems[0].title).toBe("The phone doesn't match your listing");
+    expect(data.problems[0].text).toBe('Buyers would call the wrong number, so use your listing phone.');
+    const prompt = String(llm.streamText.mock.calls[0][0]);
+    expect(prompt).toContain('"problem":"The phone doesn\'t match your listing"');
+    expect(prompt).toContain('Never reverse the meaning');
+    expect(prompt).toContain('{"items":[{"n":1,"text":"..."}]}');
   });
 });
