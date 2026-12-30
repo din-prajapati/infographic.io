@@ -6,14 +6,14 @@ updated: 2026-12-29
 
 # Tasks — US-EDIT-082
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** `[M-EDIT-18] Check before you send` into `main`
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** [#138](https://github.com/din-prajapati/infographic.io/pull/138) into `main` (merged 2026-12-30)
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
-- [ ] **Muscle** — tasks and file map below.
-- [ ] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
-- [ ] **Env** — no new environment variables; mock-based tests need no credentials.
+- [x] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
+- [x] **Muscle** — tasks and file map below.
+- [x] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
+- [x] **Env** — no new environment variables; mock-based tests need no credentials.
 
 ## Working rules
 
@@ -25,23 +25,23 @@ updated: 2026-12-29
 ## Task Breakdown
 
 ### T1 — Find the cause
-- [ ] Record why steps are not drawn while running, and where the second "Reading your request" comes from.
+- [x] Record why steps are not drawn while running, and where the second "Reading your request" comes from.
 - **Commit:** none (finding goes in T2's commit body and below).
 
 ### T2 — Tests first
-- [ ] TC-EDIT-082-01 to 05 failing.
+- [x] TC-EDIT-082-01 to 05 failing.
 - **Commit:** `test(edit): T2 live steps, timer, done line, dead ends — US-EDIT-082`
 
 ### T3 — Live steps and timer
-- [ ] AC1, AC2, AC3, AC5.
+- [x] AC1, AC2, AC3, AC5.
 - **Commit:** `feat(edit): T3 live steps with a Working timer and a Done line — US-EDIT-082`
 
 ### T4 — No dead end
-- [ ] AC4.
+- [x] AC4.
 - **Commit:** `feat(edit): T4 can't-do-that-yet offers what the Assistant can do — US-EDIT-082`
 
 ### T5 — Record
-- [ ] Gate 1 green; tick ACs and TCs.
+- [x] Gate 1 green; tick ACs and TCs.
 - **Commit:** `docs(edit): T5 record verification — US-EDIT-082`
 
 ## File → Task Map
@@ -80,3 +80,8 @@ npm run check
 - Faking progress: only show steps the server really sent.
 - Changing the error card's wording for failed runs.
 - Fixing the symptom in the renderer when the cause is buffering.
+
+## Final closeout — 2026-12-30
+
+- [x] All tasks complete; evidence in STORY.md.
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main`; parent trackers reconciled.

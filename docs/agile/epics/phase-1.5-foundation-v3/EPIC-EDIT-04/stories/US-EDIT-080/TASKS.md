@@ -6,14 +6,14 @@ updated: 2026-12-29
 
 # Tasks — US-EDIT-080
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** `[M-EDIT-18] Check before you send` into `main`
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** [#138](https://github.com/din-prajapati/infographic.io/pull/138) into `main` (merged 2026-12-30)
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
-- [ ] **Muscle** — tasks and file map below.
-- [ ] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
-- [ ] **Env** — no new environment variables; mock-based tests need no credentials.
+- [x] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
+- [x] **Muscle** — tasks and file map below.
+- [x] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
+- [x] **Env** — no new environment variables; mock-based tests need no credentials.
 
 ## Working rules
 
@@ -25,19 +25,19 @@ updated: 2026-12-29
 ## Task Breakdown
 
 ### T1 — Tests first
-- [ ] TC-EDIT-080-01 to 10 failing.
+- [x] TC-EDIT-080-01 to 10 failing.
 - **Commit:** `test(edit): T1 design check contract — US-EDIT-080`
 
 ### T2 — Deterministic check
-- [ ] AC1, AC2, AC5, AC6: contract in `shared/assistant.ts`, pure `design-check.ts`, action registered.
+- [x] AC1, AC2, AC5, AC6: contract in `shared/assistant.ts`, pure `design-check.ts`, action registered.
 - **Commit:** `feat(edit): T2 check listing facts, placeholders and layout in code — US-EDIT-080`
 
 ### T3 — Wording in one model call
-- [ ] AC3, AC4: one call, validation, fixed-wording fallback, ledger.
+- [x] AC3, AC4: one call, validation, fixed-wording fallback, ledger.
 - **Commit:** `feat(edit): T3 word the check in one AI request with a fixed fallback — US-EDIT-080`
 
 ### T4 — Record
-- [ ] Gate 1 green; tick ACs and TCs.
+- [x] Gate 1 green; tick ACs and TCs.
 - **Commit:** `docs(edit): T4 record verification — US-EDIT-080`
 
 ## File → Task Map
@@ -71,3 +71,8 @@ npm run check
 - Letting the model decide what is wrong: it words problems; code finds them.
 - Putting element text or listing facts in logs.
 - Making a model call when there is nothing to word.
+
+## Final closeout — 2026-12-30
+
+- [x] All tasks complete; evidence in STORY.md.
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main`; parent trackers reconciled.

@@ -7,7 +7,8 @@ updated: 2026-12-29
 
 # Story Card — US-EDIT-082 — Live progress while the Assistant works, and no dead ends
 
-> **Status:** 🟡 In progress — approved by the owner 2026-12-29
+> **Status:** ✅ Done — merged into `main` on 2026-12-30 in [#138](https://github.com/din-prajapati/infographic.io/pull/138) (milestone M-EDIT-18, rebase-and-merge).
+> **Closed:** 2026-12-30
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md) · **Milestone:** [M-EDIT-18](../../milestones/M-EDIT-18-check-before-you-send.md) · **Size:** S · **Estimate:** 3 h · **Created:** 2026-12-29
 
 ---
@@ -30,11 +31,11 @@ cannot do ends in "I can't do that here yet." (`UNSUPPORTED` in `assistant.servi
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When a run's `step` events arrive one by one, each step label appears in the assistant message as it arrives — before the run ends — with a spinner on the current step, and a header "Working · Ns" whose seconds count up once a second from the moment the request was sent.
-- [ ] **AC2 [happy-path]:** When the run ends, the steps fold into one line "Done · N steps · Ns · K AI request(s)", where N is the number of steps, Ns the run's whole seconds, and K the number of model calls the server reports on the `done` event (new optional field `modelCalls` in `assistantEventSchema`); K = 0 reads "no AI request". The folded line opens to the step list.
-- [ ] **AC3 [edge-case]:** When any run is shown, "Reading your request" appears at most once in it — in the live list, in the folded list, and after an answer (Yes/No) to a question that starts a second run.
-- [ ] **AC4 [error-path]:** When the server answers `unsupported`, the panel shows "I can't do that yet." followed by buttons for things it can do: **Check before I send**, **Design ideas**, and **Make a version**; a request that mentions posting or sharing (Instagram, WhatsApp, Facebook, post, share) also offers **Export**. Each button runs that action. The text "I can't do that here yet." no longer appears anywhere in the panel.
-- [ ] **AC5 [error-path]:** When a run ends with an error or is stopped, the timer stops, no "Done" line is shown, and the existing "Didn't finish" card (or the stopped state) is shown instead.
+- [x] **AC1 [happy-path]:** When a run's `step` events arrive one by one, each step label appears in the assistant message as it arrives — before the run ends — with a spinner on the current step, and a header "Working · Ns" whose seconds count up once a second from the moment the request was sent.
+- [x] **AC2 [happy-path]:** When the run ends, the steps fold into one line "Done · N steps · Ns · K AI request(s)", where N is the number of steps, Ns the run's whole seconds, and K the number of model calls the server reports on the `done` event (new optional field `modelCalls` in `assistantEventSchema`); K = 0 reads "no AI request". The folded line opens to the step list.
+- [x] **AC3 [edge-case]:** When any run is shown, "Reading your request" appears at most once in it — in the live list, in the folded list, and after an answer (Yes/No) to a question that starts a second run.
+- [x] **AC4 [error-path]:** When the server answers `unsupported`, the panel shows "I can't do that yet." followed by buttons for things it can do: **Check before I send**, **Design ideas**, and **Make a version**; a request that mentions posting or sharing (Instagram, WhatsApp, Facebook, post, share) also offers **Export**. Each button runs that action. The text "I can't do that here yet." no longer appears anywhere in the panel.
+- [x] **AC5 [error-path]:** When a run ends with an error or is stopped, the timer stops, no "Done" line is shown, and the existing "Didn't finish" card (or the stopped state) is shown instead.
 
 ---
 
@@ -72,3 +73,11 @@ Story US-EDIT-082. Read the M-EDIT-18 milestone, this STORY.md and TASKS.md, ass
 V3AssistantPanel.tsx (StepsPart, ErrorPart), assistant.service.ts (execute, UNSUPPORTED), the controller's SSE
 writer, and server/index.ts's proxy for /api/v1. Find the cause before fixing. Gate 1: npm run check + npm run test:unit.
 ```
+
+## Final closeout — 2026-12-30
+
+- [x] All acceptance criteria pass; every test case in the table above is ✅ (unit, 2026-12-29/30).
+- [x] Walked on localhost: "Working · Ns" while running; steps fold into "Done · 5 steps · 6s · 1 AI request"; a clean check reads "no AI request".
+- [x] Gate 1 green on the merged head `64eb0316` (pre-push: API 2746, client 2057 passed / 1 skipped) and in CI (Gate 1, Build & Unit Tests, Prisma migrations, Scope).
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main` at `f6302eef` with owner authorization (2026-12-30).
+- Production promotion is not part of this closeout; staging deploys from `main`.

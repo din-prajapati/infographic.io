@@ -6,14 +6,14 @@ updated: 2026-12-29
 
 # Tasks — US-EDIT-081
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** `[M-EDIT-18] Check before you send` into `main`
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** [#138](https://github.com/din-prajapati/infographic.io/pull/138) into `main` (merged 2026-12-30)
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
-- [ ] **Muscle** — tasks and file map below.
-- [ ] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
-- [ ] **Env** — no new environment variables; mock-based tests need no credentials.
+- [x] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
+- [x] **Muscle** — tasks and file map below.
+- [x] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
+- [x] **Env** — no new environment variables; mock-based tests need no credentials.
 
 ## Working rules
 
@@ -25,23 +25,23 @@ updated: 2026-12-29
 ## Task Breakdown
 
 ### T1 — Tests first
-- [ ] TC-EDIT-081-01 to 09 failing.
+- [x] TC-EDIT-081-01 to 09 failing.
 - **Commit:** `test(edit): T1 check before you send panel flow — US-EDIT-081`
 
 ### T2 — Start card, request and answer
-- [ ] AC1, AC2: card, request builder, result renderer, canvas dots.
+- [x] AC1, AC2: card, request builder, result renderer, canvas dots.
 - **Commit:** `feat(edit): T2 Check before you send card and answer — US-EDIT-081`
 
 ### T3 — Fixes and continue
-- [ ] AC3, AC4: fix buttons wired to existing actions, handled count, ready to export.
+- [x] AC3, AC4: fix buttons wired to existing actions, handled count, ready to export.
 - **Commit:** `feat(edit): T3 one-tap fixes and N of M handled — US-EDIT-081`
 
 ### T4 — Review & export runs the check
-- [ ] AC5, AC6.
+- [x] AC5, AC6.
 - **Commit:** `feat(edit): T4 Review & export runs the check first — US-EDIT-081`
 
 ### T5 — Record
-- [ ] Gate 1 green; browser walk on localhost (free paths); tick ACs and TCs.
+- [x] Gate 1 green; browser walk on localhost (free paths); tick ACs and TCs.
 - **Commit:** `docs(edit): T5 record verification — US-EDIT-081`
 
 ## File → Task Map
@@ -77,3 +77,8 @@ npm run check
 - Re-implementing fixes that already exist (Fit to box, Apply, listing confirmation).
 - Drawing dots into the design document (they must never be saved or exported).
 - Blocking export when the check fails.
+
+## Final closeout — 2026-12-30
+
+- [x] All tasks complete; evidence in STORY.md.
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main`; parent trackers reconciled.

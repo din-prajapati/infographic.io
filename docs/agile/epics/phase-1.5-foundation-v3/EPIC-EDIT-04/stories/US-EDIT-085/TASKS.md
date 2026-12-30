@@ -6,14 +6,14 @@ updated: 2026-12-29
 
 # Tasks — US-EDIT-085
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** `[M-EDIT-18] Check before you send` into `main`
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** [#138](https://github.com/din-prajapati/infographic.io/pull/138) into `main` (merged 2026-12-30)
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
-- [ ] **Muscle** — tasks and file map below.
-- [ ] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
-- [ ] **Env** — no new environment variables; mock-based tests need no credentials.
+- [x] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
+- [x] **Muscle** — tasks and file map below.
+- [x] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
+- [x] **Env** — no new environment variables; mock-based tests need no credentials.
 
 ## Working rules
 
@@ -26,15 +26,15 @@ updated: 2026-12-29
 ## Task Breakdown
 
 ### T1 — Tests first
-- [ ] TC-EDIT-085-01 to 05 failing.
+- [x] TC-EDIT-085-01 to 05 failing.
 - **Commit:** `test(edit): T1 linked text edits show at once and undo cleanly — US-EDIT-085`
 
 ### T2 — Optimistic linked edit
-- [ ] AC1 to AC5.
+- [x] AC1 to AC5.
 - **Commit:** `feat(edit): T2 a linked text edit shows on the canvas at once and names the Listing field — US-EDIT-085`
 
 ### T3 — Record
-- [ ] Gate 1 green; tick ACs and TCs.
+- [x] Gate 1 green; tick ACs and TCs.
 - **Commit:** `docs(edit): T3 record verification — US-EDIT-085`
 
 ## File → Task Map
@@ -55,3 +55,8 @@ Only these paths may change. Add a row before touching any other file.
 npm run check
 npm run test:unit
 ```
+
+## Final closeout — 2026-12-30
+
+- [x] All tasks complete; evidence in STORY.md.
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main`; parent trackers reconciled.
