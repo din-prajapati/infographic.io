@@ -34,3 +34,21 @@ describe('US-EDIT-087 zoom kept on panel resize', () => {
     expect(zoom()).toBe(0.5);
   });
 });
+
+// Browser walk 2026-12-30: opening, closing or resizing a panel also asked for a full fit (V3Editor, DockResizer).
+import { vi } from 'vitest';
+import { scheduleLayoutRefit } from '../canvasState';
+describe('US-EDIT-087 AC3 panel changes', () => {
+  it('TC-EDIT-087-03 a panel change keeps a zoom the user set; an untouched zoom still fits', () => {
+    vi.useFakeTimers();
+    try {
+      useCanvasStore.getState().setZoom(0.36);
+      scheduleLayoutRefit(); vi.advanceTimersByTime(1000);
+      expect(zoom()).toBeCloseTo(0.36);
+      fitCanvasZoomToViewport();
+      useCanvasStore.setState({ zoom: 1 });
+      scheduleLayoutRefit(); vi.advanceTimersByTime(1000);
+      expect(zoom()).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+});

@@ -259,6 +259,14 @@ describe('US-EDIT-083 design ideas fit the listing', () => {
     expect(ids(fromArgs)).not.toContain('status');
   });
 
+  // US-EDIT-086 AC1 (found in the browser walk 2026-12-30): the result names the template the design came from.
+  it('names the source template when the design records one, and leaves it out otherwise', async () => {
+    const fromDesign = await run(LIBRARY, withListing(apartment, { id: 'd1', canvasWidth: 1080, canvasHeight: 1920, sourceTemplateId: 'story' }));
+    expect((result(fromDesign)!.data as { currentTemplate?: string }).currentTemplate).toBe('Premium Listing — Story');
+    const none = await run(LIBRARY, withListing(apartment));
+    expect(result(none)!.data).not.toHaveProperty('currentTemplate');
+  });
+
   it('TC-EDIT-083-03 the sentence names the home, deal, market and size; no model is touched', async () => {
     const ev = await run(LIBRARY, withListing(apartment));
     expect((result(ev)!.data as any).assumed).toBe('Picked for a 3 BHK apartment for sale in India, at your 1080 × 1920 size.');
@@ -319,3 +327,4 @@ describe('US-EDIT-086 template sale or rent', () => {
     expect(ids(malformed)).toEqual(['story', 'status']);
   });
 });
+

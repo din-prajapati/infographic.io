@@ -272,3 +272,12 @@ describe('US-EDIT-086 what an idea changes', () => {
     expect(ideaChanges('WhatsApp Listing Post', { elements: [{ type: 'text', slot: 'property.price' }] }, null)).toEqual(['Template: WhatsApp Listing Post']);
   });
 });
+
+describe('US-EDIT-086 current template from the server (browser walk 2026-12-30)', () => {
+  it('a design with no canvas origin names the template the server says it came from', async () => {
+    applyListing();
+    useCanvasStore.getState().setCanvasOrigin(null);
+    const r = await resolve({ ...SERVER(['t1']), currentTemplate: 'India Tower Story' });
+    expect(r.variants[0].changed[0]).toBe('Template: India Tower Story → Name t1');
+  });
+});

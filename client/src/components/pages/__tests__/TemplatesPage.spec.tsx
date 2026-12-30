@@ -482,3 +482,20 @@ describe('US-EDIT-088 gallery states and tags', () => {
     expect(chips.map(chip => chip?.toLowerCase())).not.toContain('united states');
   });
 });
+
+describe('US-EDIT-088 AC1 detail dialog (browser walk 2026-12-30)', () => {
+  it('TC-EDIT-088-01 a tag that repeats the badge shows once in the detail dialog', async () => {
+    api.curated.mockResolvedValue([{
+      id: 'tower', name: 'India Tower Story', type: 'template', category: 'whatsapp-status', badge: 'WhatsApp Status',
+      tags: ['project-launch', 'whatsapp-status'], visibility: 'admin_curated', market: 'US',
+      canvasData: { canvasWidth: 1080, canvasHeight: 1920, elements: [] },
+    }]);
+    await renderGallery();
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Preview India Tower Story"]')).not.toBeNull());
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Preview India Tower Story"]')!.click());
+    const dialog = await vi.waitFor(() => { const d = document.querySelector('[role="dialog"]'); expect(d).not.toBeNull(); return d!; });
+    const badges = Array.from(dialog.querySelectorAll('.inline-flex, [class*="badge"]')).map(node => node.textContent?.trim().toLowerCase()).filter(text => text === 'whatsapp status');
+    expect(badges).toHaveLength(1);
+    expect(dialog.textContent).toContain('Project Launch');
+  });
+});
