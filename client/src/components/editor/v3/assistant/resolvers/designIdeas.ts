@@ -96,9 +96,11 @@ export const resolveDesignIdeas: ResultResolver = async data => {
   const snapshot = structuredClone(useV3ListingStore.getState().snapshot);
   if (!snapshot.appliedListingId) return { status: 'notice', message: 'Which listing?',
     actions: [{ label: 'Open Listing', action: 'open-listing' }] };
-  const payload = data as { kind?: unknown; templates?: unknown; assumed?: unknown } | null;
+  const payload = data as { kind?: unknown; templates?: unknown; assumed?: unknown; currentTemplate?: unknown } | null;
   if (payload?.kind !== 'design-ideas' || !Array.isArray(payload.templates)) return noTemplates();
   const current = await currentDesign();
+  // A design made from a template knows it on the server even when this session has no canvas origin.
+  if (current && !current.templateName && typeof payload.currentTemplate === 'string') current.templateName = payload.currentTemplate;
   const loaded = await Promise.all(payload.templates.slice(0, 3).map(async (entry: unknown) => {
     try {
       const template = entry as { id?: unknown; name?: unknown } | null;

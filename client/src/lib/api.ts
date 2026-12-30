@@ -636,6 +636,8 @@ export const designsApi = {
       thumbnail: design.thumbnail,
       canvasData: design.canvasData,
       tags: design.tags,
+      // Recorded once on create; an update without it keeps the stored value.
+      sourceTemplateId: design.sourceTemplateId,
     });
 
     // Check if ID is a DB-generated cuid (starts with 'c', 25 chars, alphanumeric only)

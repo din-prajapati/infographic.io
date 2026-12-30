@@ -39,6 +39,7 @@ export const designIdeasAction: AssistantActionHandler = async function* ({ args
       country: property.country?.trim() || null,
       type: property.type, beds: property.beds,
     } : null;
+    const currentName = proven.find(template => current.has(template.id))?.name;
     const templates = rankIdeas(proven.filter(template => !current.has(template.id)), listing, size)
       .map(({ id, name }) => ({ id, name }));
     if (templates.length === 0) yield { type: 'text', text: 'No proven templates are available. Pick a template to get started.' };
@@ -47,6 +48,8 @@ export const designIdeasAction: AssistantActionHandler = async function* ({ args
       data: {
         kind: 'design-ideas', templates,
         assumed: ideasSentence(listing, size),
+        // US-EDIT-086 AC1: the template this design came from, so the card can say "Template: A → B".
+        ...(currentName ? { currentTemplate: currentName } : {}),
       },
     };
   } catch (error) {
