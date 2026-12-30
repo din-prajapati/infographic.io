@@ -80,7 +80,9 @@ describe('US-TPL-005 T8 — pure registration advisories', () => {
       const withLicence = structuredClone(withoutLicence);
       withLicence.v3Listing.applied.agent.license = '12345';
       withLicence.v3Listing.pending.agent.license = '12345';
-      const expected = missingHeadline ? [{ code: 'headline', message: 'Add the property headline.' }] : [];
+      // Contract change (owner request 2026-12-30, US-EDIT-084): with no typed headline the design shows one built from
+      // the address ("10 Oak Road"), so neither case has a headline finding; the licence still changes nothing.
+      const expected: { code: string; message: string }[] = [];
 
       expect(reviewV3Export(withoutLicence)).toEqual(expected);
       expect(reviewV3Export(withLicence)).toEqual(expected);
@@ -249,5 +251,26 @@ describe('R6 sample-photo advisory', () => {
       { code: 'image', message: 'Choose an image for Property photo.', elementId: 'hero' },
       { code: 'image', message: 'Add an image to Property photo.', elementId: 'hero' },
     ]);
+  });
+});
+
+// Owner request 2026-12-30 (PR #138): the export review agrees with "Check before you send" on a headline built from facts.
+describe('US-EDIT-084 — a headline built from the listing facts', () => {
+  it('no typed headline, but beds, type and address → no headline finding', () => {
+    const doc = specimen();
+    Object.assign(doc.v3Listing.applied.property, {
+      headline: '', beds: '3', type: 'Apartment', address: 'Hiranandani Gardens, Powai, Mumbai 400076',
+      country: 'IN', currency: 'INR', amount: '21500000',
+    });
+    doc.v3Listing.pending = structuredClone(doc.v3Listing.applied);
+    doc.elements[0].content = '₹2.15 Cr';
+    expect(reviewV3Export(doc).map(finding => finding.code)).not.toContain('headline');
+  });
+
+  it('no typed headline and nothing to build one from → still asks for the headline', () => {
+    const doc = specimen();
+    Object.assign(doc.v3Listing.applied.property, { headline: '', beds: '', type: '', name: '', address: '' });
+    doc.v3Listing.pending = structuredClone(doc.v3Listing.applied);
+    expect(reviewV3Export(doc)).toContainEqual({ code: 'headline', message: 'Add the property headline.' });
   });
 });
