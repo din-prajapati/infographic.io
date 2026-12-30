@@ -6,28 +6,31 @@ import type { AssistantActionHandler, AssistantActionInput, AssistantPropertyFac
 
 /**
  * US-EDIT-080 — "Check before you send". Problems come from code (design-check.ts); one model call, only when there is
- * something to say, rewrites each problem's title and sentence. Any failure keeps the fixed wording, so the agent always
- * gets an answer. Free (0 credits). Never logs element text, listing facts or model output.
+ * something to say, rewrites each problem's explanation sentence. Titles always stay the fixed ones from code (owner
+ * decision 2026-12-30: the model inverted a title's meaning in the localhost walk). Any failure keeps the fixed wording,
+ * so the agent always gets an answer. Free (0 credits). Never logs element text, listing facts or model output.
  */
 const logger = new Logger('CheckDesignAction');
 export const CHECK_MODEL_TIMEOUT_MS = 30_000;
 const MAX_LINE = 160;
 
-interface Worded { n: number; title: string; text: string }
+interface Worded { n: number; text: string }
 
 function buildPrompt(problems: DesignCheckProblem[], names: Map<number, string>, property: AssistantPropertyFacts | undefined): string {
   // Codes, element names and the listing facts the server loaded. Never the design's own text.
   const items = problems.map(problem => ({
-    n: problem.n, problem: problem.code, ...(problem.fact ? { fact: problem.fact } : {}),
+    // The fixed title says exactly what is wrong, so the rewrite keeps the meaning. Never the fixed sentence: it can quote the design.
+    n: problem.n, code: problem.code, problem: problem.title, ...(problem.fact ? { fact: problem.fact } : {}),
     ...(problem.listingValue ? { listingValue: problem.listingValue } : {}),
     element: names.get(problem.n) ?? '',
     fix: problem.fix,
   }));
   return [
     'You write short notes for a real estate agent in India who is about to send a listing design on WhatsApp.',
-    'For each numbered problem write a title (at most 8 words) and one plain sentence (at most 25 words) saying why it matters.',
+    'For each numbered problem write one plain sentence (at most 25 words) that keeps exactly what "problem" says and adds why it matters to buyers.',
+    'Never reverse the meaning: if something is left in, say it is left in; if something is empty, say it is empty.',
     'Use only the facts given. Do not add numbers, prices, phone numbers or names that are not given. No emoji.',
-    'Return ONLY JSON: {"items":[{"n":1,"title":"...","text":"..."}]} with one item per problem.',
+    'Return ONLY JSON: {"items":[{"n":1,"text":"..."}]} with one item per problem.',
     `Listing: ${property ? JSON.stringify({ name: property.name, type: property.type, transaction: property.transaction }) : 'none applied'}`,
     `Problems: ${JSON.stringify(items)}`,
   ].join('\n');
@@ -41,8 +44,8 @@ function parseWording(raw: string): Worded[] | null {
   if (!Array.isArray(items)) return null;
   return items.flatMap(item => {
     const value = item as Partial<Worded> | null;
-    return value && typeof value.n === 'number' && typeof value.title === 'string' && typeof value.text === 'string'
-      ? [{ n: value.n, title: value.title.trim(), text: value.text.trim() }] : [];
+    return value && typeof value.n === 'number' && typeof value.text === 'string'
+      ? [{ n: value.n, text: value.text.trim() }] : [];
   });
 }
 
@@ -115,9 +118,10 @@ export const checkDesignAction: AssistantActionHandler = async function* (input:
       problems = problems.map(problem => {
         const line = lines.find(item => item.n === problem.n);
         const allowed = allowedNumbers(problem, property);
-        if (!line || !usable(line.title, allowed) || !usable(line.text, allowed)) return problem;
+        if (!line || !usable(line.text, allowed)) return problem;
         worded = true;
-        return { ...problem, title: line.title, text: line.text };
+        // The title is never the model's.
+        return { ...problem, text: line.text };
       });
     } else if (raw !== null) {
       logger.warn(JSON.stringify({ msg: 'design_check_wording_unreadable', userId: user.id }));
