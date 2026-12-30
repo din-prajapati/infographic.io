@@ -7,7 +7,8 @@ updated: 2026-12-29
 
 # Story Card — US-EDIT-087 — The text toolbar keeps clear of nearby text, and opening the Assistant keeps the zoom
 
-> **Status:** 🟡 In progress — approved by the owner 2026-12-29
+> **Status:** ✅ Done — merged into `main` on 2026-12-30 in [#138](https://github.com/din-prajapati/infographic.io/pull/138) (milestone M-EDIT-18, rebase-and-merge).
+> **Closed:** 2026-12-30
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md) · **Milestone:** [M-EDIT-18](../../milestones/M-EDIT-18-check-before-you-send.md) · **Size:** S · **Estimate:** 2 h · **Created:** 2026-12-29
 
 ---
@@ -70,3 +71,11 @@ Story US-EDIT-087. Read the M-EDIT-18 milestone, this STORY.md and TASKS.md, V3E
 near line 338), V3Canvas.tsx (fit effect near line 68), canvasState.ts (fitCanvasZoomToViewport) and the zoom setters.
 Gate 1: npm run check + npm run test:unit.
 ```
+
+## Final closeout — 2026-12-30
+
+- [x] All acceptance criteria pass; every test case in the table above is ✅ (unit, 2026-12-29/30).
+- [x] Walked on localhost: toolbar goes below; a set zoom (45%) survives the Assistant closing and reopening (walk fix in #138); Fit still clears it.
+- [x] Gate 1 green on the merged head `64eb0316` (pre-push: API 2746, client 2057 passed / 1 skipped) and in CI (Gate 1, Build & Unit Tests, Prisma migrations, Scope).
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main` at `f6302eef` with owner authorization (2026-12-30).
+- Production promotion is not part of this closeout; staging deploys from `main`.

@@ -1,5 +1,7 @@
 # Team Status Board — InfographicAI
 
+> **Closeout — 2026-12-30:** M-EDIT-18 Check before you send (US-EDIT-080 to 088) is Done and merged into `main` in [#138](https://github.com/din-prajapati/infographic.io/pull/138) (rebase, `f6302eef`). The Assistant checks listing facts, placeholders and layout before export, with one-tap fixes, live progress and design ideas that fit the listing; QA findings 01–08, 10–13 and 15 from 2026-12-29 are fixed (QA-14 improved, QA-09 open as template data). EPIC-EDIT-04: **64/68 Done**; open: US-EDIT-026 and M-EDIT-17 (US-EDIT-077 to 079). Two owner-approved paid checks on localhost, $0.0009 in total, 0 credits. On staging via `main`; production promotion remains an owner operation.
+
 > **Closeout — 2026-12-29:** US-OBS-006 ([#134](https://github.com/din-prajapati/infographic.io/pull/134)), US-OBS-007 ([#135](https://github.com/din-prajapati/infographic.io/pull/135)) and US-TPL-011 ([#136](https://github.com/din-prajapati/infographic.io/pull/136)) are Done and merged into `main`. OBS: **2/7 Done, 5 remaining**; M-OBS-01/02 remain open, including US-OBS-005 T5 / BL-34. TPL: **7/7 active stories Done, 4 on hold**; M-TPL-02 is complete at **3/3**. Four reviewed portrait/rental screenshots and the plain-text invitation change are in US-TPL-011. Staging/production template seeding and production promotion remain owner operations. No paid calls.
 
 > **Update — 2026-12-29 (later):** US-EDIT-065 to 070 verified — their acceptance criteria are covered by passing tests (unit, plus the mocked browser tests TC-EDIT-066-04, 068-05 and 068-08) and the US-EDIT-070 findings. M-EDIT-15 is done; EPIC-EDIT-04 is at 55/56 stories Done. One gap is recorded, not hidden: the user-delete cascade integration test TC-EDIT-065-07 was never written (the cascade is in the schema).
@@ -18,7 +20,7 @@
 > **Audience:** Engineering leads and domain teams  
 > **Purpose:** Per-domain view of what's in progress, what's next, and what's blocked — mapped to epics and stories.  
 > **Update cadence:** When a story status changes (start / block / complete).  
-> **Last updated:** 2026-12-29 — OBS/TPL merged-story closeout; older dated domain history remains below.
+> **Last updated:** 2026-12-30 — M-EDIT-18 closeout (PR #138); older dated domain history remains below.
 > places: it called EPIC-PAY-05 "scaffolded, not started" when 11 of its 12 stories are
 > code-complete, and it showed INFRA at "Task 3 next" when M-INFRA-01's three stories shipped
 > 2026-08-31. Refreshed against the actual story cards, not against this board's own history.
@@ -33,6 +35,20 @@
 ## V3-only update — 2026-11-07
 
 V3 work is committed on isolated branches, not merged to main. Current candidate: `codex/v3-arrange-opus`; protected checkpoint:b69074b; Arrange reference styling:3b8a150. M-EDIT-11 has13 locally verified story cards, with Arrange tracked under the approved no-new-card exception. Arrange review repairs `7ae0fe0` are independently approved; fresh type/unit/build checks pass, and133 browser cases are covered across the full run and a Preview rerun (one initial timeout retained). US-EDIT-027 remains7/8 ACs because same-document navigation confirmation is missing. No formal milestone/story closure or deployment. Other domain rows below retain their earlier dated status; this update does not claim a new cross-domain audit. Current checklist/draft review package: `Mockups/approved-v3-editor/V3_DELIVERY_PACKET.md`.
+
+## Recently Closed — 2026-12-30
+
+| Story | PR | Closed |
+|---|---|---|
+| US-EDIT-080 — design check server action | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-081 — check result in the panel | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-082 — live progress, no dead ends | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-083 — design ideas fit the listing | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-084 — applied listing leaves no sample text | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-085 — linked edits show at once | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-086 — plain "Changed" lines, action rows | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-087 — toolbar placement, zoom kept | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
+| US-EDIT-088 — template tags, loading, saved list gap | [#138](https://github.com/din-prajapati/infographic.io/pull/138) | 2026-12-30 |
 
 ## Recently Closed — 2026-12-29
 
@@ -50,7 +66,7 @@ V3 work is committed on isolated branches, not merged to main. Current candidate
 | Domain | Active Epic | Status | Blocked | Upcoming |
 |--------|-------------|--------|---------|----------|
 | [Property (PROP)](#-property--brand-prop) | [EPIC-PROP-01](epics/phase-1.5-foundation-v3/EPIC-PROP-01/EPIC.md) — Phase 1.5 | 🟡 7/12 Done — M-PROP-01 and M-PROP-03 closed (US-PROP-005 verified on staging 2026-12-01) | M-PROP-02 Brand profile not started | Start M-PROP-02 (all 5 stories hardened) |
-| [Canvas Editor (EDIT)](#-canvas-editor-edit) | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) — Phase 1.5 | 🟡 55/56 Done (2026-12-29) — M-EDIT-03/06/07/09/11 (PR #91), M-EDIT-08 merged (PR #110, demo pending), M-EDIT-12 (PR #114) | Production promotion gated by BL-56 / BL-57 | M-EDIT-08 AI Assistant (harden US-EDIT-023 first) · M-EDIT-10 |
+| [Canvas Editor (EDIT)](#-canvas-editor-edit) | [EPIC-EDIT-04](epics/phase-1.5-foundation-v3/EPIC-EDIT-04/EPIC.md) — Phase 1.5 | 🟡 64/68 Done (2026-12-30) — M-EDIT-03/06/07/09/11 (PR #91), M-EDIT-08 merged (PR #110, demo pending), M-EDIT-12 (PR #114), M-EDIT-18 (PR #138) | Production promotion gated by BL-56 / BL-57 | M-EDIT-08 AI Assistant (harden US-EDIT-023 first) · M-EDIT-10 |
 | [Infrastructure (INFRA)](#-infrastructure-infra) | [EPIC-OBS-00](epics/phase-1.5-foundation-v3/EPIC-OBS-00/EPIC.md) — Phase 1.5 Wave 0 | 🟡 2/7 Done (5 remaining; #134, #135) — US-OBS-005 merged; US-OBS-002/003 partly built outside their cards | **US-OBS-005 T5 (HUMAN)** — closes **BL-34 (P1)** | Reconcile US-OBS-002/003 · US-OBS-001 · BL-35/36/37/48 |
 | [AI Generation (AI)](#-ai-generation-ai) | none in flight | ✅ Phase 1 AI work closed (EPIC-AI-02, EPIC-AI-06) | — | AI Assistant + refine chips live in EPIC-EDIT-04 (Phase 1.5); EPIC-AI-03 asset quality (Phase 2) |
 | [Payments (PAY)](#-payments-pay) | none in flight | ✅ EPIC-PAY-05 closed at Phase 1 scope (V1) | M-PAY-05 ⏸ on hold by decision (backlog B-24) | EPIC-PAY-02/03 placeholders (Phase 2) |

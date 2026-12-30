@@ -6,14 +6,14 @@ updated: 2026-12-29
 
 # Tasks — US-EDIT-083
 
-> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** `[M-EDIT-18] Check before you send` into `main`
+> **Story:** [STORY.md](./STORY.md) · **Branch:** `feat/edit/m-18-check-before-you-send` (milestone branch, from `main`) · **PR:** [#138](https://github.com/din-prajapati/infographic.io/pull/138) into `main` (merged 2026-12-30)
 
 ## Four Pillars Pre-flight
 
-- [ ] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
-- [ ] **Muscle** — tasks and file map below.
-- [ ] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
-- [ ] **Env** — no new environment variables; mock-based tests need no credentials.
+- [x] **Brain** — ACs and Out of Scope in STORY.md approved by the owner.
+- [x] **Muscle** — tasks and file map below.
+- [x] **Map** — runtime path in STORY.md "Engineering / PR" traced in the code.
+- [x] **Env** — no new environment variables; mock-based tests need no credentials.
 
 ## Working rules
 
@@ -25,19 +25,19 @@ updated: 2026-12-29
 ## Task Breakdown
 
 ### T1 — Tests first
-- [ ] TC-EDIT-083-01 to 06 failing.
+- [x] TC-EDIT-083-01 to 06 failing.
 - **Commit:** `test(edit): T1 design ideas ranking contract — US-EDIT-083`
 
 ### T2 — Fit table and ranking
-- [ ] AC1, AC3, AC4, AC5.
+- [x] AC1, AC3, AC4, AC5.
 - **Commit:** `feat(edit): T2 rank design ideas by listing and canvas, skip the current template — US-EDIT-083`
 
 ### T3 — Plain sentence
-- [ ] AC2.
+- [x] AC2.
 - **Commit:** `feat(edit): T3 say why these design ideas were picked — US-EDIT-083`
 
 ### T4 — Record
-- [ ] Gate 1 green; tick ACs and TCs.
+- [x] Gate 1 green; tick ACs and TCs.
 - **Commit:** `docs(edit): T4 record verification — US-EDIT-083`
 
 ## File → Task Map
@@ -68,3 +68,8 @@ npm run check
 - A model call to rank templates.
 - Writing template metadata to the database.
 - Returning the template the agent already has open.
+
+## Final closeout — 2026-12-30
+
+- [x] All tasks complete; evidence in STORY.md.
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main`; parent trackers reconciled.

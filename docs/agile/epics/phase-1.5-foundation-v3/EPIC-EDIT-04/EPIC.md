@@ -14,7 +14,7 @@ updated: 2026-12-07
 
 > **Phase:** Phase 1.5 — Property Foundation & V3 Editor
 
-> **Status:** 🟡 **55/56 stories Done** (recounted from the story cards 2026-12-29). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–072, ADR-007). On staging; production promotion pending (BL-57).
+> **Status:** 🟡 **64/68 stories Done** (2026-12-30: M-EDIT-18 ✅, 9 stories, [#138](https://github.com/din-prajapati/infographic.io/pull/138); open: US-EDIT-026 and M-EDIT-17 US-EDIT-077 to 079). Milestones: M-EDIT-03, 06, 07, 09, 11 ✅ (PR #91, 2026-11-30) · M-EDIT-08 merged (PR #110, 2026-12-03), owner staging demo pending · M-EDIT-12 ✅ (PR #114, 2026-12-05). Remaining: US-EDIT-026 (M-EDIT-10 extraction review, not started); M-EDIT-13 Generate a background planned 2026-12-14 (US-EDIT-062, 063, 051 re-scoped; BL-66); M-EDIT-15 AI design without a photo planned 2026-12-15 (US-EDIT-065–072, ADR-007). On staging; production promotion pending (BL-57).
 
 > **Owner:** Dinesh
 
@@ -58,7 +58,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | [M-EDIT-12-assistant-quick-edit-v2](milestones/M-EDIT-12-assistant-quick-edit-v2.md) | Design \| ✦ AI toolbar, canvas preview, ✦ Ask with Assistant handoff, message storage (ADR-005) | ✅ Done (PR #114, 2026-12-05) |
 | [M-EDIT-13-generate-background](milestones/M-EDIT-13-generate-background.md) | Generate a background: server backdrop path, 5-credit charge, three text-free backdrops in the Assistant (BL-66) | 🔲 Planned 2026-12-14 |
 | [M-EDIT-15-ai-design-without-photo](milestones/M-EDIT-15-ai-design-without-photo.md) | AI design without a photo (photo first, then an illustrative image from the listing) + shared AI image label and audit record ([ADR-007](../../../decisions/ADR-007-ai-imagery-and-listings.md)) | 🔲 Planned 2026-12-15 |
-| [M-EDIT-18-check-before-you-send](milestones/M-EDIT-18-check-before-you-send.md) | Check before you send: listing facts and placeholders first, one-tap fixes, live progress, no dead ends, design ideas that fit the listing | 🔲 Written 2026-12-29 |
+| [M-EDIT-18-check-before-you-send](milestones/M-EDIT-18-check-before-you-send.md) | Check before you send: listing facts and placeholders first, one-tap fixes, live progress, no dead ends, design ideas that fit the listing | ✅ Done 2026-12-30 — [#138](https://github.com/din-prajapati/infographic.io/pull/138) |
 
 ---
 
@@ -125,15 +125,15 @@ facts, generate a background without touching the text, and is stopped at Export
 | 57 | [US-EDIT-077](stories/US-EDIT-077/STORY.md) | Plan layouts for a listing photo (server, metered, cached) | M-EDIT-17 | M | 🔲 |
 | 58 | [US-EDIT-078](stories/US-EDIT-078/STORY.md) | Build a linked design from a layout plan at any canvas shape | M-EDIT-17 | M | 🔲 |
 | 59 | [US-EDIT-079](stories/US-EDIT-079/STORY.md) | "Made for your photo" layouts in Design from my listing | M-EDIT-17 | S | 🔲 |
-| 60 | [US-EDIT-080](stories/US-EDIT-080/STORY.md) | The design check: listing facts, placeholders and layout, worded in one AI request | M-EDIT-18 | M | 🔲 |
-| 61 | [US-EDIT-081](stories/US-EDIT-081/STORY.md) | Check before you send in the panel: numbered problems, canvas dots, one-tap fixes | M-EDIT-18 | L | 🔲 |
-| 62 | [US-EDIT-082](stories/US-EDIT-082/STORY.md) | Live progress while the Assistant works, and no dead ends | M-EDIT-18 | S | 🔲 |
-| 63 | [US-EDIT-083](stories/US-EDIT-083/STORY.md) | Design ideas that fit the listing, not the first three templates | M-EDIT-18 | S | 🔲 |
-| 64 | [US-EDIT-084](stories/US-EDIT-084/STORY.md) | An applied listing leaves no sample text behind | M-EDIT-18 | M | 🔲 |
-| 65 | [US-EDIT-085](stories/US-EDIT-085/STORY.md) | Typing in a listing-linked text shows at once | M-EDIT-18 | S | 🔲 |
-| 66 | [US-EDIT-086](stories/US-EDIT-086/STORY.md) | Results say what changed, in plain words; the panel reads as actions, not a chat | M-EDIT-18 | S | 🔲 |
-| 67 | [US-EDIT-087](stories/US-EDIT-087/STORY.md) | The text toolbar keeps clear of nearby text, and opening the Assistant keeps the zoom | M-EDIT-18 | S | 🔲 |
-| 68 | [US-EDIT-088](stories/US-EDIT-088/STORY.md) | Template gallery and saved properties: no duplicate tags, no false empty state, no gap | M-EDIT-18 | S | 🔲 |
+| 60 | [US-EDIT-080](stories/US-EDIT-080/STORY.md) | The design check: listing facts, placeholders and layout, worded in one AI request | M-EDIT-18 | M | ✅ |
+| 61 | [US-EDIT-081](stories/US-EDIT-081/STORY.md) | Check before you send in the panel: numbered problems, canvas dots, one-tap fixes | M-EDIT-18 | L | ✅ |
+| 62 | [US-EDIT-082](stories/US-EDIT-082/STORY.md) | Live progress while the Assistant works, and no dead ends | M-EDIT-18 | S | ✅ |
+| 63 | [US-EDIT-083](stories/US-EDIT-083/STORY.md) | Design ideas that fit the listing, not the first three templates | M-EDIT-18 | S | ✅ |
+| 64 | [US-EDIT-084](stories/US-EDIT-084/STORY.md) | An applied listing leaves no sample text behind | M-EDIT-18 | M | ✅ |
+| 65 | [US-EDIT-085](stories/US-EDIT-085/STORY.md) | Typing in a listing-linked text shows at once | M-EDIT-18 | S | ✅ |
+| 66 | [US-EDIT-086](stories/US-EDIT-086/STORY.md) | Results say what changed, in plain words; the panel reads as actions, not a chat | M-EDIT-18 | S | ✅ |
+| 67 | [US-EDIT-087](stories/US-EDIT-087/STORY.md) | The text toolbar keeps clear of nearby text, and opening the Assistant keeps the zoom | M-EDIT-18 | S | ✅ |
+| 68 | [US-EDIT-088](stories/US-EDIT-088/STORY.md) | Template gallery and saved properties: no duplicate tags, no false empty state, no gap | M-EDIT-18 | S | ✅ |
 
 ---
 

@@ -7,7 +7,8 @@ updated: 2026-12-29
 
 # Story Card — US-EDIT-083 — Design ideas that fit the listing, not the first three templates
 
-> **Status:** 🟡 In progress — approved by the owner 2026-12-29
+> **Status:** ✅ Done — merged into `main` on 2026-12-30 in [#138](https://github.com/din-prajapati/infographic.io/pull/138) (milestone M-EDIT-18, rebase-and-merge).
+> **Closed:** 2026-12-30
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md) · **Milestone:** [M-EDIT-18](../../milestones/M-EDIT-18-check-before-you-send.md) · **Size:** S · **Estimate:** 2–3 h · **Created:** 2026-12-29
 
 ---
@@ -32,11 +33,11 @@ in code; no seed or migration.
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When design ideas run with an owned listing and design, proven templates are ranked by a score from code: same canvas size, property type fit (apartment/tower, villa/house, plot, commercial), sale or rent fit, and market fit (the listing's market in the template's `markets`). The fit per template comes from a table in `shared/designIdeasFit.ts` keyed by template name; a template not in the table scores neutral on type and deal. Ties keep the existing order. The top 3 are returned.
-- [ ] **AC2 [happy-path]:** When the result is returned, `assumed` is one plain sentence built in code from what was used, for example "Picked for a 3 BHK apartment for sale in India, at your 1080 × 1920 size." No model call is made (`providerCalled: false` in the ledger) and the action stays free.
-- [ ] **AC3 [edge-case]:** When the design was made from a template (`canvasDesign.sourceTemplateId` on the owned design, or `args.currentTemplateId` from the panel), that template is never among the ideas.
-- [ ] **AC4 [null-input]:** When no listing is applied or the canvas size is unknown, ranking uses only what is known and the sentence says what was missing ("No listing applied, so these fit your canvas size only."). When fewer than 3 templates are left, all of them are returned; with none, the existing "No proven templates are available" text is kept.
-- [ ] **AC5 [error-path]:** When loading templates fails, the action answers with the existing `unavailable` error ("Design ideas could not load templates. Please try again."), logs ids only, makes no model call, and the panel offers Try again.
+- [x] **AC1 [happy-path]:** When design ideas run with an owned listing and design, proven templates are ranked by a score from code: same canvas size, property type fit (apartment/tower, villa/house, plot, commercial), sale or rent fit, and market fit (the listing's market in the template's `markets`). The fit per template comes from a table in `shared/designIdeasFit.ts` keyed by template name; a template not in the table scores neutral on type and deal. Ties keep the existing order. The top 3 are returned.
+- [x] **AC2 [happy-path]:** When the result is returned, `assumed` is one plain sentence built in code from what was used, for example "Picked for a 3 BHK apartment for sale in India, at your 1080 × 1920 size." No model call is made (`providerCalled: false` in the ledger) and the action stays free.
+- [x] **AC3 [edge-case]:** When the design was made from a template (`canvasDesign.sourceTemplateId` on the owned design, or `args.currentTemplateId` from the panel), that template is never among the ideas.
+- [x] **AC4 [null-input]:** When no listing is applied or the canvas size is unknown, ranking uses only what is known and the sentence says what was missing ("No listing applied, so these fit your canvas size only."). When fewer than 3 templates are left, all of them are returned; with none, the existing "No proven templates are available" text is kept.
+- [x] **AC5 [error-path]:** When loading templates fails, the action answers with the existing `unavailable` error ("Design ideas could not load templates. Please try again."), logs ids only, makes no model call, and the panel offers Try again.
 
 ---
 
@@ -75,3 +76,11 @@ Story US-EDIT-083. Read the M-EDIT-18 milestone, this STORY.md and TASKS.md, des
 assistant.service.ts (loadContext), api/scripts/data/premium-templates.data.ts (names, markets, sizes) and
 shared/locale.ts (designMarket). No DB writes. Gate 1: npm run check + npm run test:unit.
 ```
+
+## Final closeout — 2026-12-30
+
+- [x] All acceptance criteria pass; every test case in the table above is ✅ (unit, 2026-12-29/30).
+- [x] Walked on localhost: ideas leave out the source template (needed the `sourceTemplateId` walk fix) and name what changes.
+- [x] Gate 1 green on the merged head `64eb0316` (pre-push: API 2746, client 2057 passed / 1 skipped) and in CI (Gate 1, Build & Unit Tests, Prisma migrations, Scope).
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main` at `f6302eef` with owner authorization (2026-12-30).
+- Production promotion is not part of this closeout; staging deploys from `main`.

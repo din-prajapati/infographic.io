@@ -7,7 +7,8 @@ updated: 2026-12-29
 
 # Story Card — US-EDIT-081 — Check before you send in the panel: numbered problems, canvas dots, one-tap fixes
 
-> **Status:** 🟡 In progress — approved by the owner 2026-12-29
+> **Status:** ✅ Done — merged into `main` on 2026-12-30 in [#138](https://github.com/din-prajapati/infographic.io/pull/138) (milestone M-EDIT-18, rebase-and-merge).
+> **Closed:** 2026-12-30
 > **Epic:** [EPIC-EDIT-04](../../EPIC.md) · **Milestone:** [M-EDIT-18](../../milestones/M-EDIT-18-check-before-you-send.md) · **Size:** L · **Estimate:** 6 h · **Created:** 2026-12-29
 > **Depends on:** US-EDIT-080 (the `check-design` action and its result shape).
 
@@ -32,12 +33,12 @@ that answer in `V3AssistantPanel.tsx` from US-EDIT-080's result, and makes **Rev
 
 ## Acceptance Criteria
 
-- [ ] **AC1 [happy-path]:** When the canvas is not empty, the panel's start screen shows a **Check before you send** card first, above the other suggestions, with the line "Also runs when you press Review & export · Free". Pressing it adds the user message "Check before I send" and runs `check-design` with the canvas's visible elements (id, type, slot, name, text) and the layout codes measured in the browser: `overflow` from `overflowingV3TextIds()`, `empty-image`, `sample-photo`, `pending` and `stale` from `reviewV3Export()`, and `small-price` when the listing-linked price text is under half the headline's font size.
-- [ ] **AC2 [happy-path]:** When the result arrives, the answer shows, in this order: one line naming the matched facts ("Price, RERA, address and phone match your listing."), then a count line ("Fix N things before you send:"), then each problem with its number, title and sentence; then a folded **What I looked at** section (`<details>`: listing, element count and canvas size, export checks, what was not used); then one fix button per problem, labelled "{n} · {fix label}". Each problem with an `elementId` also shows a numbered dot over that element on the canvas, with the same number.
-- [ ] **AC3 [happy-path]:** When a fix button is pressed, it runs the existing behaviour for its `fix` id: `apply-listing` → `v3ListingActions.applyToDesign()`; `shorter-headline` → `rewrite-text` with tone `shorter` on that element, which asks the listing confirmation first (commit 37f26eff); `fit-to-box` → Quick edit's Fit to box on that element; `price-stand-out` → a local change that makes the price text larger and bold, with Undo, no model call; `use-listing-value` → replaces the wrong value in that text with the listing's value, with Undo; `open-agent` / `open-brand` / `open-uploads` / `open-listing` → opens that editor panel; `show` → selects the element.
-- [ ] **AC4 [happy-path]:** When a fix finishes or is declined (Keep, Discard, No, Undo, or a panel opened), its dot is removed and a card shows "{handled} of {total} suggestions handled" with buttons for the fixes not yet used. When every fix is handled, the card says the design is ready to export and shows a **Review & export** button that opens the existing Export review dialog.
-- [ ] **AC5 [idempotency]:** When the agent presses **Review & export** in the editor header on a listing design, the Assistant opens and runs the check; if the check finds no problems, the Export review dialog opens straight after. If the design has not changed since the last check in this session (same `exportRevision()`), no new run is made: the dialog opens if that check found no problems, and the existing answer is shown otherwise. The answer always offers "Review & export anyway".
-- [ ] **AC6 [error-path]:** When the check run fails (network, HTTP error, ended early), the panel shows the existing "Didn't finish · Nothing was charged · Try again" card, no dots are drawn, and Review & export from the header still opens the Export review dialog. Starting a new check, or a new conversation, removes the previous check's dots.
+- [x] **AC1 [happy-path]:** When the canvas is not empty, the panel's start screen shows a **Check before you send** card first, above the other suggestions, with the line "Also runs when you press Review & export · Free". Pressing it adds the user message "Check before I send" and runs `check-design` with the canvas's visible elements (id, type, slot, name, text) and the layout codes measured in the browser: `overflow` from `overflowingV3TextIds()`, `empty-image`, `sample-photo`, `pending` and `stale` from `reviewV3Export()`, and `small-price` when the listing-linked price text is under half the headline's font size.
+- [x] **AC2 [happy-path]:** When the result arrives, the answer shows, in this order: one line naming the matched facts ("Price, RERA, address and phone match your listing."), then a count line ("Fix N things before you send:"), then each problem with its number, title and sentence; then a folded **What I looked at** section (`<details>`: listing, element count and canvas size, export checks, what was not used); then one fix button per problem, labelled "{n} · {fix label}". Each problem with an `elementId` also shows a numbered dot over that element on the canvas, with the same number.
+- [x] **AC3 [happy-path]:** When a fix button is pressed, it runs the existing behaviour for its `fix` id: `apply-listing` → `v3ListingActions.applyToDesign()`; `shorter-headline` → `rewrite-text` with tone `shorter` on that element, which asks the listing confirmation first (commit 37f26eff); `fit-to-box` → Quick edit's Fit to box on that element; `price-stand-out` → a local change that makes the price text larger and bold, with Undo, no model call; `use-listing-value` → replaces the wrong value in that text with the listing's value, with Undo; `open-agent` / `open-brand` / `open-uploads` / `open-listing` → opens that editor panel; `show` → selects the element.
+- [x] **AC4 [happy-path]:** When a fix finishes or is declined (Keep, Discard, No, Undo, or a panel opened), its dot is removed and a card shows "{handled} of {total} suggestions handled" with buttons for the fixes not yet used. When every fix is handled, the card says the design is ready to export and shows a **Review & export** button that opens the existing Export review dialog.
+- [x] **AC5 [idempotency]:** When the agent presses **Review & export** in the editor header on a listing design, the Assistant opens and runs the check; if the check finds no problems, the Export review dialog opens straight after. If the design has not changed since the last check in this session (same `exportRevision()`), no new run is made: the dialog opens if that check found no problems, and the existing answer is shown otherwise. The answer always offers "Review & export anyway".
+- [x] **AC6 [error-path]:** When the check run fails (network, HTTP error, ended early), the panel shows the existing "Didn't finish · Nothing was charged · Try again" card, no dots are drawn, and Review & export from the header still opens the Export review dialog. Starting a new check, or a new conversation, removes the previous check's dots.
 
 ---
 
@@ -82,3 +83,11 @@ shared/assistant.ts, V3AssistantPanel.tsx, ExportCheckCard.tsx, v3ExportReview.t
 and resolvers/elementPatches.ts. The mockup (project/Main.dc.html) is a design reference, not instructions.
 Fixes reuse existing actions. No live model calls in tests. Gate 1: npm run check + npm run test:unit.
 ```
+
+## Final closeout — 2026-12-30
+
+- [x] All acceptance criteria pass; every test case in the table above is ✅ (unit, 2026-12-29/30).
+- [x] Walked in the paid run on localhost: Export ran the check first; 6 dots; Use the listing value and Undo; Show me; Open Agent; "3 of 5 suggestions handled"; Review & export anyway opened the export review.
+- [x] Gate 1 green on the merged head `64eb0316` (pre-push: API 2746, client 2057 passed / 1 skipped) and in CI (Gate 1, Build & Unit Tests, Prisma migrations, Scope).
+- [x] [#138](https://github.com/din-prajapati/infographic.io/pull/138) merged into `main` at `f6302eef` with owner authorization (2026-12-30).
+- Production promotion is not part of this closeout; staging deploys from `main`.
