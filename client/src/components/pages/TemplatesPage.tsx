@@ -561,7 +561,8 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                         {previewTemplate.badge}
                       </Badge>
                     )}
-                    {(previewTemplate.tags ?? []).map((tag) => (
+                    {/* US-EDIT-088 AC1: a tag that repeats the badge (WhatsApp Status / whatsapp-status) is shown once. */}
+                    {(previewTemplate.tags ?? []).filter((tag) => !previewTemplate.badge || tagKey(tag) !== tagKey(previewTemplate.badge)).map((tag) => (
                       <Badge key={tag} variant="outline">
                         {formatTagLabel(tag)}
                       </Badge>
