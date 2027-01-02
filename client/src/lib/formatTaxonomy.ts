@@ -31,6 +31,8 @@ export interface PlatformGroup {
 
 /** Sentinel id for the "Custom size" option — not a real format entry. */
 export const CUSTOM_FORMAT_ID = 'custom';
+/** Pixels a custom size may have on either side. The editor link accepts all of them. */
+export const CUSTOM_SIZE = { min: 100, max: 10000 } as const;
 
 export const FORMAT_TAXONOMY: PlatformGroup[] = [
   {
@@ -113,4 +115,23 @@ export function getFormatById(id: string): PlatformFormat | undefined {
     if (fmt) return fmt;
   }
   return undefined;
+}
+
+/** Where the platform belongs in the name: "Instagram post", but plain "Just Listed" or "Flyer". */
+const PLAIN_NAMES = ['For you', 'Printables', 'Other'];
+export function formatDisplayName(id: string): string {
+  const group = FORMAT_TAXONOMY.find(item => item.formats.some(format => format.id === id));
+  const name = group?.formats.find(format => format.id === id)?.name ?? '';
+  return !group || PLAIN_NAMES.includes(group.platform) ? name : `${group.platform} ${name.toLowerCase()}`;
+}
+
+/** Everyday words agents use that are not in a format's own name. */
+const SYNONYMS: Record<string, string> = { 'Just Listed': 'new', 'Property Flyer': 'print a4', Flyer: 'print', Story: 'reel', Post: 'square' };
+/** Every word must match the kind, the name or a synonym (US-EDIT-092 AC2). */
+export function searchFormats(query: string): PlatformFormat[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? FORMAT_TAXONOMY.flatMap(group => group.formats.filter(format => {
+    const text = `${group.platform} ${format.name} ${SYNONYMS[format.name] ?? ''}`.toLowerCase();
+    return words.every(word => text.includes(word));
+  })) : [];
 }

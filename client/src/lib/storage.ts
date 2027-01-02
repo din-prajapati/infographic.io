@@ -448,6 +448,31 @@ export function getLastFormat(): string | null {
   }
 }
 
+const RECENT_FORMATS_KEY = `${STORAGE_PREFIX}_recent_formats`;
+const MAX_RECENT_FORMATS = 4;
+
+/** US-EDIT-092 — ids of the formats used last, newest first. Starts from the single last format saved before. */
+export function getRecentFormats(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(RECENT_FORMATS_KEY) ?? 'null');
+    if (Array.isArray(saved)) return saved.filter((id): id is string => typeof id === 'string').slice(0, MAX_RECENT_FORMATS);
+  } catch {
+    // Unreadable or blocked storage: fall through to the last format.
+  }
+  const last = getLastFormat();
+  return last ? [last] : [];
+}
+
+export function rememberFormat(formatId: string): void {
+  const next = [formatId, ...getRecentFormats().filter(id => id !== formatId)].slice(0, MAX_RECENT_FORMATS);
+  setLastFormat(formatId);
+  try {
+    localStorage.setItem(RECENT_FORMATS_KEY, JSON.stringify(next));
+  } catch {
+    // Best-effort — ignore write failures (private/incognito mode, quota full)
+  }
+}
+
 /**
  * Persist the id of the last format used in the Format Picker (AC6).
  */

@@ -228,7 +228,7 @@ test.describe("US-AI-039: Format Picker — Canva-style single-modal reorg", () 
   }) => {
     // Entry point 1 — My Designs.
     await openFormatPicker(page);
-    await expect(page.getByRole("dialog").getByRole("heading", { name: /choose a format/i }))
+    await expect(page.getByRole("dialog").getByRole("heading", { name: /create a design/i }))
       .toBeVisible({ timeout: 8_000 });
     await page.keyboard.press("Escape");
 
@@ -236,32 +236,29 @@ test.describe("US-AI-039: Format Picker — Canva-style single-modal reorg", () 
     // "New Template" so the two entries read as a pair.
     await page.goto("/templates", { waitUntil: "load" });
     await page.getByRole("button", { name: "New Template" }).click();
-    await expect(page.getByRole("dialog").getByRole("heading", { name: /choose a format/i }))
+    await expect(page.getByRole("dialog").getByRole("heading", { name: /create a design/i }))
       .toBeVisible({ timeout: 8_000 });
   });
 
   // ---- TC-AI-039-06 --------------------------------------------------------
-  test("TC-AI-039-06: reopening the picker pre-selects the last-used format (AC5)", async ({
+  test("TC-AI-039-06: reopening the popup offers the last-used format first (US-EDIT-092 AC3)", async ({
     page,
   }) => {
     await openFormatPicker(page);
     const dialog = page.getByRole("dialog");
 
-    // Pick something outside the taxonomy's first group so a default cannot
-    // masquerade as a restored selection.
-    await dialog.getByRole("button", { name: "Facebook" }).click();
+    // Pick something outside the first group, so a popular format cannot be mistaken for a recent one.
+    await dialog.getByRole("button", { name: "Facebook", exact: true }).click();
     await dialog.getByRole("button", { name: "Cover" }).click();
     await expect(page).toHaveURL(/\/editor/, { timeout: 15_000 });
 
-    // Reopen: the rail should land on Facebook, not the first group.
+    // Reopen: the popup starts on For you, with the size just used on its own shelf.
     await page.goto("/my-designs", { waitUntil: "load" });
     await page.getByRole("button", { name: "New Design" }).click();
     const reopened = page.getByRole("dialog");
     await expect(reopened).toBeVisible({ timeout: 8_000 });
-    await expect(
-      reopened.getByRole("button", { name: "Facebook" }),
-      "Facebook rail item should be the active one after reopen",
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(reopened.getByRole("region", { name: "Recently used" }).getByRole("button").first())
+      .toHaveText("Facebook cover");
   });
 
   // ---- TC-AI-039-07 --------------------------------------------------------
