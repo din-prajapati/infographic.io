@@ -10,7 +10,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog";
+import { DrawnTemplate, type TemplateDrawing } from "./DrawnTemplate";
 import { GalleryThumbnail } from "./GalleryThumbnail";
+import { isAdaptable, type StudioTemplate } from "../../features/studio/kinds";
+import { templatePreview } from "../../features/studio/previews";
 import { ImageWithFallback } from "../figma/ImageWithFallback";
 import { templatesApi, canvasTemplatesApi } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
@@ -35,6 +38,8 @@ interface TemplateItem {
   badge: string;
   badgeStyle: CSSProperties;
   image: string;
+  /** How to draw the finished design; `image` is only its background photo. */
+  drawing?: TemplateDrawing;
   isCustom?: boolean;
   isPremium?: boolean;
   market?: MarketId;
@@ -79,7 +84,7 @@ const starterTemplates: TemplateItem[] = STARTER_CANVAS_TEMPLATES.map((template)
 
 const galleryCountries: MarketId[] = ['IN', 'US', 'GB', 'CA', 'AE', 'EU'];
 
-function initialTemplateMarket(userId?: string): MarketId | null {
+export function initialTemplateMarket(userId?: string): MarketId | null {
   try {
     const stored = userId ? localStorage.getItem(`buildographic.templateCountry.${userId}`) : null;
     if (stored && Object.prototype.hasOwnProperty.call(MARKETS, stored)) return stored as MarketId;
@@ -157,7 +162,8 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
     retry: 1,
   });
 
-  const premiumTemplates: TemplateItem[] = adminCuratedRaw.map((t) => ({
+  const premiumTemplates: TemplateItem[] = adminCuratedRaw.map(t => ({
+    drawing: isAdaptable({ ...t, source: 'curated' } as StudioTemplate) ? templatePreview({ ...t, source: 'curated' } as StudioTemplate, market) : undefined,
     id: t.id,
     title: t.name,
     description: t.description || t.category || '',
@@ -429,7 +435,7 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                   onClick={() => openPreview(template)}
                   onKeyDown={(e) => onThumbnailKeyDown(e, template)}
                 >
-                  <GalleryThumbnail src={template.image} title={template.title} />
+                  <DrawnTemplate photo={template.image} drawing={template.drawing}>{src => <GalleryThumbnail src={src} title={template.title} />}</DrawnTemplate>
                 </div>
                 <div className="ws-gallery-badges">
                   {template.isPremium && <Badge style={{ backgroundColor: "var(--badge-premium-bg, #0ca0eb)", color: "var(--badge-premium-text, #ffffff)" }}>Premium</Badge>}
@@ -506,11 +512,11 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
               <div className="grid gap-6 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
                 {/* ── Render ── */}
                 <div className="rounded-xl bg-muted flex items-center justify-center p-4 min-h-[240px]">
-                  <ImageWithFallback
-                    src={previewTemplate.image}
+                  <DrawnTemplate photo={previewTemplate.image} drawing={previewTemplate.drawing}>{src => <ImageWithFallback
+                    src={src}
                     alt={previewTemplate.title}
                     className="max-h-[52vh] w-auto max-w-full object-contain rounded-md shadow-sm"
-                  />
+                  />}</DrawnTemplate>
                 </div>
 
                 {/* ── Details + action ── */}
@@ -604,11 +610,11 @@ function UserTemplatesPage({ onOpenEditor, userId }: TemplatesPageProps & { user
                         data-testid="more-like-this-item"
                       >
                         <div className="h-24 bg-muted flex items-center justify-center overflow-hidden">
-                          <ImageWithFallback
-                            src={related.image}
+                          <DrawnTemplate photo={related.image} drawing={related.drawing}>{src => <ImageWithFallback
+                            src={src}
                             alt={related.title}
                             className="max-h-full max-w-full object-contain"
-                          />
+                          />}</DrawnTemplate>
                         </div>
                         <p className="px-2 py-1.5 text-xs text-foreground line-clamp-2 group-hover:text-primary">
                           {related.title}

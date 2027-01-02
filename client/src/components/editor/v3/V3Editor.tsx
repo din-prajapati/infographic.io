@@ -26,13 +26,16 @@ import { V3TemplateFields } from './V3TemplateFields';
 import type { DesignMetadata } from '../../../lib/storage';
 import { queryClient } from '../../../lib/queryClient';
 import { loadTemplateById } from '../../../lib/storage';
-import { buildV3EditorUrl, resolveUrlTemplate, type V3EditorParams } from '../../../lib/v3EditorUrl';
+import { buildV3EditorUrl, resolveUrlTemplate, studioPath, type V3EditorParams } from '../../../lib/v3EditorUrl';
 import { propertiesApi } from '../../../lib/listingApi';
-import { listingRefreshOnReopen } from '../../../lib/v3ListingWorkflow';
+import { listingRefreshOnReopen, timezoneDesignMarket } from '../../../lib/v3ListingWorkflow';
+import { isRentOnly, sampleIndex, sampleListing } from '../../../lib/sampleListing';
+import type { MarketId } from '@shared/locale';
 import type { SavedProperty } from '@shared/listingWorkflow';
 import { V3AssistantPanel } from './assistant/V3AssistantPanel';
 import { CHECK_BEFORE_EXPORT_EVENT, OPEN_EXPORT_REVIEW_EVENT } from './assistant/designCheck';
-import { closeAssistant, resetAssistantSession, toggleAssistant, useV3Assistant } from '../../../hooks/useV3Assistant';
+import { formatDisplayName } from '../../../lib/formatTaxonomy';
+import { closeAssistant, openAssistant, resetAssistantSession, toggleAssistant, useV3Assistant } from '../../../hooks/useV3Assistant';
 import { resetAsks } from './assistant/asks/askStore';
 import { useAsksForDesign } from './assistant/asks/askSync';
 import type { Template } from '../../ai-chat/types';
@@ -62,7 +65,7 @@ defaultPaintColors.push({type:'linear',angle:0,stops:[{color:'#123E62',opacity:1
 
 
 const rail=[['Templates',LayoutTemplate],['Tools',MousePointer2],['Elements',Shapes],['Text',Type],['Uploads',Upload],['Brand',Palette],['Listing',House],['Details',NotebookTabs]] as const;
-export default function V3Editor({designId,templateId,canvasSize,propertyId,market}:V3EditorParams) {
+export default function V3Editor({designId,templateId,canvasSize,propertyId,market,studio,format}:V3EditorParams) {
   const {user}=useAuth();
   const [,navigate]=useLocation();
   // Plan tier for watermark decision (US-PAY-132 AC3): server-sourced, unknown → watermark (fail-secure).
@@ -153,6 +156,9 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
   const previewIntent=useRef(false);
   const ready=session.ready;
   // Right dock: Assistant and Template Fields share one column; the newest opened is the visible tab.
+  // US-EDIT-093: coming from Studio, the Assistant is already open (not on phones, where it would cover the design).
+  const studioOpened=useRef(false);
+  useEffect(()=>{if(!ready||!studio||studioOpened.current)return;studioOpened.current=true;if(window.innerWidth>=768)openAssistant();},[ready,studio]);
   const assistantWasOpen=useRef(false);
   useEffect(()=>{
     if(assistant&&!assistantWasOpen.current){
@@ -228,50 +234,54 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
       void queryClient.invalidateQueries({queryKey:['v3-templates',String(owner),'personal']});
     }
   }
-  async function useTemplate(template:DesignMetadata,options:{replace?:boolean;stillWanted?:()=>boolean}={}){
+  // A template opens as an unsaved copy: nothing is created until Save (owner decision 2027-01-02, US-EDIT-022 T8).
+  function useTemplate(template:DesignMetadata,options:{replace?:boolean;stillWanted?:()=>boolean}={}){
     if(options.stillWanted&&!options.stillWanted())return false;
     const pristineUrlStart=!!options.stillWanted&&session.title==='Untitled design'&&!useCanvasStore.getState().elements.length;
     if(!pristineUrlStart&&!session.confirmNavigation())return false;
-    const sourceUrl=window.location.href,sourceRevision=session.getNavigationRevision();
-    const owner=user?.id;const now=new Date().toISOString();
     const sourceListing=useV3ListingStore.getState().snapshot;
-    const canvasData=createDesignFromTemplate(template.canvasData as ListingCanvasDocument,sourceListing.pending,sourceListing.selectedListingId,sourceListing.selectedListingVersion);
-    const saved=await designsApi.save({id:'',name:`${template.name} — ${sourceListing.pending.property.name||sourceListing.pending.property.address||'New design'}`,type:'design',canvasData,thumbnail:'',category:template.category,tags:template.tags,sourceTemplateId:template.id,createdAt:now,updatedAt:now});
-    if(!editorMounted.current||account.current!==owner||window.location.href!==sourceUrl)return false;
-    if(!/^c[a-z0-9]{24}$/.test(saved.id)||saved.id===session.id)throw new Error('The server did not acknowledge a separate design.');
-    // A deep link that finished after the user left or opened something else must not pull them back.
-    if(session.getNavigationRevision()!==sourceRevision){setWorkflowNotice('A separate Design was created. Your newer edits remain open in this Design. Find the new Design in Projects.');return false;}
-    if(options.stillWanted&&!options.stillWanted())return false;
-    initializeV3NavigationGuard().allowInternal(()=>navigate(buildV3EditorUrl({designId:saved.id}),{replace:!!options.replace}));
-    setWorkflowNotice('A separate Design was created from the template.');
+    const templateMarket=(template as {market?:MarketId}).market??market;
+    const canvasData=createDesignFromTemplate(template.canvasData as ListingCanvasDocument,sourceListing.pending,sourceListing.selectedListingId,sourceListing.selectedListingVersion,sampleListing(templateMarket??timezoneDesignMarket(),sampleIndex(template.id),isRentOnly((template as {transactions?:string[]}).transactions)));
+    // Tags keep to the limits of the Save dialog and the local recovery copy.
+    const tags=(template.tags??[]).map(tag=>tag.trim()).filter(tag=>tag&&tag.length<=20).slice(0,5);
+    session.startFrom({title:`${template.name} — ${sourceListing.pending.property.name||sourceListing.pending.property.address||'New design'}`,canvasData,metadata:{...(template.category?{category:template.category}:{}),tags,sourceTemplateId:template.id}});
+    useCanvasStore.getState().setCanvasOrigin({templateId:template.id});
+    urlStart.current=`template:${template.id}`;setTemplateOpened(true);
+    // The address names the template, so a reload opens it again. `propertyId` brings its listing back too.
+    if(!options.replace)initializeV3NavigationGuard().allowInternal(()=>navigate(buildV3EditorUrl({templateId:template.id,market:templateMarket,propertyId:sourceListing.selectedListingId,studio})));
+    scheduleFitCanvasZoomToViewport();
+    setWorkflowNotice('Template opened. Press Save to keep it in My Designs.');
     return true;
   }
-  // URL start-up (lib/v3EditorUrl.ts): templateId starts a separate design exactly like the Templates panel; width/height
+  // URL start-up (lib/v3EditorUrl.ts): templateId opens the template as an unsaved design, exactly like the Templates panel; width/height
   // pre-size a blank design. Runs once per URL value, only for a new unsaved session (designId always wins).
   const urlStart=useRef<string|null>(null);
+  const [templateOpened,setTemplateOpened]=useState(false);
   const editorMounted=useRef(true);
   useEffect(()=>{editorMounted.current=true;return()=>{editorMounted.current=false;};},[]);
   useEffect(()=>{
+    // Going back to a template's address after a saved design opens the template again.
+    if(designId&&session.id===designId)urlStart.current=null;
     if(designId||!ready||session.id)return;
     const key=templateId?`template:${templateId}`:canvasSize?`size:${canvasSize.width}x${canvasSize.height}`:null;
     if(!key||urlStart.current===key)return;
     urlStart.current=key;
-    if(!templateId&&canvasSize){if(!useCanvasStore.getState().elements.length){session.applyAsStartingPoint(()=>useCanvasStore.getState().loadCanvas({canvasWidth:canvasSize.width,canvasHeight:canvasSize.height}));scheduleFitCanvasZoomToViewport();}return;}
+    if(!templateId&&canvasSize){if(!useCanvasStore.getState().elements.length){session.applyAsStartingPoint(()=>useCanvasStore.getState().loadCanvas({canvasWidth:canvasSize.width,canvasHeight:canvasSize.height}),format?`Untitled ${formatDisplayName(format)}`:undefined);scheduleFitCanvasZoomToViewport();}return;}
     const owner=user?.id,initialRevision=session.getNavigationRevision();setWorkflowError('');setWorkflowNotice('Opening template…');
     const stillWanted=()=>{const params=new URLSearchParams(window.location.search);return editorMounted.current&&urlStart.current===key&&account.current===owner&&params.get('templateId')===templateId&&!params.get('designId')&&!useCanvasStore.getState().elements.length&&session.getNavigationRevision()===initialRevision;};
     void (async()=>{
       const resolved=await resolveUrlTemplate(templateId!,canvasTemplatesApi.getOne,market);
       if(!stillWanted()){if(editorMounted.current&&account.current===owner&&urlStart.current===key&&session.getNavigationRevision()!==initialRevision)setWorkflowNotice('Template opening cancelled because this Design changed. Your edits remain open.');return;}
       if(!resolved.ok){setWorkflowNotice('');setWorkflowError(resolved.error);return;}
-      try{await useTemplate(resolved.template,{replace:true,stillWanted});}
+      try{useTemplate(resolved.template,{replace:true,stillWanted});}
       catch(error){if(stillWanted()){setWorkflowNotice('');setWorkflowError(error instanceof Error?error.message:'The template could not be opened. Try again.');}}
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[designId,templateId,canvasSize?.width,canvasSize?.height,ready,session.id,market]);
   // Property handoff (rev-2 spec §9): /editor?[templateId|width&height]&propertyId=<id>. The editor first
-  // settles its session — a template start creates and opens a new Design — then stages the authorized Property as the
+  // settles its session — a template start opens its unsaved design first — then stages the authorized Property as the
   // Listing panel's pending source. Artwork changes only on Apply to design. A saved design (designId) never takes it.
-  const handoff=useRef<{propertyId:string;waitForDesign:boolean;done:boolean}|null>(propertyId&&!designId?{propertyId,waitForDesign:!!templateId,done:false}:null);
+  const handoff=useRef<{propertyId:string;waitForTemplate:boolean;done:boolean}|null>(propertyId&&!designId?{propertyId,waitForTemplate:!!templateId,done:false}:null);
   const [handoffProperty,setHandoffProperty]=useState<SavedProperty|null>(null);
   useEffect(()=>{
     const pending=handoff.current;if(!pending||pending.done)return;
@@ -281,13 +291,13 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
   },[]);
   useEffect(()=>{
     const pending=handoff.current;if(!pending||pending.done||!handoffProperty||!ready)return;
-    if(pending.waitForDesign?!(designId&&session.id===designId):(!!designId||!!session.id))return;
+    if(pending.waitForTemplate?!templateOpened:(!!designId||!!session.id))return;
     pending.done=true;
     // Staging is not an edit (as on reopen): the new design stays pristine — no unsaved prompt, recovery draft or autosave.
     try{session.applyAsStartingPoint(()=>listing.selectListing(handoffProperty.record,handoffProperty.id,handoffProperty.version));setPanel('Listing');setWorkflowNotice('Property loaded in the Listing panel. Review it, then Apply to design to update the artwork.');}
     catch{setWorkflowError('This property could not be loaded into the design.');}
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[handoffProperty,ready,designId,session.id]);
+  },[handoffProperty,ready,designId,session.id,templateOpened]);
   // US-PROP-006 AC5: a reopened design picks up changes made to its shared listing elsewhere (e.g. from another design),
   // staged in the Listing panel as pending — the artwork changes only on Apply to design. Checked once per opened design.
   const openDesignId=useRef(designId);openDesignId.current=designId;
@@ -337,15 +347,15 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
   return <div className="v3-editor" data-theme={resolvedTheme} data-panel-open={panelVisible} data-sheet-expanded={sheetExpanded} onFocusCapture={event=>{panelHadFocus.current=!!sheetRef.current?.contains(event.target);if(event.target instanceof HTMLElement&&!panelHadFocus.current)panelOpener.current=event.target;}}>
     <h1 className="sr-only">V3 Editor</h1>
     <header className="v3-header" hidden={isPreviewMode}><Link href="/my-designs" className="v3-logo"><img src="/logo-icon-option6-light.png" alt="" width="28" height="28"/><span>Buildographic</span></Link>
-      {returnPropertyId?<Link href={`/listings/${encodeURIComponent(returnPropertyId)}`} className="v3-projects" aria-label="Back to listing"><ArrowLeft/><span>Listing</span></Link>:<Link href="/my-designs" className="v3-projects" aria-label="Projects"><ArrowLeft/><span>Projects</span></Link>}
+      {studio?<Link href={studioPath(studio)} className="v3-projects" aria-label="Back to Studio"><ArrowLeft/><span>Studio</span></Link>:returnPropertyId?<Link href={`/listings/${encodeURIComponent(returnPropertyId)}`} className="v3-projects" aria-label="Back to listing"><ArrowLeft/><span>Listing</span></Link>:<Link href="/my-designs" className="v3-projects" aria-label="Projects"><ArrowLeft/><span>Projects</span></Link>}
       <div className="v3-title-wrap"><span aria-hidden="true" className="v3-title-measure">{session.title || 'Untitled design'}</span><input aria-label="Design title" className="v3-title" size={1} value={session.title} disabled={!ready} onChange={event=>session.setTitle(event.target.value)}/></div>
       <div className="v3-cloud-wrap"><button className="v3-icon" aria-label="Save status" aria-expanded={cloud} onClick={()=>setCloud(!cloud)}>{status==='Saved'?<Cloud/>:<CloudUpload/>}</button><span className="sr-only" role="status">{status}</span>
         {cloud&&<section className="v3-popover v3-cloud" aria-label="Save status details"><h2>{status==='Saved'?'Changes saved':status==='Saving…'?'Saving changes…':'Changes not saved'}</h2><p>{session.lastSavedAt?`Last saved: ${new Date(session.lastSavedAt).toLocaleTimeString()}`:designId?'Loaded from saved design.':'Save this design to start automatic saving.'}</p>{session.error?.operation==='save'&&<button onClick={()=>void save()}>Retry save</button>}</section>}
       </div>
-      <div className="v3-header-actions"><button className="v3-icon v3-desktop-action" aria-label="Undo" disabled={!ready||!history.past.length} onClick={undo}><Undo2/></button><button className="v3-icon v3-desktop-action" aria-label="Redo" disabled={!ready||!history.future.length} onClick={redo}><Redo2/></button><button type="button" className="v3-assistant-toggle" data-assistant-toggle aria-label="AI Assistant" title="AI Assistant" aria-pressed={assistant} disabled={!ready||isPreviewMode} onClick={toggleAssistant}><AssistantIcon/><span>Assistant</span></button><div className="v3-save-split"><button className="v3-save" aria-label="Save" disabled={!ready||session.status==='saving'||!!saveAction||!!session.recoveredDraft} onClick={()=>void save()}><Save/><span>Save</span></button><DropdownMenu><DropdownMenuTrigger asChild><button className="v3-save-options" aria-label="Save options" disabled={!ready||session.status==='saving'||!!saveAction||!!session.recoveredDraft}><ChevronDown/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="v3-save-menu" data-theme={resolvedTheme} aria-label="Save options"><DropdownMenuItem onSelect={()=>openSaveDialog('copy')}><Copy className="text-current" aria-hidden="true"/>Save a copy</DropdownMenuItem><DropdownMenuItem onSelect={()=>openSaveDialog('template')}><LayoutTemplate className="text-current" aria-hidden="true"/>Create reusable template</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div><button className="v3-export v3-desktop-action" disabled={!ready||exportStatus==='exporting'} onClick={requestExport}><Download/>{listingArtwork?'Review & export':'Export'}</button><button className="v3-icon v3-desktop-action v3-preview-action" aria-label="Preview" title="Preview (P)" data-v3-preview-trigger disabled={!ready} onMouseDown={event=>{previewIntent.current=true;event.preventDefault();}} onClick={()=>setIsPreviewMode(true)}><Maximize2/></button>
+      <div className="v3-header-actions"><button className="v3-icon v3-desktop-action" aria-label="Undo" disabled={!ready||!history.past.length} onClick={undo}><Undo2/></button><button className="v3-icon v3-desktop-action" aria-label="Redo" disabled={!ready||!history.future.length} onClick={redo}><Redo2/></button><button type="button" className="v3-assistant-toggle" data-assistant-toggle aria-label="AI Assistant" title="AI Assistant" aria-pressed={assistant} disabled={!ready||isPreviewMode} onClick={toggleAssistant}><AssistantIcon/><span>Assistant</span></button><div className="v3-save-split"><button className="v3-save" aria-label="Save" disabled={!ready||session.status==='saving'||!!saveAction||!!session.recoveredDraft} onClick={()=>void save()}><Save/><span>Save</span></button><DropdownMenu><DropdownMenuTrigger asChild><button className="v3-save-options" aria-label="Save options" disabled={!ready||session.status==='saving'||!!saveAction||!!session.recoveredDraft}><ChevronDown/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="v3-save-menu" data-theme={resolvedTheme} aria-label="Save options"><DropdownMenuItem onSelect={()=>openSaveDialog('copy')}><Copy className="text-current" aria-hidden="true"/>Save a copy</DropdownMenuItem><DropdownMenuItem onSelect={()=>openSaveDialog('template')}><LayoutTemplate className="text-current" aria-hidden="true"/>Create reusable template</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div><button className="v3-export v3-desktop-action" disabled={!ready||emptyCanvas||exportStatus==='exporting'} title={ready&&emptyCanvas?'Add something to the page first':undefined} onClick={requestExport}><Download/>{listingArtwork?'Review & export':'Export'}</button><button className="v3-icon v3-desktop-action v3-preview-action" aria-label="Preview" title="Preview (P)" data-v3-preview-trigger disabled={!ready} onMouseDown={event=>{previewIntent.current=true;event.preventDefault();}} onClick={()=>setIsPreviewMode(true)}><Maximize2/></button>
         <DropdownMenu><DropdownMenuTrigger asChild><button className="v3-more" aria-label="More actions"><MoreHorizontal/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="v3-responsive-menu" aria-label="Editor actions">
           <DropdownMenuItem disabled={!ready} onSelect={()=>setIsPreviewMode(true)}><Scan/>Preview</DropdownMenuItem>
-          <DropdownMenuItem disabled={!ready||exportStatus==='exporting'} onSelect={requestExport}><Download/>{exportStatus==='exporting'?'Exporting…':'Export'}</DropdownMenuItem>
+          <DropdownMenuItem disabled={!ready||emptyCanvas||exportStatus==='exporting'} onSelect={requestExport}><Download/>{exportStatus==='exporting'?'Exporting…':'Export'}</DropdownMenuItem>
           <DropdownMenuItem disabled={!ready||!history.past.length} onSelect={undo}><Undo2/>Undo</DropdownMenuItem><DropdownMenuItem disabled={!ready||!history.future.length} onSelect={redo}><Redo2/>Redo</DropdownMenuItem><DropdownMenuSeparator/>
           <DropdownMenuItem disabled={!ready||!listing.pendingChanges} onSelect={applyListing}>Apply to design</DropdownMenuItem>
         </DropdownMenuContent></DropdownMenu>
@@ -388,7 +398,7 @@ export default function V3Editor({designId,templateId,canvasSize,propertyId,mark
         {assistant&&<DockResizer/>}
         {assistant&&fieldsOpen&&<div className="v3-dock-tabbar"><div role="tablist" aria-label="Open panels" className="v3-dock-tabs"><button type="button" role="tab" aria-selected={dockTab==='assistant'} onClick={()=>setDockTab('assistant')}><AssistantIcon/>Assistant{assistantRunning&&<span className="v3-dock-running" role="img" aria-label="working"/>}</button><button type="button" role="tab" aria-selected={dockTab==='fields'} onClick={()=>setDockTab('fields')}><Link2/>Template Fields</button></div><button type="button" className="v3-dock-tab-close" aria-label="Close Template Fields" title="Close Template Fields" onClick={closeTemplateFields}><X/></button><button type="button" className="v3-dock-collapse" aria-label="Collapse dock" title="Collapse dock" onClick={()=>{closeTemplateFields();closeAssistant();}}><PanelRightClose/></button></div>}
         {assistant&&fieldsOpen&&dockTab==='fields'&&assistantRunning&&<p className="v3-dock-banner" role="status">Assistant is making {assistantTitle||'your request'}. Switch tabs any time. <button type="button" onClick={()=>setDockTab('assistant')}>View</button></p>}
-        <div className="v3-ai-host" hidden={!assistant||(fieldsOpen&&dockTab!=='assistant')}>{assistant&&assistantError&&<p role="alert" className="v3-ai-error">{assistantError}</p>}<V3AssistantPanel designId={designId??null} propertyId={propertyId??listing.appliedListingId??null} listingName={appliedName||undefined} photoCount={listing.applied.photos.length} emptyCanvas={emptyCanvas} onPickTemplate={()=>{closeAssistant();setPanel('Templates');}} onOpenPanel={name=>{leaveLayers();setPanel(name);}}/></div>
+        <div className="v3-ai-host" hidden={!assistant||(fieldsOpen&&dockTab!=='assistant')}>{assistant&&assistantError&&<p role="alert" className="v3-ai-error">{assistantError}</p>}<V3AssistantPanel designId={designId??null} propertyId={propertyId??listing.appliedListingId??null} listingName={appliedName||undefined} photoCount={listing.applied.photos.length} emptyCanvas={emptyCanvas} formatName={format?formatDisplayName(format):undefined} studioHref={studioPath(studio??'new')} onPickTemplate={()=>{closeAssistant();setPanel('Templates');}} onOpenPanel={name=>{leaveLayers();setPanel(name);}}/></div>
         {!isPreviewMode&&fieldsOpen&&<aside className="v3-inspector" aria-label="Template Fields panel" hidden={assistant&&dockTab!=='fields'}><V3TemplateFields onClose={closeTemplateFields}/></aside>}
       </div>}
     </div>

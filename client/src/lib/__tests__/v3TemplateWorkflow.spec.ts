@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyListing } from '@shared/listingWorkflow';
 import { createTextElement, createImageElement } from '../canvasUtils';
-import { applyListingSnapshot } from '../v3ListingWorkflow';
+import { applyListingSnapshot, validateListingSnapshot } from '../v3ListingWorkflow';
+import { sampleIndex, sampleListing } from '../sampleListing';
+import { reviewV3Export } from '../v3ExportReview';
+import { buildCheckArgs } from '../../components/editor/v3/assistant/designCheck';
+import type { CanvasElement } from '../canvasTypes';
 import { createReusableTemplate, createDesignFromTemplate } from '../v3TemplateWorkflow';
 
 describe('listing Template and Design separation', () => {
@@ -91,4 +95,47 @@ it('R6 preserves the gallery sample but clears bound agent/logo and external pro
   const doc = createDesignFromTemplate({ elements, canvasWidth: 800, canvasHeight: 600 }, createEmptyListing());
   expect(doc.elements.map(element => element.type === 'image' ? element.src : null))
     .toEqual(['/template-assets/gb/bright-living-room.jpg', '', '', '']);
+});
+
+// Owner report 2027-01-02: a template opened in the editor with blank lines where the gallery showed a filled home.
+describe('US-TPL-012 a template opens with sample text until its facts are given', () => {
+  const line = (id: string, slot: string, slotFormat?: string) => ({ ...createTextElement(0, 0, `[${slot}]`), id, slot, slotFormat });
+  const source = { elements: [line('name', 'property.name'), line('price', 'property.price'), line('by', 'agent.name', 'By {}'), line('about', 'property.description')], canvasWidth: 800, canvasHeight: 600 };
+  const sample = sampleListing('IN', 1, false);
+  const open = (record = createEmptyListing(), id?: string) => createDesignFromTemplate(source, record, id, undefined, sample);
+  const text = (elements: CanvasElement[]) => elements.map(element => element.type === 'text' ? element.content : null);
+
+  it('fills every linked line and marks it as a sample', () => {
+    const doc = open();
+    expect(text(doc.elements)).toEqual(['Lakeside Terrace', expect.stringContaining('3.2'), 'By Your name', '[Description]']);
+    expect(Object.keys(doc.v3Listing!.samples!)).toEqual(['name', 'price', 'by', 'about']);
+    expect(validateListingSnapshot(doc.v3Listing)).toEqual([]);
+    expect(doc.v3Listing!.pending).toEqual(createEmptyListing());
+  });
+  it('replaces samples with typed facts, and keeps the rest until they are given', () => {
+    const doc = open();
+    doc.v3Listing!.pending.property.name = 'Oak House';
+    const applied = applyListingSnapshot(doc.v3Listing!, doc.elements);
+    expect(text(applied.elements)).toEqual(['Oak House', expect.stringContaining('3.2'), 'By Your name', '[Description]']);
+  });
+  it('never mixes samples with a saved listing', () => {
+    const record = createEmptyListing(); record.property.name = 'Oak House';
+    expect(text(open(record, 'property-a').elements)).toEqual(['Oak House', '', '', '']);
+    const doc = open();
+    const applied = applyListingSnapshot({ ...doc.v3Listing!, pending: record, selectedListingId: 'property-a' }, doc.elements);
+    expect(text(applied.elements)).toEqual(['Oak House', '', '', '']);
+  });
+  it('asks for each sample before export, and not for an Apply that would change nothing', () => {
+    const findings = reviewV3Export(open());
+    expect(findings.filter(finding => finding.code === 'sample-text').map(finding => finding.elementId)).toEqual(['name', 'price', 'by']);
+    expect(findings.filter(finding => finding.code === 'placeholder').map(finding => finding.elementId)).toEqual(['about']);
+    expect(findings.some(finding => finding.code === 'stale' || finding.code === 'pending')).toBe(false);
+  });
+  it('sends samples to the design check as placeholders, never as facts', () => {
+    const sent = buildCheckArgs(open(), []).elements.map(element => element.text);
+    expect(sent.every(value => /^\[.+\]$/.test(value!))).toBe(true);
+  });
+  it('shows the same home for a template everywhere', () => {
+    expect(sampleIndex('cmabcdefabcdefabcdefabcde')).toBe(sampleIndex('cmabcdefabcdefabcdefabcde'));
+  });
 });

@@ -50,6 +50,7 @@ const isHero = (element: CanvasElement) => element.type === 'image' && element.s
  *  - a price field, when the listing has a price: +1 (sale) / +2 (rent: the rent is what renters look for);
  *  - a status field, when the listing has a status: +1;
  *  - an open-house layout: +3 when the status says "open house", otherwise −2 (its date would stay empty).
+ *  - a layout titled "Just Listed": +2 when the status says so, otherwise −2 (it would claim something the listing doesn't);
  *  - declared transactions: +2 when matching the listing, −2 when only the other transaction is supported.
  */
 export function layoutScore(template: LayoutTemplate, record: ListingRecord): number {
@@ -62,6 +63,7 @@ export function layoutScore(template: LayoutTemplate, record: ListingRecord): nu
   if (slots.has('property.price') && p.amount !== null && p.amount !== undefined && String(p.amount).trim() !== '') score += rent ? 2 : 1;
   if (status && slots.has('property.status')) score += 1;
   if ([...slots].some(slot => slot!.startsWith('openHouse.'))) score += openHouse ? 3 : -2;
+  if (elementsOf(template.canvasData).some(element => element.type === 'text' && !element.slot && /^\s*just\s+listed\s*$/i.test(element.content))) score += /\b(just|newly)[\s-]+listed\b/i.test(status) ? 2 : -2;
   const transactions = normalizeTemplateTransactions(template.transactions);
   if (transactions) score += transactions.includes(p.transaction) ? 2 : -2;
   return score;

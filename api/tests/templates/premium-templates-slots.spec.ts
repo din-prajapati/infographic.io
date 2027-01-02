@@ -101,7 +101,10 @@ const NEW_SLOTS = ['property.intent', 'property.status'] as const;
 // US-EDIT-053 AC3 (orchestrator, 2026-12-01): the open-house flyer's fixed "OPEN HOUSE" title already states the
 // status, so the flyer keeps only the intent badge. Every US-EDIT-052 assertion below applies this one exception.
 const FLYER_EXCEPTION_ID = 'premium-open-house-flyer';
-const slotsFor = (id: string): readonly string[] => (id === FLYER_EXCEPTION_ID ? ['property.intent'] : NEW_SLOTS);
+// Contract change (US-TPL-012, owner request 2027-01-01): ten Just Listed designs, five for India and five for the US.
+// Like the flyer, their fixed title already states the status, so they carry the intent badge only.
+const titleStatesStatus = (id: string) => id === FLYER_EXCEPTION_ID || id.includes('-just-listed-');
+const slotsFor = (id: string): readonly string[] => (titleStatesStatus(id) ? ['property.intent'] : NEW_SLOTS);
 
 // Frozen from the data on main before US-EDIT-052 (slot -> element count).
 const BASELINE: Record<string, Record<string, number>> = {
@@ -154,6 +157,17 @@ BASELINE['premium-portrait-listing'] = { ...BASELINE['premium-square-listing'] }
 BASELINE['premium-rental-portrait-listing'] = { ...BASELINE['premium-square-listing'] };
 BASELINE['premium-whatsapp-portrait-post'] = { ...BASELINE['premium-whatsapp-listing-post'] };
 BASELINE['premium-whatsapp-rental-portrait-post'] = { ...BASELINE['premium-whatsapp-listing-post'] };
+// US-TPL-012: bound slots of the Just Listed designs.
+BASELINE['premium-in-just-listed-marigold'] = { 'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1, 'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-in-just-listed-evening-status'] = { 'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1, 'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-in-just-listed-three-photos'] = { 'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1, 'property.facts': 1, 'property.galleryImage': 2, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-in-just-listed-skyline'] = { 'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1, 'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-in-just-listed-terracotta'] = { 'agent.name': 1, 'agent.phone': 1, 'agent.rera': 1, 'brand.logo': 1, 'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-us-just-listed-front-porch'] = { 'agent.name': 1, 'agent.phone': 1, 'brand.logo': 1, 'brand.name': 1, 'property.facts': 1, 'property.galleryImage': 3, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-us-just-listed-poster-story'] = { 'agent.name': 1, 'agent.phone': 1, 'brand.logo': 1, 'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-us-just-listed-after-dark'] = { 'agent.name': 1, 'agent.phone': 1, 'brand.name': 1, 'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-us-just-listed-brick-headline'] = { 'agent.name': 1, 'agent.phone': 1, 'agent.photo': 1, 'agent.rera': 1, 'brand.logo': 1, 'brand.name': 1, 'property.facts': 1, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
+BASELINE['premium-us-just-listed-flyer'] = { 'agent.email': 1, 'agent.name': 1, 'agent.phone': 1, 'agent.photo': 1, 'agent.rera': 1, 'brand.logo': 1, 'brand.name': 1, 'property.facts': 1, 'property.features': 1, 'property.galleryImage': 3, 'property.heroImage': 1, 'property.location': 1, 'property.name': 1, 'property.price': 1 };
 
 type El = Record<string, any>;
 const listingTemplates = PREMIUM_CANVAS_TEMPLATES.filter((t) => t.id !== MARKET_REPORT_ID);
@@ -193,7 +207,7 @@ describe('premium templates property.intent / property.status (US-EDIT-052)', ()
             expect(applied.elements.find(e => e.slot === 'property.intent')?.content)
               .toBe(transaction === 'rent' ? 'FOR RENT' : 'FOR SALE');
             const statusEl = applied.elements.find(e => e.slot === 'property.status');
-            if (t.id === FLYER_EXCEPTION_ID) expect(statusEl).toBeUndefined(); // US-EDIT-053 AC3
+            if (titleStatesStatus(t.id)) expect(statusEl).toBeUndefined(); // US-EDIT-053 AC3
             else expect(statusEl?.content).toBe(status);
           });
         }
@@ -206,7 +220,7 @@ describe('premium templates property.intent / property.status (US-EDIT-052)', ()
   it('default contents: status empty, intent FOR SALE or rental-only FOR RENT, no bracket placeholders', () => {
     for (const t of listingTemplates) {
       const els = t.canvasData.elements as unknown as { slot?: string; content?: string }[];
-      if (t.id === FLYER_EXCEPTION_ID) expect(els.find((e) => e.slot === 'property.status'), t.id).toBeUndefined(); // US-EDIT-053 AC3
+      if (titleStatesStatus(t.id)) expect(els.find((e) => e.slot === 'property.status'), t.id).toBeUndefined(); // US-EDIT-053 AC3
       else expect(els.find((e) => e.slot === 'property.status')?.content, t.id).toBe('');
       // Contract change (owner decision 2026-12-29): rental-only variants default to FOR RENT; existing defaults stay FOR SALE.
       expect(els.find((e) => e.slot === 'property.intent')?.content, t.id)
@@ -321,7 +335,7 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
   });
 
   describe('TC-EDIT-053-01 status fits 32 chars (AC1/AC5)', () => {
-    for (const t of listingTemplates.filter((x) => x.id !== FLYER_ID)) {
+    for (const t of listingTemplates.filter((x) => !titleStatesStatus(x.id))) {
       it(`${t.id}: 32-char status fits on ONE line, inside the artboard, no text overlap`, () => {
         const texts = (t.canvasData.elements as El[]).filter((e) => e.type === 'text');
         const st = texts.find((e) => e.slot === 'property.status')!;
@@ -370,7 +384,7 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
       expect(LONG_STATUS).toHaveLength(48);
     });
 
-    for (const t of listingTemplates.filter((x) => x.id !== FLYER_ID)) {
+    for (const t of listingTemplates.filter((x) => !titleStatesStatus(x.id))) {
       it(`${t.id}: exact one-line capacity equals frozen map`, () => {
         const st = statusOf(t);
         expect(st).toBeDefined();
@@ -413,7 +427,7 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
   describe('TC-EDIT-053-02 badge contrast >= 4.5:1 (AC2)', () => {
     for (const t of listingTemplates) {
       for (const slot of NEW_SLOTS) {
-        if (t.id === FLYER_ID && slot === 'property.status') continue;
+        if (titleStatesStatus(t.id) && slot === 'property.status') continue;
         it(`${t.id}: ${slot} colour vs fill beneath`, () => {
           const el = (t.canvasData.elements as El[]).find((e) => e.slot === slot)!;
           expect(el).toBeDefined();
@@ -434,7 +448,7 @@ describe('premium templates badge polish (US-EDIT-053)', () => {
       expect((flyer.canvasData.elements as El[]).filter((e) => e.slot === 'property.intent')).toHaveLength(1);
     });
     it('every other listing template still has exactly one status and one intent', () => {
-      for (const t of listingTemplates.filter((x) => x.id !== FLYER_ID)) {
+      for (const t of listingTemplates.filter((x) => !titleStatesStatus(x.id))) {
         const c = slotCounts(t.canvasData.elements as El[]);
         expect(c['property.status'], t.id).toBe(1);
         expect(c['property.intent'], t.id).toBe(1);

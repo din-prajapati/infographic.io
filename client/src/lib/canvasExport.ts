@@ -61,6 +61,9 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, width: number, heig
 // Export functions
 // ---------------------------------------------------------------------------
 
+/** What a render reads from the canvas store, or from a saved document. */
+export type CanvasSource = Pick<ReturnType<typeof useCanvasStore.getState>, 'elements' | 'canvasWidth' | 'canvasHeight' | 'backgroundColor' | 'backgroundPaint'>;
+
 /**
  * Export canvas by rendering elements to a native canvas
  * This avoids html2canvas's oklch parsing issues
@@ -71,14 +74,15 @@ export async function exportCanvasToImage(
   scale: number = 0,
   planTier?: string | null,
   /** `thumbnail`: an internal render (My Designs preview), not a file the user gets — never watermarked. */
-  options: { thumbnail?: boolean } = {}
+  /** `source`: draw this document instead of the open canvas (US-EDIT-090, Studio previews). The editor is not touched. */
+  options: { thumbnail?: boolean; source?: CanvasSource } = {}
 ): Promise<string | null> {
   try {
     // Wait for web fonts so ctx.font picks up loaded typefaces before text
     // rendering. Without this, text may fall back to the browser default.
     await document.fonts.ready;
 
-    const state = useCanvasStore.getState();
+    const state: CanvasSource = options.source ?? useCanvasStore.getState();
     // Auto scale: print-DPI artboards (>=2000px) already have print-density
     // pixels, so scale 1 keeps memory bounded and avoids multi-hundred-MB
     // canvases; smaller social/web artboards get scale 2 (retina quality).

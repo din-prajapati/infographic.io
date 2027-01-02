@@ -48,7 +48,7 @@ const runItem = (row: RunHistoryRow): AssistantRunHistoryItem => ({
   decision: row.decision === 'kept' || row.decision === 'discarded' ? row.decision : null,
   createdAt: row.createdAt.toISOString(),
 });
-const DEFAULT_TITLE: Record<AssistantConversationSurface, string> = { panel: 'New chat', ask: 'Ask' };
+const DEFAULT_TITLE: Record<AssistantConversationSurface, string> = { panel: 'New chat', ask: 'Ask', studio: 'New chat' };
 
 type SummaryRow = {
   id: string; title: string; designId: string | null; updatedAt: Date; messageCount: number;
@@ -392,7 +392,7 @@ export class AssistantConversationsService {
       select: { userId: true, organizationId: true, surface: true, _count: { select: { messages: true } } },
     });
     if (existing && !this.owns(user, existing)) throw new NotFoundException('Not found');
-    if (existing && (existing.surface === 'ask' || (existing._count?.messages ?? 0) > 0)) throw new ConflictException('This conversation is saved message by message');
+    if (existing && (existing.surface === 'ask' || existing.surface === 'studio' || (existing._count?.messages ?? 0) > 0)) throw new ConflictException('This conversation is saved message by message');
     const data = { title, thread: thread as object, messageCount: thread.messages.length, designId };
     const row = existing
       ? await prisma.assistantConversation.update({ where: { id }, data, select: SUMMARY })

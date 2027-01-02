@@ -15,8 +15,9 @@ import { discardAndLeave, runAfterUnsavedCheck, saveAndLeave, setUnsavedNavigate
 import '@/styles/v3-tokens.css';
 import './workspace.css';
 
-/** Workspace shell for every authenticated non-editor page (rev-2 spec §2–§3). */
-export function WorkspaceLayout({ children }: { children: ReactNode }) {
+/** Workspace shell for every authenticated non-editor page (rev-2 spec §2–§3).
+ *  `fill` keeps the header and gives the page everything below it; the page brings its own menu and scrolling (Studio). */
+export function WorkspaceLayout({ children, fill = false }: { children: ReactNode; fill?: boolean }) {
   const [location, navigate] = useLocation();
   const { resolvedTheme } = useTheme();
   useProductSurfaceTheme(resolvedTheme);
@@ -71,11 +72,11 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="v3-theme ws-tokens ws-root" data-theme={resolvedTheme}>
+    <div className="v3-theme ws-tokens ws-root" data-theme={resolvedTheme} data-fill={fill || undefined}>
       <a className="ws-skip" href="#ws-main">Skip to content</a>
       <header className="ws-topbar">
         <div className="ws-top-left">
-          <button type="button" className="ws-menu-button" aria-label="Open navigation" aria-expanded={drawerOpen} aria-controls="ws-drawer" onClick={() => setDrawerOpen(true)}><Menu aria-hidden="true" /></button>
+          {!fill && <button type="button" className="ws-menu-button" aria-label="Open navigation" aria-expanded={drawerOpen} aria-controls="ws-drawer" onClick={() => setDrawerOpen(true)}><Menu aria-hidden="true" /></button>}
           <Link href="/listings" className="ws-wordmark" aria-label="Buildographic home">
             <img src="/logo-icon-option6-light.png" alt="" width="28" height="28" />
             <span>Buildographic</span>
@@ -85,7 +86,7 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
         <AccountMenu />
       </header>
       <div className="ws-body">
-        <aside className="ws-sidebar">{nav(true)}{setupNote}</aside>
+        {!fill && <aside className="ws-sidebar">{nav(true)}{setupNote}</aside>}
         <main id="ws-main" className="ws-main" tabIndex={-1}>
           <EmailVerificationBanner />
           {children}

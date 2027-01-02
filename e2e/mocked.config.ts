@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export default defineConfig({
   testDir: '.',
-  testMatch: ['editor/**/*.spec.ts', 'workspace/**/*.spec.ts', 'listings/**/*.spec.ts', 'agent-brand/**/*.spec.ts', 'settings/**/*.spec.ts'],
+  testMatch: ['studio/**/*.spec.ts', 'editor/**/*.spec.ts', 'workspace/**/*.spec.ts', 'listings/**/*.spec.ts', 'agent-brand/**/*.spec.ts', 'settings/**/*.spec.ts'],
   testIgnore: ['**/real-backend/**'],
   outputDir: '../.e2e-artifacts/mocked',
   timeout: 45_000,

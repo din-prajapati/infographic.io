@@ -324,6 +324,16 @@ describe('US-TPL-011 shipped portrait and rental layouts', () => {
   });
 
   // Contract: using the complete seeded gallery on one canvas changes the first suggestion with the listing transaction.
+  it('TC-TPL-012-04: a Just Listed layout comes first only for a listing whose status says so', () => {
+    const first = (status: string) => {
+      const record = createEmptyListing();
+      Object.assign(record.property, { name: 'Sea Breeze', amount: '42000000', currency: 'INR', country: 'IN', status });
+      return rankLayoutTemplates(gallery(), record, { width: 1080, height: 1350 })[0].id;
+    };
+    expect(first('Just listed')).toContain('just-listed');
+    for (const status of ['', 'For sale', 'Sold']) expect(first(status), status).not.toContain('just-listed');
+  });
+
   it('TC-TPL-011-02: a rental receives a rental first; a sale receives its generic portrait counterpart', () => {
     expect(buildListingLayouts(gallery(), listing({ transaction: 'sale' }), { canvas })[0].templateId).toBe(portraitIds[0]);
     expect(buildListingLayouts(gallery(), listing({ transaction: 'rent' }), { canvas })[0].templateId).toBe(rentalIds[0]);

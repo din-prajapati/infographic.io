@@ -32,7 +32,7 @@ test('TC-03 top-bar button opens the docked panel home with the listing card, ve
   await setup(page);
   await openPanel(page);
   const p = panel(page);
-  await expect(p.getByRole('heading', { name: 'AI Assistant' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Assistant', exact: true })).toBeVisible();
   await expect(p.getByRole('button', { name: 'History' })).toBeVisible();
   await expect(p.getByRole('heading', { name: 'What do you want to make?' })).toBeVisible();
   const card = p.locator('.v3-assistant-listing-card');

@@ -309,10 +309,10 @@ export const assistantConversationRenameSchema = z.object({ title: shortText(80)
 
 /**
  * M-EDIT-12 (ADR-005) — messages as rows. A panel conversation is about the whole design; an Ask is a short thread
- * anchored to one element by a ✦ marker. Quick edits are runs, never conversations. `studio` (AI Studio kits) is
- * reserved in ADR-005 and not accepted yet.
+ * anchored to one element by a ✦ marker. Quick edits are runs, never conversations. A `studio` chat (US-EDIT-089) is a
+ * Buildographic Studio request: it belongs to no single design, so it is created without one.
  */
-export const ASSISTANT_CONVERSATION_SURFACES = ['panel', 'ask'] as const;
+export const ASSISTANT_CONVERSATION_SURFACES = ['panel', 'ask', 'studio'] as const;
 export type AssistantConversationSurface = (typeof ASSISTANT_CONVERSATION_SURFACES)[number];
 export const ASSISTANT_CONVERSATION_STATUSES = ['open', 'kept', 'discarded', 'continued'] as const;
 export type AssistantConversationStatus = (typeof ASSISTANT_CONVERSATION_STATUSES)[number];
@@ -342,7 +342,7 @@ export const assistantConversationCreateSchema = z.object({
   anchor: assistantAskAnchorSchema.optional(),
 }).strict()
   .refine(value => value.surface === 'ask' ? Boolean(value.anchor && value.designId) : value.anchor === undefined, {
-    message: 'An Ask needs a design and an anchor; a panel conversation has no anchor',
+    message: 'An Ask needs a design and an anchor; other conversations have no anchor',
     path: ['anchor'],
   });
 export type AssistantConversationCreate = z.input<typeof assistantConversationCreateSchema>;

@@ -233,7 +233,7 @@ test.describe('listing detail', () => {
     const picker = page.getByRole('dialog');
     await expect(picker).toBeVisible();
     await picker.getByRole('button', { name: 'Just Listed', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/editor\\?(width=\\d+&height=\\d+|templateId=[^&]+)&propertyId=${saved.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/editor\\?(width=\\d+&height=\\d+|templateId=[^&]+)&propertyId=${saved.id}&format=[a-z0-9-]+$`));
   });
 
   test('an unknown or foreign property shows Not found', async ({ page }) => {

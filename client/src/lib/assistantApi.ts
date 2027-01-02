@@ -26,6 +26,8 @@ const conversationUrl = (id: string, suffix = '') => getApiUrl(`/assistant/conve
 export const assistantConversationsApi = {
   list: (designId: string, surface: 'panel' | 'ask' = 'panel') =>
     apiRequest<AssistantConversationSummary[]>(getApiUrl(`/assistant/conversations?designId=${encodeURIComponent(designId)}&surface=${surface}`)),
+  /** US-EDIT-089 — Buildographic Studio chats: the person's own, newest first, for no single design. */
+  listStudio: () => apiRequest<AssistantConversationSummary[]>(getApiUrl('/assistant/conversations?surface=studio')),
   get: (id: string) => apiRequest<AssistantConversationDetail>(conversationUrl(id)),
   create: (body: AssistantConversationCreate) =>
     apiRequest<AssistantConversationSummary>(getApiUrl('/assistant/conversations'), { method: 'POST', body: JSON.stringify(body) }),

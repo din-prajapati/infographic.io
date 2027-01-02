@@ -108,6 +108,9 @@ export function useV3DesignSession(designId?: string, userId?: string) {
       requestedId.current = id;
       const url = new URL(window.location.href);
       url.searchParams.set('designId', id);
+      // The design now stands on its own; the template it started from is recorded in its metadata.
+      url.searchParams.delete('templateId');
+      url.searchParams.delete('market');
       initializeV3NavigationGuard().allowInternal(() =>
         window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`));
     },
@@ -167,7 +170,8 @@ export function useV3DesignSession(designId?: string, userId?: string) {
   return {
     ...current,
     setTitle: (title: string) => controller.current?.setTitle(title),
-    applyAsStartingPoint: (apply: () => void) => { if (controller.current) controller.current.applyAsStartingPoint(apply); else apply(); },
+    applyAsStartingPoint: (apply: () => void, title?: string) => { if (controller.current) controller.current.applyAsStartingPoint(apply, title); else apply(); },
+    startFrom: (document: { title: string; canvasData: unknown; metadata?: Record<string, unknown> }) => controller.current?.startFrom(document as Parameters<NonNullable<typeof controller.current>['startFrom']>[0]),
     save: () => controller.current?.save(),
     setMetadata: (patch: { tags?: string[]; category?: string }) => controller.current?.setMetadata(patch),
     pauseAutosave: () => controller.current?.pauseAutosave() ?? (() => {}),

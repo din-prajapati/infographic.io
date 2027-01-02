@@ -73,7 +73,7 @@ describe('approved panel contracts', () => {
     expect(onUseTemplate).not.toHaveBeenCalled();
     expect(localStorage.getItem('v3-recent-templates:agent-a')).toBeNull();
   });
-  it('describes a separate Design and records no recent template when navigation is cancelled', async () => {
+  it('says the template opens unsaved, and records no recent template when navigation is cancelled', async () => {
     const template = { id: 'template-a', name: 'City listing', thumbnail: '', tags: [], canvasData: { elements: [createTextElement(10, 10, 'Template')], canvasWidth: 640, canvasHeight: 480 } };
     api.getAll.mockResolvedValue([template]); api.getOne.mockResolvedValue(template);
     useCanvasStore.getState().addElement({ ...createTextElement(), id: 'existing' });
@@ -81,9 +81,9 @@ describe('approved panel contracts', () => {
     await act(async () => root.render(<QueryClientProvider client={query}><V3Panels panel="Templates" userId="agent-a" onClose={() => {}} onUseTemplate={onUseTemplate} /></QueryClientProvider>));
     await vi.waitFor(() => expect(host.textContent).toContain('City listing'));
     await click('City listing');
-    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Create a separate Design?');
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Open this template?');
     expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('current saved Design stays unchanged');
-    await click('Create Design');
+    await click('Open template');
     expect(onUseTemplate).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('v3-recent-templates:agent-a')).toBeNull();
     expect(useCanvasStore.getState().elements[0].id).toBe('existing');

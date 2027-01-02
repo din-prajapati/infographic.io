@@ -71,10 +71,12 @@ test('using a saved Template creates a separate Design through the V3 UI',async(
   await creation.getByRole('button',{name:'Create template',exact:true}).click();
   await expect.poll(()=>state.templates.length).toBe(1);
   await page.getByRole('button',{name:/Oak design/}).click();
-  await page.getByRole('button',{name:'Create Design',exact:true}).click();
+  await page.getByRole('button',{name:'Open template',exact:true}).click();
   await expect(page).not.toHaveURL(new RegExp(`designId=${id}$`));
   await expect(page.getByTestId('design-canvas').getByText('10 Oak Road',{exact:true})).toBeVisible();
-  expect(state.document.id).not.toBe(id);
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('dialog',{name:'Save design',exact:true}).getByRole('button',{name:'Save design',exact:true}).click();
+  await expect.poll(()=>state.document.id).not.toBe(id);
   expect(state.templates[0].canvasData.elements.find((element:any)=>element.id==='address').content).toBe('[Address]');
 });
 

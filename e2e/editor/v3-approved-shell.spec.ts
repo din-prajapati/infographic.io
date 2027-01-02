@@ -48,10 +48,10 @@ test('cancelled unsaved template navigation creates no separate Design', async (
   await page.getByRole('textbox', { name: 'Design title', exact: true }).fill('Keep this unsaved title');
   await page.getByRole('button', { name: /City listing/ }).click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('Create a separate Design?');
+  await expect(dialog).toContainText('Open this template?');
   await expect(dialog).toContainText('current saved Design stays unchanged');
   page.once('dialog', prompt => prompt.dismiss());
-  await dialog.getByRole('button', { name: 'Create Design', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Open template', exact: true }).click();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`designId=${id}$`));
   await expect(page.getByRole('textbox', { name: 'Design title', exact: true })).toHaveValue('Keep this unsaved title');
@@ -60,56 +60,88 @@ test('cancelled unsaved template navigation creates no separate Design', async (
   expect(await page.evaluate(() => localStorage.getItem('v3-recent-templates:shell-test-user'))).toBeNull();
 });
 
-test('edits made while a template Design is being created retain the current guarded document', async ({ page }) => {
-  const state = await setup(page, 'light', true);
-  let release!: () => void;
+/** Holds the template's own request, so the test can act while it is still opening. */
+async function holdTemplate(page: Page) {
+  let release!: () => void, started = false;
   const held = new Promise<void>(resolve => { release = resolve; });
-  let started = false;
-  await page.route('**/api/v1/designs', async route => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    started = true; await held; return route.fallback();
-  });
+  await page.route('**/api/v1/canvas-templates/template-city*', async route => { started = true; await held; return route.fallback(); });
+  return { release, started: () => started };
+}
+
+test('edits made while a template is opening are kept unless the user agrees to leave them', async ({ page }) => {
+  const state = await setup(page, 'light', true);
+  const template = await holdTemplate(page);
   await page.getByRole('button', { name: /City listing/ }).click();
-  await page.getByRole('button', { name: 'Create Design', exact: true }).click();
-  await expect.poll(() => started).toBe(true);
-  // The dialog intentionally blocks pointer interactions; a keyboard shortcut or
-  // asynchronous editor mutation can still create a newer document revision.
+  await page.getByRole('button', { name: 'Open template', exact: true }).click();
+  await expect.poll(template.started).toBe(true);
+  // The dialog blocks the pointer; a shortcut or a late editor change can still make a newer document.
   await page.evaluate(() => {
     const input = document.querySelector<HTMLInputElement>('input[aria-label="Design title"]')!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Newer title stays here');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  release();
-  await expect.poll(() => state.writePaths.filter(path => path.startsWith('POST ')).length).toBe(1);
-  await expect(page.getByText(/Your newer edits remain open/)).toBeVisible();
+  let prompts = 0;
+  page.once('dialog', async prompt => { prompts++; await prompt.dismiss(); });
+  template.release();
+  await expect.poll(() => prompts).toBe(1);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`designId=${id}$`));
   await expect(page.getByRole('textbox', { name: 'Design title', exact: true })).toHaveValue('Newer title stays here');
-  let prompted = false;
-  page.once('dialog', async prompt => { prompted = true; await prompt.dismiss(); });
-  await page.evaluate(() => history.pushState(null, '', '/my-designs'));
-  expect(prompted).toBe(true);
-  await expect(page).toHaveURL(new RegExp(`designId=${id}$`));
+  expect(state.writePaths.filter(path => path.startsWith('POST '))).toEqual([]);
 });
 
-test('a template creation response cannot redirect after leaving the Editor', async ({ page }) => {
+test('a template that finishes opening after the user left does not pull them back', async ({ page }) => {
   const state = await setup(page, 'light', true);
-  let release!: () => void;
-  const held = new Promise<void>(resolve => { release = resolve; });
-  let started = false;
-  await page.route('**/api/v1/designs', async route => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    started = true; await held; return route.fallback();
-  });
+  const template = await holdTemplate(page);
   await page.getByRole('button', { name: /City listing/ }).click();
-  await page.getByRole('button', { name: 'Create Design', exact: true }).click();
-  await expect.poll(() => started).toBe(true);
+  await page.getByRole('button', { name: 'Open template', exact: true }).click();
+  await expect.poll(template.started).toBe(true);
   await page.evaluate(() => history.pushState(null, '', '/my-designs'));
   await expect(page).toHaveURL(/\/my-designs$/);
-  release();
-  await expect.poll(() => state.writePaths.filter(path => path.startsWith('POST ')).length).toBe(1);
+  const answered = page.waitForResponse(/canvas-templates\/template-city/);
+  template.release(); await answered;
   await expect(page).toHaveURL(/\/my-designs$/);
-  await expect(page.getByRole('heading', { name: 'V3 Editor', exact: true })).toHaveCount(0);
+  expect(state.writePaths.filter(path => path.startsWith('POST '))).toEqual([]);
+});
+
+// Owner decision 2027-01-02: looking at a template leaves nothing behind; Save creates the design.
+test('a template opens unsaved, leaves nothing when left alone, and is created by Save', async ({ page }) => {
+  const state = await setup(page, 'light', true);
+  let prompts = 0;
+  page.on('dialog', async prompt => { prompts++; await prompt.accept(); });
+  const title = page.getByRole('textbox', { name: 'Design title', exact: true });
+  const open = async () => {
+    await page.goto('/editor?templateId=template-city', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('design-canvas').locator('[data-element-id]').first()).toBeVisible();
+    await expect(title).toHaveValue('City listing — New design');
+  };
+  await open();
+  await expect(page).toHaveURL(/templateId=template-city$/);
+  // Longer than the two-second automatic save.
+  await page.waitForTimeout(3000);
+  expect(state.writePaths).toEqual([]);
+  await page.evaluate(() => history.pushState(null, '', '/my-designs'));
+  await expect(page).toHaveURL(/\/my-designs$/);
+  expect(prompts).toBe(0);
+
+  await open();
+  await title.fill('Oak Road launch');
+  await page.waitForTimeout(3000);
+  expect(state.writePaths).toEqual([]);
+  // A reload keeps the edit on this computer and offers it back.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Restore draft', exact: true }).click();
+  await expect(title).toHaveValue('Oak Road launch');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Save design', exact: true }).getByRole('button', { name: 'Save design', exact: true }).click();
+  await expect.poll(() => state.writePaths).toEqual(['POST /api/v1/designs']);
+  expect(state.writes[0]).toMatchObject({ name: 'Oak Road launch', sourceTemplateId: 'template-city' });
+  await expect(page).toHaveURL(/\/editor\?designId=c[a-z0-9]{24}$/);
+  // From here it saves by itself.
+  await title.fill('Oak Road launch 2');
+  await expect.poll(() => state.writePaths.length, { timeout: 8000 }).toBe(2);
+  expect(state.writePaths[1]).toMatch(/^PUT /);
 });
 
 test('listing-only edits during a deferred template deep link cancel automatic creation', async ({ page }) => {
@@ -159,7 +191,7 @@ test('template search confirms replacement and records account scoped recents', 
   await page.getByRole('button', { name: /City listing/ }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByTestId('design-canvas').getByText('Approved listing', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Create Design', exact: true }).click();
+  await page.getByRole('button', { name: 'Open template', exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp(`designId=${id}$`));
   await expect(page.getByTestId('design-canvas').getByText('City template content', { exact: true })).toBeVisible();
   expect(state.document.canvasData.elements[0].content).toBe('Approved listing');

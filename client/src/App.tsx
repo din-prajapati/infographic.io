@@ -38,6 +38,7 @@ import type { MarketId } from '@shared/locale';
 
 initializeV3NavigationGuard();
 
+const StudioPage = lazy(() => import('./features/studio/StudioPage'));
 const V3Editor = lazy(() => import('./components/editor/v3/V3Editor'));
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
@@ -100,14 +101,14 @@ function TemplatesPageWrapper() {
     }
   };
 
-  const handleFormatSelect = (width: number, height: number, templateId?: string) => {
+  const handleFormatSelect = (width: number, height: number, templateId?: string, format?: string) => {
     setPickerOpen(false);
     if (templateId) {
       navigate(buildV3EditorUrl({ templateId }));
     } else {
       // Pre-size the canvas before navigating to blank editor (AC3).
       loadCanvas({ elements: [], canvasWidth: width, canvasHeight: height, backgroundColor: '#FFFFFF', zoom: 1 });
-      navigate(buildV3EditorUrl({ canvasSize: { width, height } }));
+      navigate(buildV3EditorUrl({ canvasSize: { width, height }, format }));
     }
   };
 
@@ -137,14 +138,14 @@ function MyDesignsPageWrapper() {
     }
   };
 
-  const handleFormatSelect = (width: number, height: number, templateId?: string) => {
+  const handleFormatSelect = (width: number, height: number, templateId?: string, format?: string) => {
     setPickerOpen(false);
     if (templateId) {
       navigate(buildV3EditorUrl({ templateId }));
     } else {
       // Pre-size the canvas before navigating to blank editor (AC3).
       loadCanvas({ elements: [], canvasWidth: width, canvasHeight: height, backgroundColor: '#FFFFFF', zoom: 1 });
-      navigate(buildV3EditorUrl({ canvasSize: { width, height } }));
+      navigate(buildV3EditorUrl({ canvasSize: { width, height }, format }));
     }
   };
 
@@ -192,6 +193,10 @@ function WorkspaceSection() {
   );
 }
 function ProtectedWorkspace() { return <ProtectedRoute component={WorkspaceSection} />; }
+/** US-EDIT-089 — Studio sits in the workspace shell and fills it. One component serves both paths, so opening a chat never remounts it. */
+const STUDIO_PATH = /^\/studio(?:\/|$)/;
+function StudioSection() { return <WorkspaceLayout fill><Suspense fallback={<div role="status" className="p-6">Opening Studio…</div>}><StudioPage /></Suspense></WorkspaceLayout>; }
+function ProtectedStudio() { return <ProtectedRoute component={StudioSection} />; }
 function WorkspaceShellRoute() { return <AppOnlyRoute component={ProtectedWorkspace} />; }
 
 function HomeRoute() {
@@ -205,6 +210,7 @@ function HomeRoute() {
 function Router() {
   const [location] = useLocation();
   if (WORKSPACE_PATH.test(location)) return <WorkspaceShellRoute />;
+  if (STUDIO_PATH.test(location)) return <AppOnlyRoute component={ProtectedStudio} />;
   return (
     <Switch>
       <Route path="/auth/callback" component={() => <AppOnlyRoute component={AuthCallbackPage} />} />

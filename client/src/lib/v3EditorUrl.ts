@@ -1,25 +1,31 @@
 import { isValidLineElement } from './lineGeometry';
 import { getGalleryCanvasTemplateById, isAiGenerationId } from './galleryTemplateCatalog';
 import type { DesignMetadata } from './storage';
+import { getFormatById } from './formatTaxonomy';
 import { MARKETS, type MarketId } from '@shared/locale';
 
 /**
  * URL contract for the default (V3) editor (`/editor?…`). `editor=v3` is still accepted for older links but is no
  * longer emitted; `editor=legacy` opens the legacy editor instead. The deep links mirror the legacy editor's:
  *   designId=<cuid>              open a saved design (handled by useV3DesignSession)
- *   templateId=<id>              start a separate design from a template: a saved or curated canvas template (API) or
+ *   templateId=<id>              open a template as a new, unsaved design: a saved or curated canvas template (API) or
  *                                a built-in starter template (client catalog). AI variation ids are not templates.
  *   width=<px>&height=<px>       start a blank design at this canvas size (Format Picker hand-off)
  *   propertyId=<id>             stage this saved Property in the Listing panel (with templateId, a size, or alone)
+ *   studio=<chat id | new>      opened from Buildographic Studio (US-EDIT-093): the editor links back to that chat
+ *   format=<format id>          the named format of a blank design, for its title (only with width and height)
  *   market=<MarketId>           request regional sample photos when opening a template
  * designId wins over templateId; templateId wins over width/height. A saved design restores its own listing snapshot,
  * so propertyId and market are ignored whenever designId is present.
  */
-export interface V3EditorParams { designId?: string; templateId?: string; canvasSize?: { width: number; height: number }; propertyId?: string; market?: MarketId }
+export interface V3EditorParams { designId?: string; templateId?: string; canvasSize?: { width: number; height: number }; propertyId?: string; market?: MarketId; studio?: string; format?: string }
 
-export const V3_CANVAS_SIZE_LIMITS = { min: 64, max: 8000 } as const;
+export const V3_CANVAS_SIZE_LIMITS = { min: 64, max: 10000 } as const;
 const TEMPLATE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const PROPERTY_ID = /^[A-Za-z0-9_-]{1,100}$/;
+/** `new` is Studio itself; anything else must look like a chat id, so the way back never leaves Studio. */
+const STUDIO_CHAT = /^(?:new|[A-Za-z0-9_-]{8,64})$/;
+export const studioPath = (chat: string) => chat === 'new' ? '/studio' : `/studio/c/${chat}`;
 
 function readSize(value: string | null): number | undefined {
   if (value === null || !/^\d{1,5}$/.test(value)) return undefined;
@@ -40,12 +46,17 @@ export function parseV3EditorParams(search: string): V3EditorParams {
   const width = readSize(params.get('width')), height = readSize(params.get('height'));
   const rawProperty = params.get('propertyId')?.trim();
   const market = readMarket(params.get('market'));
+  const studio = params.get('studio')?.trim();
+  const format = params.get('format')?.trim();
+  const sized = !designId && !rawTemplate && width !== undefined && height !== undefined;
   return {
     designId,
     templateId: designId ? undefined : rawTemplate,
     canvasSize: designId || rawTemplate || width === undefined || height === undefined ? undefined : { width, height },
     ...(!designId && rawProperty && PROPERTY_ID.test(rawProperty) ? { propertyId: rawProperty } : {}),
     ...(!designId && rawTemplate && market ? { market } : {}),
+    ...(studio && STUDIO_CHAT.test(studio) ? { studio } : {}),
+    ...(sized && format && getFormatById(format) ? { format } : {}),
   };
 }
 
@@ -58,6 +69,8 @@ export function buildV3EditorUrl(params: V3EditorParams = {}): string {
   if (params.propertyId && !params.designId) query.set('propertyId', params.propertyId);
   const market = readMarket(params.market);
   if (params.templateId && !params.designId && market) query.set('market', market);
+  if (params.format && params.canvasSize && !params.designId && !params.templateId) query.set('format', params.format);
+  if (params.studio) query.set('studio', params.studio);
   const search = query.toString();
   return search ? `/editor?${search}` : '/editor';
 }

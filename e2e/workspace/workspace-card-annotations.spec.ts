@@ -19,7 +19,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(actions!.y).toBeGreaterThan(identity!.y + identity!.height);
     }
     await empty.getByRole('button', { name: 'Create design' }).click();
-    await expect(page.getByRole('dialog', { name: 'Choose a format' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Create a design' })).toBeVisible();
   });
 
   test(`${theme}: gallery previews have separate metadata and an explicit failed-image state`, async ({ page }) => {

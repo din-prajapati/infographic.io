@@ -49,17 +49,19 @@ async function signIn(page: Page) {
 }
 const designCount = async () => (await (await api.get('/api/v1/designs')).json()).filter((d: any) => d.type !== 'template').length;
 
-test('templateId link starts a separate design from my template, keeps its links, and replaces the history entry', async ({ page }) => {
+test('templateId link opens my template, Save creates a separate design, keeps its links, and replaces the history entry', async ({ page }) => {
   await signIn(page);
   await page.goto('/my-designs');
   await page.goto(`/editor?editor=v3&&templateId=${ownTemplate.id}`);
+  await expect(page.getByRole('status').filter({ hasText: 'Template opened. Press Save to keep it in My Designs.' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Save design', exact: true }).getByRole('button', { name: 'Save design', exact: true }).click();
   await expect(page).toHaveURL(/[?&]designId=c[a-z0-9]{24}/, { timeout: 60_000 });
   const designId = new URL(page.url()).searchParams.get('designId')!;
   expect(new URL(page.url()).searchParams.get('templateId')).toBeNull();
   fs.appendFileSync(ledger, `design ${designId} url-test created from template ${ownTemplate.id}\n`);
   const canvas = page.getByTestId('design-canvas');
   await expect(canvas.getByText(/Prime\s*Location/)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('status').filter({ hasText: 'A separate Design was created from the template.' })).toBeVisible();
   await page.getByRole('button', { name: 'Show links', exact: true }).click();
   await expect(page.locator('[data-testid="link-overlay"] [data-link-for]')).toHaveCount(6);
   await page.screenshot({ path: path.join(shots, 'url-01-template-link.png') });

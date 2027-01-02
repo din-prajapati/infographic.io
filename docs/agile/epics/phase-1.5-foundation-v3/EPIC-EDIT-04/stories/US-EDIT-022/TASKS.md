@@ -24,6 +24,12 @@
 - `docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-022/STORY.md` — Record AC/test evidence and implementation status
 - `docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-022/TASKS.md` — Record task progress and verification
 - `docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-022/scaffold.json` — Maintain exact scope scaffold
+- `client/src/lib/v3DesignSession.ts` (T8)
+- `client/src/hooks/useV3DesignSession.ts` (T8)
+- `e2e/editor/v3-approved-shell.spec.ts` (T8)
+- `e2e/editor/v3-property-handoff.spec.ts` (T8)
+- `e2e/editor/v3-listing-workflow.spec.ts` (T8)
+- `e2e/editor/real-backend/*` (T8)
 
 ## Tasks
 
@@ -179,3 +185,11 @@ T7/T8 verification: frontend/API type checks, 1718 unit tests, production build 
 ## 2026-11-14 — Save-menu action wording
 
 - [x] T12 (5m) — Remove trailing ellipses from the Save a copy and Create reusable template menu labels as requested; keep icons, color, typography and dialog actions. Root owns V3Editor.tsx, existing e2e/v3-save-flow.spec.ts exact-label contracts, this TASKS.md and docs/research/2026-11-14-V3-SAVE-FLOW-IMPLEMENTATION.md. Existing hardened AC8/Pillars retained; ac-audit SHA true warnings[]. Run shared Gate1 and existing four Save-control browser cases. No new tests for a label-only edit. Commit independently from toolbar changes after verification.
+
+## T8 — A template is saved only by Save (2027-01-02, owner decision)
+
+- [x] Replaces the T6 rule that opening a template saves a separate design at once. A template link, the Templates panel and a listing handoff with a template now open an unsaved copy. Save creates the design and records its template; autosave starts after that (US-EDIT-027 AC1). The template itself is still never changed.
+- Left untouched, it closes without a warning and creates nothing. After an edit, leaving asks first, and a reload offers the local recovery copy.
+- Studio is unchanged: a design made there is saved when it is made.
+
+**Files:** `v3DesignSession.ts` (`startFrom`), `useV3DesignSession.ts`, `V3Editor.tsx`, `V3Panels.tsx`, their tests, `e2e/editor/v3-approved-shell.spec.ts`, `v3-property-handoff.spec.ts`, `v3-listing-workflow.spec.ts`. The two real-backend specs are updated but not run.

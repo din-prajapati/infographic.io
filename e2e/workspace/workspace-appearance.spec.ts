@@ -44,12 +44,12 @@ for (const [route, trigger] of [['/templates', 'New Template'], ['/my-designs', 
     await page.setViewportSize({ width: 1242, height: 668 });
     await page.goto(route);
     await page.getByRole('button', { name: trigger, exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Choose a format' });
+    const dialog = page.getByRole('dialog', { name: 'Create a design' });
     await expect(dialog).toHaveCSS('color', 'rgb(32, 42, 53)');
     await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(dialog).toHaveCSS('border-radius', '14px');
-    await expect(dialog.locator('h2')).toHaveCSS('font-size', '20px');
-    // New users have no remembered format tile; the active category is For you.
+    await expect(dialog).toHaveCSS('border-radius', '28px');
+    await expect(dialog.locator('h2')).toHaveCSS('font-size', '27px');
+    // The popup always opens on For you.
     await expect(dialog.locator('.format-picker-categories [aria-pressed=true]')).toHaveCSS('color', 'rgb(7, 107, 108)');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
@@ -64,7 +64,7 @@ test('dark menus and format dialog share the V3 surface, and public pages releas
   await expect(page.getByRole('menu')).toHaveCSS('background-color', 'rgb(30, 34, 40)');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'New Template', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Choose a format' })).toHaveCSS('background-color', 'rgb(30, 34, 40)');
+  await expect(page.getByRole('dialog', { name: 'Create a design' })).toHaveCSS('background-color', 'rgb(30, 34, 40)');
   await expect(page.getByRole('dialog').locator('.format-picker-categories [aria-pressed=true]')).toHaveCSS('color', 'rgb(122, 219, 203)');
   await page.keyboard.press('Escape');
   // Normal navigation unmounts the workspace, unlike a new page load which would hide a cleanup defect.
@@ -79,7 +79,7 @@ test('mobile format categories and custom dimensions remain inside the viewport'
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/templates');
   await page.getByRole('button', { name: 'New Template', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Choose a format' });
+  const dialog = page.getByRole('dialog', { name: 'Create a design' });
   await dialog.getByRole('button', { name: 'Custom size', exact: true }).click();
   await expect(dialog.locator('input').first()).toBeVisible();
   const bounds = await dialog.boundingBox();
