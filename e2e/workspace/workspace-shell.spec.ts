@@ -9,10 +9,10 @@ import { mockWorkspace, property } from '../fixtures/workspace-api';
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Workspace' }).first();
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-test('menu lists Home, Listings, Templates, Designs, Agent & brand, How it works in order', async ({ page }) => {
+test('menu lists Studio, Home, Listings, Templates, Designs, Agent & brand, How it works in order', async ({ page }) => {
   await mockWorkspace(page);
   await page.goto('/listings');
-  await expect(nav(page).getByRole('link')).toHaveText(['Home', 'Listings', 'Templates', 'Designs', 'Agent & brand', 'How it works']);
+  await expect(nav(page).getByRole('link')).toHaveText(['Studio', 'Home', 'Listings', 'Templates', 'Designs', 'Agent & brand', 'How it works']);
   await expect(nav(page).getByRole('link', { name: 'Listings' })).toHaveAttribute('aria-current', 'page');
 });
 

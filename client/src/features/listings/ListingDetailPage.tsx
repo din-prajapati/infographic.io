@@ -66,10 +66,10 @@ export default function ListingDetailPage({ propertyId }: { propertyId: string }
   const cancel = () => { media.clear(); if (saved) setDraft(structuredClone(saved.record)); setShowErrors(false); setConflict(false); save.reset(); };
   const reloadLatest = async () => { const result = await property.refetch(); if (result.data) { media.clear(); setDraft(structuredClone(result.data.record)); } setConflict(false); save.reset(); };
 
-  const openEditor = (width: number, height: number, templateId?: string) => {
+  const openEditor = (width: number, height: number, templateId?: string, format?: string) => {
     setPickerOpen(false);
     if (!templateId) useCanvasStore.getState().loadCanvas({ elements: [], canvasWidth: width, canvasHeight: height, backgroundColor: '#FFFFFF', zoom: 1 });
-    navigate(buildV3EditorUrl(templateId ? { templateId, propertyId } : { canvasSize: { width, height }, propertyId }));
+    navigate(buildV3EditorUrl(templateId ? { templateId, propertyId } : { canvasSize: { width, height }, format, propertyId }));
   };
 
   if (property.isPending) return <div aria-busy="true" aria-label="Loading property"><div className="ws-skeleton" style={{ height: 36, width: 320, marginBottom: 20 }} /><div className="ws-skeleton" style={{ height: 160 }} /></div>;

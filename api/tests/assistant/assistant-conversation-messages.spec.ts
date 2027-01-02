@@ -65,6 +65,21 @@ describe('POST /assistant/conversations — create (AC1, AC8, AC9)', () => {
     expect(db.assistantConversation.create).not.toHaveBeenCalled();
   });
 
+  // US-EDIT-089: a Studio chat belongs to the person, not to a design.
+  it('TC-EDIT-089-01 creates a studio chat without a design, and never with an anchor', async () => {
+    const result = await service.create(user, { id: ID, surface: 'studio' });
+    expect(db.assistantConversation.create.mock.calls[0][0].data).toMatchObject({ userId: 'user-1', surface: 'studio', title: 'New chat' });
+    expect(db.infographic.findFirst).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ surface: 'studio', anchor: null });
+    await expect(service.create(user, { id: ASK, designId: 'd1', surface: 'studio', anchor })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('TC-EDIT-089-02 lists only the caller’s studio chats', async () => {
+    db.assistantConversation.findMany.mockResolvedValue([]);
+    await service.list(user, undefined, 'studio');
+    expect(db.assistantConversation.findMany.mock.calls[0][0].where).toMatchObject({ userId: 'user-1', surface: 'studio' });
+  });
+
   it('TC-04 repeating an id the caller owns returns it unchanged; another owner is 404', async () => {
     db.assistantConversation.findUnique.mockResolvedValue({ ...conv({ title: 'Kept title' }), userId: 'user-1', organizationId: 'org-1' });
     await expect(service.create(user, { id: ID, designId: 'd1' })).resolves.toMatchObject({ title: 'Kept title' });
@@ -181,7 +196,7 @@ describe('GET /assistant/conversations — list (AC4)', () => {
     const asks = await service.list(user, 'd1', 'ask');
     expect(db.assistantConversation.findMany.mock.calls[0][0].where).toEqual({ userId: 'user-1', organizationId: 'org-1', designId: 'd1', surface: 'ask' });
     expect(asks[0].anchor).toEqual(anchor);
-    await expect(service.list(user, 'd1', 'studio')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.list(user, 'd1', 'email')).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 

@@ -1,9 +1,9 @@
-import { Home, LayoutGrid, LayoutTemplate, PenSquare, UserRound, Workflow, type LucideIcon } from 'lucide-react';
+import { Home, Sparkles, LayoutGrid, LayoutTemplate, PenSquare, UserRound, Workflow, type LucideIcon } from 'lucide-react';
 
 // Icons follow the mockup sidebar (design.md §5): grid, house, layout, edit, user, workflow.
 
 export interface WorkspaceNavItem {
-  id: 'home' | 'listings' | 'templates' | 'designs' | 'agent-brand' | 'how-it-works';
+  id: 'studio' | 'home' | 'listings' | 'templates' | 'designs' | 'agent-brand' | 'how-it-works';
   label: string;
   href: string;
   icon: LucideIcon;
@@ -13,8 +13,9 @@ export interface WorkspaceNavItem {
   activePrefixes?: string[];
 }
 
-/** Final order per rev-2 spec §3: Home · Listings · Templates · Designs · Agent & brand · How it works. */
+/** Final order per rev-2 spec §3, with Studio first (US-EDIT-089): Studio · Home · Listings · Templates · Designs · Agent & brand · How it works. */
 export const WORKSPACE_NAV: WorkspaceNavItem[] = [
+  { id: 'studio', label: 'Studio', href: '/studio', icon: Sparkles, section: 'workspace', activePrefixes: ['/studio/'] },
   { id: 'home', label: 'Home', href: '/workspace', icon: LayoutGrid, section: 'workspace' },
   { id: 'listings', label: 'Listings', href: '/listings', icon: Home, section: 'workspace', activePrefixes: ['/listings/'] },
   { id: 'templates', label: 'Templates', href: '/templates', icon: LayoutTemplate, section: 'workspace' },
