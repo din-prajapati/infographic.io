@@ -55,6 +55,9 @@ export interface V3AssistantPanelProps {
   listingName?: string;
   photoCount: number;
   emptyCanvas: boolean;
+  /** US-EDIT-093: the blank page's format, and where "Pick a template in Studio" goes. */
+  formatName?: string;
+  studioHref?: string;
   onPickTemplate: () => void;
   /** Opens an editor side panel (the composer's + menu and the listing card use it). */
   onOpenPanel?: (panel: 'Uploads' | 'Listing' | 'Agent' | 'Brand') => void;
@@ -655,7 +658,7 @@ function fromServerThread(thread: { headId?: string | null; messages: { message:
   } as unknown as ExportedMessageRepository;
 }
 
-function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, mentionsRef, mentionsSent, designId, listingName, photoCount, emptyCanvas, onPickTemplate, onOpenPanel }: V3AssistantPanelProps & {
+function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, mentionsRef, mentionsSent, designId, listingName, photoCount, emptyCanvas, formatName, studioHref, onPickTemplate, onOpenPanel }: V3AssistantPanelProps & {
   runtime: AssistantRuntime; recoverRef: React.MutableRefObject<((text: string, custom?: AssistantRunConfigCustom) => void) | null>;
   excludeSelection: React.MutableRefObject<boolean>; excludeListing: React.MutableRefObject<boolean>;
   mentionsRef: React.MutableRefObject<AssistantMention[]>; mentionsSent: React.MutableRefObject<() => void>;
@@ -1150,6 +1153,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
     } else if (selected.type === 'image' && !selected.icon) {
       suggestLabel = `For the selected ${noun}`;
       suggestions = [['Re-centre', 'Re-centre on the home'], ['Brighten', 'Brighten'], ['Warmer tone', 'Warmer tone']].map(([label, option]) => ({ label, run: () => quick(option) }));
+      if (selected.slot?.startsWith('property.') && onOpenPanel) suggestions.push({ label: 'Use another listing photo', run: () => onOpenPanel('Listing') });
     }
   } else if (!home && view === 'chat' && !thread.isRunning && !emptyCanvas
     // A result already offers its own Next steps; design-level chips appear only after a plain reply.
@@ -1220,7 +1224,7 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
   }, [runtime]);
   return <CheckHandlersContext.Provider value={checkHandlers}><StarterContext.Provider value={runStarter}><aside ref={panelRef} className="v3-assistant-panel" aria-label="AI Assistant" hidden={!open} onKeyDown={onKeyDown}>
     <header className="v3-assistant-header">
-      <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'AI Assistant'}</span></h2>
+      <h2><AssistantIcon /><span className="v3-assistant-title">{!home && view === 'chat' && activeTitle ? activeTitle : 'Assistant'}</span></h2>
       {/* US-PAY-129 AC1: the balance in credits, with designs' worth. */}
       {credits && <span className="v3-assistant-quota">{creditsLeftLabel(credits)}</span>}
       <button type="button" className="v3-assistant-icon" aria-label="New chat" title="New chat" onClick={() => void startNew()}><Plus aria-hidden="true" /></button>
@@ -1265,7 +1269,8 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
       onOpenListing={() => { setDesignFromListing(false); actions['open-listing'](); }} />
     : home ? <section className="v3-assistant-home" aria-label="Start">
       <div className="v3-assistant-intro">
-        <h3>What do you want to make?</h3>
+        <h3>{emptyCanvas ? `Your blank ${formatName ?? 'page'} is ready` : 'What do you want to make?'}</h3>
+        {emptyCanvas && <p>Choose a template in the left toolbar, or add your own text and photos. Once something is on the page, select it and ask me to change it.</p>}
         <p>{listingName ? 'I work from your listing and this design.' : 'Apply a listing so I can use its facts.'}</p>
       </div>
       <div className="v3-assistant-listing-card">
@@ -1282,6 +1287,10 @@ function PanelBody({ runtime, recoverRef, excludeSelection, excludeListing, ment
           <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Check before you send</span><span className="v3-assistant-card-desc">Listing facts, placeholders and layout. Also runs when you press Review &amp; export · Free</span></span>
         </button>}
         {emptyCanvas ? <>
+          {studioHref && <Link href={studioHref} className="v3-assistant-card">
+            <span className="v3-assistant-card-icon" aria-hidden="true"><LayoutTemplate /></span>
+            <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Pick a template in Studio</span><span className="v3-assistant-card-desc">Studio makes a first version for you from a template you like · Free</span></span>
+          </Link>}
           {<button type="button" className="v3-assistant-card" onClick={() => setDesignFromListing(true)} disabled={outOfCredits}>
             <span className="v3-assistant-card-icon" aria-hidden="true"><Sparkles /></span>
             <span className="v3-assistant-card-text"><span className="v3-assistant-card-title">Design from my listing</span><span className="v3-assistant-card-desc">An AI design from your photo, or an illustrative image</span></span>
