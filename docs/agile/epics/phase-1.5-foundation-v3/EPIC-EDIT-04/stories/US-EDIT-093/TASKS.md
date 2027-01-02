@@ -32,3 +32,4 @@ updated: 2027-01-01
 | `client/src/lib/v3EditorUrl.ts` | T1 | `studio` and `format` values |
 | `client/src/components/editor/v3/V3Editor.tsx` | T1, T2 | header, blank page, export |
 | `client/src/components/editor/v3/assistant/V3AssistantPanel.tsx` | T2 | name, blank page, photo suggestion |
+| `e2e/editor/v3-assistant-panel.spec.ts` | T2 | changed with this story |

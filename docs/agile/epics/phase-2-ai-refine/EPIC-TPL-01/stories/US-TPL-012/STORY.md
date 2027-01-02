@@ -7,7 +7,7 @@ updated: 2027-01-02
 
 # Story Card — US-TPL-012 — Just Listed templates for India and the US
 
-> **Status:** 🔄 In review — built and tested locally, not committed. Seeded to the shared dev and staging database on 2027-01-02 with the owner's approval, with the four US-TPL-011 layouts that were missing there. Production not seeded.
+> **Status:** 🔄 In review — built and tested locally, committed on the M-EDIT-19 branch. Seeded to the shared dev and staging database on 2027-01-02 with the owner's approval, with the four US-TPL-011 layouts that were missing there. Production not seeded.
 > **Epic:** [EPIC-TPL-01](../../EPIC.md) · **Milestone:** M-TPL-02 · **Size:** M · **Created:** 2027-01-02
 > **Depends on:** US-TPL-011, US-EDIT-090 (Studio wall)
 
@@ -58,3 +58,16 @@ title, few facts, a clear price); no Canva artwork, text, photo or layout was co
 - Typed facts replace samples one by one. Applying a saved listing removes every sample.
 - Designs already saved with blank lines are not changed.
 - A template is now saved only when the user presses Save (US-EDIT-022 T8).
+
+**Primary files touched:**
+- `api/scripts/data/premium-templates.data.ts`
+- `api/tests/canvas/premium-templates-seed-data.spec.ts`
+- `api/tests/templates/*`
+- `client/src/components/pages/TemplatesPage.tsx`
+- `client/src/lib/sampleListing.ts`
+- `client/src/lib/v3TemplateWorkflow.ts`
+- `client/src/lib/v3ExportReview.ts`
+- `client/src/lib/v3ListingWorkflow.ts`
+- `client/src/hooks/useV3ListingWorkflow.ts`
+- `client/src/components/editor/v3/assistant/designCheck.ts`
+- `client/src/components/editor/v3/assistant/resolvers/listingLayouts.ts`

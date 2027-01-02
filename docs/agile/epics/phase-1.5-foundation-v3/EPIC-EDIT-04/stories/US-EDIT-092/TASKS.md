@@ -29,3 +29,4 @@ updated: 2027-01-01
 | `client/src/lib/formatTaxonomy.ts` | T1 | search |
 | `client/src/lib/storage.ts` | T1 | recent formats |
 | `client/src/lib/v3EditorUrl.ts` | T1 | limit 10,000 |
+| `e2e/templates/us-ai-039-format-picker-reorg.spec.ts` | T1 | changed with this story |

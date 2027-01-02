@@ -24,6 +24,12 @@
 - `docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-022/STORY.md` — Record AC/test evidence and implementation status
 - `docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-022/TASKS.md` — Record task progress and verification
 - `docs/agile/epics/phase-1.5-foundation-v3/EPIC-EDIT-04/stories/US-EDIT-022/scaffold.json` — Maintain exact scope scaffold
+- `client/src/lib/v3DesignSession.ts` (T8)
+- `client/src/hooks/useV3DesignSession.ts` (T8)
+- `e2e/editor/v3-approved-shell.spec.ts` (T8)
+- `e2e/editor/v3-property-handoff.spec.ts` (T8)
+- `e2e/editor/v3-listing-workflow.spec.ts` (T8)
+- `e2e/editor/real-backend/*` (T8)
 
 ## Tasks
 

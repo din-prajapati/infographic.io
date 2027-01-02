@@ -31,3 +31,8 @@ updated: 2027-01-01
 |------|------|--------|
 | `client/src/lib/canvasExport.ts` | T1 | render a given document |
 | `client/src/features/studio/*` | T2 | new |
+| `client/src/features/studio/__tests__/*` | T2 | changed with this story |
+| `client/src/components/pages/DrawnTemplate.tsx` | T2 | changed with this story |
+| `e2e/fixtures/premium-templates.ts` | T2 | changed with this story |
+| `e2e/studio/studio-to-editor.spec.ts` | T2 | changed with this story |
+| `e2e/mocked.config.ts` | T2 | changed with this story |

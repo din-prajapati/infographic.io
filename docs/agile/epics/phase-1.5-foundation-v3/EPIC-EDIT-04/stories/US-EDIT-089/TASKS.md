@@ -35,3 +35,9 @@ updated: 2027-01-01
 | `client/src/features/studio/*` | T2 | new |
 | `client/src/App.tsx` | T2 | routes |
 | `client/src/features/workspace/*` | T2 | menu item, account menu reuse |
+| `api/tests/assistant/assistant-conversation-messages.spec.ts` | T2 | changed with this story |
+| `client/src/features/workspace/__tests__/navigation.spec.ts` | T2 | changed with this story |
+| `client/src/features/listings/ListingDetailPage.tsx` | T2 | changed with this story |
+| `client/src/styles/product-surfaces.css` | T2 | changed with this story |
+| `e2e/workspace/*` | T2 | changed with this story |
+| `e2e/listings/listings.spec.ts` | T2 | changed with this story |
