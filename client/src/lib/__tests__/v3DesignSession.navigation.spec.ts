@@ -93,3 +93,39 @@ describe('approved Save flow identity and consent', () => {
     expect(() => drafts.read(ID)).toThrow('Invalid local recovery metadata');
   });
 });
+
+// Owner decision 2027-01-02: a template opens as an unsaved design and only Save creates it.
+describe('startFrom opens a document as a new design that is not on the server', () => {
+  const setup = (draft: unknown = null) => {
+    let doc: Record<string, unknown> = { elements: ['saved'] };
+    const save = vi.fn(async () => ({ id: 'c' + '9'.repeat(24) }));
+    const drafts = { read: vi.fn((id?: string) => id ? null : draft as never), write: vi.fn(), remove: vi.fn() };
+    const session = createV3DesignSession<Record<string, unknown>>({ capture: () => structuredClone(doc), restore: value => { doc = value; },
+      reset: () => { doc = { elements: [] }; }, load: async id => ({ id, title: 'Saved', canvasData: { elements: ['saved'] } }), save, autosaveDelay: 2000, drafts });
+    return { session, save, drafts, edit: (text: string) => { doc = { elements: [text] }; session.markDirty(); } };
+  };
+  const template = { title: 'City — New design', canvasData: { elements: ['template'] }, metadata: { tags: [], sourceTemplateId: 't1' } };
+
+  it('stays clean, is never saved by itself, and is created once by Save with its template recorded', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = setup(); await f.session.open('c' + '1'.repeat(24));
+      f.session.startFrom(template);
+      expect(f.session.getState()).toMatchObject({ id: undefined, title: 'City — New design', ready: true, status: 'unsaved', hasUnsavedChanges: false });
+      f.edit('changed'); await vi.advanceTimersByTimeAsync(10_000);
+      expect(f.save).not.toHaveBeenCalled();
+      expect(f.drafts.write).toHaveBeenCalledWith(undefined, expect.anything());
+      await f.session.save();
+      expect(f.save).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, metadata: expect.objectContaining({ sourceTemplateId: 't1' }) }));
+      f.edit('again'); await vi.advanceTimersByTimeAsync(3000);
+      expect(f.save).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+  it('offers an earlier unsaved design for recovery, but drops one the user just agreed to leave', async () => {
+    const earlier = setup({ title: 'Earlier', canvasData: { elements: ['earlier'] }, updatedAt: 5 });
+    await earlier.session.open('c' + '1'.repeat(24)); earlier.session.startFrom(template);
+    expect(earlier.session.getState().recoveredDraft).toEqual({ updatedAt: 5 });
+    const left = setup(); await left.session.open(); left.edit('typed'); left.session.startFrom(template);
+    expect(left.drafts.remove).toHaveBeenCalledWith();
+  });
+});

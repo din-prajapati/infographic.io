@@ -81,7 +81,7 @@ function readRecent(userId: string): string[] {
   } catch { return []; }
 }
 
-function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: (template: DesignMetadata) => Promise<void | boolean> }) {
+function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: (template: DesignMetadata) => void | boolean | Promise<void | boolean> }) {
   const snapshot = useV3ListingStore(state => state.snapshot);
   const fromListing = !!(snapshot.selectedListingId ?? snapshot.appliedListingId)
     || snapshot.pending.property.country !== createEmptyListing().property.country;
@@ -146,9 +146,9 @@ function Templates({ userId, onUseTemplate }: { userId: string; onUseTemplate?: 
     <section aria-label="More templates"><h3>More templates</h3>{cards(others)}</section>
     {error && <div role="alert"><p>{error}</p>{replacement && <button type="button" disabled={applying} onClick={() => void apply(replacement)}>Retry template</button>}</div>}
     <AlertDialog open={!!replacement} onOpenChange={open => { if (!open && !applying) setReplacement(null); }}><AlertDialogContent>
-      <AlertDialogTitle>{onUseTemplate ? 'Create a separate Design?' : 'Replace canvas?'}</AlertDialogTitle><AlertDialogDescription>{onUseTemplate ? `Create a separate Design from ${replacement?.name}. Your current saved Design stays unchanged. Save any unsaved edits before continuing if you want to keep them.` : `Applying ${replacement?.name} replaces the current canvas contents.`}</AlertDialogDescription>
+      <AlertDialogTitle>{onUseTemplate ? 'Open this template?' : 'Replace canvas?'}</AlertDialogTitle><AlertDialogDescription>{onUseTemplate ? `${replacement?.name} opens as a new design, created only when you press Save. Your current saved Design stays unchanged. Save any unsaved edits before continuing if you want to keep them.` : `Applying ${replacement?.name} replaces the current canvas contents.`}</AlertDialogDescription>
       <AlertDialogCancel disabled={applying}>Cancel</AlertDialogCancel>
-      <button type="button" disabled={applying || !replacement} onClick={() => { if (replacement) void apply(replacement); }}>{applying ? 'Applying template…' : onUseTemplate ? 'Create Design' : 'Replace canvas'}</button>
+      <button type="button" disabled={applying || !replacement} onClick={() => { if (replacement) void apply(replacement); }}>{applying ? 'Applying template…' : onUseTemplate ? 'Open template' : 'Replace canvas'}</button>
     </AlertDialogContent></AlertDialog>
   </div>;
 }
@@ -249,7 +249,7 @@ function Details({ section, userId, onClose, onNavigate }: { section: 'Property'
   }}>{name}</button>)}</div>{(['Property', 'Agent'] as const).map(name => <div key={name} role="tabpanel" id={`v3-details-${name.toLowerCase()}`} aria-labelledby={`v3-details-tab-${name.toLowerCase()}`} hidden={tab !== name} className="v3-details-content"><V3ListingPanel section={name} userId={userId} onNavigate={onNavigate} onClose={onClose} stayInDetails/></div>)}</div>;
 }
 
-export function V3Panels({ panel, userId, onClose, onNavigate, onUseTemplate }: { panel: V3Panel; userId: string; onClose: () => void; onNavigate?: V3ListingPanelProps['onNavigate']; onUseTemplate?: (template: DesignMetadata) => Promise<void | boolean> }) {
+export function V3Panels({ panel, userId, onClose, onNavigate, onUseTemplate }: { panel: V3Panel; userId: string; onClose: () => void; onNavigate?: V3ListingPanelProps['onNavigate']; onUseTemplate?: (template: DesignMetadata) => void | boolean | Promise<void | boolean> }) {
   const elements = useCanvasStore(state => state.elements);
   const activeSlots = new Set(elements.flatMap(element => element.slot ? [element.slot] : []));
   if (onNavigate && ['Details', 'Property', 'Agent'].includes(panel)) return <Details key={userId} section={panel === 'Agent' ? 'Agent' : 'Property'} userId={userId} onNavigate={onNavigate} onClose={onClose}/>;

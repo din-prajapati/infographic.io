@@ -13,7 +13,7 @@ async function withDesigns(page: Page, state: WorkspaceState) {
   const documents: Record<string, any> = {};
   let created = 0;
   const heading = { id: 'template-heading', type: 'text', name: 'Heading', content: 'City template content', x: 40, y: 40, width: 400, height: 60, rotation: 0, opacity: 1, locked: false, visible: true, zIndex: 1, fontFamily: 'Arial', fontSize: 28, fontWeight: 700, bold: true, italic: false, underline: false, strikethrough: false, color: '#111111', align: 'left', lineHeight: 1.2, textTransform: 'none', listStyle: 'none' };
-  await page.route('**/api/v1/canvas-templates/template-city', route => route.fulfill({ json: { id: 'template-city', name: 'City listing', type: 'template', category: 'real-estate', tags: [], thumbnail: '', canvasData: { elements: [heading], canvasWidth: 640, canvasHeight: 480, backgroundColor: '#ffffff' } } }));
+  await page.route('**/api/v1/canvas-templates/template-city*', route => route.fulfill({ json: { id: 'template-city', name: 'City listing', type: 'template', category: 'real-estate', tags: [], thumbnail: '', canvasData: { elements: [heading], canvasWidth: 640, canvasHeight: 480, backgroundColor: '#ffffff' } } }));
   await page.route(/\/api\/v1\/designs(?:\/[^/?]+)?(?:\?.*)?$/, async route => {
     const request = route.request(), id = new URL(request.url()).pathname.split('/').at(-1)!;
     state.requests.push({ method: request.method(), path: new URL(request.url()).pathname, search: '' });
@@ -37,20 +37,20 @@ test('a blank size + propertyId stages the property without touching the artwork
   expect(state.requests.filter(r => r.path === `/properties/${saved.id}`)).toHaveLength(1);
 });
 
-test('template + propertyId opens a new Design first, then stages the property as pending', async ({ page }) => {
+test('template + propertyId opens the template unsaved first, then stages the property as pending', async ({ page }) => {
   const state = await mockWorkspace(page, { properties: [saved] });
   const documents = await withDesigns(page, state);
   await page.goto(`/editor?editor=v3&templateId=template-city&propertyId=${saved.id}`);
-  await expect(page).toHaveURL(new RegExp(`designId=${cuid(801)}$`));
+  await expect(page.getByTestId('design-canvas').getByText('City template content', { exact: true })).toBeVisible();
   await expect(listingPanel(page)).toContainText('21 Handoff Road, Pune');
-  // Created from the template with no listing applied: the property is pending until Apply to design.
-  expect(documents[cuid(801)].canvasData.v3Listing?.appliedListingId).toBeUndefined();
+  // No listing is applied and nothing is created: the property is pending until Apply to design.
+  expect(documents).toEqual({});
   await expect(listingPanel(page).getByRole('button', { name: 'Apply to design', exact: true })).toBeEnabled();
 });
 
 // Staging the handed-off property is not an edit: the new design stays pristine, so a template picked next opens
-// a separate Design straight away — no unsaved-changes prompt, which (when dismissed) used to drop the pick silently.
-test('after a property handoff, picking a template opens a new Design with no prompt', async ({ page }) => {
+// straight away — no unsaved-changes prompt, which (when dismissed) used to drop the pick silently.
+test('after a property handoff, picking a template opens it with no prompt', async ({ page }) => {
   const state = await mockWorkspace(page, { properties: [saved] });
   const documents = await withDesigns(page, state);
   await page.route(/\/api\/v1\/canvas-templates(?:\?.*)?$/, route => route.fulfill({ json: [{ id: 'template-city', name: 'City listing', type: 'template', category: 'real-estate', tags: [], thumbnail: '' }] }));
@@ -60,9 +60,10 @@ test('after a property handoff, picking a template opens a new Design with no pr
   await expect(page.getByRole('status').filter({ hasText: 'Property loaded in the Listing panel' })).toBeVisible();
   await page.getByRole('button', { name: 'Templates', exact: true }).click();
   await page.getByRole('button', { name: /City listing/ }).click();
-  await expect(page).toHaveURL(new RegExp(`designId=${cuid(801)}$`));
+  await expect(page).toHaveURL(new RegExp(`templateId=template-city&propertyId=${saved.id}$`));
+  await expect(page.getByTestId('design-canvas').getByText('City template content', { exact: true })).toBeVisible();
   expect(prompts).toBe(0);
-  expect(documents[cuid(801)].canvasData.elements.some((element: { content?: string }) => element.content === 'City template content')).toBe(true);
+  expect(documents).toEqual({});
 });
 
 test('designId wins: a saved design keeps its own listing and propertyId is never fetched', async ({ page }) => {

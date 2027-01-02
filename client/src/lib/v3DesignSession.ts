@@ -223,11 +223,39 @@ export function createV3DesignSession<T>(operations: SessionOperations<T>) {
      * canvas size on a new blank design, or the latest shared listing staged as pending on reopen. No unsaved-changes
      * warning, no recovery draft, no autosave. Once the user has edited the design, `apply` runs as a normal edit.
      */
-    applyAsStartingPoint(apply: () => void) {
+    /** `title` names the starting point too, e.g. "Untitled Instagram post"; neither counts as an edit. */
+    applyAsStartingPoint(apply: () => void, title?: string) {
       if (!state.ready || disposed || revision !== savedRevision) { apply(); return; }
+      if (title) update({ title });
       hydrating = true;
       try { apply(); } finally { hydrating = false; }
       lastDocument = fingerprint(state.title, operations.capture(), metadata);
+    },
+    /**
+     * Opens a ready-made document, such as a filled template, as a new design that is not on the server. It is clean
+     * until the first edit and is created only by Save. An earlier unsaved new design is offered for recovery, unless
+     * the user just agreed to leave it.
+     */
+    startFrom(document: { title: string; canvasData: T; metadata?: Record<string, unknown> }) {
+      if (disposed) return;
+      const abandoned = state.ready && !state.id && state.hasUnsavedChanges && !recovered;
+      hydrating = true;
+      try { if (operations.restore(document.canvasData) === false) throw new Error('This template could not be opened.'); }
+      finally { hydrating = false; }
+      generation++;
+      cancelTimer();
+      requestedId = undefined;
+      metadata = structuredClone(document.metadata);
+      autosavePaused = false;
+      retrySuperseded = false;
+      recovered = null;
+      revision = 0;
+      savedRevision = 0;
+      lastDocument = fingerprint(document.title, operations.capture(), metadata);
+      update({ id: undefined, metadata, title: document.title, status: 'unsaved', ready: true, error: null,
+        lastSavedAt: null, hasUnsavedChanges: false, recoveredDraft: null, draftError: null });
+      if (abandoned) withDraft(() => operations.drafts?.remove());
+      offerDraft();
     },
     setTitle(title: string) {
       if (!state.ready || disposed || title === state.title) return;
