@@ -827,3 +827,250 @@ PREMIUM_CANVAS_TEMPLATES.push(
   portraitTemplate('premium-square-listing', 'premium-rental-portrait-listing', 'Luxury Rental Showcase', 'r45-sq-', true),
   portraitTemplate('premium-whatsapp-listing-post', 'premium-whatsapp-rental-portrait-post', 'WhatsApp Rental — Portrait Post', 'r45-wp-', true),
 );
+
+/* ------------------------------------------------------------------ */
+/* Just Listed — five designs for India and five for the US (US-TPL-012) */
+/* ------------------------------------------------------------------ */
+// The fixed "Just Listed" title already states the status, so these carry property.intent but no property.status,
+// like the open house flyer. Each belongs to one market and uses that market's own photos, so none needs a photo set.
+
+const serif = (element: Record<string, unknown>) => ({ ...element, fontFamily: "Playfair Display" });
+const display = (element: Record<string, unknown>) => ({ ...element, fontFamily: "Montserrat" });
+const spaced = (element: Record<string, unknown>, letterSpacing = 160) => ({ ...element, letterSpacing });
+const outlined = (element: Record<string, unknown>, stroke: string, strokeWidth: number) => ({ ...element, stroke, strokeWidth });
+
+const LOGO = "/template-assets/logo-placeholder.svg";
+
+function justListed(
+  market: 'IN' | 'US', id: string, name: string, description: string, badge: string, image: string,
+  size: [width: number, height: number], backgroundColor: string, elements: Array<Record<string, unknown>>,
+): StarterCanvasTemplate {
+  return {
+    id, version: 1, proven: true, name, description, category: "project-launch", image, markets: [market],
+    badge, premium: true,
+    canvasData: { version: "1.0", canvasWidth: size[0], canvasHeight: size[1], backgroundColor, zoom: 1, elements },
+  };
+}
+
+PREMIUM_CANVAS_TEMPLATES.push(
+  /* India 1 — the photo in a marigold ring ----------------------------- */
+  justListed('IN', 'premium-in-just-listed-marigold', 'Just Listed — Marigold Ring',
+    'A portrait post with the home in a round marigold frame and the price on the centre line', 'Instagram Post',
+    '/template-assets/in/warm-daytime-square.jpg', [1080, 1350], '#fbf3e4', [
+      serif(text("jia-title", "Title", "Just Listed", 60, 48, 960, 160, 132, "#6b1f2a", { weight: 700, align: "center", lineHeight: 1.1 })),
+      spaced(text("jia-intent", "Sale / Rent", "FOR SALE", 340, 212, 400, 34, 24, "#8a4b12", { slot: "property.intent", weight: 700, align: "center" })),
+      box("jia-ring", "Photo Ring", 150, 268, 780, 780, { fill: "#e8a020", cornerRadius: 390, zIndex: 1 }),
+      img("jia-hero", "Hero Image", "/template-assets/in/warm-daytime-square.jpg", 166, 284, 748, 748, { slot: "property.heroImage", cornerRadius: 374, zIndex: 2 }),
+      box("jia-panel", "Details Panel", 0, 872, 1080, 478, { fill: "#6b1f2a", cornerRadius: 0, zIndex: 3 }),
+      box("jia-pricechip", "Price Chip", 270, 822, 540, 100, { frameOf: "property.price", fill: "#e8a020", cornerRadius: 50, zIndex: 4 }),
+      text("jia-price", "Price", "[Price]", 300, 850, 480, 56, 46, "#3d0f16", { slot: "property.price", weight: 800, align: "center", zIndex: 5 }),
+      serif(text("jia-name", "Property Name", "[Property name]", 72, 950, 936, 68, 52, "#ffffff", { slot: "property.name", weight: 700, align: "center", zIndex: 4 })),
+      text("jia-location", "Location", "[Location]", 72, 1026, 936, 38, 28, "#f6dcae", { slot: "property.location", weight: 500, align: "center", zIndex: 4 }),
+      text("jia-facts", "Key Facts", "[Beds · Baths · Area]", 72, 1076, 936, 40, 28, "#ffffff", { slot: "property.facts", weight: 600, align: "center", zIndex: 4 }),
+      box("jia-rule", "Rule", 72, 1146, 936, 2, { fill: "#a8555f", cornerRadius: 0, zIndex: 4 }),
+      text("jia-agentname", "Agent Name", "[Your name]", 72, 1174, 600, 40, 30, "#ffffff", { slot: "agent.name", weight: 700, zIndex: 4 }),
+      text("jia-agentphone", "Agent Phone", "[Your phone]", 72, 1218, 600, 38, 28, "#f6dcae", { slot: "agent.phone", weight: 600, zIndex: 4 }),
+      text("jia-agentrera", "Agent RERA", "RERA [Your RERA number]", 72, 1268, 600, 30, 21, "#f0cfd3", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 4 }),
+      box("jia-logobg", "Logo Backing", 740, 1182, 268, 104, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 16, zIndex: 4 }),
+      img("jia-logo", "Brand Logo", LOGO, 764, 1202, 220, 64, { slot: "brand.logo", objectFit: "contain", zIndex: 5 }),
+    ]),
+
+  /* India 2 — evening villa status ------------------------------------ */
+  justListed('IN', 'premium-in-just-listed-evening-status', 'Just Listed WhatsApp Status — Evening Villa',
+    'A full-screen evening photo with a large title and a gold price card', 'WhatsApp Status',
+    '/template-assets/in/luxury-portrait-alt.jpg', [1080, 1920], '#0e1a2b', [
+      img("jie-hero", "Hero Image", "/template-assets/in/luxury-portrait-alt.jpg", 0, 0, 1080, 1920, { slot: "property.heroImage", zIndex: 0 }),
+      box("jie-shade", "Title Shade", 0, 0, 1080, 1920, { fill: "#0e1a2b", opacity: 0.32, cornerRadius: 0, zIndex: 1 }),
+      spaced(text("jie-intent", "Sale / Rent", "FOR SALE", 80, 262, 500, 38, 28, "#f0c874", { slot: "property.intent", weight: 700 }), 240),
+      serif(text("jie-title", "Title", "Just\nListed", 72, 306, 936, 400, 196, "#ffffff", { weight: 700, lineHeight: 0.98 })),
+      box("jie-card", "Price Card", 48, 1166, 984, 504, { frameOf: "property.price", fill: "#0e1a2b", opacity: 0.94, cornerRadius: 36, zIndex: 2 }),
+      box("jie-accent", "Accent", 88, 1206, 96, 6, { fill: "#f0c874", cornerRadius: 3, zIndex: 3 }),
+      text("jie-price", "Price", "[Price]", 88, 1230, 904, 96, 76, "#f0c874", { slot: "property.price", weight: 700, zIndex: 3 }),
+      text("jie-name", "Property Name", "[Property name]", 88, 1334, 904, 52, 40, "#ffffff", { slot: "property.name", weight: 700, zIndex: 3 }),
+      text("jie-location", "Location", "[Location]", 88, 1390, 904, 40, 30, "#c6d0de", { slot: "property.location", weight: 500, zIndex: 3 }),
+      text("jie-facts", "Key Facts", "[Beds · Baths · Area]", 88, 1438, 904, 42, 31, "#ffffff", { slot: "property.facts", weight: 600, zIndex: 3 }),
+      box("jie-rule", "Rule", 88, 1504, 904, 2, { fill: "#33435a", cornerRadius: 0, zIndex: 3 }),
+      text("jie-agentname", "Agent Name", "[Your name]", 88, 1530, 440, 44, 32, "#ffffff", { slot: "agent.name", weight: 700, zIndex: 3 }),
+      text("jie-agentphone", "Agent Phone", "[Your phone]", 540, 1530, 452, 44, 32, "#f0c874", { slot: "agent.phone", weight: 700, align: "right", zIndex: 3 }),
+      text("jie-agentrera", "Agent RERA", "RERA [Your RERA number]", 88, 1592, 904, 34, 24, "#c6d0de", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 3 }),
+      box("jie-logobg", "Logo Backing", 752, 250, 256, 92, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 16, zIndex: 2 }),
+      img("jie-logo", "Brand Logo", LOGO, 776, 268, 208, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 3 }),
+    ]),
+
+  /* India 3 — three photos beside a green panel ----------------------- */
+  justListed('IN', 'premium-in-just-listed-three-photos', 'Just Listed WhatsApp Post — Three Photos',
+    'A square post with the outside, the living room and the neighbourhood beside a deep green panel', 'WhatsApp Post',
+    '/template-assets/in/bright-living-room.jpg', [1080, 1080], '#f4efe3', [
+      box("jit-panel", "Details Panel", 0, 0, 460, 1080, { fill: "#12372a", cornerRadius: 0, zIndex: 0 }),
+      img("jit-hero", "Hero Image", "/template-assets/in/bright-living-room.jpg", 472, 0, 608, 640, { slot: "property.heroImage", zIndex: 1 }),
+      img("jit-gallery1", "Photo 2", "/template-assets/in/warm-daytime-square.jpg", 472, 652, 298, 428, { slot: "property.galleryImage", zIndex: 1 }),
+      img("jit-gallery2", "Photo 3", "/template-assets/in/neighborhood-community.jpg", 782, 652, 298, 428, { slot: "property.galleryImage", zIndex: 1 }),
+      box("jit-logobg", "Logo Backing", 44, 44, 232, 84, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 14, zIndex: 1 }),
+      img("jit-logo", "Brand Logo", LOGO, 64, 60, 192, 52, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+      display(text("jit-title", "Title", "JUST\nLISTED", 44, 176, 392, 184, 92, "#f2c14e", { weight: 900, lineHeight: 0.98 })),
+      spaced(text("jit-intent", "Sale / Rent", "FOR SALE", 46, 374, 372, 32, 22, "#ffffff", { slot: "property.intent", weight: 700 })),
+      box("jit-rule", "Rule", 46, 428, 72, 5, { fill: "#f2c14e", cornerRadius: 0, zIndex: 1 }),
+      serif(text("jit-name", "Property Name", "[Property name]", 46, 458, 380, 100, 40, "#ffffff", { slot: "property.name", weight: 700, lineHeight: 1.15 })),
+      text("jit-location", "Location", "[Location]", 46, 566, 380, 62, 24, "#cfe0d5", { slot: "property.location", weight: 500 }),
+      text("jit-facts", "Key Facts", "[Beds · Baths · Area]", 46, 640, 380, 62, 24, "#ffffff", { slot: "property.facts", weight: 600 }),
+      box("jit-pricechip", "Price Chip", 44, 730, 372, 90, { frameOf: "property.price", fill: "#f2c14e", cornerRadius: 14, zIndex: 1 }),
+      text("jit-price", "Price", "[Price]", 62, 755, 336, 50, 40, "#12372a", { slot: "property.price", weight: 800, zIndex: 2 }),
+      text("jit-agentname", "Agent Name", "[Your name]", 46, 868, 380, 38, 28, "#ffffff", { slot: "agent.name", weight: 700 }),
+      text("jit-agentphone", "Agent Phone", "[Your phone]", 46, 910, 380, 36, 26, "#f2c14e", { slot: "agent.phone", weight: 700 }),
+      text("jit-agentrera", "Agent RERA", "RERA [Your RERA number]", 46, 962, 380, 54, 19, "#cfe0d5", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500 }),
+    ]),
+
+  /* India 4 — title in the sky above the towers ------------------------ */
+  justListed('IN', 'premium-in-just-listed-skyline', 'Just Listed — Skyline',
+    'A bold title in the sky above the building, with a white details card and a coral price', 'Instagram Post',
+    '/template-assets/in/tower-story-blue.jpg', [1080, 1350], '#16407a', [
+      img("jis-hero", "Hero Image", "/template-assets/in/tower-story-blue.jpg", 0, 0, 1080, 1350, { slot: "property.heroImage", zIndex: 0 }),
+      box("jis-shade", "Title Shade", 0, 0, 1080, 1350, { fill: "#16407a", opacity: 0.28, cornerRadius: 0, zIndex: 1 }),
+      spaced(text("jis-intent", "Sale / Rent", "FOR SALE", 64, 60, 460, 38, 28, "#ffffff", { slot: "property.intent", weight: 700 }), 240),
+      box("jis-logobg", "Logo Backing", 768, 44, 252, 88, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 14, zIndex: 2 }),
+      img("jis-logo", "Brand Logo", LOGO, 792, 62, 204, 52, { slot: "brand.logo", objectFit: "contain", zIndex: 3 }),
+      display(text("jis-title", "Title", "JUST\nLISTED", 52, 142, 976, 410, 214, "#ffffff", { weight: 900, lineHeight: 0.94 })),
+      box("jis-card", "Details Card", 48, 926, 984, 376, { frameOf: "property.name", fill: "#ffffff", cornerRadius: 28, zIndex: 2 }),
+      box("jis-pricechip", "Price Chip", 88, 872, 470, 104, { frameOf: "property.price", fill: "#c9402b", cornerRadius: 18, zIndex: 3 }),
+      text("jis-price", "Price", "[Price]", 116, 900, 414, 60, 48, "#ffffff", { slot: "property.price", weight: 800, zIndex: 4 }),
+      text("jis-name", "Property Name", "[Property name]", 88, 1002, 904, 58, 46, "#10294f", { slot: "property.name", weight: 800, zIndex: 3 }),
+      text("jis-location", "Location", "[Location]", 88, 1064, 904, 38, 28, "#4a5d7a", { slot: "property.location", weight: 500, zIndex: 3 }),
+      text("jis-facts", "Key Facts", "[Beds · Baths · Area]", 88, 1108, 904, 40, 28, "#10294f", { slot: "property.facts", weight: 700, zIndex: 3 }),
+      box("jis-rule", "Rule", 88, 1168, 904, 2, { fill: "#d8e0eb", cornerRadius: 0, zIndex: 3 }),
+      text("jis-agentname", "Agent Name", "[Your name]", 88, 1188, 440, 40, 29, "#10294f", { slot: "agent.name", weight: 700, zIndex: 3 }),
+      text("jis-agentphone", "Agent Phone", "[Your phone]", 548, 1188, 444, 40, 29, "#c9402b", { slot: "agent.phone", weight: 700, align: "right", zIndex: 3 }),
+      text("jis-agentrera", "Agent RERA", "RERA [Your RERA number]", 88, 1238, 904, 32, 22, "#4a5d7a", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 3 }),
+    ]),
+
+  /* India 5 — terracotta price block ----------------------------------- */
+  justListed('IN', 'premium-in-just-listed-terracotta', 'Just Listed — Terracotta Price',
+    'A square post where a terracotta block carries the title and the price', '1:1',
+    '/template-assets/in/twilight-cover-landscape.jpg', [1080, 1080], '#fdf6ee', [
+      img("jip-hero", "Hero Image", "/template-assets/in/twilight-cover-landscape.jpg", 0, 0, 1080, 640, { slot: "property.heroImage", zIndex: 0 }),
+      box("jip-block", "Title Block", 0, 520, 620, 560, { fill: "#a83f24", cornerRadius: 0, zIndex: 1 }),
+      spaced(text("jip-intent", "Sale / Rent", "FOR SALE", 56, 566, 500, 34, 24, "#ffe3c2", { slot: "property.intent", weight: 700 }), 200),
+      serif(text("jip-title", "Title", "Just\nListed", 52, 604, 540, 270, 134, "#ffffff", { weight: 700, lineHeight: 0.96 })),
+      box("jip-rule", "Rule", 56, 900, 88, 5, { fill: "#ffcf99", cornerRadius: 0, zIndex: 2 }),
+      text("jip-price", "Price", "[Price]", 56, 930, 520, 90, 68, "#ffffff", { slot: "property.price", weight: 800 }),
+      serif(text("jip-name", "Property Name", "[Property name]", 660, 676, 372, 104, 42, "#3a1a10", { slot: "property.name", weight: 700, lineHeight: 1.15 })),
+      text("jip-location", "Location", "[Location]", 660, 786, 372, 34, 24, "#7a4a38", { slot: "property.location", weight: 500 }),
+      text("jip-facts", "Key Facts", "[Beds · Baths · Area]", 660, 828, 372, 34, 23, "#3a1a10", { slot: "property.facts", weight: 700 }),
+      box("jip-contactrule", "Contact Rule", 660, 886, 372, 2, { fill: "#e5cdb9", cornerRadius: 0 }),
+      text("jip-agentname", "Agent Name", "[Your name]", 660, 906, 372, 34, 25, "#3a1a10", { slot: "agent.name", weight: 700 }),
+      text("jip-agentphone", "Agent Phone", "[Your phone]", 660, 944, 372, 34, 25, "#a83f24", { slot: "agent.phone", weight: 700 }),
+      text("jip-agentrera", "Agent RERA", "RERA [Your RERA number]", 660, 988, 372, 48, 18, "#7a4a38", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500 }),
+      box("jip-logobg", "Logo Backing", 776, 44, 256, 92, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 14, zIndex: 1 }),
+      img("jip-logo", "Brand Logo", LOGO, 800, 62, 208, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 2 }),
+    ]),
+
+  /* US 1 — big photo with three smaller ones --------------------------- */
+  justListed('US', 'premium-us-just-listed-front-porch', 'Just Listed — Front Porch',
+    'A light portrait post with a large exterior photo and a row of three more', 'Instagram Post',
+    '/template-assets/us/warm-daytime-square.jpg', [1080, 1350], '#f6f4ee', [
+      img("juf-logo", "Brand Logo", LOGO, 60, 44, 220, 56, { slot: "brand.logo", objectFit: "contain" }),
+      spaced(text("juf-intent", "Sale / Rent", "FOR SALE", 620, 56, 400, 34, 24, "#2f4a3c", { slot: "property.intent", weight: 700, align: "right" })),
+      serif(text("juf-title", "Title", "Just Listed", 60, 112, 960, 182, 152, "#2f4a3c", { weight: 600, align: "center", lineHeight: 1.1 })),
+      img("juf-hero", "Hero Image", "/template-assets/us/warm-daytime-square.jpg", 60, 312, 960, 590, { slot: "property.heroImage", cornerRadius: 24 }),
+      box("juf-frame1", "Photo Frame 1", 92, 812, 288, 198, { fill: "#f6f4ee", cornerRadius: 20, zIndex: 2 }),
+      box("juf-frame2", "Photo Frame 2", 396, 812, 288, 198, { fill: "#f6f4ee", cornerRadius: 20, zIndex: 2 }),
+      box("juf-frame3", "Photo Frame 3", 700, 812, 288, 198, { fill: "#f6f4ee", cornerRadius: 20, zIndex: 2 }),
+      img("juf-gallery1", "Photo 2", "/template-assets/bright-living-room.jpg", 102, 822, 268, 178, { slot: "property.galleryImage", cornerRadius: 14, zIndex: 3 }),
+      img("juf-gallery2", "Photo 3", "/template-assets/ml-gallery.jpg", 406, 822, 268, 178, { slot: "property.galleryImage", cornerRadius: 14, zIndex: 3 }),
+      img("juf-gallery3", "Photo 4", "/template-assets/us/neighborhood-community.jpg", 710, 822, 268, 178, { slot: "property.galleryImage", cornerRadius: 14, zIndex: 3 }),
+      text("juf-price", "Price", "[Price]", 60, 1040, 440, 92, 70, "#2f4a3c", { slot: "property.price", weight: 700 }),
+      text("juf-facts", "Key Facts", "[Beds · Baths · Area]", 60, 1142, 440, 38, 25, "#4c5b52", { slot: "property.facts", weight: 600 }),
+      text("juf-name", "Property Name", "[Property name]", 540, 1050, 480, 52, 38, "#1e2f26", { slot: "property.name", weight: 700, align: "right" }),
+      text("juf-location", "Location", "[Location]", 540, 1106, 480, 74, 27, "#4c5b52", { slot: "property.location", weight: 500, align: "right" }),
+      box("juf-footer", "Agent Footer", 0, 1218, 1080, 132, { frameOf: "agent.name", fill: "#2f4a3c", cornerRadius: 0 }),
+      text("juf-agentname", "Agent Name", "[Your name]", 60, 1242, 470, 40, 30, "#ffffff", { slot: "agent.name", weight: 700 }),
+      text("juf-brand", "Brand Name", "[Your brand]", 60, 1288, 470, 34, 24, "#cfdcd3", { slot: "brand.name", weight: 500 }),
+      text("juf-agentphone", "Agent Phone", "[Your phone]", 550, 1260, 470, 46, 34, "#ffffff", { slot: "agent.phone", weight: 700, align: "right" }),
+    ]),
+
+  /* US 2 — poster story ------------------------------------------------ */
+  justListed('US', 'premium-us-just-listed-poster-story', 'Just Listed Story — Modern Poster',
+    'A poster-style story with a huge title, one framed photo and a bright price', '9:16',
+    '/template-assets/us/sq-hero.jpg', [1080, 1920], '#0f3d3e', [
+      img("jup-hero", "Hero Image", "/template-assets/us/sq-hero.jpg", 72, 656, 936, 650, { slot: "property.heroImage", cornerRadius: 28, zIndex: 1 }),
+      spaced(text("jup-intent", "Sale / Rent", "FOR SALE", 76, 206, 500, 38, 28, "#d7f26b", { slot: "property.intent", weight: 700 }), 240),
+      display(text("jup-title", "Title", "JUST\nLISTED", 64, 248, 960, 410, 214, "#ffffff", { weight: 900, lineHeight: 0.92, zIndex: 2 })),
+      box("jup-pricechip", "Price Chip", 72, 1244, 560, 124, { frameOf: "property.price", fill: "#d7f26b", cornerRadius: 24, zIndex: 3 }),
+      text("jup-price", "Price", "[Price]", 108, 1277, 488, 72, 58, "#0f3d3e", { slot: "property.price", weight: 800, zIndex: 4 }),
+      text("jup-name", "Property Name", "[Property name]", 76, 1402, 928, 64, 50, "#ffffff", { slot: "property.name", weight: 700 }),
+      text("jup-location", "Location", "[Location]", 76, 1470, 928, 42, 32, "#c4dada", { slot: "property.location", weight: 500 }),
+      text("jup-facts", "Key Facts", "[Beds · Baths · Area]", 76, 1518, 928, 44, 32, "#ffffff", { slot: "property.facts", weight: 600 }),
+      box("jup-rule", "Rule", 76, 1584, 928, 2, { fill: "#3c6c6d", cornerRadius: 0 }),
+      text("jup-agentname", "Agent Name", "[Your name]", 76, 1606, 560, 42, 31, "#ffffff", { slot: "agent.name", weight: 700 }),
+      text("jup-agentphone", "Agent Phone", "[Your phone]", 76, 1652, 560, 42, 31, "#d7f26b", { slot: "agent.phone", weight: 700 }),
+      box("jup-logobg", "Logo Backing", 736, 1606, 268, 92, { frameOf: "brand.logo", fill: "#ffffff", cornerRadius: 16 }),
+      img("jup-logo", "Brand Logo", LOGO, 760, 1624, 220, 56, { slot: "brand.logo", objectFit: "contain", zIndex: 3 }),
+    ]),
+
+  /* US 3 — after dark --------------------------------------------------- */
+  justListed('US', 'premium-us-just-listed-after-dark', 'Just Listed — After Dark',
+    'A square luxury post: one evening photo, a fine champagne frame and centred type', '1:1',
+    '/template-assets/twilight-cover-landscape.jpg', [1080, 1080], '#0b0f17', [
+      img("jud-hero", "Hero Image", "/template-assets/twilight-cover-landscape.jpg", 0, 0, 1080, 1080, { slot: "property.heroImage", zIndex: 0 }),
+      box("jud-shade", "Photo Shade", 0, 0, 1080, 716, { fill: "#0b0f17", opacity: 0.32, cornerRadius: 0, zIndex: 1 }),
+      box("jud-panel", "Details Panel", 0, 716, 1080, 364, { fill: "#0b0f17", opacity: 0.9, cornerRadius: 0, zIndex: 1 }),
+      outlined(box("jud-frame", "Frame", 36, 36, 1008, 1008, { fill: "transparent", cornerRadius: 0, zIndex: 1 }), "#e7cfa0", 2),
+      spaced(text("jud-intent", "Sale / Rent", "FOR SALE", 290, 92, 500, 34, 24, "#e7cfa0", { slot: "property.intent", weight: 600, align: "center", zIndex: 3 }), 320),
+      serif(text("jud-title", "Title", "Just Listed", 70, 130, 940, 176, 146, "#ffffff", { weight: 500, align: "center", lineHeight: 1.1, zIndex: 3 })),
+      text("jud-price", "Price", "[Price]", 90, 744, 900, 90, 70, "#e7cfa0", { slot: "property.price", weight: 600, align: "center", zIndex: 3 }),
+      text("jud-name", "Property Name", "[Property name]", 90, 836, 900, 42, 31, "#ffffff", { slot: "property.name", weight: 700, align: "center", zIndex: 3 }),
+      text("jud-location", "Location", "[Location]", 90, 880, 900, 34, 25, "#c8ccd4", { slot: "property.location", weight: 500, align: "center", zIndex: 3 }),
+      text("jud-facts", "Key Facts", "[Beds · Baths · Area]", 90, 918, 900, 34, 25, "#ffffff", { slot: "property.facts", weight: 600, align: "center", zIndex: 3 }),
+      text("jud-agentname", "Agent Name", "[Your name]", 76, 978, 300, 36, 25, "#ffffff", { slot: "agent.name", weight: 700, zIndex: 3 }),
+      text("jud-brand", "Brand Name", "[Your brand]", 390, 978, 300, 36, 24, "#e7cfa0", { slot: "brand.name", weight: 600, align: "center", zIndex: 3 }),
+      text("jud-agentphone", "Agent Phone", "[Your phone]", 704, 978, 300, 36, 25, "#ffffff", { slot: "agent.phone", weight: 700, align: "right", zIndex: 3 }),
+    ]),
+
+  /* US 4 — brick headline with the agent's photo ----------------------- */
+  justListed('US', 'premium-us-just-listed-brick-headline', 'Just Listed — Brick Headline',
+    'A portrait post with a full-width brick-red headline, the home and your photo', 'Instagram Post',
+    '/template-assets/us/oh-hero.jpg', [1080, 1350], '#ffffff', [
+      box("jub-header", "Headline Band", 0, 0, 1080, 316, { fill: "#a93226", cornerRadius: 0, zIndex: 0 }),
+      spaced(text("jub-intent", "Sale / Rent", "FOR SALE", 56, 48, 440, 36, 26, "#ffffff", { slot: "property.intent", weight: 700 }), 200),
+      text("jub-brand", "Brand Name", "[Your brand]", 520, 48, 504, 36, 26, "#ffffff", { slot: "brand.name", weight: 600, align: "right" }),
+      display(text("jub-title", "Title", "JUST LISTED", 40, 112, 1000, 160, 138, "#ffffff", { weight: 900, align: "center", lineHeight: 1.1 })),
+      img("jub-hero", "Hero Image", "/template-assets/us/oh-hero.jpg", 0, 316, 1080, 614, { slot: "property.heroImage", zIndex: 1 }),
+      box("jub-pricechip", "Price Block", 0, 856, 540, 132, { frameOf: "property.price", fill: "#17263c", cornerRadius: 0, zIndex: 2 }),
+      text("jub-price", "Price", "[Price]", 56, 891, 440, 76, 62, "#ffffff", { slot: "property.price", weight: 800, zIndex: 3 }),
+      text("jub-name", "Property Name", "[Property name]", 56, 1024, 620, 64, 48, "#17263c", { slot: "property.name", weight: 800 }),
+      text("jub-location", "Location", "[Location]", 56, 1092, 620, 40, 29, "#52607a", { slot: "property.location", weight: 500 }),
+      text("jub-facts", "Key Facts", "[Beds · Baths · Area]", 56, 1138, 620, 42, 29, "#a93226", { slot: "property.facts", weight: 700 }),
+      img("jub-logo", "Brand Logo", LOGO, 56, 1232, 240, 64, { slot: "brand.logo", objectFit: "contain" }),
+      img("jub-photo", "Agent Photo", "/template-assets/agent-2.jpg", 776, 956, 208, 208, { slot: "agent.photo", objectFit: "cover", cornerRadius: 104, zIndex: 4 }),
+      text("jub-agentname", "Agent Name", "[Your name]", 696, 1186, 368, 42, 30, "#17263c", { slot: "agent.name", weight: 700, align: "center" }),
+      text("jub-agentphone", "Agent Phone", "[Your phone]", 696, 1232, 368, 42, 30, "#a93226", { slot: "agent.phone", weight: 700, align: "center" }),
+      text("jub-agentrera", "Agent Licence", "RERA [Your RERA number]", 696, 1280, 368, 32, 20, "#52607a", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, align: "center" }),
+    ]),
+
+  /* US 5 — printable flyer ---------------------------------------------- */
+  justListed('US', 'premium-us-just-listed-flyer', 'Just Listed Flyer — Print Ready',
+    'A print flyer with four photos, a feature list and an agent card', 'A4 · 300dpi',
+    '/template-assets/us/ml-hero.jpg', [2480, 3508], '#ffffff', [
+      img("jul-hero", "Hero Image", "/template-assets/us/ml-hero.jpg", 0, 0, 2480, 1480, { slot: "property.heroImage", zIndex: 0 }),
+      box("jul-titleblock", "Title Block", 150, 1230, 1460, 500, { fill: "#1c2b4a", cornerRadius: 0 }),
+      spaced(text("jul-intent", "Sale / Rent", "FOR SALE", 230, 1290, 900, 76, 54, "#f3c77a", { slot: "property.intent", weight: 700 }), 240),
+      serif(text("jul-title", "Title", "Just Listed", 222, 1366, 1340, 310, 244, "#ffffff", { weight: 700, lineHeight: 1.1 })),
+      box("jul-pricechip", "Price Block", 1610, 1480, 720, 250, { frameOf: "property.price", fill: "#f3c77a", cornerRadius: 0 }),
+      text("jul-price", "Price", "[Price]", 1660, 1556, 620, 124, 100, "#1c2b4a", { slot: "property.price", weight: 800, align: "center" }),
+      text("jul-name", "Property Name", "[Property name]", 150, 1800, 1280, 116, 88, "#1c2b4a", { slot: "property.name", weight: 800 }),
+      text("jul-location", "Location", "[Location]", 150, 1922, 1280, 76, 54, "#52607a", { slot: "property.location", weight: 500 }),
+      text("jul-facts", "Key Facts", "[Beds · Baths · Area]", 1450, 1830, 880, 84, 56, "#1c2b4a", { slot: "property.facts", weight: 700, align: "right" }),
+      img("jul-gallery1", "Photo 2", "/template-assets/bright-living-room.jpg", 150, 2060, 700, 470, { slot: "property.galleryImage", cornerRadius: 16 }),
+      img("jul-gallery2", "Photo 3", "/template-assets/ml-gallery.jpg", 890, 2060, 700, 470, { slot: "property.galleryImage", cornerRadius: 16 }),
+      img("jul-gallery3", "Photo 4", "/template-assets/us/professional-market-square.jpg", 1630, 2060, 700, 470, { slot: "property.galleryImage", cornerRadius: 16 }),
+      text("jul-features", "Features", "• [Feature]\n• [Feature]\n• [Feature]\n• [Feature]\n• [Feature]\n• [Feature]", 150, 2606, 1060, 600, 54, "#33415c", { slot: "property.features", slotFormat: "• {}", weight: 500, lineHeight: 1.6 }),
+      box("jul-agentcard", "Agent Card", 1290, 2606, 1040, 560, { frameOf: "agent.name", fill: "#eef1f6", cornerRadius: 28 }),
+      img("jul-photo", "Agent Photo", "/template-assets/agent-1.jpg", 1350, 2676, 320, 320, { slot: "agent.photo", objectFit: "cover", cornerRadius: 160, zIndex: 3 }),
+      text("jul-agentname", "Agent Name", "[Your name]", 1720, 2690, 570, 84, 62, "#1c2b4a", { slot: "agent.name", weight: 700, zIndex: 3 }),
+      text("jul-agentphone", "Agent Phone", "[Your phone]", 1720, 2784, 570, 72, 52, "#33415c", { slot: "agent.phone", weight: 600, zIndex: 3 }),
+      text("jul-agentemail", "Agent Email", "[Your email]", 1720, 2862, 570, 64, 42, "#33415c", { slot: "agent.email", weight: 500, zIndex: 3 }),
+      text("jul-agentrera", "Agent Licence", "RERA [Your RERA number]", 1720, 2934, 570, 54, 36, "#52607a", { slot: "agent.rera", slotFormat: "{label} {}", weight: 500, zIndex: 3 }),
+      img("jul-logo", "Brand Logo", LOGO, 1350, 3030, 420, 100, { slot: "brand.logo", objectFit: "contain", zIndex: 3 }),
+      box("jul-footer", "Footer Band", 0, 3300, 2480, 208, { frameOf: "brand.name", fill: "#1c2b4a", cornerRadius: 0 }),
+      text("jul-brand", "Brand Name", "[Your brand]", 150, 3362, 2180, 84, 60, "#ffffff", { slot: "brand.name", weight: 700, align: "center" }),
+    ]),
+);

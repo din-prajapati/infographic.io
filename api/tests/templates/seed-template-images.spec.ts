@@ -14,7 +14,7 @@ import {
   validateTemplateImages,
 } from '../../scripts/lib/template-images';
 
-const EXPECTED_THUMBNAILS = [
+const ALL_MARKET_THUMBNAILS = [
   ['Premium Listing — Story', '/template-assets/us/ps-hero.jpg'],
   ['Luxury Home Showcase', '/template-assets/us/sq-hero.jpg'],
   ['Open House Flyer — Print Ready', '/template-assets/us/oh-hero.jpg'],
@@ -29,6 +29,20 @@ const EXPECTED_THUMBNAILS = [
   ['Luxury Rental Showcase', '/template-assets/us/sq-hero.jpg'],
   ['WhatsApp Rental — Portrait Post', '/template-assets/us/warm-daytime-square.jpg'],
 ] as const;
+// Contract change (US-TPL-012, owner request 2027-01-01): ten Just Listed designs, five for India and five for the US.
+const JUST_LISTED_THUMBNAILS = [
+  ['Just Listed — Marigold Ring', '/template-assets/in/warm-daytime-square.jpg'],
+  ['Just Listed WhatsApp Status — Evening Villa', '/template-assets/in/luxury-portrait-alt.jpg'],
+  ['Just Listed WhatsApp Post — Three Photos', '/template-assets/in/bright-living-room.jpg'],
+  ['Just Listed — Skyline', '/template-assets/in/tower-story-blue.jpg'],
+  ['Just Listed — Terracotta Price', '/template-assets/in/twilight-cover-landscape.jpg'],
+  ['Just Listed — Front Porch', '/template-assets/us/warm-daytime-square.jpg'],
+  ['Just Listed Story — Modern Poster', '/template-assets/us/sq-hero.jpg'],
+  ['Just Listed — After Dark', '/template-assets/twilight-cover-landscape.jpg'],
+  ['Just Listed — Brick Headline', '/template-assets/us/oh-hero.jpg'],
+  ['Just Listed Flyer — Print Ready', '/template-assets/us/ml-hero.jpg'],
+] as const;
+const EXPECTED_THUMBNAILS = [...ALL_MARKET_THUMBNAILS, ...JUST_LISTED_THUMBNAILS] as const;
 
 const EXPECTED_ELEMENT_SOURCES = [
   ['Premium Listing — Story', 'ps-hero', '/template-assets/us/ps-hero.jpg'],
@@ -204,7 +218,7 @@ describe('US-TPL-001 shipped template images', () => {
     expect(validateTemplateImages(PREMIUM_CANVAS_TEMPLATES, assetRoot)).toEqual([]);
   });
 
-  it('AC1/AC2 ships exactly twelve curated templates, including portrait and rental variants', () => {
+  it('AC1/AC2 ships exactly the curated templates, including portrait, rental and Just Listed designs', () => {
     expect(PREMIUM_CANVAS_TEMPLATES.map((tpl) => tpl.name)).toEqual(
       EXPECTED_THUMBNAILS.map(([name]) => name),
     );
@@ -362,7 +376,16 @@ describe('US-TPL-004 exact shipped regional photo sets', () => {
     });
   });
 
-  it.each(EXPECTED_THUMBNAILS)('AC1 %s is available in all six markets in the specified order', (name) => {
+  it.each(JUST_LISTED_THUMBNAILS)('US-TPL-012 %s belongs to one market and needs no photo set', (name) => {
+    const { markets, photoSets, image } = templateNamed(name);
+    expect(markets).toHaveLength(1);
+    expect(['IN', 'US']).toContain(markets![0]);
+    expect(photoSets).toBeUndefined();
+    // Never another country's photo; files outside a country folder are shared.
+    expect(image).not.toMatch(markets![0] === 'IN' ? /\/(us|gb|ae|eu)\// : /\/(in|gb|ae|eu)\//);
+  });
+
+  it.each(ALL_MARKET_THUMBNAILS)('AC1 %s is available in all six markets in the specified order', (name) => {
     expect(templateNamed(name).markets).toEqual(['IN', 'US', 'GB', 'CA', 'AE', 'EU']);
   });
 });
@@ -577,7 +600,8 @@ describe('US-TPL-004 R5 owner-approved regional photos', () => {
     const result = resolveTemplateForMarket({ ...template, thumbnail: template.image }, market);
     expect(result.thumbnail).toBe(src);
     expect(result.canvasData.elements.find((element) => element.id === 'ps-hero')?.src).toBe(src);
-    for (const shipped of PREMIUM_CANVAS_TEMPLATES) {
+    // US-TPL-012: a template for one market carries no photo sets for the others.
+    for (const shipped of PREMIUM_CANVAS_TEMPLATES.filter((tpl) => tpl.markets!.includes(market))) {
       for (const source of Object.values(shipped.photoSets![set]!)) {
         expect(statSync(path.resolve(__dirname, '../../../client/public', source.slice(1))).isFile(), source).toBe(true);
       }

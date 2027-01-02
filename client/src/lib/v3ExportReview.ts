@@ -2,7 +2,7 @@ import type { ListingRecord } from '@shared/listingWorkflow';
 import { headlineFromFacts, validateListingRecord } from '@shared/listingWorkflow';
 import { designMarket, MARKETS, type MarketId } from '@shared/locale';
 import type { CanvasElement } from './canvasTypes';
-import { resolveSlot } from './v3ListingWorkflow';
+import { isSampleText, resolveSlot } from './v3ListingWorkflow';
 import { isBuiltInPropertySamplePhoto } from './v3TemplatePhotos';
 import { applySlotFormat } from './slotFormatting';
 
@@ -19,6 +19,7 @@ export interface ReviewDocument {
     overrides: Record<string, string>; skipped: string[];
     selectedListingId?: string; appliedListingId?: string;
     unreviewedOverrides?: string[];
+    samples?: Record<string, string>;
   };
 }
 export interface ExportFinding { code: string; message: string; elementId?: string }
@@ -79,13 +80,15 @@ export function reviewV3Export(doc: ReviewDocument, overflowingIds: string[] = [
         else if (raw && element.src !== raw) add('stale', `Update the linked image ${element.name || binding.slot}.`, element.id);
       } else if (element.type === 'text') {
         const expected = applySlotFormat(element.slotFormat, raw, designMarket(record));
-        if (element.content !== expected) add('stale', `Apply the current linked value to ${element.name || binding.slot}.`, element.id);
+        // Sample text with no fact behind it is reported as a sample below: there is nothing to apply.
+        if (element.content !== expected && (raw || !isSampleText(workspace, element))) add('stale', `Apply the current linked value to ${element.name || binding.slot}.`, element.id);
       }
     }
   }
   for (const element of doc.elements) {
     if (!element.visible) continue;
     if (element.type === 'text' && /\[[^\]]+\]/.test(element.content)) add('placeholder', `Replace the placeholder in ${element.name || 'text'}.`, element.id);
+    else if (isSampleText(workspace, element)) add('sample-text', `Replace the sample text in ${element.name || 'text'}.`, element.id);
     if (element.type === 'image' && !element.src) add('image', `Add an image to ${element.name || 'this frame'}.`, element.id);
     if (overflowingIds.includes(element.id)) add('overflow', `Text overflows ${element.name || 'its frame'}. Resize the frame or shorten the text.`, element.id);
     if (element.type === 'image' && element.aiComposition === 'poster' && workspace) {

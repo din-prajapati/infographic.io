@@ -7,6 +7,7 @@ import { captureCanvasData } from '../../../../lib/canvasState';
 import { exportRevision, overflowingV3TextIds, reviewV3Export, type ReviewDocument } from '../../../../lib/v3ExportReview';
 import { isBuiltInPropertySamplePhoto } from '../../../../lib/v3TemplatePhotos';
 import type { CanvasElement } from '../../../../lib/canvasTypes';
+import { isSampleText } from '../../../../lib/v3ListingWorkflow';
 
 /**
  * US-EDIT-081 — the browser half of "Check before you send". It sends the design's visible elements and the layout
@@ -32,7 +33,8 @@ export function buildCheckArgs(doc: Doc = captureCanvasData() as Doc, overflowin
   const visible = doc.elements.filter(element => element.visible);
   const elements = visible.slice(0, DESIGN_CHECK_MAX_ELEMENTS).map(element => {
     const slot = slotOf(doc, element);
-    const text = element.type === 'text' ? element.content.slice(0, DESIGN_CHECK_TEXT_MAX) : undefined;
+    // Sample text is sent as a placeholder, so the check asks for the real value instead of reading it as a fact.
+    const text = isSampleText(doc.v3Listing, element) ? `[${(element.name || 'Sample text').slice(0, 80)}]` : element.type === 'text' ? element.content.slice(0, DESIGN_CHECK_TEXT_MAX) : undefined;
     return { id: element.id, type: element.type, ...(slot ? { slot } : {}), ...(element.name ? { name: element.name.slice(0, 80) } : {}), ...(text ? { text } : {}) };
   });
   const layout: { code: DesignCheckLayoutCode; elementId?: string }[] = [];

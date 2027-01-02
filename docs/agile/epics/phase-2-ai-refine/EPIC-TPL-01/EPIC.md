@@ -109,6 +109,7 @@ before export. The full fix is US-TPL-008/009.
 | — | [US-TPL-009](stories/US-TPL-009/STORY.md) | Cross-market compliance checks in Export review | F-TPL-05 | M-TPL-03 | S | US-TPL-008 | ⏸ | — |
 | — | [US-TPL-010](stories/US-TPL-010/STORY.md) | Assistant card for cross-market licences | F-TPL-05 | M-TPL-03 | M | US-TPL-009 | ⏸ | — |
 | — | [US-TPL-011](stories/US-TPL-011/STORY.md) | 4:5 and rental versions of the curated layouts | — | M-TPL-02 | M | US-EDIT-074 | ✅ | [#136](https://github.com/din-prajapati/infographic.io/pull/136) |
+| — | [US-TPL-012](stories/US-TPL-012/STORY.md) | Just Listed templates for India and the US | — | M-TPL-02 | M | US-TPL-011 | 🔄 | — |
 
 **Estimate (in scope):** ~24–32h — 7 stories, one Codex session each. On-hold stories are not estimated until re-planned.
 

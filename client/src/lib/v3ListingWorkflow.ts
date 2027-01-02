@@ -30,7 +30,12 @@ export interface V3ListingSnapshot {
   overrides: Record<string, string>; detached: string[]; skipped: string[];
   selectedListingId?: string; selectedListingVersion?: number; appliedListingId?: string;
   unreviewedOverrides?: string[];
+  /** Made-up text a template opened with, by element. It stands in for facts not given yet and is never one of them. */
+  samples?: Record<string, string>;
 }
+/** True while the element still shows its template's sample text. */
+export const isSampleText = (snapshot: Pick<V3ListingSnapshot, 'samples'> | undefined, element: CanvasElement): boolean =>
+  element.type === 'text' && !!element.content && snapshot?.samples?.[element.id] === element.content;
 export const V3_SLOT_CATALOG: { slot: string; label: string; type: 'text' | 'image' }[] = [
   ...Object.entries({ 'property.name': 'Property name', 'property.headline': 'Headline', 'property.location': 'Address', 'property.price': 'Price', 'property.intent': 'Sale / rent', 'property.status': 'Listing status', 'property.specs': 'Specifications', 'property.beds': 'Bedrooms', 'property.baths': 'Bathrooms', 'property.area': 'Area', 'property.description': 'Description', 'property.features': 'Features', 'agent.name': 'Agent name', 'agent.phone': 'Agent phone', 'agent.email': 'Agent email', 'agent.agency': 'Agency', 'agent.rera': 'Agent licence', 'brand.name': 'Brand name', 'brand.tagline': 'Brand tagline', 'agent.cta': 'Call to action' }).map(([slot, label]) => ({ slot, label, type: 'text' as const })),
   { slot: 'property.heroImage', label: 'Property photo', type: 'image' }, { slot: 'property.galleryImage', label: 'Property photo', type: 'image' }, { slot: 'agent.photo', label: 'Agent photo', type: 'image' }, { slot: 'brand.logo', label: 'Brand logo', type: 'image' },
@@ -105,6 +110,7 @@ export function validateListingSnapshot(value: unknown): string[] {
     if (!bindings || typeof bindings !== 'object' || Array.isArray(bindings) || Object.keys(bindings).length > 5000 || Object.values(bindings).some(b => !b || typeof b.slot !== 'string' || !V3_SLOT_CATALOG.some(c => c.slot === b.slot || (b.slot === 'property.facts' && c.slot === 'property.specs')))) errors.push(`v3Listing.${key}: invalid field links`);
   }
   if (!v.overrides || typeof v.overrides !== 'object' || Array.isArray(v.overrides) || Object.values(v.overrides).some(text => typeof text !== 'string' || text.length > 2 * 1024 * 1024)) errors.push('v3Listing.overrides: invalid customizations');
+  if (v.samples !== undefined && (!v.samples || typeof v.samples !== 'object' || Array.isArray(v.samples) || Object.keys(v.samples).length > 5000 || Object.values(v.samples).some(text => typeof text !== 'string' || text.length > 20000))) errors.push('v3Listing.samples: invalid sample text');
   for (const key of ['skipped', 'detached'] as const) if (!Array.isArray(v[key]) || v[key]!.some(id => typeof id !== 'string')) errors.push(`v3Listing.${key}: invalid element ids`);
   if (v.unreviewedOverrides !== undefined && (!Array.isArray(v.unreviewedOverrides) || v.unreviewedOverrides.length > 5000 || v.unreviewedOverrides.some(id => typeof id !== 'string'))) errors.push('v3Listing.unreviewedOverrides: invalid photo review state');
   for (const key of ['selectedListingId', 'appliedListingId'] as const) if (v[key] !== undefined && (typeof v[key] !== 'string' || v[key]!.length > 100)) errors.push(`v3Listing.${key}: invalid identity`);
@@ -123,6 +129,8 @@ export function applyListingSnapshot(snapshot: V3ListingSnapshot, elements: Canv
     const binding = snapshot.bindings[element.id];
     if (!binding || snapshot.detached.includes(element.id) || !isCompatibleListingSlot(element, binding.slot) || Object.prototype.hasOwnProperty.call(snapshot.overrides, element.id)) return element;
     const value = resolveSlot(snapshot.pending, binding.slot);
+    // Sample text waits for its fact, but never stands beside the facts of a saved listing.
+    if (!value && !snapshot.selectedListingId && isSampleText(snapshot, element)) return element;
     if (element.type === 'text') return { ...element, slot: binding.slot, binding: listingBindingDescriptor(binding.slot, 'text'), content: formatValue(element.slotFormat, value, market) };
     if (element.type === 'image') {
       if (!value) {

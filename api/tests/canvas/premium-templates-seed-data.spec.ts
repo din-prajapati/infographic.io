@@ -38,13 +38,24 @@ const EXPECTED_NAMES = [
   'WhatsApp Listing — Portrait Post',
   'Luxury Rental Showcase',
   'WhatsApp Rental — Portrait Post',
+  // Contract change (US-TPL-012, owner request 2027-01-01): ten Just Listed designs, five for India and five for the US.
+  'Just Listed — Marigold Ring',
+  'Just Listed WhatsApp Status — Evening Villa',
+  'Just Listed WhatsApp Post — Three Photos',
+  'Just Listed — Skyline',
+  'Just Listed — Terracotta Price',
+  'Just Listed — Front Porch',
+  'Just Listed Story — Modern Poster',
+  'Just Listed — After Dark',
+  'Just Listed — Brick Headline',
+  'Just Listed Flyer — Print Ready',
 ];
 
 describe('BL-25 — premium template seed data', () => {
-  it('exports exactly the 12 gallery templates', () => {
+  it('exports exactly the 22 gallery templates', () => {
     // The precise number matters: 0 was the production bug, and a silent drop
     // to 4 would empty a format's shelf just as invisibly.
-    expect(PREMIUM_CANVAS_TEMPLATES).toHaveLength(12);
+    expect(PREMIUM_CANVAS_TEMPLATES).toHaveLength(22);
     expect(PREMIUM_CANVAS_TEMPLATES.map((t) => t.name)).toEqual(EXPECTED_NAMES);
   });
 
