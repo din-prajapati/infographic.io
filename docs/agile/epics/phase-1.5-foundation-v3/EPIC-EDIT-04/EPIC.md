@@ -59,6 +59,7 @@ facts, generate a background without touching the text, and is stopped at Export
 | [M-EDIT-13-generate-background](milestones/M-EDIT-13-generate-background.md) | Generate a background: server backdrop path, 5-credit charge, three text-free backdrops in the Assistant (BL-66) | 🔲 Planned 2026-12-14 |
 | [M-EDIT-15-ai-design-without-photo](milestones/M-EDIT-15-ai-design-without-photo.md) | AI design without a photo (photo first, then an illustrative image from the listing) + shared AI image label and audit record ([ADR-007](../../../decisions/ADR-007-ai-imagery-and-listings.md)) | 🔲 Planned 2026-12-15 |
 | [M-EDIT-18-check-before-you-send](milestones/M-EDIT-18-check-before-you-send.md) | Check before you send: listing facts and placeholders first, one-tap fixes, live progress, no dead ends, design ideas that fit the listing | ✅ Done 2026-12-30 — [#138](https://github.com/din-prajapati/infographic.io/pull/138) |
+| [M-EDIT-19-studio-to-editor](milestones/M-EDIT-19-studio-to-editor.md) | Buildographic Studio: pick a template, adapt it to a listing, open it in the editor; saved chats; Create a design popup | 🟡 In progress 2027-01-01 |
 
 ---
 
@@ -134,6 +135,11 @@ facts, generate a background without touching the text, and is stopped at Export
 | 66 | [US-EDIT-086](stories/US-EDIT-086/STORY.md) | Results say what changed, in plain words; the panel reads as actions, not a chat | M-EDIT-18 | S | ✅ |
 | 67 | [US-EDIT-087](stories/US-EDIT-087/STORY.md) | The text toolbar keeps clear of nearby text, and opening the Assistant keeps the zoom | M-EDIT-18 | S | ✅ |
 | 68 | [US-EDIT-088](stories/US-EDIT-088/STORY.md) | Template gallery and saved properties: no duplicate tags, no false empty state, no gap | M-EDIT-18 | S | ✅ |
+| 69 | [US-EDIT-089](stories/US-EDIT-089/STORY.md) | Studio page, left menu and saved chats | M-EDIT-19 | M | 🟡 |
+| 70 | [US-EDIT-090](stories/US-EDIT-090/STORY.md) | Template wall and the request box | M-EDIT-19 | M | 🟡 |
+| 71 | [US-EDIT-091](stories/US-EDIT-091/STORY.md) | Adapt the template to the listing, with visible steps | M-EDIT-19 | L | 🟡 |
+| 72 | [US-EDIT-092](stories/US-EDIT-092/STORY.md) | Create a design popup: search, recent sizes, custom size | M-EDIT-19 | S | 🟡 |
+| 73 | [US-EDIT-093](stories/US-EDIT-093/STORY.md) | The editor after Studio: way back, blank page help, Assistant | M-EDIT-19 | S | 🟡 |
 
 ---
 
